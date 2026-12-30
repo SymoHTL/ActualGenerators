@@ -76,25 +76,30 @@ public class LinkingToolItem extends Item {
                 return InteractionResult.PASS;
             }
             if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player && Costly.allows(player)) {
-                if (face.isLinked()) {
-                    Windows.openAt(player, new LinkedPlace(pos, face.direction()));
-                } else {
-                    NetworkPickerMenu.open(player, serverLevel, new LinkedPlace(pos, face.direction()));
-                }
+                open(player, serverLevel, new LinkedPlace(pos, face.direction()));
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (target instanceof EnergyInjectorBlockEntity injector) {
+        if (target instanceof EnergyInjectorBlockEntity) {
             if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player && Costly.allows(player)) {
-                if (injector.isLinked()) {
-                    Windows.openAt(player, new LinkedPlace(pos, null));
-                } else {
-                    NetworkPickerMenu.open(player, serverLevel, new LinkedPlace(pos, null));
-                }
+                open(player, serverLevel, new LinkedPlace(pos, null));
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         return InteractionResult.PASS;
+    }
+
+    /** The picker for a block on no network, the block's own window for one that is on one. */
+    private static void open(ServerPlayer player, ServerLevel level, LinkedPlace place) {
+        // Asked before the network is: a block whose network was lost is on none from this click of its placer's on.
+        if (!place.admits(player)) {
+            return;
+        }
+        if (place.network(level) != null) {
+            Windows.openAt(player, place);
+        } else {
+            NetworkPickerMenu.open(player, level, place);
+        }
     }
 
     /** Crouching and using the tool on nothing in particular: the overlay switches. */

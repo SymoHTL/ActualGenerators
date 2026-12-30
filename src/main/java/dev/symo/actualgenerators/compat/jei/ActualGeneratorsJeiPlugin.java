@@ -163,17 +163,17 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
             @Override
             public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
                     IClickableIngredientFactory builder, T gui, double mouseX, double mouseY) {
-                if (!(gui instanceof dev.symo.actualgenerators.client.StoreScreen<?> store)) {
+                if (!(gui instanceof dev.symo.actualgenerators.client.StoreScreen<?> store) || store.isCovered()) {
                     return Optional.empty();
                 }
                 ItemStack shown = store.itemAt(mouseX, mouseY);
                 return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(store.areaAt(mouseX, mouseY));
             }
 
-            /** The arrow of a machine with pages opens them, as in the game's own furnace. */
+            /** The arrow of a machine with pages opens them, as in the game's own furnace; under the resize popover it lies below Rebuild. */
             @Override
             public Collection<IGuiClickableArea> getGuiClickableAreas(T gui, double mouseX, double mouseY) {
-                return gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine
+                return gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine && !machine.isCovered()
                         && machine.getMenu().hasProgressArrow() && machine.getMenu().arrowOpensRecipes()
                         ? List.of(new ArrowClick(machine.getMenu().machine().getBlockState().getBlock(), machine.getMenu().progressBox())) : List.of();
             }

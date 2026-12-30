@@ -182,7 +182,7 @@ public final class GearPower {
         public int receiveEnergy(int toReceive, boolean simulate) {
             ItemStack crystal = crystal(gear);
             long stored = FluxCrystalItem.energyOf(crystal);
-            int taken = (int) Math.min(FluxCrystalItem.capacity(crystal) - stored,
+            int taken = (int) Math.min(Math.max(0, FluxCrystalItem.capacity(crystal) - stored),
                     Math.min(FluxCrystalItem.transferRate(crystal), toReceive));
             if (taken <= 0) {
                 return 0;
@@ -258,6 +258,6 @@ public final class GearPower {
 
     static int barWidth(ItemStack gear) {
         long capacity = capacity(gear);
-        return capacity <= 0 ? 0 : (int) Math.round(Item.MAX_BAR_WIDTH * (double) energy(gear) / capacity);
+        return capacity <= 0 ? 0 : (int) Math.round(Math.min(Item.MAX_BAR_WIDTH, Item.MAX_BAR_WIDTH * (double) energy(gear) / capacity));
     }
 }

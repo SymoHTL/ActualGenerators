@@ -19,13 +19,17 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.CriterionProgress;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -34,10 +38,12 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -57,7 +63,12 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -70,6 +81,7 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -784,6 +796,71 @@ public final class FilterTests {
                         && FilterItem.contents(stack).entry(0).fluid().is(Fluids.LAVA)),
                 "and the one given off carries the list, in the inventory");
         helper.succeed();
+    }
+
+    /**
+     * A Filter used on a chest of loot nobody has opened yet makes the loot, as a look into it does: for the player who used it,
+     * with the advancement they get for opening it, and in both halves of a large one, whichever is clicked.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aLootChestIsOpenedByWhoeverUsesAFilterOnIt(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 2, 2);
+        BlockPos beside = at.east();
+        BlockState half = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+        // Two advancements the game has for making loot, so that each half has one of its own.
+        Map<ResourceKey<LootTable>, String> given = Map.of(BuiltInLootTables.BASTION_OTHER, "nether/loot_bastion loot_bastion_other",
+                BuiltInLootTables.DESERT_PYRAMID_ARCHAEOLOGY, "adventure/salvage_sherd desert_pyramid");
+        List<String> wrong = new ArrayList<>();
+        for (String what : List.of("a barrel", "a chest", "the left half of a large chest", "the right half of a large chest")) {
+            ServerPlayer player = LogicPadTests.testPlayer(helper);
+            Map<BlockPos, ResourceKey<LootTable>> loot = new LinkedHashMap<>();
+            loot.put(at, BuiltInLootTables.BASTION_OTHER);
+            if (what.contains("half")) {
+                loot.put(beside, BuiltInLootTables.DESERT_PYRAMID_ARCHAEOLOGY);
+                helper.setBlock(at, half.setValue(ChestBlock.TYPE, ChestType.LEFT));
+                helper.setBlock(beside, half.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+            } else {
+                helper.setBlock(at, what.equals("a barrel") ? Blocks.BARREL.defaultBlockState() : half);
+            }
+            loot.forEach((pos, table) -> {
+                ((RandomizableContainer) helper.getBlockEntity(pos)).setLootTable(table, 1L);
+                forget(player, given.get(table));
+            });
+            player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
+            LogicPadTests.rightClick(helper, player, what.contains("right") ? beside : at, true);
+            helper.assertTrue(FilterItem.contents(player.getMainHandItem()).size() > 0, "the rig: the loot of " + what + " is on the Filter");
+            loot.forEach((pos, table) -> {
+                if (((RandomizableContainer) helper.getBlockEntity(pos)).getLootTable() != null) {
+                    wrong.add("the loot of " + table.location() + " is not made by a Filter on " + what);
+                } else if (!has(player, given.get(table))) {
+                    wrong.add("no advancement for the loot of " + table.location() + " made by a Filter on " + what);
+                }
+                forget(player, given.get(table));
+                ((Container) helper.getBlockEntity(pos)).clearContent();
+                helper.setBlock(pos, Blocks.AIR);
+            });
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** An advancement and the part of it that is asked for: "nether/loot_bastion loot_bastion_other". */
+    private static boolean has(ServerPlayer player, String part) {
+        CriterionProgress progress = player.getAdvancements().getOrStartProgress(advancement(player, part)).getCriterion(part.split(" ")[1]);
+        return progress != null && progress.isDone();
+    }
+
+    /** Test players share their advancements. */
+    private static void forget(ServerPlayer player, String part) {
+        player.getAdvancements().revoke(advancement(player, part), part.split(" ")[1]);
+    }
+
+    private static AdvancementHolder advancement(ServerPlayer player, String part) {
+        AdvancementHolder advancement = player.server.getAdvancements().get(ResourceLocation.withDefaultNamespace(part.split(" ")[0]));
+        if (advancement == null) {
+            throw new GameTestAssertException("the rig: the game has no advancement " + part);
+        }
+        return advancement;
     }
 
     /** A cleared filter loses its component entirely, so cleared and fresh ones share a stack. */

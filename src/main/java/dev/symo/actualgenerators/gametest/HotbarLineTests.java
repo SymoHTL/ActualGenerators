@@ -122,6 +122,8 @@ public class HotbarLineTests {
         });
         int many = 88_888;
         said.add(ConfigCardItem.overTheHotbar(ConfigCardItem.pasted(new PadSnapshot.Applied(many, many, many, false), many, many)));
+        // One paste goes over 256 pads and says so where there are more.
+        said.add(ConfigCardItem.overTheHotbar(ConfigCardItem.pasted(new PadSnapshot.Applied(256, 256, 256, false), 256, 256, true)));
         for (PadRun.Job job : PadRun.Job.values()) {
             for (PadRun.End end : PadRun.End.values()) {
                 said.add(ConfigCardItem.overTheHotbar(ConfigCardItem.told(new PadRun.Tally(job, end, many, many, many, many, many, many,

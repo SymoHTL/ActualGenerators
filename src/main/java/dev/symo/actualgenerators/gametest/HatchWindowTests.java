@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.HatchWindow;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowBlock;
@@ -26,6 +27,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -103,6 +106,59 @@ public final class HatchWindowTests {
         }
         windows.forEach((what, window) -> MachineFrameworkTests.assertWindow(helper, what, window));
         helper.succeed();
+    }
+
+    /**
+     * A box that stands across the border of a claim: the hatch is outside of it and the controller within, where a click is
+     * forbidden. The tab beside the hatch, a Redstone Port's too, opens no window that a click on the block would not, says
+     * why and leaves the hatch's own open. Mutation: {@code openController} asks nobody.
+     */
+    @GameTest(template = ModGameTestStructureProvider.FIELD)
+    public static void theTabToAControllerInAClaimOpensNothing(GameTestHelper helper) {
+        StoreRigs.Store store = StoreRigs.vault(helper, new BlockPos(2, 1, 2), 5);
+        helper.setBlock(store.crown(), ModBlocks.REDSTONE_HATCH.get());
+        helper.setBlock(store.floor(), ModBlocks.hatch(HatchKind.ENERGY, dev.symo.actualgenerators.machine.multiblock.HatchDirection.OUTPUT,
+                dev.symo.actualgenerators.machine.MachineTier.NONE).get());
+        store.lay();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos claimed = helper.absolutePos(store.controllerPos());
+        java.util.function.Consumer<PlayerInteractEvent.RightClickBlock> claim = event -> {
+            if (event.getEntity() == player && event.getPos().equals(claimed)) {
+                event.setCanceled(true);
+            }
+        };
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            store.vault();
+            List<String> wrong = new ArrayList<>();
+            for (BlockPos hatch : List.of(store.floor(), store.crown())) {
+                String which = BuiltInRegistries.BLOCK.getKey(helper.getBlockState(hatch).getBlock()).getPath();
+                player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(hatch.equals(store.crown()) ? hatch.above() : hatch.east())));
+                for (boolean isClaimed : new boolean[]{true, false}) {
+                    LogicPadTests.rightClick(helper, player, hatch, false);
+                    net.minecraft.world.inventory.AbstractContainerMenu own = player.containerMenu;
+                    helper.assertTrue(own instanceof HatchWindow window && window.formed(), "the rig: a click opens the window of the " + which + " of a store that stands");
+                    int heard = LogicPadTests.heard(player).size();
+                    if (isClaimed) {
+                        NeoForge.EVENT_BUS.addListener(claim);
+                    }
+                    try {
+                        own.clickMenuButton(player, HatchWindow.BUTTON_CONTROLLER);
+                    } finally {
+                        if (isClaimed) {
+                            NeoForge.EVENT_BUS.unregister(claim);
+                        }
+                    }
+                    boolean told = LogicPadTests.heard(player).size() > heard
+                            && LogicPadTests.heard(player).getLast().equals("gui.actualgenerators.halt.claimed");
+                    if (isClaimed ? player.containerMenu != own || !told : !(player.containerMenu instanceof dev.symo.actualgenerators.menu.FluxVaultMenu) || told) {
+                        wrong.add("the " + which + "'s, with the controller " + (isClaimed ? "in a claim" : "in none") + ", " + (told ? "says so and" : "says nothing and")
+                                + " leaves a " + player.containerMenu.getClass().getSimpleName() + " open");
+                    }
+                    player.closeContainer();
+                }
+            }
+            helper.assertTrue(wrong.isEmpty(), "the tab to the controller: " + wrong);
+        }).thenSucceed();
     }
 
     /** What fills the figures of a hatch's window, one after the other: its tank's or its store's fluid, the FE that passes and what it lends. */

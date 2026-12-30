@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
+import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.Calculator.Tab;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.IntPredicate;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Where everything on a calculator page goes, for one state of a {@link Calculator}: the picture
@@ -109,7 +111,13 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     private static final int GRID_ROWS = 3;
     private static final int GRID_PITCH = 18;
     private static final int GRID_Y = 19;
-    private static final int STREAMS = 3;
+    /** From one ingredient to the next; with more than three an item has only what its number needs, and this much at the least. */
+    private static final int PITCH = 29;
+    private static final int TIGHT_PITCH = 20;
+
+    /** The lines that say how many ingredients, or products, there was no room for. */
+    public static final String LEFT_OUT_INGREDIENTS = "ingredients left out";
+    public static final String LEFT_OUT_PRODUCTS = "products left out";
 
     static CalculatorPage of(Calculator calculator) {
         List<Button> buttons = new ArrayList<>();
@@ -257,7 +265,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         } else if (!plan.generates()) {
             fact(lines, y, Component.translatable("jei.actualgenerators.calculator.draws", PadWindowText.compact(figures.fe())));
         }
-        streams(choice, figures, false, 74, slots, lines);
+        streams(choice.streams(), figures::perMinute, false, 74, slots, lines);
         boolean tooFew = calculator.boxesWanted() > 1;
         lines.add(PadWindowText.line(new Box("the products' heading", RIGHT, 115, 54, 9), tooFew ? Tone.BAD : Tone.MUTED,
                 tooFew ? Component.translatable("jei.actualgenerators.calculator.boxes", Numbers.grouped(calculator.boxesWanted()))
@@ -269,9 +277,9 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
                     Component.literal(Numbers.grouped(figures.fe()))));
             note(choice, lines);
             // What a tap brings up beside its FE stands where a consumer says its batch.
-            streams(choice, figures, true, 44, slots, lines);
+            streams(choice.streams(), figures::perMinute, true, 44, slots, lines);
         } else {
-            streams(choice, figures, true, 125, slots, lines);
+            streams(choice.streams(), figures::perMinute, true, 125, slots, lines);
             if (choice.share() < 1) {
                 // Right of the one ore: how much of what a rig brings up it is, at the most, before a map adds to it.
                 for (int line = 1; line <= 3; line++) {
@@ -316,26 +324,58 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         lines.add(PadWindowText.line(new Box("which of them", x, 26, RIGHT + RIGHT_WIDTH - x, 9), Tone.MUTED, which));
     }
 
-    private static void streams(Choice choice, Figures figures, boolean made, int top, List<Slot> slots, List<Line> lines) {
-        List<Stream> streams = choice.streams().stream().filter(stream -> stream.made() == made).toList();
+    /**
+     * What goes in, or what comes out, one beside the other. The two crystals grown out of three things and brine lost the brine
+     * here without a word: four fit, and past that the last place says how many there are besides.
+     */
+    public static void streams(List<Stream> all, ToDoubleFunction<Stream> perMinute, boolean made, int top, List<Slot> slots, List<Line> lines) {
+        List<Stream> streams = all.stream().filter(stream -> stream.made() == made).toList();
         if (!made && !streams.isEmpty()) {
             lines.add(PadWindowText.line(new Box("the ingredients' heading", RIGHT, top, RIGHT_WIDTH, 9), Tone.MUTED,
                     Component.translatable("jei.actualgenerators.calculator.takes")));
             top += 10;
         }
-        for (int index = 0; index < Math.min(streams.size(), STREAMS); index++) {
+        boolean tight = streams.size() * PITCH > RIGHT_WIDTH + 1;
+        // An item's frame begins where the heading does.
+        int x = tight ? RIGHT - 1 : RIGHT;
+        int end = WIDTH - 1;
+        int shown = 0;
+        for (int next = x; shown < streams.size(); shown++) {
+            next += pitch(streams.get(shown), perMinute, tight);
+            if (next + (shown + 1 < streams.size() ? TIGHT_PITCH : 0) > end && next + after(streams, shown + 1, perMinute, tight) > end) {
+                break;
+            }
+        }
+        for (int index = 0; index < shown; index++) {
             Stream stream = streams.get(index);
-            Box frame = new Box((made ? "product " : "ingredient ") + (index + 1), RIGHT + index * 29 + 5, top, 18, 18);
-            double rate = figures.perMinute(stream);
-            Line label = PadWindowText.aligned(new Box(frame.name() + "'s rate", frame.x() - 5, top + 19, 29, 9), Align.CENTRE, 0, Tone.TEXT,
-                    stream.fluid()
-                            ? new Component[]{Component.literal(RecipePage.fluidAmount(Math.round(rate))),
-                                    Component.literal(shortBuckets(Math.round(rate)))}
+            int pitch = pitch(stream, perMinute, tight);
+            Box frame = new Box((made ? "product " : "ingredient ") + (index + 1), x + (pitch - 18) / 2, top, 18, 18);
+            double rate = perMinute.applyAsDouble(stream);
+            Line label = PadWindowText.aligned(new Box(frame.name() + "'s rate", x, top + 19, pitch, 9), Align.CENTRE, 0, Tone.TEXT,
+                    stream.fluid() ? new Component[]{Component.literal(RecipePage.fluidAmount(Math.round(rate))), Component.literal(shortBuckets(Math.round(rate)))}
                             : rate < 10 ? new Component[]{Component.literal(perMinute(rate))}
                             : new Component[]{Component.literal(perMinute(rate)), Component.literal(shortCount(Math.round(rate)))});
             slots.add(new Slot(frame, one(stream), of(stream, rate), label, Component.translatable("jei.actualgenerators.calculator.a_minute",
                     stream.fluid() ? exactly(rate) + " mB" : exactly(rate))));
+            x += pitch;
         }
+        if (shown < streams.size()) {
+            lines.add(PadWindowText.aligned(new Box(made ? LEFT_OUT_PRODUCTS : LEFT_OUT_INGREDIENTS, x, top + 5, TIGHT_PITCH, 9), Align.CENTRE, 0, Tone.MUTED,
+                    Component.literal("+" + Numbers.grouped(streams.size() - shown))));
+        }
+    }
+
+    private static int pitch(Stream stream, ToDoubleFunction<Stream> perMinute, boolean tight) {
+        if (!tight || stream.fluid()) {
+            return PITCH;
+        }
+        double rate = perMinute.applyAsDouble(stream);
+        return Math.clamp(TextWidth.width(rate < 10 ? perMinute(rate) : shortCount(Math.round(rate))), TIGHT_PITCH, PITCH);
+    }
+
+    /** How much of the row those from here on take. */
+    private static int after(List<Stream> streams, int from, ToDoubleFunction<Stream> perMinute, boolean tight) {
+        return streams.stream().skip(from).mapToInt(stream -> pitch(stream, perMinute, tight)).sum();
     }
 
     private static List<ItemStack> one(Stream stream) {

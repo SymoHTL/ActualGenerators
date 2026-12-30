@@ -34,7 +34,6 @@ import dev.symo.actualgenerators.network.SetPadLabelPayload;
 import dev.symo.actualgenerators.network.SetPadNumberPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -115,11 +114,11 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     /** The box that is being typed in is up again after it, with what was typed. */
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
+    protected void repositionElements() {
         int typing = editing;
         String chosen = chosenLabel;
         TypedText.keep(this, () -> {
-            super.resize(minecraft, width, height);
+            super.repositionElements();
             if (typing == EDIT_LABEL) {
                 openLabelEditor();
             } else if (typing == EDIT_CHANNEL) {

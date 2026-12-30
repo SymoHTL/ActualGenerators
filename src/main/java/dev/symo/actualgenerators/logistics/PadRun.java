@@ -320,6 +320,7 @@ public final class PadRun {
             end(End.SHORT, paid.lacked());
             return;
         }
+        manager().forgetTheLost(pad, player);
         card.applyTo(pad, paid, true, parts);
         paid.giveBackTheRest();
         count(Went.SET_UP);

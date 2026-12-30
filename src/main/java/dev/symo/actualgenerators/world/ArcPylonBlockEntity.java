@@ -106,6 +106,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private static final int PLAYERS_KILL_TICKS = 100;
     /** The same for one that is dead and still falling over: longer than any mob takes for it. */
     private static final int DYING_TICKS = 1_200;
+    /** An arc with less harm left than this ends: a mob's health may be too large a number to be any less by it. */
+    private static final float LEAST_HARM = 0.01F;
     /** So long it lets a mob be that took no harm from an arc. */
     private static final int UNHARMED_TICKS = 100;
     /** What a mob throws off as it is struck comes out of it no farther than this. */
@@ -391,8 +393,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         List<Vector3f> path = new ArrayList<>();
         path.add(one.at.toVector3f());
         float kept = ServerConfig.valueOr(ServerConfig.PYLON_KEPT_PER_JUMP, 800) / 1000.0F;
-        // Where a config lets nothing of it through a jump, it ends there: the next mob is not one that cannot be harmed.
-        while (next != null && one.damage > 0 && one.struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)) {
+        // Where a config lets nothing of it through a jump, or next to nothing, it ends there: the next mob is not one that cannot be harmed.
+        while (next != null && one.damage >= LEAST_HARM && one.struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)) {
             if (!hasWorkLeft(level)) {
                 return path;
             }

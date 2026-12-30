@@ -22,18 +22,18 @@ import java.util.Optional;
  * is worth in the smallest: a client has no table of {@link ItemFamily families} to ask.
  */
 public record CrateContents(ItemStack item, long count, ItemStack shown, long each) {
-    /** As it is written. The smallest form may be another mod's, and gone with it, while the ingots are still in the game. */
+    /** As it is written. The smallest form may be another mod's, and gone with it, while the ingots are still in the game; or the ingots are. */
     private record Written(Optional<ItemStack> item, long count, Optional<ItemStack> shown, long each) {
         private static final Codec<Written> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ItemStack.SINGLE_ITEM_CODEC.lenientOptionalFieldOf("item").forGetter(Written::item),
                 Codec.LONG.fieldOf("count").forGetter(Written::count),
-                ItemStack.SINGLE_ITEM_CODEC.optionalFieldOf("shown").forGetter(Written::shown),
+                ItemStack.SINGLE_ITEM_CODEC.lenientOptionalFieldOf("shown").forGetter(Written::shown),
                 Codec.LONG.fieldOf("each").forGetter(Written::each)
         ).apply(instance, Written::new));
 
         private DataResult<CrateContents> read() {
             if (item.isPresent()) {
-                return DataResult.success(CrateContents.read(item.get(), count, shown, each));
+                return DataResult.success(CrateContents.read(item.get(), count, shown, shown.isPresent() ? each : 1));
             }
             return shown.map(main -> DataResult.success(new CrateContents(main, count / Math.max(1, each), main, 1)))
                     .orElseGet(() -> DataResult.error(() -> "A Crate of an item that is no longer in the game"));

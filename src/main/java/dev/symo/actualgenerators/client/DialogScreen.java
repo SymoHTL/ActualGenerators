@@ -92,8 +92,8 @@ abstract class DialogScreen extends Screen implements TurnedButtons.Window {
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
-        TypedText.keep(this, () -> super.resize(minecraft, width, height));
+    protected void repositionElements() {
+        TypedText.keep(this, super::repositionElements);
     }
 
     /** The key that opens the inventory shuts it, as in every window. */

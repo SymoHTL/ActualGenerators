@@ -119,12 +119,14 @@ public final class TeslaStormRenderer {
     }
 
     /**
-     * Leaving a world: the slabs' GPU buffers go now. Nothing renders on the title screen, so
-     * left to {@link #forgetSlabs} they lived until the next world's first frame.
+     * Leaving a world: the slabs' GPU buffers go now, and the storms last seen, each of which holds its whole world. Nothing
+     * renders on the title screen, so left to {@link #look} both lived until the next world's first frame.
      */
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         forgetSlabs(null);
+        IN_SIGHT.clear();
+        SLABS_IN_SIGHT.clear();
     }
 
     /** The storms in sight, looked up once a frame, and a first faint layer of their slabs for whoever looks through glass. */

@@ -243,7 +243,9 @@ def compatDoors = [
                                                                      'dev/symo/actualgenerators/compat/advancedrocketry/AdvancedRocketryCompat',
                                                                      'dev/symo/actualgenerators/compat/mekanism/MekanismCompat',
                                                                      'dev/symo/actualgenerators/compat/refinedstorage/RefinedStorageCompat',
-                                                                     'dev/symo/actualgenerators/compat/ftbteams/FtbTeamsCompat'],
+                                                                     'dev/symo/actualgenerators/compat/ftbteams/FtbTeamsCompat',
+                                                                     // Asks for the mod and names no class of it (checkOtherModsAreAskedLast).
+                                                                     'dev/symo/actualgenerators/compat/Doors'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
@@ -756,13 +758,42 @@ def checkTheClientLetsGoOfAWorld = tasks.register('checkTheClientLetsGoOfAWorld'
     doLast {
         def offenders = []
         def keepers = [] as Set
+        // The braces that begin at a place, and what stands between them.
+        def bodyAt = { String code, int open ->
+            int depth = 0
+            for (int at = open; at < code.length(); at++) {
+                depth += code[at] == '{' ? 1 : code[at] == '}' ? -1 : 0
+                if (depth == 0) {
+                    return code.substring(open, at)
+                }
+            }
+            return ''
+        }
         sources.each { file ->
             def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
             def keeps = (code =~ /\bstatic\s[^(=;{}]*\b(?:\w*Level|\w*Entity|\w*Player)\b[^(=;{}]*[=;]/).collect { it.trim() }
             if (!keeps.isEmpty()) {
                 keepers << file.name
-                if (!otherwise.containsKey(file.name) && !(code =~ /\bLoggingOut\b|\bLevelEvent\.Unload\b/)) {
-                    offenders << "${root.relativize(file.toPath())}: ${keeps.join(' ')}"
+                if (!otherwise.containsKey(file.name)) {
+                    // Each of them by its name, in the listener or in a method of the file it calls: a listener that lets go of
+                    // something else kept a whole world on the title screen (the storms in sight, 2026-12-31).
+                    def lets = new StringBuilder()
+                    def heard = code =~ /\([^(){}]*\b(?:LoggingOut|LevelEvent\.Unload)\b[^(){}]*\)\s*\{/
+                    while (heard.find()) {
+                        lets << bodyAt(code, heard.end() - 1)
+                    }
+                    (lets.toString() =~ /\b(\w+)\s*\(/).collect { it[1] }.toSet().each { called ->
+                        def method = code =~ /\bstatic\s[^(=;{}]*\b${called}\s*\([^(){}]*\)\s*\{/
+                        while (method.find()) {
+                            lets << bodyAt(code, method.end() - 1)
+                        }
+                    }
+                    keeps.each { field ->
+                        def name = (field =~ /(\w+)\s*[=;]$/)[0][1]
+                        if (!(lets.toString() =~ /\b${name}\b/)) {
+                            offenders << "${root.relativize(file.toPath())}: ${field}"
+                        }
+                    }
                 }
             }
         }
@@ -776,6 +807,48 @@ def checkTheClientLetsGoOfAWorld = tasks.register('checkTheClientLetsGoOfAWorld'
     }
 }
 tasks.named('check') { dependsOn checkTheClientLetsGoOfAWorld }
+
+// A window is laid again when the game window changes its size and when a recipe viewer that lay over it is shut, both through
+// Screen.repositionElements: what keeps something over the first alone lost what was typed to a look at a recipe (2026-12-31). And a
+// viewer hears a click before the window: a place of a window it is handed is asked for what covers it (Rebuild opened recipes).
+def checkAWindowIsReadyForTheViewer = tasks.register('checkAWindowIsReadyForTheViewer') {
+    def windows = fileTree('src/main/java') { include '**/client/**/*.java' }
+    def viewer = fileTree('src/main/java') { include '**/compat/jei/**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(windows, viewer)
+    doLast {
+        def withoutComments = { file -> file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '') }
+        def offenders = []
+        def keep = 0
+        windows.each { file ->
+            def code = withoutComments(file)
+            keep += code =~ /\bvoid\s+repositionElements\s*\(/ ? 1 : 0
+            if (code =~ /\bvoid\s+resize\s*\(\s*Minecraft\b/) {
+                offenders << "${root.relativize(file.toPath())}: resize(...) is not asked when a viewer over the window is shut, repositionElements() is"
+            }
+        }
+        def places = 0
+        viewer.each { file ->
+            // One method at a time: what it hands out of a window's inside, and whether it asks.
+            withoutComments(file).split(/@Override/).each { method ->
+                if (method =~ /\b(?:progressBox|areaAt|itemAt)\s*\(/) {
+                    places++
+                    if (!(method =~ /\bisCovered\s*\(/)) {
+                        offenders << "${root.relativize(file.toPath())}: a place of a window is handed out without asking isCovered(): ${method.trim().readLines().first()}"
+                    }
+                }
+            }
+        }
+        if (keep < 3 || places < 2) {
+            throw new GradleException("checkAWindowIsReadyForTheViewer: only ${keep} windows that keep something and ${places} places handed to the viewer; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkAWindowIsReadyForTheViewer:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkAWindowIsReadyForTheViewer: ${keep} windows keep what is typed over a look at a recipe, ${places} places handed to the viewer ask what covers them")
+    }
+}
+tasks.named('check') { dependsOn checkAWindowIsReadyForTheViewer }
 
 // F1 hides the game's own lines over the hotbar, and nothing of a mod: a layer of ours asks for itself.
 // The two lines that tell what was put into the inventory stood in every screenshot (2026-12-29).

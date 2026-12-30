@@ -23,6 +23,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -315,9 +316,12 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         food.addAll(found.subList(0, Math.min(found.size(), MAX_REMEMBERED)));
     }
 
-    /** A block is food if the pack says so, it is actually lit, and the config pays something for it: a light is not eaten for nothing. */
+    /**
+     * A block is food if the pack says so, it is actually lit, and the config pays something for it: a light is not eaten for
+     * nothing. Lava or another fluid that glows is none, whatever the pack says: what breaks it leaves it where it is.
+     */
     public static boolean isFood(BlockState state) {
-        return state.is(ModTags.Blocks.PHOTOVORE_FOOD) && worthOf(state) > 0;
+        return state.is(ModTags.Blocks.PHOTOVORE_FOOD) && worthOf(state) > 0 && !(state.getBlock() instanceof LiquidBlock);
     }
 
     // ------------------------------------------------------------------ menu

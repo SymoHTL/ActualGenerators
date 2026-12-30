@@ -45,6 +45,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -143,6 +144,8 @@ public class LinkNetworkManager extends SavedData {
     private int writtenAt = -WRITTEN_AT_MOST_EVERY;
     /** How many times any network was woken; each waking takes the next number. Never saved. */
     private long wakings;
+    /** What the settings of labels say that were read in this tick, by the very same settings ({@link #partsOf}). Never saved. */
+    private final Map<CompoundTag, PadSnapshot.Parts> labelsRead = new IdentityHashMap<>();
     /** Whether pads are coming and going in {@link #quietly}. Never saved, and never left on. */
     private boolean quiet;
     /** How often the pads of a network hear of its middle while a run puts pads on it or takes them off. */
@@ -831,10 +834,21 @@ public class LinkNetworkManager extends SavedData {
         return admits(player, injector.networkId());
     }
 
-    /** Whether the player may use this pad, without a word to them where they may not. */
+    /**
+     * Whether the player may use this pad, without a word to them where they may not. It changes nothing, since a window that only
+     * counts what stands somewhere asks it too: who then does something to the pad says so ({@link #forgetTheLost(PadFace, Player)}).
+     */
     public boolean lets(PadFace face, Player player) {
-        forgetTheLost(face, player);
-        return face.networkId() == null || canAccess(face.networkId(), player);
+        return lets(face.networkId(), face.placer(), player);
+    }
+
+    /** The same for an Energy Injector. */
+    public boolean lets(EnergyInjectorBlockEntity injector, Player player) {
+        return lets(injector.networkId(), injector.placer(), player);
+    }
+
+    private boolean lets(@Nullable UUID id, @Nullable UUID placer, Player player) {
+        return id == null || (isLost(id) ? isTheirs(placer, player) : canAccess(id, player));
     }
 
     /**
@@ -843,7 +857,7 @@ public class LinkNetworkManager extends SavedData {
      * it, their team and an operator: for them it is a pad on no network from the first click on. Gate {@code
      * SavedNetworkTests.aPadWhoseNetworkIsNotInTheListWaitsForIt}.
      */
-    private void forgetTheLost(PadFace face, Player player) {
+    public void forgetTheLost(PadFace face, Player player) {
         if (isLost(face.networkId()) && isTheirs(face.placer(), player)) {
             boolean switched = face.leaveSwitchesBehind(null);
             face.setNetworkId(null);
@@ -1300,9 +1314,9 @@ public class LinkNetworkManager extends SavedData {
         }
         Network network = networks.get(id);
         if (network == null) {
-            if (face.leaveSwitchesBehind(null)) {
-                face.changed();
-            }
+            // It gives no redstone meanwhile: no pass will ever take its level back. Its cards stay as an older version left them,
+            // since what they may do is its network's to say.
+            face.setSignalOut(0);
             tellOfALost(id, face.networkName(), face.ref().at());
             return;
         }
@@ -1970,11 +1984,19 @@ public class LinkNetworkManager extends SavedData {
             }
         } else {
             PadSnapshot labelled = new PadSnapshot(stored);
-            if (!stored.equals(PadSnapshot.labelOf(face).tag())) {
-                labelled.applyAsLabel(face, null);
+            PadSnapshot.Parts parts = partsOf(labelled, face);
+            if (!labelled.isOn(face, parts)) {
+                labelled.applyAsLabel(face, null, parts);
             }
             noteLacking(network, label, face, labelled);
         }
+    }
+
+    /** What a label's settings hold, read once a tick for all the pads that come onto the network one after another: a paste brings hundreds. */
+    private @Nullable PadSnapshot.Parts partsOf(PadSnapshot labelled, PadFace face) {
+        Level level = face.level();
+        // The very same settings: a label that changes gets new ones and never has its old ones written over.
+        return level == null ? null : labelsRead.computeIfAbsent(labelled.tag(), settings -> labelled.parts(level.registryAccess()));
     }
 
     /** A label the network has just heard of stands for the tier it came with, and says nothing where it came with none. */
@@ -2045,6 +2067,7 @@ public class LinkNetworkManager extends SavedData {
             manager.followTeams();
         }
         manager.writeDownWhatIsNew(server);
+        manager.labelsRead.clear();
         // In a frozen world a pad stands still as a hopper does, also where a player's hand has woken it.
         if (!manager.networks.isEmpty() && server.tickRateManager().runsNormally()) {
             manager.tick(server.overworld().getGameTime());

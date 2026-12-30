@@ -209,7 +209,7 @@ public class FluxCouplerItem extends Item {
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             ItemStack stack = slots.getStackInSlot(slot);
             if (stack.getItem() instanceof FluxCrystalItem) {
-                total += FluxCrystalItem.capacity(stack) * stack.getCount();
+                total = LongMath.saturatedAdd(total, LongMath.saturatedMultiply(FluxCrystalItem.capacity(stack), stack.getCount()));
             }
         }
         return total;
@@ -443,7 +443,7 @@ public class FluxCouplerItem extends Item {
     @Override
     public int getBarWidth(ItemStack stack) {
         long capacity = chargeCapacity(stack);
-        return capacity <= 0 ? 0 : (int) Math.round(13.0 * chargeHeld(stack) / capacity);
+        return capacity <= 0 ? 0 : (int) Math.round(Math.min(13.0, 13.0 * chargeHeld(stack) / capacity));
     }
 
     @Override

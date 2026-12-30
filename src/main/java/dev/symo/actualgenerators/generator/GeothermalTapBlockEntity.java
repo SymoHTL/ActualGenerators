@@ -486,15 +486,23 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         pocketCapacity = capacity;
     }
 
-    /**
-     * How full its pockets are, in thousandths, or -1 where there is none under it. For whoever looks: a tap that redstone holds
-     * reads no pocket of its own accord, and after a load it said there was none.
-     */
-    public int pocketPermille() {
+    /** For whoever looks: a tap that redstone holds reads no pocket of its own accord, and after a load it said there was none. */
+    private void readPocketsIfHeld() {
         if (level instanceof ServerLevel server && isFormed() && !mayRun()) {
             readPockets(server, HeatPockets.get(server), tappedChunks());
         }
-        return pocketCapacity <= 0 ? -1 : (int) Math.round(1000.0 * pocketRemaining / pocketCapacity);
+    }
+
+    /** Whether there is a pocket under it at all, a spent one included. */
+    public boolean hasPocket() {
+        readPocketsIfHeld();
+        return pocketCapacity > 0;
+    }
+
+    /** How full its pockets are, in thousandths; 0 as well where there is none under it. */
+    public int pocketPermille() {
+        readPocketsIfHeld();
+        return pocketCapacity <= 0 ? 0 : (int) Math.round(1000.0 * pocketRemaining / pocketCapacity);
     }
 
     public long pocketRemaining() {

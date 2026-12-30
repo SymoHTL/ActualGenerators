@@ -482,9 +482,10 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_iron", has(Tags.Items.INGOTS_IRON))
                 .save(output);
         ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.HAMMER.get())
-                .pattern("II ")
-                .pattern("IS ")
-                .pattern(" S ")
+                // Not the axe's shape: of two recipes with one pattern the grid offers one, and nobody could craft an iron axe.
+                .pattern(" II")
+                .pattern(" SI")
+                .pattern("S  ")
                 .define('I', Tags.Items.INGOTS_IRON)
                 .define('S', Tags.Items.RODS_WOODEN)
                 .unlockedBy("has_iron", has(Tags.Items.INGOTS_IRON))

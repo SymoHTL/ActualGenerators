@@ -17,7 +17,6 @@ import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.network.RenameNetworkPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -50,6 +49,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     private String suggested = "";
     /** Only the owner gets one. */
     private @Nullable EditBox inviteField;
+    /** The name last sent: its answer can take a while, and the next one is typed meanwhile. */
+    private String invited = "";
     /** Only while there are more networks than rows. */
     private @Nullable EditBox searchField;
     /** What is typed in it, kept when the window is made anew for another size. */
@@ -101,8 +102,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
-        TypedText.keep(this, () -> super.resize(minecraft, width, height));
+    protected void repositionElements() {
+        TypedText.keep(this, super::repositionElements);
     }
 
     /** The search box comes and goes with the need for it, and the list is what it leaves. */
@@ -197,7 +198,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         return field;
     }
 
-    /** A fresh snapshot: the invite box empties, its list starts at the top, a new owner gets the box. */
+    /** A fresh snapshot: the invite box empties of the name that was sent, its list starts at the top, a new owner gets the box. */
     private void catchUp() {
         if (menu.version() != seenVersion) {
             seenVersion = menu.version();
@@ -207,7 +208,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             // The row that was asked about may be another one's now.
             asked.forget();
             memberScroll = 0;
-            if (inviteField != null) {
+            if (inviteField != null && inviteField.getValue().strip().equals(invited)) {
                 inviteField.setValue("");
             }
             addInviteFieldIfOwner();
@@ -755,7 +756,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     private void invite() {
         if (inviteField != null && !inviteField.getValue().isBlank()) {
-            PacketDistributor.sendToServer(new InviteMemberPayload(menu.containerId, inviteField.getValue().strip()));
+            invited = inviteField.getValue().strip();
+            PacketDistributor.sendToServer(new InviteMemberPayload(menu.containerId, invited));
         }
     }
 

@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CaveVines;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -49,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -93,6 +95,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private final Set<BlockPos> sowing = new LinkedHashSet<>();
     /** The saplings it saw in its area: many a tree's leaves do not say what it grew from, nor its foot from how many. */
     private final Map<BlockPos, ResourceLocation> planted = new LinkedHashMap<>();
+    /** The saplings that went this tick: a grower of another mod may clear the place out loud before its log stands there. */
+    @NotSaved("this tick's")
+    private final Map<BlockPos, ResourceLocation> emptied = new HashMap<>();
+    @NotSaved("this tick's")
+    private long emptiedAt = -1;
     /** Logs that are no tree, and ripe plants that gave nothing. */
     @NotSaved("looked at again after a load")
     private final LeftAlone leftAlone = new LeftAlone();
@@ -531,6 +538,35 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     }
 
     /**
+     * A sapling is remembered as it is set and forgotten as it goes, whether the machine runs or not: a cherry it had looked at,
+     * swapped for an oak while a signal held it, was sown again for every oak. A tree that grows clears its place without a word,
+     * or puts its log there in the same tick. What the machine takes itself it sows again.
+     */
+    @Override
+    protected void changed(BlockPos pos, BlockState state) {
+        if (isPlanted(state)) {
+            remember(pos, state.getBlock());
+            return;
+        }
+        if (emptiedAt != level.getGameTime()) {
+            emptied.clear();
+            emptiedAt = level.getGameTime();
+        }
+        if (state.is(BlockTags.LOGS) || TreeFeller.isRoot(state)) {
+            ResourceLocation grewHere = emptied.remove(pos);
+            if (grewHere != null) {
+                planted.put(pos.immutable(), grewHere);
+            }
+        } else if ((state.isAir() || state.getBlock() instanceof LiquidBlock) && !sowing.contains(pos)) {
+            ResourceLocation gone = planted.remove(pos);
+            if (gone != null) {
+                emptied.put(pos.immutable(), gone);
+                setChanged();
+            }
+        }
+    }
+
+    /**
      * Where it saw saplings under this tree. As many places as its feet say when it saw none, or when its
      * area ends among them and the feet say one it saw: the rest of a square stood outside. The same for two
      * or three of a square, since a tree that grows from one sapling has one. A trunk on roots says the
@@ -595,20 +631,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
      * the same, since the tree stood on one. It is the kind that was seen there, or the one the leaves
      * say; for a tree of which neither is known, any sapling the machine holds. What the tick itself gave
      * lies in no slot yet and is looked at first.
-     *
-     * <p>Where the two disagree the one that was seen comes out of a slot or not at all: a cherry looked at once and swapped
-     * for an oak gave a cherry for every oak.
      */
     private void replant(ServerLevel level, BlockPos foot) {
-        ResourceLocation seen = planted.get(foot);
-        Block grows = blockOf(seen == null ? sapling : seen);
+        Block grows = blockOf(planted.getOrDefault(foot, sapling));
         ItemStack fresh = freshSapling(grows);
         int slot = fresh.isEmpty() ? slotWithSapling(grows) : -1;
-        if (seen != null && sapling != null && !seen.equals(sapling) && fresh.isEmpty() && slot < 0) {
-            grows = blockOf(sapling);
-            fresh = freshSapling(grows);
-            slot = fresh.isEmpty() ? slotWithSapling(grows) : -1;
-        }
         if (grows == null && (slot >= 0 || !fresh.isEmpty())) {
             grows = ((BlockItem) (fresh.isEmpty() ? outputs.getStackInSlot(slot) : fresh).getItem()).getBlock();
         }

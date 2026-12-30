@@ -84,7 +84,7 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         @Override
         protected int own(int index) {
             return switch (index) {
-                case DATA_POCKET_PERMILLE -> machine.pocketPermille();
+                case DATA_POCKET_PERMILLE -> machine.hasPocket() ? machine.pocketPermille() : -1;
                 case DATA_DEPTH_PERMILLE -> permille(machine.depthFactor());
                 default -> 0;
             };

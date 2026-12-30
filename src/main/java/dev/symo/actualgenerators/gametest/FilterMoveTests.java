@@ -257,6 +257,37 @@ public final class FilterMoveTests {
         helper.succeed();
     }
 
+    /**
+     * A Block for some slots where there are no slots blocks it all: at a pad's own door, and for a fluid or a chemical. An entry on
+     * for Push alone did, and the very same one with In switched on as well let everything through.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aBlockForSomeSlotsBlocksWhereNobodyAsksForASlot(GameTestHelper helper) {
+        List<String> through = new ArrayList<>();
+        behindAPad(helper, NEAR, new DeepSlots(4, 1_000, false));
+        PadFace door = doorFor(helper, TransferKind.ITEM);
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withBlacklist(true).withDirections(true, false, true).withTerms(slots("1-2")));
+        if (door.pushItems(IRON, true).isEmpty()) {
+            through.add("iron at a door");
+        }
+        // One that names no thing is on every tab, slots and all.
+        Entry vanilla = Entry.ofMod("minecraft").withBlacklist(true).withDirections(true, false, false).withTerms(slots("1-2"));
+        behindAPad(helper, NEAR, new Tanks(20_000, FluidStack.EMPTY, FluidStack.EMPTY));
+        doorFor(helper, TransferKind.FLUID);
+        filter(helper, NEAR_PAD, TransferKind.FLUID, vanilla);
+        if (door.pushFluid(new FluidStack(Fluids.WATER, 100), IFluidHandler.FluidAction.SIMULATE) > 0) {
+            through.add("water into a pad that blocks it");
+        }
+        behindAPad(helper, NEAR, new Flasks(2, 20_000));
+        doorFor(helper, TransferKind.CHEMICAL);
+        filter(helper, NEAR_PAD, TransferKind.CHEMICAL, Entry.ofMod(GAS.getNamespace()).withBlacklist(true).withDirections(true, false, false).withTerms(slots("1-2")));
+        if (door.pushChemical(GAS, 100, true) > 0) {
+            through.add("gas into a pad that blocks it");
+        }
+        helper.assertTrue(through.isEmpty(), "a Block that names slots lets through " + through);
+        helper.succeed();
+    }
+
     /** The other way round: what a pad takes out of its block by itself takes no notice of an entry for Push alone. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void whatAPadSendsByItselfIgnoresTheEntriesForPush(GameTestHelper helper) {

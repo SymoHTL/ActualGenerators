@@ -58,6 +58,17 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
     }
 
     @Override
+    public boolean isCovered() {
+        return preview.resizing();
+    }
+
+    /** A slot under the resize popover is neither lit nor named, and no key moves what lies in it. */
+    @Override
+    protected boolean isHovering(int x, int y, int width, int height, double mouseX, double mouseY) {
+        return !isCovered() && super.isHovering(x, y, width, height, mouseX, mouseY);
+    }
+
+    @Override
     protected boolean closeInner() {
         return preview.closePopover() || super.closeInner();
     }

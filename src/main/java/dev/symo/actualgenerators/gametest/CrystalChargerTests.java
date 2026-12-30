@@ -1,7 +1,10 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -272,6 +275,78 @@ public final class CrystalChargerTests {
 
     private static long chargeIn(ItemStack crystals) {
         return FluxCrystalItem.energyOf(crystals) * crystals.getCount();
+    }
+
+    /**
+     * It empties ten crystals at once and gives an FE for each, so a buffer with room for five more stops it though it is not
+     * full. A draw that makes room for ten sets it going again at once, however seldom idle machines look round.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "a_charger_that_looks_seldom")
+    public static void aDrawWakesAChargerThatWaitsForRoomForAWholeLot(GameTestHelper helper) {
+        int shipped = ServerConfig.idleRecheckTicks();
+        long each = 10_000;
+        int[] lot = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.IDLE_RECHECK_TICKS.set(200);
+                    ServerConfig.invalidate();
+                    helper.setBlock(MACHINE, ModBlocks.CRYSTAL_CHARGER.get());
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    machine.toggleMode();
+                    machine.energyStorage().setEnergy(machine.energyStorage().capacity() - 5);
+                    machine.inputHandler().insertItem(0, FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 16, each), false);
+                    lot[0] = machine.crystalsAtOnce(each);
+                })
+                .thenExecuteAfter(5, () -> {
+                    ServerConfig.IDLE_RECHECK_TICKS.set(shipped);
+                    ServerConfig.invalidate();
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    helper.assertTrue(lot[0] > 5 && machine.processing().getCount() == lot[0] && machine.halt() == Halt.BUFFER_FULL,
+                            "the rig: a lot of more than five waits for room, not " + machine.processing() + " and " + machine.halt());
+                    helper.assertValueEqual(machine.energyStorage().extractEnergy((int) each * lot[0], false), (int) each * lot[0], "the rig: FE drawn");
+                })
+                .thenExecuteAfter(3, () -> {
+                    CrystalChargerBlockEntity machine = machine(helper);
+                    helper.assertValueEqual(machine.outputHandler().getStackInSlot(0).getCount(), lot[0], "crystals emptied three ticks after a draw made room for them");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What a crystal holds was changed in the config while a lot was in the machine: the buffer pays what the crystals gain, no
+     * more where they hold less now, and no less where they hold more, which was FE for nothing.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aCrystalWhoseTopMovedWhileItWasFilledCostsWhatItGained(GameTestHelper helper) {
+        long top = ModItems.LEAD_FLUX_CRYSTAL.get().capacity();
+        // The charge it was taken in with, and what it needed then: up to half of today's top, and to a fifth above it.
+        long[][] lots = {{top / 2 - 100_000, 100_000}, {top - 100_000, 100_000 + top / 5}};
+        BlockPos[] places = {MACHINE, MACHINE.east(2)};
+        for (int at = 0; at < lots.length; at++) {
+            long started = lots[at][0];
+            long needed = lots[at][1];
+            helper.setBlock(places[at], ModBlocks.CRYSTAL_CHARGER.get());
+            CrystalChargerBlockEntity machine = EnergyBalanceTests.at(helper, places[at], CrystalChargerBlockEntity.class);
+            machine.energyStorage().setEnergy(machine.energyStorage().capacity());
+            ItemStack crystal = FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, started);
+            Saves.reload(helper, places[at], saved -> {
+                saved.put("Processing", OversizedStacks.write(crystal, helper.getLevel().registryAccess()));
+                saved.putLong("Started", started);
+                saved.putLong("Moved", 0);
+                saved.putLong("Needed", needed);
+            });
+        }
+        helper.startSequence().thenExecuteAfter(40, () -> {
+            for (int at = 0; at < lots.length; at++) {
+                CrystalChargerBlockEntity machine = EnergyBalanceTests.at(helper, places[at], CrystalChargerBlockEntity.class);
+                ItemStack out = machine.outputHandler().getStackInSlot(0);
+                String when = " of a crystal whose top is " + (at == 0 ? "twice what" : "less than") + " it was when it was taken in";
+                helper.assertValueEqual(out.getCount(), 1, "the crystal that comes out" + when);
+                long gained = FluxCrystalItem.energyOf(out) - lots[at][0];
+                long paid = machine.energyStorage().capacity() - machine.energyStorage().stored();
+                helper.assertTrue(gained == paid && gained == 100_000, "the charge" + when + ": it gained " + gained + " FE, and the buffer paid " + paid);
+            }
+        }).thenSucceed();
     }
 
     private static CrystalChargerBlockEntity machine(GameTestHelper helper) {

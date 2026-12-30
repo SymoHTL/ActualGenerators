@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-30T17:40:18.7945378	Recipes
+// 1.21.1	2026-12-31T00:24:30.6969997	Recipes
 e45c977fb899fd13059aa7d9b2722a850b3e72ff data/actualgenerators/advancement/recipes/building_blocks/aluminum_block.json
 fc10a82ada698c915a60dc16cd0353dd0cf1d42f data/actualgenerators/advancement/recipes/building_blocks/beam_magnet.json
 801c911e72d240698b8bb696c43b84abf80e70bb data/actualgenerators/advancement/recipes/building_blocks/beam_tube.json
@@ -377,7 +377,7 @@ e661bc46b5042ad1febdba6daf6747cc0b40416d data/actualgenerators/recipe/growing/da
 84fc5e3c22080ceb0dd9ddfedee075c4bd2e7390 data/actualgenerators/recipe/growing/silver_flux_crystal.json
 36c1e05db615e37e04a530135579a1e8e0c5310f data/actualgenerators/recipe/growth_chamber.json
 555beb5b0cade9fc050be20b3c090ee99a73895e data/actualgenerators/recipe/guide.json
-3f9406089c6b8884ded1d6e4accda488cd30c2ee data/actualgenerators/recipe/hammer.json
+8979736417afecb633a70b99715fba1a8c8dcc47 data/actualgenerators/recipe/hammer.json
 346198c595a34c44c09ee54c2b5ff8f42a5a05ee data/actualgenerators/recipe/hammer/aluminum_dust_from_ingot.json
 d8a3b215d5678cac20179d31eacd5e6d68f216dd data/actualgenerators/recipe/hammer/aluminum_dust_from_raw.json
 597023ca0c14ddf809fe5aca2ce8dfff3856cef9 data/actualgenerators/recipe/hammer/calcite_dust.json

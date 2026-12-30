@@ -247,7 +247,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     public boolean mayBeSetBy(Player player) {
         return !isLinked() || !(level instanceof ServerLevel server)
-                || LinkNetworkManager.get(server.getServer()).canAccess(networkId, player);
+                || LinkNetworkManager.get(server.getServer()).lets(this, player);
     }
 
     /** What the network is called, as of the last time the manager told this injector. */

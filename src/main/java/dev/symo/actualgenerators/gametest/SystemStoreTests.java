@@ -400,6 +400,30 @@ public final class SystemStoreTests {
         helper.succeed();
     }
 
+    /** An item the system has no end of, beside another: the two together are more than a number holds, and the level was that of nothing. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aStockWithoutAnEndReadsFullBesideAnother(GameTestHelper helper) {
+        StandInSystem few = new StandInSystem(100_000).with(IRON, 100).with(GOLD, Long.MAX_VALUE);
+        StandInSystem many = new StandInSystem(100_000);
+        List<Item> kinds = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR
+                && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft")).limit(700).toList();
+        for (int index = 0; index < kinds.size(); index++) {
+            many.with(new ItemStack(kinds.get(index)), index == 1 ? Long.MAX_VALUE : 1);
+        }
+        behindAPad(helper, SOURCE, new WayIn(few));
+        behindAPad(helper, NEAR, new WayIn(many));
+        send(helper, TransferKind.ITEM);
+        for (BlockPos pad : List.of(SOURCE_PAD, NEAR_PAD)) {
+            link(helper, pad, TransferKind.REDSTONE).setSignalSource(SignalSource.STOCK);
+            link(helper, pad, TransferKind.REDSTONE).setKeep(1_000);
+        }
+        filter(helper, SOURCE_PAD, TransferKind.REDSTONE, FilterContents.Entry.ofItem(IRON), FilterContents.Entry.ofItem(GOLD));
+        filter(helper, NEAR_PAD, TransferKind.REDSTONE, FilterContents.Entry.ofMod("minecraft"));
+        helper.assertValueEqual(face(helper, SOURCE_PAD).readSignal(ITEMS) + "/" + face(helper, NEAR_PAD).readSignal(ITEMS), "15/15",
+                "the levels for iron beside gold without an end/for 700 kinds with one of them without an end, of 1.000");
+        helper.succeed();
+    }
+
     /** What a big system costs the pads that read its stock: its list of everything is made once in {@link SystemStores#LISTED_FOR} ticks for all of them. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aSystemOfFiveThousandKindsIsListedOnceForAllItsPads(GameTestHelper helper) {

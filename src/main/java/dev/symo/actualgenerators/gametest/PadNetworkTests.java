@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -276,6 +277,80 @@ public final class PadNetworkTests {
     }
 
     /**
+     * An injector with an Unbound Link Card goes onto a network that has one already: it is let on, its card does nothing, and
+     * whoever put it there is told, as they are where they put the card into one that is on. The first card and an injector
+     * without one are not spoken of.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aSecondCardThatDoesNothingIsSpokenOf(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        owner.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
+        UUID network = manager.create("One card", helper.getLevel().dimension(), owner);
+        String taken = "item.actualgenerators.unbound_link_card.taken";
+        List<String> wrong = new ArrayList<>();
+        List<BlockPos> injectors = List.of(new BlockPos(1, 1, 1), new BlockPos(3, 1, 1), new BlockPos(3, 1, 3));
+        for (int index = 0; index < injectors.size(); index++) {
+            boolean card = index != 1;
+            EnergyInjectorBlockEntity injector = LogicPadTests.injectorAt(helper, injectors.get(index));
+            if (card) {
+                injector.linkUpgrades().setStackInSlot(EnergyInjectorBlockEntity.SLOT_CARD, ModItems.UNBOUND_LINK_CARD.toStack());
+            }
+            int before = LogicPadTests.heard(owner).size();
+            NetworkPickerMenu.open(owner, helper.getLevel(), new LinkedPlace(helper.absolutePos(injectors.get(index)), null));
+            LogicPadTests.pick(helper, owner, "One card");
+            helper.assertTrue(network.equals(injector.networkId()), "the rig: injector " + index + " goes onto the network");
+            List<String> heard = LogicPadTests.heard(owner);
+            boolean told = heard.subList(before, heard.size()).contains(taken);
+            if (told != (index == 2)) {
+                wrong.add((index == 0 ? "the first card" : index == 1 ? "no card" : "a second card") + (told ? " is spoken of" : " is not spoken of"));
+            }
+        }
+        injectors.forEach(at -> manager.leaveInjector(LogicPadTests.injectorAt(helper, at)));
+        manager.delete(network, owner);
+        helper.assertTrue(wrong.isEmpty(), "an injector put onto a network with a card: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * Handing over a network that is a team's says whose team counts from then on, and that is what happens: whoever gives it
+     * away stays invited, their team mate's pad comes off. A private one says nothing of teams.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void handingATeamsNetworkOverSaysWhoseTeamCountsThen(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer mate = testPlayer(helper, "ag-mate");
+        ServerPlayer heir = testPlayer(helper, "ag-heir");
+        StandInTeams teams = new StandInTeams();
+        teams.teams.put(owner.getUUID(), "builders");
+        teams.teams.put(mate.getUUID(), "builders");
+        teams.teams.put(heir.getUUID(), "others");
+        UUID network = network(helper, owner);
+        manager.invite(network, owner, heir.getUUID(), "ag-heir");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        with(teams, () -> {
+            manager.join(face(helper, SOURCE_PAD), network, owner);
+            String team = "gui.actualgenerators.picker.member.transfer.armed.team";
+            for (Sharing sharing : List.of(Sharing.PRIVATE, Sharing.TEAM)) {
+                manager.share(network, owner, sharing);
+                NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+                List<String> asked = picker.askedAgain(NetworkPickerMenu.BUTTON_TRANSFER_BASE).stream().map(PadPressTests::key).toList();
+                helper.assertValueEqual(asked.contains(team), sharing == Sharing.TEAM, "whether handing a " + sharing + " network over speaks of the heir's team, in " + asked);
+            }
+            manager.join(face(helper, NEAR_PAD), network, mate);
+            helper.assertTrue(face(helper, NEAR_PAD).isLinked(), "the rig: a team mate's pad is on it");
+            NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+            picker.clickMenuButton(owner, picker.pressOf(NetworkPickerMenu.BUTTON_TRANSFER_BASE));
+            helper.assertTrue(manager.isOwner(network, heir), "the rig: it is the heir's now");
+            helper.assertTrue(!face(helper, NEAR_PAD).isLinked(), "the pad of the old owner's team mate is off it, as the question says");
+            helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "the old owner's stays, since they are invited");
+        });
+        helper.succeed();
+    }
+
+    /**
      * The button beside the owner goes through Private, Team and Public with a left click and
      * back with a right, and with no mod that has teams through Private and Public alone.
      */
@@ -495,6 +570,30 @@ public final class PadNetworkTests {
         helper.assertTrue(picker.asksTwice(NetworkPickerMenu.BUTTON_CLAIM), "a claim with a guest's pad on the network asks first");
         helper.assertTrue(picker.clickMenuButton(claimer, NetworkPickerMenu.BUTTON_CLAIM), "the second press is one the server takes");
         helper.assertTrue(manager.isOwner(network, claimer) && !face(helper, NEAR_PAD).isLinked(), "it is theirs, and the guest's pad is off");
+        helper.succeed();
+    }
+
+    /**
+     * An old network without an owner that was open to all is private once it is claimed, as the button says ("make it yours and
+     * private"): the claim says it would take a guest's pad off, takes it off, and lets nobody on after it.
+     */
+    @GameTest(template = PLATFORM)
+    public static void claimingAnOpenNetworkClosesIt(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer claimer = testPlayer(helper, "ag-claimer");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        UUID network = manager.create("Old " + UUID.randomUUID(), helper.getLevel().dimension());
+        helper.assertTrue(manager.share(network, guest, Sharing.PUBLIC), "the rig: a network nobody owns is anybody's to open");
+        manager.join(face(helper, SOURCE_PAD), network, claimer);
+        manager.join(face(helper, NEAR_PAD), network, guest);
+        NetworkPickerMenu picker = open(helper, claimer, SOURCE_PAD);
+        boolean asks = picker.asksTwice(NetworkPickerMenu.BUTTON_CLAIM);
+        helper.assertTrue(picker.clickMenuButton(claimer, NetworkPickerMenu.BUTTON_CLAIM), "the press is one the server takes");
+        helper.assertValueEqual(manager.sharing(network), Sharing.PRIVATE, "who else may use a network that was open to all once somebody made it theirs and private");
+        helper.assertTrue(!face(helper, NEAR_PAD).isLinked() && !manager.canAccess(network, guest), "a guest is still on the network that was claimed");
+        helper.assertTrue(asks, "a claim that takes a guest's pad off an open network does not ask first");
         helper.succeed();
     }
 }

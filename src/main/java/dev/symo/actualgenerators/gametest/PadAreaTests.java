@@ -730,6 +730,81 @@ public final class PadAreaTests {
                 .thenSucceed();
     }
 
+    /** The Filters on the card are read once a run: every pad of it, placed or set up, holds the very same list. */
+    @GameTest(template = ARENA)
+    public static void aRunReadsTheCardsFiltersOnce(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        pad(helper, FIRST.north(), Direction.SOUTH);
+        pad(helper, LAST.north(), Direction.SOUTH);
+        give(player, ModItems.LOGIC_PAD.get(), 8);
+        give(player, ModItems.FILTER.get(), 8);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_ALSO);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertTrue(ended(player).done() == 3 && ended(player).setUp() == 2, "the rig: three were placed and two set up: " + ended(player));
+                    List<FilterContents> held = new ArrayList<>();
+                    for (int index = 0; index < ROW.size(); index++) {
+                        held.add(FilterItem.contents(rowPad(helper, index).filterHandler().getStackInSlot(0)));
+                    }
+                    helper.assertTrue(held.stream().noneMatch(FilterContents::isBlank), "the rig: every pad has the card's Filter");
+                    List<Integer> own = new ArrayList<>();
+                    for (int index = 1; index < held.size(); index++) {
+                        if (held.get(index) != held.getFirst()) {
+                            own.add(index);
+                        }
+                    }
+                    helper.assertTrue(own.isEmpty(), "the card's Filter was read anew for the pads " + own + " of a run");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A pad whose network was lost is the player's who placed it: counted, paid for and set up as one on no network. Somebody
+     * else's is passed over. The window alone leaves both on the network they wait for.
+     */
+    @GameTest(template = ARENA)
+    public static void aPadOnALostNetworkIsSetUpForWhoPlacedIt(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        ServerPlayer other = testPlayer(helper, "ag-other");
+        LinkNetworkManager manager = manager(helper);
+        for (int index = 0; index < 2; index++) {
+            BlockPos at = ROW.get(index).north();
+            pad(helper, at, Direction.SOUTH);
+            ServerPlayer placer = index == 0 ? player : other;
+            rowPad(helper, index).setPlacer(placer.getUUID());
+            UUID lost = networkOf(helper, placer);
+            manager.join(rowPad(helper, index), lost, placer);
+            var saved = helper.getBlockEntity(at).saveWithoutMetadata(helper.getLevel().registryAccess());
+            manager.leave(rowPad(helper, index));
+            manager.delete(lost, placer);
+            helper.getBlockEntity(at).loadWithComponents(saved, helper.getLevel().registryAccess());
+        }
+        give(player, ModItems.LOGIC_PAD.get(), 8);
+        give(player, ModItems.FILTER.get(), 8);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_ALSO);
+        PadSurvey.Result found = window(player).state().found();
+        helper.assertValueEqual(found.costs().stream().map(PadSurvey.Cost::needed).toList(), List.of(3, 4),
+                "the pads and Filters for three new ones and the player's own whose network was lost");
+        helper.assertTrue(rowPad(helper, 0).isLinked(), "to look at it in the window took the pad off the network it waits for");
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    PadRun.Tally tally = ended(player);
+                    helper.assertTrue(tally.done() == 3 && tally.setUp() == 1 && tally.foreign() == 1, "the player's own is set up and the other's passed over: " + tally);
+                    helper.assertValueEqual(rowPad(helper, 0).networkId(), face(helper, SOURCE_PAD).networkId(), "the network of the player's own");
+                })
+                .thenSucceed();
+    }
+
     /**
      * A pad that stands there is set up only with the switch on, never on a network that is not the player's,
      * and only where they may right-click it; the last two are told apart.

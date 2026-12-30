@@ -368,6 +368,17 @@ public final class PadCardTests {
         ConfigCardItem.applyPad(player, helper.absolutePos(middle), Direction.NORTH, true);
         long set = wall.stream().filter(at -> face(helper, at).label().equals("wall")).count();
         helper.assertValueEqual(set, 256L, "the pads of a wall of " + wall.size() + " that one paste set up");
+        String more = "item.actualgenerators.config_card.pad.more";
+        List<String> said = LogicPadTests.saidLast(player);
+        helper.assertTrue(said.contains(more), "the paste ended with " + (wall.size() - set) + " pads to go and said nothing of them: " + said);
+        // One pad alone, and a wall it does the whole of: nothing is left behind.
+        ConfigCardItem.applyPad(player, helper.absolutePos(middle), Direction.NORTH, false);
+        helper.assertTrue(!LogicPadTests.saidLast(player).contains(more), "a paste on one pad says that there are more: " + LogicPadTests.saidLast(player));
+        for (int index = 256; index < wall.size(); index++) {
+            helper.setBlock(wall.get(index), Blocks.AIR);
+        }
+        ConfigCardItem.applyPad(player, helper.absolutePos(middle), Direction.NORTH, true);
+        helper.assertTrue(!LogicPadTests.saidLast(player).contains(more), "a paste over a wall of 256 says that there are more: " + LogicPadTests.saidLast(player));
         helper.succeed();
     }
 

@@ -97,7 +97,7 @@ final class SystemViews {
                 ItemStack item = listed.items().get(index);
                 if (filter.namesForOut(item) && filter.allowsItem(item, PadAction.IN)) {
                     named.add(item);
-                    counted += listed.counts()[index];
+                    counted = LongMath.saturatedAdd(counted, listed.counts()[index]);
                 }
             }
             return new Stock(filter, listed, named, counted);

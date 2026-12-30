@@ -50,7 +50,8 @@ public class ItemEnergyStorage implements IEnergyStorage {
             return 0;
         }
         long stored = stored();
-        int accepted = (int) Math.min(capacity - stored, Math.min(transferRate, toReceive));
+        // More than it holds is no room, and not less than none: far enough below, an int of it is a number above.
+        int accepted = (int) Math.min(Math.max(0, capacity - stored), Math.min(transferRate, toReceive));
         if (accepted > 0 && !simulate) {
             setEnergy(stack, stored + accepted, capacity);
         }

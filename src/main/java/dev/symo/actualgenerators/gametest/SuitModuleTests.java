@@ -944,6 +944,40 @@ public final class SuitModuleTests {
         sequence.thenSucceed();
     }
 
+    /** Whoever crouches steps and swims unheard, but the game lets a splash be heard: not that of Soft Soles, which are paid for that and for nothing else. */
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "soft_soles_crouched")
+    public static void aCrouchedSplashInSoftSolesIsNotHeard(GameTestHelper helper) {
+        BlockPos ear = new BlockPos(5, 2, 7);
+        ServerPlayer soft = wearing(helper, full(LEAD), GearModule.SOFT_SOLES);
+        ServerPlayer loud = wearing(helper, full(LEAD));
+        List<String> wrong = new ArrayList<>();
+        var sequence = helper.startSequence();
+        for (ServerPlayer player : List.of(soft, loud)) {
+            for (Holder<GameEvent> what : List.of(GameEvent.STEP, GameEvent.HIT_GROUND, GameEvent.SWIM, GameEvent.SPLASH)) {
+                String told = " " + what.getRegisteredName() + " of a crouched player " + (player == soft ? "in" : "without") + " Soft Soles";
+                boolean splash = what == GameEvent.SPLASH;
+                sequence = sequence.thenExecuteAfter(1, () -> helper.setBlock(ear, Blocks.SCULK_SENSOR))
+                        .thenExecuteAfter(1, () -> {
+                            long before = charge(player);
+                            player.setShiftKeyDown(true);
+                            player.level().gameEvent(player, what, helper.absolutePos(ear.north(2)));
+                            player.setShiftKeyDown(false);
+                            long paid = before - charge(player);
+                            if (paid != (splash && player == soft ? fe(20) : 0)) {
+                                wrong.add(paid + " FE are paid for the" + told);
+                            }
+                        })
+                        .thenExecuteAfter(5, () -> {
+                            if (isDeaf(helper, ear) == (splash && player == loud)) {
+                                wrong.add("the" + told + (splash && player == loud ? " is not heard" : " is heard"));
+                            }
+                            helper.setBlock(ear, Blocks.AIR);
+                        });
+            }
+        }
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong))).thenSucceed();
+    }
+
     private static boolean isDeaf(GameTestHelper helper, BlockPos ear) {
         return helper.getBlockState(ear).getValue(SculkSensorBlock.PHASE) == SculkSensorPhase.INACTIVE;
     }

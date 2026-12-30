@@ -531,7 +531,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         String key = heir >= 0 ? "gui.actualgenerators.picker.member.transfer.armed" : "gui.actualgenerators.picker.member.remove.armed";
         List<Component> lines = new ArrayList<>(List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint")));
         if (heir >= 0 && sharing() == Sharing.TEAM) {
-            // It is their team's from then on, and the old one's pads go.
+            // It is their team's from then on: whoever gives it away stays invited, and their team's pads go.
             lines.add(Component.translatable("gui.actualgenerators.picker.member.transfer.armed.team"));
         }
         return lines;

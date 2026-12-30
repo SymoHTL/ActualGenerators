@@ -26,6 +26,9 @@ import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Taps a mob spawner and pays out what it would have spawned.
  *
@@ -191,7 +194,15 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
         // spawner paid six times over. They share it: each takes its part of one spawner's worth.
         // A share is rounded down, or six of them would be more than the one; what is worth something pays at least 1.
         int whole = rateFor(count, average);
-        int rate = whole <= 0 ? 0 : Math.max(1, whole / siphonsOn(level, spawner.getBlockPos()));
+        List<SpawnerSiphonBlockEntity> others = othersOn(level, spawner.getBlockPos());
+        int rate = whole <= 0 ? 0 : Math.max(1, whole / (others.size() + 1));
+        for (SpawnerSiphonBlockEntity other : others) {
+            if (other.ratePerTick != rate) {
+                // One of the two has just joined, or was let go by its signal: the other one reads on its next tick, not an
+                // interval later with a share of the time before. A short pulse every interval paid a spawner nearly twice.
+                other.nextSampleTick = 0;
+            }
+        }
         if (rate != ratePerTick || count != spawnCount || average != averageDelay) {
             ratePerTick = rate;
             spawnCount = count;
@@ -220,21 +231,21 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     }
 
     /**
-     * Siphons working this spawner, this one included: the ones beside it whose last reading
-     * found it. One that has not read yet counts from its first reading on, an interval later, and one
-     * that redstone holds takes no share: its part went to nobody.
+     * The other siphons working this spawner: the ones beside it whose last reading found it. One that
+     * has not read yet counts from its first reading on, and one that redstone holds takes no share: its
+     * part went to nobody.
      */
-    private int siphonsOn(BlockGetter level, BlockPos spawnerPos) {
-        int found = 0;
+    private List<SpawnerSiphonBlockEntity> othersOn(BlockGetter level, BlockPos spawnerPos) {
+        List<SpawnerSiphonBlockEntity> others = new ArrayList<>(Direction.values().length);
         for (Direction side : Direction.values()) {
             BlockPos at = spawnerPos.relative(side);
-            if (at.equals(worldPosition)
-                    || level.getBlockEntity(at) instanceof SpawnerSiphonBlockEntity other && other.spawnerSide != null && other.mayRun()
+            if (!at.equals(worldPosition)
+                    && level.getBlockEntity(at) instanceof SpawnerSiphonBlockEntity other && other.spawnerSide != null && other.mayRun()
                     && at.relative(other.spawnerSide).equals(spawnerPos)) {
-                found++;
+                others.add(other);
             }
         }
-        return Math.max(1, found);
+        return others;
     }
 
     /**

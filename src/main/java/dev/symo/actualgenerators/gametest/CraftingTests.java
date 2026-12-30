@@ -56,6 +56,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 
 /**
@@ -207,6 +208,44 @@ public final class CraftingTests {
         }
         helper.assertTrue(looked > 0, "no crafting recipe of ours was laid in a grid");
         helper.assertTrue(wrong.isEmpty(), "a recipe gives back what it took: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * What lies in the grid for one recipe is asked for by no other: of two that fit, the game offers whichever it finds
+     * first, and the other thing can be crafted by nobody. The Hammer lay as the iron axe does, and no iron axe came out of
+     * any crafting table. Every recipe of ours is laid and asked of the game's and of ours, every one of the game's of ours.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void noRecipeOfOursStandsInAnothersWay(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<RecipeHolder<CraftingRecipe>> ours = new ArrayList<>();
+        List<RecipeHolder<CraftingRecipe>> theGames = new ArrayList<>();
+        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (Reach.ours(holder.id())) {
+                ours.add(holder);
+            } else if (holder.id().getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
+                theGames.add(holder);
+            }
+        }
+        List<RecipeHolder<CraftingRecipe>> all = new ArrayList<>(ours);
+        all.addAll(theGames);
+        Set<String> wrong = new TreeSet<>();
+        int laid = 0;
+        for (RecipeHolder<CraftingRecipe> holder : all) {
+            CraftingInput grid = gridFor(holder.value(), UnaryOperator.identity());
+            if (grid == null) {
+                continue;
+            }
+            laid++;
+            for (RecipeHolder<CraftingRecipe> other : Reach.ours(holder.id()) ? all : ours) {
+                if (other != holder && other.value().matches(grid, level)) {
+                    wrong.add(holder.id() + " lies as " + other.id() + " does");
+                }
+            }
+        }
+        helper.assertTrue(ours.size() > 50 && laid > 500, "recipes to lay, only " + ours.size() + " of ours and " + laid + " in all");
+        helper.assertTrue(wrong.isEmpty(), "two recipes of one shape, and the grid offers one: " + wrong);
         helper.succeed();
     }
 

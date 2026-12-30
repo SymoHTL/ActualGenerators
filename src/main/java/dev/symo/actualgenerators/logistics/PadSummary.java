@@ -33,7 +33,7 @@ public record PadSummary(List<Pad> pads, int more) {
             if (face == null) {
                 continue;
             }
-            if (face.isLinked() && !LinkNetworkManager.get(player.server).canAccess(face.networkId(), player)) {
+            if (!LinkNetworkManager.get(player.server).lets(face, player)) {
                 pads.add(new Pad(direction, true, null, 0, false, List.of()));
                 continue;
             }

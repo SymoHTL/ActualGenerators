@@ -104,7 +104,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private boolean lookOn;
     @NotSaved("a claim is asked again after a load")
     private final RefusedPlaces refused = new RefusedPlaces();
-    @NotSaved("told to AreaWatch again on the first tick after a load")
+    @NotSaved("told to AreaWatch again as it loads")
     private final AreaWatch.Watch watch = new AreaWatch.Watch(this);
 
     protected SearchingMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacity,
@@ -154,6 +154,13 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     /** How far around its area a changed block matters to it. */
     protected int hearsAround() {
         return 0;
+    }
+
+    /**
+     * A block of its area is another one now. Said while redstone holds the machine too, and in the middle of setting that block:
+     * noted, and nothing more.
+     */
+    protected void changed(BlockPos pos, BlockState state) {
     }
 
     /** From the top layer down, or from the bottom one up. */
@@ -422,6 +429,9 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 }
             }
         }
+        if (state != null && watch.covers(pos)) {
+            changed(pos, state);
+        }
         if (watch.covers(pos) && !pos.equals(worldPosition) && (state == null || wanted(state))) {
             note(pos.asLong());
         }
@@ -445,7 +455,16 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         }
     }
 
-    /** Fires for a chunk that unloads as well, and the first tick after it loads watches again. */
+    /** Not on its first tick only: one that redstone holds comes to none, and what changes meanwhile would go past it. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server) {
+            watch.over(server, box(), hearsAround());
+        }
+    }
+
+    /** Fires for a chunk that unloads as well, and it watches again as that one loads. */
     @Override
     public void setRemoved() {
         super.setRemoved();

@@ -10,9 +10,9 @@
     }
   },
   "pattern": [
-    "II ",
-    "IS ",
-    " S "
+    " II",
+    " SI",
+    "S  "
   ],
   "result": {
     "count": 1,

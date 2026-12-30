@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -39,9 +40,10 @@ public interface KeepsContents extends IBlockExtension {
                 && keeper.isHolding(stack);
     }
 
-    /** For {@code playerWillDestroy}: in creative, and without a pickaxe, its loot table is not asked, nor is the rule that blocks drop nothing. */
+    /** For {@code playerWillDestroy}: in creative, without a pickaxe, and with the rule that blocks drop nothing, its loot table gives nothing. */
     static void dropWhereNoLootIs(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && (player.isCreative() || !state.canHarvestBlock(level, pos, player))) {
+        if (!level.isClientSide && (player.isCreative() || !state.canHarvestBlock(level, pos, player)
+                || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS))) {
             inCreative(state, level.getBlockEntity(pos)).ifPresent(item -> MachineBlockEntity.spill(level, pos, item));
         }
     }

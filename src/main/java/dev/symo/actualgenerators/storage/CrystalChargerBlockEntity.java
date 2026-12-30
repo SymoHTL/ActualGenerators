@@ -155,6 +155,14 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
         }
 
         int count = processing.getCount();
+        if (!discharging) {
+            // A config turned down since they were taken in: no more is paid for than still goes in.
+            long room = Math.max(0, FluxCrystalItem.capacity(processing) - FluxCrystalItem.energyOf(processing));
+            needed = moved + Math.min((needed - moved) / count, room) * count;
+            if (moved >= needed) {
+                return deliver();
+            }
+        }
         long step = Math.min(ratePerTick(), needed - moved);
         step = discharging ? Math.min(step, energy.room()) : Math.min(step, energy.stored());
         // Whole FE for every crystal of the lot, so each one's charge is exactly started +- moved / count.

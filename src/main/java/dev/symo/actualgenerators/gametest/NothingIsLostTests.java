@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.world.LaidByAMachine;
@@ -15,8 +16,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
@@ -27,6 +31,8 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
@@ -35,6 +41,7 @@ import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -126,6 +133,62 @@ public final class NothingIsLostTests {
         }
         helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         helper.succeed();
+    }
+
+    /**
+     * With the rule that blocks drop nothing a full one still comes out whole, whoever takes it down and with whatever: in creative, with a bare hand,
+     * with a pickaxe. And the odd nuggets of a Crate whose recipes went with a pack lie in front of it.
+     */
+    @GameTest(template = PLATFORM, batch = "blocks_drop_nothing")
+    public static void aFullStoreIsKeptWhereBlocksDropNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(AT);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS);
+        boolean was = rule.get();
+        List<String> wrong = new ArrayList<>();
+        Map<Item, ItemStack> full = full(helper);
+        try {
+            rule.set(false, level.getServer());
+            for (Map.Entry<Item, ItemStack> each : full.entrySet()) {
+                for (String how : List.of("in creative", "with a bare hand", "with a pickaxe")) {
+                    helper.setBlock(AT, ((BlockItem) each.getKey()).getBlock());
+                    helper.getBlockEntity(AT).applyComponentsFromItemStack(each.getValue());
+                    player.setGameMode(how.equals("in creative") ? GameType.CREATIVE : GameType.SURVIVAL);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, how.equals("with a pickaxe") ? new ItemStack(Items.DIAMOND_PICKAXE) : ItemStack.EMPTY);
+                    player.gameMode.destroyBlock(at);
+                    helper.assertBlockPresent(Blocks.AIR, AT);
+                    List<ItemStack> got = lying(level, at);
+                    if (got.size() != 1 || !KeepsContents.holds(got.getFirst())) {
+                        wrong.add(each.getKey() + " " + how + " left " + got);
+                    }
+                }
+            }
+            CrateBlockEntity crate = StoreRigs.crate(helper, AT, new ItemStack(Items.IRON_INGOT), 20);
+            CompoundTag saved = crate.saveWithFullMetadata(level.registryAccess());
+            // Sticks and planks: as iron would be without its recipes.
+            saved.put("Item", new ItemStack(Items.STICK).save(level.registryAccess()));
+            saved.put("Main", new ItemStack(Items.OAK_PLANKS).save(level.registryAccess()));
+            saved.putLong("Count", 183);
+            crate.loadWithComponents(saved, level.registryAccess());
+            crate.family();
+            int odd = lying(level, at).stream().filter(stack -> stack.is(Items.STICK)).mapToInt(ItemStack::getCount).sum();
+            if (odd != 3) {
+                wrong.add(odd + " of the 3 odd ones of a Crate whose recipes are gone lie there");
+            }
+        } finally {
+            rule.set(was, level.getServer());
+        }
+        helper.assertTrue(wrong.isEmpty(), "with the rule that blocks drop nothing: " + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** What lies where a block was, taken away. */
+    private static List<ItemStack> lying(ServerLevel level, BlockPos at) {
+        List<ItemEntity> dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(1.5));
+        List<ItemStack> items = dropped.stream().map(item -> item.getItem().copy()).toList();
+        dropped.forEach(ItemEntity::discard);
+        return items;
     }
 
     /** An anvil's name stays on a block that is set and broken, as it does on the game's chests and furnaces. */

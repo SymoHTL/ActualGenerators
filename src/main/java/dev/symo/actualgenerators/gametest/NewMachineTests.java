@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
@@ -522,6 +523,51 @@ public final class NewMachineTests {
     }
 
     // ------------------------------------------------------------------ the chamber wants quiet
+
+    /**
+     * A chamber that redstone holds stands still, and so does its growth: a piston beside it threw a lot back that nothing was
+     * growing. Let go, the same piston does.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void aChamberThatIsHeldIsNotShaken(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, GROWING, MIN_STOP);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, GROWING, MIN_STOP);
+        BlockPos piston = new BlockPos(1, 1, 8);
+        double[] before = new double[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    build(helper, CORNER, GROWING, MIN_STOP, true);
+                    helper.setBlock(piston, Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.UP));
+                })
+                .thenExecuteAfter(2, () -> {
+                    put(helper, hatches.itemIn(), Items.QUARTZ, 2);
+                    put(helper, hatches.itemIn(), item("lead_dust"), 2);
+                    put(helper, hatches.itemIn(), item("tungsten_dust"), 2);
+                    fill(helper, hatches.fluidIn(), new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 100));
+                })
+                .thenWaitUntil(() -> {
+                    power(helper, controller);
+                    helper.assertTrue(plant(helper, controller).progressFraction() >= 0.4, "it is well grown");
+                })
+                .thenExecute(() -> {
+                    listening(helper, controller);
+                    plant(helper, controller).setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                    before[0] = plant(helper, controller).progressFraction();
+                    helper.setBlock(piston.north(), Blocks.REDSTONE_BLOCK);
+                })
+                .thenExecuteAfter(4, () -> {
+                    double now = plant(helper, controller).progressFraction();
+                    helper.assertTrue(now >= before[0], String.format(Locale.ROOT,
+                            "a piston beside a chamber that redstone holds set its growth back from %.3f to %.3f", before[0], now));
+                    plant(helper, controller).setRedstoneMode(RedstoneMode.ALWAYS);
+                    power(helper, controller);
+                    listening(helper, controller);
+                    helper.setBlock(piston.north(), Blocks.AIR);
+                })
+                .thenExecuteAfter(4, () -> helper.assertTrue(plant(helper, controller).progressFraction() < before[0],
+                        "the rig: the same piston shakes it once it is let go"))
+                .thenSucceed();
+    }
 
     /**
      * A piston, an explosion, a falling block landing and a Drilling Rig at work each set the

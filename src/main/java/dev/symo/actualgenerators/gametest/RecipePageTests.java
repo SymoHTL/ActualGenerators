@@ -28,7 +28,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -271,6 +274,48 @@ public final class RecipePageTests {
         walk.report(helper, "32 bills");
     }
 
+    /**
+     * The same of what a recipe takes and gives a minute: with four of them the brine of the two grown crystals was left out
+     * and nothing said so. Every row of up to nine things and fluids, three numbers large, and every shipped recipe in
+     * {@link #everyCalculatorPageFitsInEveryState}.
+     */
+    @GameTest(template = EMPTY)
+    public static void aRowOfIngredientsLongerThanThePageSaysHowManyItLeavesOut(GameTestHelper helper) {
+        Walk walk = new Walk();
+        int rows = 0;
+        for (boolean made : new boolean[]{false, true}) {
+            for (int items = 0; items <= 5; items++) {
+                for (int fluids = 0; fluids <= 4; fluids++) {
+                    List<MultiblockPlan.Stream> streams = new ArrayList<>();
+                    for (int index = 0; index < items + fluids; index++) {
+                        streams.add(index < items ? new MultiblockPlan.Stream(List.of(new ItemStack(Items.QUARTZ)), List.of(), made)
+                                : new MultiblockPlan.Stream(List.of(), List.of(new FluidStack(Fluids.WATER, 20)), made));
+                    }
+                    for (int rate : new int[]{2, 60, 1152, 120_960}) {
+                        List<CalculatorPage.Slot> slots = new ArrayList<>();
+                        List<PadWindowText.Line> lines = new ArrayList<>();
+                        CalculatorPage.streams(streams, stream -> rate, made, 74, slots, lines);
+                        String what = items + " things and " + fluids + " fluids at " + rate;
+                        List<MachineLayout.Box> boxes = new ArrayList<>(lines.stream().map(PadWindowText.Line::box).toList());
+                        slots.forEach(slot -> {
+                            boxes.add(slot.frame());
+                            boxes.add(slot.label().box());
+                            lines.add(slot.label());
+                        });
+                        walk.boxes(what, boxes, CalculatorPage.WIDTH, CalculatorPage.HEIGHT);
+                        walk.lines(what, lines, boxes);
+                        walk.leftOut(what, streams.size(), slots.size(), lines, made);
+                        if (items + fluids <= 3 && slots.size() < items + fluids || rate < 10_000 && fluids <= 1 && items <= 3 && slots.size() < items + fluids) {
+                            walk.wrong("room", what + ": only " + slots.size() + " of them have a slot");
+                        }
+                        rows++;
+                    }
+                }
+            }
+        }
+        walk.report(helper, rows + " rows of ingredients and products");
+    }
+
     private static List<RawBill.Material> things(int count) {
         return BuiltInRegistries.ITEM.stream().skip(1).limit(count)
                 .map(item -> new RawBill.Material(List.of(new ItemStack(item)), 64)).toList();
@@ -350,6 +395,13 @@ public final class RecipePageTests {
             page.slots().forEach(slot -> walk.rates(what + ", " + tab, slot));
             if (page.slots().size() > CalculatorPage.MOST_SLOTS) {
                 walk.wrong("slots", what + ": " + page.slots().size() + " slots and the viewer makes " + CalculatorPage.MOST_SLOTS);
+            }
+            if (tab == Tab.OUTPUT && calculator.choice() != null && calculator.plan().runs(calculator.choice())) {
+                for (boolean made : new boolean[]{false, true}) {
+                    int streams = (int) calculator.choice().streams().stream().filter(stream -> stream.made() == made).count();
+                    int slots = (int) page.slots().stream().filter(slot -> slot.frame().name().startsWith(made ? "product " : "ingredient ")).count();
+                    walk.leftOut(what, streams, slots, page.text(), made);
+                }
             }
             if (tab == Tab.BLOCKS) {
                 int wanted = calculator.plan().blocks().size() + calculator.materials().size();
@@ -436,6 +488,17 @@ public final class RecipePageTests {
             }
             for (RecipePage.Step step : page.strip().steps()) {
                 sign(what, step.box(), step.picture());
+            }
+        }
+
+        /** What has no slot is counted on the page. */
+        void leftOut(String what, int streams, int slots, List<PadWindowText.Line> lines, boolean made) {
+            String name = made ? CalculatorPage.LEFT_OUT_PRODUCTS : CalculatorPage.LEFT_OUT_INGREDIENTS;
+            int said = lines.stream().filter(line -> line.box().name().equals(name))
+                    .mapToInt(line -> Integer.parseInt(line.forms().getFirst().apply(Component.empty()).getString().substring(1))).sum();
+            if (slots + said != streams) {
+                wrong((made ? "products" : "ingredients") + " left out", what + ": " + streams + ", of which " + slots + " have a slot and "
+                        + said + " are counted besides");
             }
         }
 

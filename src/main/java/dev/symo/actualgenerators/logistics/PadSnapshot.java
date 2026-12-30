@@ -98,7 +98,7 @@ public record PadSnapshot(CompoundTag tag) {
 
     /** The pad as it is now, upgrades included: what a config card and the clipboard carry. */
     public static PadSnapshot of(PadFace face) {
-        return of(face, true);
+        return of(face, true, true);
     }
 
     /**
@@ -107,7 +107,36 @@ public record PadSnapshot(CompoundTag tag) {
      * LinkNetworkManager#publishTier}).
      */
     public static PadSnapshot labelOf(PadFace face) {
-        return of(face, false);
+        return of(face, true, false);
+    }
+
+    /**
+     * Whether a pad has these settings, {@link #labelOf} it being the same. Its Filters are compared as they are and not written down
+     * for it: that is the dear part, and a paste brings hundreds of pads to one label.
+     *
+     * @param read this snapshot's {@link #parts}, null for a pad in no world
+     */
+    boolean isOn(PadFace face, @Nullable Parts read) {
+        if (read == null) {
+            return tag.equals(labelOf(face).tag);
+        }
+        CompoundTag has = of(face, false, false).tag;
+        if (!tag.getAllKeys().equals(has.getAllKeys())) {
+            return false;
+        }
+        for (String key : has.getAllKeys()) {
+            if (!key.equals(KEY_FILTERS) && !has.get(key).equals(tag.get(key))) {
+                return false;
+            }
+        }
+        Map<Integer, FilterContents> filters = new HashMap<>();
+        for (int slot = 0; slot < face.filterHandler().getSlots(); slot++) {
+            ItemStack stack = face.filterHandler().getStackInSlot(slot);
+            if (stack.getItem() instanceof FilterItem && !FilterItem.contents(stack).isBlank()) {
+                filters.put(slot, FilterItem.contents(stack));
+            }
+        }
+        return filters.equals(read.filters());
     }
 
     /**
@@ -205,7 +234,7 @@ public record PadSnapshot(CompoundTag tag) {
         return read;
     }
 
-    private static PadSnapshot of(PadFace face, boolean withUpgrades) {
+    private static PadSnapshot of(PadFace face, boolean withFilters, boolean withUpgrades) {
         CompoundTag tag = new CompoundTag();
         tag.putString(KEY_LABEL, face.label());
         if (face.networkId() != null) {
@@ -229,7 +258,7 @@ public record PadSnapshot(CompoundTag tag) {
         ItemStackHandler filterSlots = face.filterHandler();
         for (int slot = 0; slot < filterSlots.getSlots(); slot++) {
             ItemStack stack = filterSlots.getStackInSlot(slot);
-            if (!(stack.getItem() instanceof FilterItem) || registries == null) {
+            if (!withFilters || !(stack.getItem() instanceof FilterItem) || registries == null) {
                 continue;
             }
             FilterContents contents = FilterItem.contents(stack);

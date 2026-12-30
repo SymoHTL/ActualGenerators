@@ -282,7 +282,11 @@ public final class RandomPowerTests {
             return most;
         }
 
-        /** Whether FE could go round here for good: in a ring of open faces, or out of a full block into a bank that leaks. */
+        /**
+         * Whether FE could go round here for good: in a ring of open faces, or out of a full block into a bank that leaks. Or whether it
+         * is still on its way from bank to bank: a row of them that empties through a charger's open face into the next bank leaves that
+         * charger's crystals as they are on every tick, and which of the two gets it is a matter of who comes first, after a load too.
+         */
         private boolean goesRound() {
             int many = places.size();
             int[] pool = new int[many];
@@ -326,6 +330,13 @@ public final class RandomPowerTests {
             for (int i = 0; i < many; i++) {
                 if (flows[i][i]) {
                     return true;
+                }
+                if (level.getBlockEntity(places.get(i)) instanceof SurgeBankBlockEntity bank && bank.energyStorage().stored() > 0) {
+                    for (int to = 0; to < many; to++) {
+                        if (flows[pool[i]][to] && level.getBlockEntity(places.get(to)) instanceof SurgeBankBlockEntity) {
+                            return true;
+                        }
+                    }
                 }
             }
             return false;

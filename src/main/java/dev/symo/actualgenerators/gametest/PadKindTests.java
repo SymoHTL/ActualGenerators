@@ -347,7 +347,15 @@ public final class PadKindTests {
         both(pad);
         fromBefore(helper, pad, ITEMS, tag -> tag.putUUID("Network", UUID.randomUUID()));
         manager.refresh(pad);
-        cards(wrong, "a pad whose network is gone", pad, ITEMS);
+        cards(wrong, "a pad whose network is not in the list, which waits for it", pad, ITEMS | FLUIDS);
+        manager.forgetTheLost(pad, owner);
+        cards(wrong, "a pad whose network is gone, once a player it belongs to took it off", pad, ITEMS);
+        both(pad);
+        fromBefore(helper, pad, 0, tag -> tag.putUUID("Network", network));
+        LinkNetworkManager.load(new CompoundTag(), helper.getLevel().registryAccess()).refresh(pad);
+        manager.refresh(pad);
+        cards(wrong, "a pad whose network was out of the list for a while", pad, FLUIDS);
+        manager.leave(pad);
         both(pad);
         fromBefore(helper, pad, 0, tag -> {
             tag.putUUID("Network", network);

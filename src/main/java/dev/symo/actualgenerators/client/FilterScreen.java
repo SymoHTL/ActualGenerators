@@ -20,7 +20,6 @@ import dev.symo.actualgenerators.network.FromClient;
 import dev.symo.actualgenerators.network.SetFilterPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -117,8 +116,8 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
-        TypedText.keep(this, () -> super.resize(minecraft, width, height));
+    protected void repositionElements() {
+        TypedText.keep(this, super::repositionElements);
     }
 
     /** The editors belong to what is open: an entry's two numbers, and what its drawer has. */

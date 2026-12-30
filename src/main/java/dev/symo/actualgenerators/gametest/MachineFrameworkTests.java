@@ -3975,6 +3975,83 @@ public final class MachineFrameworkTests {
         return clicks;
     }
 
+    /**
+     * A drag that ends over one slot is a click to the game, and one it makes past the window's own answer to clicks: with another
+     * item on the cursor it swapped the two, a thousand in one piece. Every deep slot of every window, dragged over while it
+     * is empty and filled by a pipe before the button comes up. Mutation: {@code BlockSlot.mayPlace} asks the handler alone.
+     */
+    @GameTest(template = EMPTY)
+    public static void aDragOverOneSlotTakesNoMoreThanAStack(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(WINDOW_SPOT.above(2))));
+        List<String> wrong = new ArrayList<>();
+        List<String> deep = new ArrayList<>();
+        everyWindow(helper, player, new ArrayList<>(), entity -> {
+            if (entity instanceof MachineBlockEntity machine) {
+                EnergyBalanceTests.fit(machine, true);
+            }
+        }, (entity, name) -> {
+            int dragged = dragWalk(helper, player, name, deep, wrong);
+            if (entity instanceof MachineBlockEntity machine) {
+                EnergyBalanceTests.fit(machine, false);
+            }
+            return dragged;
+        });
+        clearFloor(helper, player);
+        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("resonance_crusher "))
+                && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_input_hatch ")), "the rig: slots past a stack that were dragged over: " + deep);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " drags over one slot of " + deep.size() + " went wrong: " + wrong.subList(0, Math.min(3, wrong.size())));
+        helper.succeed();
+    }
+
+    private static int dragWalk(GameTestHelper helper, ServerPlayer player, String name, List<String> deep, List<String> wrong) {
+        AbstractContainerMenu window = player.containerMenu;
+        Set<Slot> fitted = new HashSet<>();
+        Set<net.minecraft.world.item.Item> fittedWith = new HashSet<>();
+        for (Slot slot : window.slots) {
+            if (slot.container != player.getInventory() && slot.hasItem()) {
+                fitted.add(slot);
+                fittedWith.add(slot.getItem().getItem());
+            }
+        }
+        int drags = 0;
+        for (int index = 0; index < window.slots.size(); index++) {
+            Slot slot = window.getSlot(index);
+            if (slot.container == player.getInventory() || !slot.isActive() || fitted.contains(slot)) {
+                continue;
+            }
+            ItemStack kind = somethingFor(slot, fittedWith);
+            ItemStack other = somethingElseFor(slot, kind, fittedWith);
+            int most = Math.min(slot.getMaxStackSize(kind), 3 * kind.getMaxStackSize());
+            if (most <= kind.getMaxStackSize() || !slot.mayPlace(kind) || !slot.mayPlace(other)) {
+                continue;
+            }
+            deep.add(name + " " + index);
+            for (int button : new int[]{0, 1}) {
+                clearHands(helper, player, window, fitted);
+                window.setCarried(other.copyWithCount(2));
+                window.clicked(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, AbstractContainerMenu.getQuickcraftMask(0, button), ClickType.QUICK_CRAFT, player);
+                window.clicked(index, AbstractContainerMenu.getQuickcraftMask(1, button), ClickType.QUICK_CRAFT, player);
+                slot.set(kind.copyWithCount(most));
+                window.clicked(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, AbstractContainerMenu.getQuickcraftMask(2, button), ClickType.QUICK_CRAFT, player);
+                drags++;
+                String what = name + " slot " + index + ", " + most + " " + kind.getHoverName().getString() + ", " + (button == 0 ? "left" : "right") + ": ";
+                String piece = largestPiece(helper, player, window);
+                if (piece != null) {
+                    wrong.add(what + piece);
+                }
+                int kinds = heldByTheBlock(window, player, fitted, kind) + heldByThePlayer(helper, player, window, kind);
+                int others = heldByTheBlock(window, player, fitted, other) + heldByThePlayer(helper, player, window, other);
+                if (kinds != most || others != 2) {
+                    wrong.add(what + kinds + " of them after it, and " + others + " of the two of the other item");
+                }
+            }
+        }
+        clearHands(helper, player, window, fitted);
+        player.closeContainer();
+        return drags;
+    }
+
     /** A second stackable item the slot takes, or cobblestone where it takes no other. */
     private static ItemStack somethingElseFor(Slot slot, ItemStack kind, Set<net.minecraft.world.item.Item> not) {
         for (var entry : ModItems.ITEMS.getEntries()) {

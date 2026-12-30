@@ -286,6 +286,7 @@ public class ConfigCardItem extends Item {
             } else if (!mayTouch(player, hand, at, face)) {
                 refused++;
             } else {
+                manager.forgetTheLost(pad, player);
                 applied = applied.plus(snapshot.applyTo(pad, player, true, parts));
                 if (applied.locked()) {
                     break;

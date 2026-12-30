@@ -313,6 +313,14 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     }
 
     /**
+     * Whether a popover has the whole window, and nothing under it may be pressed, named or picked up. A recipe viewer hears
+     * a click before the window does: whoever hands it a place of the window asks this first.
+     */
+    public boolean isCovered() {
+        return false;
+    }
+
+    /**
      * What the arrow is actually at. A bar that only fills is a guess; a number is not, and the
      * difference matters when a player is working out whether a machine is stuck or merely slow.
      */
