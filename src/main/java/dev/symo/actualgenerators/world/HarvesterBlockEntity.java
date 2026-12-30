@@ -28,6 +28,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemNameBlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AttachedStemBlock;
@@ -408,8 +409,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return Outcome.DONE;
     }
 
-    /** What a bush drops, without the bush where there is anything else: the game's own bush is planted with its berry. */
+    /** What a bush drops, without the bush where there is anything else. One planted with its berry, as the game's own, has no item but that. */
     public static void leaveTheBush(List<ItemStack> harvest, Item bush) {
+        if (bush instanceof ItemNameBlockItem) {
+            return;
+        }
         if (harvest.stream().anyMatch(stack -> !stack.is(bush))) {
             harvest.removeIf(stack -> stack.is(bush));
         }

@@ -4,6 +4,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.SnbtPrinterTagVisitor;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
@@ -75,6 +76,11 @@ public final class FromClient {
             throw TOO_DEEP.create();
         }
         return TagParser.parseTag(text);
+    }
+
+    /** Data as a text to read and to change, a line each, which {@link #read} makes the same data of. */
+    public static String write(Tag tag) {
+        return new SnbtPrinterTagVisitor().visit(tag);
     }
 
     /** The same of a text before anything reads it: how deep its brackets go, those in quotes left out. */

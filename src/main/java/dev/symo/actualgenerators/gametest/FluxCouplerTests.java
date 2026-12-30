@@ -247,6 +247,25 @@ public final class FluxCouplerTests {
         helper.succeed();
     }
 
+    /** Spent crystals are taken out of the output slot and never put in: a shift-click with the same went on top of them. */
+    @GameTest(template = EMPTY)
+    public static void aShiftClickPutsNothingOnTheSpentCrystals(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Inventory inventory = player.getInventory();
+        ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
+        FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_OUTPUT, ModItems.LEAD_FLUX_CRYSTAL.toStack(2));
+        inventory.setItem(0, coupler);
+        inventory.setItem(1, ModItems.LEAD_FLUX_CRYSTAL.toStack(5));
+
+        FluxCouplerMenu menu = new FluxCouplerMenu(1, inventory, 0);
+        menu.quickMoveStack(player, 4 + 27 + 1);
+
+        helper.assertValueEqual(crystalsIn(inventory, menu), 7, "no crystal may go missing in transit");
+        helper.assertValueEqual(FluxCouplerItem.slots(inventory.getItem(0)).getStackInSlot(FluxCouplerItem.SLOT_OUTPUT).getCount(), 2,
+                "spent crystals in the output slot after a shift-click with five more");
+        helper.succeed();
+    }
+
     /** The arrow says how far through the crystal in hand the coupler is. */
     @GameTest(template = EMPTY)
     public static void theArrowTracksHowMuchOfTheCrystalIsLeft(GameTestHelper helper) {

@@ -1439,6 +1439,50 @@ public final class AnnihilationFurnaceTests {
                 .thenSucceed();
     }
 
+    /** The same for the rest of a box: a resize stopped after its first blocks and pressed again for a smaller one lays nothing over the lake. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aStoppedResizeLaysNothingOverTheFloorsFluid(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 5);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 5, HEIGHT, 5, pos -> true);
+                    heatFloor(helper, 5, 5, ModBlocks.CORIUM.get());
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    machine.setPreviewSize(Extent.HEIGHT, HEIGHT + 1);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
+                    helper.assertTrue(machine.isBuilding(), "the rig: the box grows");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!furnace(helper, controller).isFormed(), "the rig: its first blocks are down"))
+                .thenExecute(() -> {
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "the rig: the press stops it");
+                })
+                .thenExecuteAfter(10, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(!machine.isFormed(), "the rig: half of a box is left");
+                    machine.setPreviewSize(Extent.HEIGHT, HEIGHT);
+                    machine.setPreviewSize(Extent.WIDTH, 3);
+                    machine.setPreviewSize(Extent.DEPTH, 3);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
+                })
+                .thenExecuteAfter(40, () -> {
+                    int sources = 0;
+                    for (int x = 1; x < 4; x++) {
+                        for (int z = 1; z < 4; z++) {
+                            sources += helper.getLevel().getFluidState(helper.absolutePos(CORNER.offset(x, 1, z))).isSource() ? 1 : 0;
+                        }
+                    }
+                    helper.assertValueEqual(sources, 9, "buckets of Corium on the floor after a press for a box of three");
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "it waits for them to be taken");
+                })
+                .thenSucceed();
+    }
+
     /** A block that carries something is worth more than its hardness: it is not burned, whoever made it, and a plain one of the same is. */
     @GameTest(template = ARENA)
     public static void aBlockWithSomethingInItDoesNotBurn(GameTestHelper helper) {

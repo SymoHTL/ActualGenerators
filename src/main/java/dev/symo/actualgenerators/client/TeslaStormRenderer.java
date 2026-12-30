@@ -195,7 +195,6 @@ public final class TeslaStormRenderer {
             return;
         }
         Vec3 cam = light.camera();
-        light.from(0, 0, 0);
         for (TeslaArrayBlockEntity array : IN_SIGHT) {
             double floor = cloudFloor(array);
             if (ClientConfig.get(ClientConfig.STORM_BOLTS)) {
@@ -406,17 +405,18 @@ public final class TeslaStormRenderer {
     }
 
     /** Streaks round the camera, falling and reused, billboarded on the camera's own left vector. */
-    private static void rain(LightQuads light, Camera camera, Vec3 cam, float time, double floor) {
+    private static void rain(WorldLight light, Camera camera, Vec3 cam, float time, double floor) {
+        light.from(cam.x, cam.y, cam.z);
         Vector3f left = camera.getLeftVector();
         float wide = 0.035F;
         float lx = left.x() * wide;
         float lz = left.z() * wide;
         double ceiling = Math.min(floor, cam.y + 12);
         for (int k = 0; k < RAIN_STREAKS; k++) {
-            float x = (float) (cam.x + (hash(k) * 2 - 1) * RAIN_RADIUS);
-            float z = (float) (cam.z + (hash(k + 7919) * 2 - 1) * RAIN_RADIUS);
+            float x = (float) ((hash(k) * 2 - 1) * RAIN_RADIUS);
+            float z = (float) ((hash(k + 7919) * 2 - 1) * RAIN_RADIUS);
             float fall = (time * 1.9F + hash(k + 104_729) * RAIN_FALL) % RAIN_FALL;
-            float y = (float) (ceiling - fall);
+            float y = (float) (ceiling - fall - cam.y);
             float length = 0.5F + hash(k + 31) * 0.5F;
             float alpha = 0.30F + hash(k + 57) * 0.25F;
             light.corner(x - lx, y + length, z - lz, RAIN_R, RAIN_G, RAIN_B, alpha);
@@ -427,7 +427,7 @@ public final class TeslaStormRenderer {
     }
 
     /** One strike, from the cloud down onto a cage: eight crooked segments, drawn as crossed quads. */
-    private static void bolt(LightQuads light, TeslaArrayBlockEntity array, Level level, double floor) {
+    private static void bolt(WorldLight light, TeslaArrayBlockEntity array, Level level, double floor) {
         int age = boltAge(array, level);
         if (age < 0) {
             return;
@@ -435,26 +435,23 @@ public final class TeslaStormRenderer {
         Vec3 struck = struck(array, level);
         int seed = boltSeed(array, level);
         float alpha = 1.0F - age / (float) BOLT_LIFE;
-        float x = (float) struck.x;
-        float z = (float) struck.z;
+        light.from(struck.x, 0, struck.z);
 
         // The halo first and the core over it: one thin strand reads as a scratch on the screen,
         // and this thing is meant to look like it is worth ten million FE.
-        strand(light, seed, x, z, floor, struck.y, BOLT_WIDTH * 3.0F, alpha * 0.22F);
-        strand(light, seed, x, z, floor, struck.y, BOLT_WIDTH, alpha);
+        strand(light, seed, floor, struck.y, BOLT_WIDTH * 3.0F, alpha * 0.22F);
+        strand(light, seed, floor, struck.y, BOLT_WIDTH, alpha);
         for (int fork = 0; fork < BOLT_FORKS; fork++) {
             int at = 2 + (int) (hash(seed + 900 + fork * 31) * (BOLT_SEGMENTS - 3));
-            Vector3f from = point(seed, x, z, floor, struck.y, at);
+            Vector3f from = point(seed, floor, struck.y, at);
             fork(light, seed + 1700 + fork * 53, from, struck.y, floor, alpha);
         }
     }
 
     /** One wandering strand from the cloud floor down to what it hits, as a pair of crossed ribbons. */
-    private static void strand(LightQuads light, int seed, float x, float z,
-                               double floor, double bottom, float wide, float alpha) {
+    private static void strand(LightQuads light, int seed, double floor, double bottom, float wide, float alpha) {
         for (int s = 0; s < BOLT_SEGMENTS; s++) {
-            ribbon(light, point(seed, x, z, floor, bottom, s),
-                    point(seed, x, z, floor, bottom, s + 1), wide, alpha);
+            ribbon(light, point(seed, floor, bottom, s), point(seed, floor, bottom, s + 1), wide, alpha);
         }
     }
 
@@ -480,14 +477,14 @@ public final class TeslaStormRenderer {
         return new Vector3f(from.x + outX * t + jitterX * t, from.y - drop * t, from.z + outZ * t + jitterZ * t);
     }
 
-    /** Where a strand stands at one of its joints: straight down, wandering most near the cloud. */
-    private static Vector3f point(int seed, float x, float z, double floor, double bottom, int s) {
+    /** Where a strand stands at one of its joints, counted from the spot it strikes: straight down, wandering most near the cloud. */
+    private static Vector3f point(int seed, double floor, double bottom, int s) {
         float t = s / (float) BOLT_SEGMENTS;
         float y = (float) (floor + (bottom - floor) * t);
         return new Vector3f(
-                x + (hash(seed + s) * 2 - 1) * BOLT_WANDER * (1 - t),
+                (hash(seed + s) * 2 - 1) * BOLT_WANDER * (1 - t),
                 y,
-                z + (hash(seed + s + 313) * 2 - 1) * BOLT_WANDER * (1 - t));
+                (hash(seed + s + 313) * 2 - 1) * BOLT_WANDER * (1 - t));
     }
 
     /** Two quads crossed at right angles, so a strand has no thin side to look at. */

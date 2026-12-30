@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.AmountExpression;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
@@ -458,5 +460,27 @@ public final class NumberTests {
             }
         }
         return null;
+    }
+
+    /**
+     * A full buffer says so to a mod that asks in whole numbers, whatever its size: worked out as a share, a full one came to one
+     * less for some sizes, and a charger waited for that one for ever. One that is short of a thousandth never says it is full.
+     */
+    @GameTest(template = EMPTY)
+    public static void aFullBufferSaysItIsFull(GameTestHelper helper) {
+        Random random = new Random(5);
+        List<String> wrong = new ArrayList<>();
+        for (int round = 0; round < 20_000; round++) {
+            long capacity = round < 100 ? Integer.MAX_VALUE - 50L + round : 1 + (long) (Math.pow(10, 1 + random.nextInt(15)) * random.nextDouble());
+            int whole = (int) Math.min(capacity, Integer.MAX_VALUE);
+            if (MachineEnergyStorage.inAnInt(capacity, capacity) != whole) {
+                wrong.add("full at " + capacity + " says " + MachineEnergyStorage.inAnInt(capacity, capacity));
+            }
+            if (MachineEnergyStorage.inAnInt(capacity - Math.ceilDiv(capacity, 1000), capacity) >= whole) {
+                wrong.add("a thousandth short of " + capacity + " says it is full");
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " buffers of 20,000: " + String.join("; ", wrong.subList(0, Math.min(5, wrong.size()))));
+        helper.succeed();
     }
 }

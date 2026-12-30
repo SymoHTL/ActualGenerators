@@ -20,7 +20,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -203,8 +202,6 @@ public final class LinkOverlayRenderer {
         List<Tag> reachLabels = new ArrayList<>();
         Font font = minecraft.font;
 
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
         if (overlay) {
             drawOverlay(level, cam, camera, pose, solid, lines, text, mode, font, networks, labels, reachLabels,
                     showPads, showLines, showReach);
@@ -214,11 +211,10 @@ public final class LinkOverlayRenderer {
             VertexConsumer through = THROUGH_LINES.getBuffer(ModRenderTypes.LINES_SEE_THROUGH);
             for (Highlight highlight : HIGHLIGHTS) {
                 if (highlight.at.dimension().equals(level.dimension())) {
-                    LevelRenderer.renderLineBox(pose, through, new AABB(highlight.at.pos()).inflate(0.03), 1.0F, 0.2F, 0.2F, 1.0F);
+                    FromTheEye.edges(pose, through, new AABB(highlight.at.pos()).inflate(0.03), cam, 1.0F, 0.2F, 0.2F, 1.0F);
                 }
             }
         }
-        pose.popPose();
 
         // Hidden by the world: the reach always, the rest when the player asked for that.
         draw(reachLabels, SOLID_TEXT, Font.DisplayMode.NORMAL);
@@ -256,7 +252,7 @@ public final class LinkOverlayRenderer {
                 if (!showPads) {
                     continue;
                 }
-                LevelRenderer.renderLineBox(pose, lines, plate, red(colour), green(colour), blue(colour), 1.0F);
+                FromTheEye.edges(pose, lines, plate, cam, red(colour), green(colour), blue(colour), 1.0F);
                 // The name, what the pad does (a column a channel) and its label, top to bottom,
                 // as a stack clear of the plate: where each line stands is PadOverlayLayout's.
                 PadLook look = face.look();
@@ -288,7 +284,7 @@ public final class LinkOverlayRenderer {
                 boolean linked = injector.isLinked();
                 int colour = linked ? Chrome.networkColour(injector.networkColour()) : UNLINKED;
                 AABB box = new AABB(injector.getBlockPos()).inflate(0.01);
-                LevelRenderer.renderLineBox(pose, lines, box, red(colour), green(colour), blue(colour), 1.0F);
+                FromTheEye.edges(pose, lines, box, cam, red(colour), green(colour), blue(colour), 1.0F);
                 if (linked) {
                     Vec3 labelAt = box.getCenter().add(0, 0.8, 0);
                     labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
@@ -303,10 +299,10 @@ public final class LinkOverlayRenderer {
             int colour = seen.colour;
             Vec3 center = seen.center;
             if (showLines) {
-                LevelRenderer.renderLineBox(pose, lines, AABB.ofSize(center, 0.3, 0.3, 0.3),
+                FromTheEye.edges(pose, lines, AABB.ofSize(center, 0.3, 0.3, 0.3), cam,
                         red(colour), green(colour), blue(colour), 1.0F);
                 for (Vec3 pad : seen.pads) {
-                    line(pose, lines, center, pad, colour);
+                    line(pose, lines, center.subtract(cam), pad.subtract(cam), colour);
                 }
                 Vec3 labelAt = center.add(0, 0.4, 0);
                 labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
@@ -314,7 +310,7 @@ public final class LinkOverlayRenderer {
             }
             if (showReach) {
                 for (int range : seen.ranges) {
-                    sphere(pose, solid, center, range, colour);
+                    sphere(pose, solid, center.subtract(cam), range, colour);
                     Vec3 reachAt = center.add(0, range, 0);
                     reachLabels.add(plates -> label(pose, SOLID_TEXT, font, camera, cam, reachAt,
                             Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, Numbers.grouped(range)), seen.ink,
@@ -331,6 +327,7 @@ public final class LinkOverlayRenderer {
                 || player.getOffhandItem().getItem() instanceof LinkingToolItem;
     }
 
+    /** A line between two places, both counted from the eye. */
     private static void line(PoseStack pose, VertexConsumer buffer, Vec3 from, Vec3 to, int colour) {
         PoseStack.Pose last = pose.last();
         Vec3 along = to.subtract(from).normalize();
@@ -344,7 +341,7 @@ public final class LinkOverlayRenderer {
 
     /**
      * The reach sphere as a globe: meridians every thirty degrees and parallels at nought, thirty
-     * and sixty, so it reads as a sphere from inside as well as from outside.
+     * and sixty, so it reads as a sphere from inside as well as from outside. Its middle is counted from the eye.
      */
     private static void sphere(PoseStack pose, VertexConsumer buffer, Vec3 center, double radius, int colour) {
         for (int step = 0; step < 6; step++) {

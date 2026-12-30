@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.OreMapRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModCreativeTabs;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -30,8 +31,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -45,6 +48,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.util.InsertableLinkedOpenCustomHashSet;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -59,6 +64,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.MAX_STOP;
 import static dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.MIN_STOP;
@@ -108,6 +114,45 @@ public final class OreMapTests {
                 "an Ore Map and an ore", List.of(OreMapItem.of(one), new ItemStack(one)));
         none.forEach((what, grid) -> helper.assertTrue(!crafted(helper, grid).is(ModItems.ORE_MAP.get()), what + " makes an Ore Map"));
         helper.succeed();
+    }
+
+    /**
+     * The mod's tab has its maps after the Drill Pipe, and at its end where a pack took the pipe out of it; a map somebody put
+     * there before is not put there again. For either the game's event throws, and nobody's creative inventory opened.
+     */
+    @GameTest(template = EMPTY)
+    public static void theTabHasItsMapsWithTheDrillPipeAndWithout(GameTestHelper helper) {
+        List<Item> ores = ChunkOres.all(helper.getLevel().getRecipeManager());
+        Item pipe = ModItems.DRILL_PIPE.get();
+        List<Item> maps = java.util.Collections.nCopies(ores.size(), ModItems.ORE_MAP.get());
+        tabReads(helper, "with the pipe", List.of(new ItemStack(pipe), new ItemStack(Items.STICK)), List.of(new ItemStack(pipe), new ItemStack(Items.STICK)),
+                around(List.of(pipe), maps, List.of(Items.STICK)), around(List.of(pipe), maps, List.of(Items.STICK)));
+        tabReads(helper, "without the pipe", List.of(new ItemStack(Items.STICK)), List.of(new ItemStack(pipe)),
+                around(List.of(Items.STICK), maps, List.of()), around(List.of(pipe), maps, List.of()));
+        tabReads(helper, "with a map in it", List.of(OreMapItem.of(ores.get(1)), new ItemStack(Items.STICK)), List.of(),
+                around(List.of(ModItems.ORE_MAP.get()), maps.subList(2, maps.size()), around(List.of(Items.STICK), List.of(), List.of(ModItems.ORE_MAP.get()))),
+                maps);
+        helper.succeed();
+    }
+
+    private static List<Item> around(List<Item> before, List<Item> maps, List<Item> after) {
+        return Stream.of(before, maps, after).flatMap(List::stream).toList();
+    }
+
+    private static void tabReads(GameTestHelper helper, String what, List<ItemStack> tab, List<ItemStack> search, List<Item> tabAfter, List<Item> searchAfter) {
+        InsertableLinkedOpenCustomHashSet<ItemStack> shown = new InsertableLinkedOpenCustomHashSet<>(ItemStackLinkedSet.TYPE_AND_TAG);
+        shown.addAll(tab);
+        InsertableLinkedOpenCustomHashSet<ItemStack> found = new InsertableLinkedOpenCustomHashSet<>(ItemStackLinkedSet.TYPE_AND_TAG);
+        found.addAll(search);
+        var event = new BuildCreativeModeTabContentsEvent(ModCreativeTabs.MAIN.get(), ModCreativeTabs.MAIN.getKey(),
+                new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), true, helper.getLevel().registryAccess()), shown, found);
+        try {
+            ModCreativeTabs.addOreMaps(event, helper.getLevel().getRecipeManager());
+        } catch (IllegalArgumentException e) {
+            throw new GameTestAssertException("the tab " + what + " closes the game: " + e.getMessage());
+        }
+        helper.assertValueEqual(shown.stream().map(ItemStack::getItem).toList(), tabAfter, "the tab " + what);
+        helper.assertValueEqual(found.stream().map(ItemStack::getItem).toList(), searchAfter, "the search tab " + what);
     }
 
     /**

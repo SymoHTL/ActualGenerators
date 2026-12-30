@@ -21,7 +21,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -202,6 +201,11 @@ public final class MultiblockPreviewRenderer {
         while (entries.hasNext()) {
             Map.Entry<BlockPos, MultiblockPreview.Size> entry = entries.next();
             BlockPos at = entry.getKey();
+            if (!level.isLoaded(at)) {
+                // Out of sight, not gone: the hologram is there again when the player comes back.
+                close(PICTURES.remove(at));
+                continue;
+            }
             if (!(level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller)) {
                 entries.remove();
                 close(PICTURES.remove(at));
@@ -221,8 +225,6 @@ public final class MultiblockPreviewRenderer {
             }
         }
 
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
         for (Picture picture : pictures) {
             picture.drawTiles(pose, buffers, camera, cam);
         }
@@ -249,13 +251,9 @@ public final class MultiblockPreviewRenderer {
             // another is asked for, so a lines buffer taken first is "Not building!".
             VertexConsumer lines = buffers.getBuffer(RenderType.lines());
             for (BlockPos spot : hatchSpots) {
-                LevelRenderer.renderLineBox(pose, lines,
-                        spot.getX() - OUTSET, spot.getY() - OUTSET, spot.getZ() - OUTSET,
-                        spot.getX() + 1 + OUTSET, spot.getY() + 1 + OUTSET, spot.getZ() + 1 + OUTSET,
-                        0.35F, 0.92F, 0.40F, 0.9F);
+                FromTheEye.edges(pose, lines, new AABB(spot).inflate(OUTSET), cam, 0.35F, 0.92F, 0.40F, 0.9F);
             }
         }
-        pose.popPose();
         // Ours alone: the game's own batches of entities are still open at this stage, and it ends them in its order.
         buffers.endLastBatch();
 
@@ -616,14 +614,17 @@ public final class MultiblockPreviewRenderer {
             // shape does not want where they are, the ones outside its box included (a shrink).
             // The positions are the structure's, cached with it (the array's is eight thousand);
             // the verdict per block state is kept the same way as above.
-            if (standing != null) {
+            MultiblockControllerBlockEntity.Structure old = controller.oldBox();
+            if (old != null) {
                 // What a smaller box would leave to run out is in the way; what its walls would go over is red already.
-                for (BlockPos pos : controller.pouredWhereNoFloorIs(level, standing, min, max)) {
+                for (BlockPos pos : controller.pouredWhereNoFloorIs(level, old, min, max)) {
                     if (!wrong.contains(pos)) {
                         wrong.add(pos);
                         marked = marked * 31 + pos.hashCode();
                     }
                 }
+            }
+            if (standing != null) {
                 List<BlockPos> own = shellOf(controller, standing).own;
                 if (ownSeen.length != own.size()) {
                     ownSeen = new BlockState[own.size()];
@@ -789,15 +790,14 @@ public final class MultiblockPreviewRenderer {
         /** The floor slabs, the outline and the label: a handful of quads, cheap enough per frame. */
         private void drawTiles(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 cam) {
             for (BlockPos pos : floor) {
-                DebugRenderer.renderFilledBox(pose, buffers,
-                        pos.getX() + INSET, pos.getY() + INSET, pos.getZ() + INSET,
-                        pos.getX() + 1 - INSET, pos.getY() + 0.2 - INSET, pos.getZ() + 1 - INSET,
+                FromTheEye.filled(pose, buffers, new AABB(pos.getX() + INSET, pos.getY() + INSET, pos.getZ() + INSET,
+                                pos.getX() + 1 - INSET, pos.getY() + 0.2 - INSET, pos.getZ() + 1 - INSET), cam,
                         ((FLOOR >> 16) & 0xFF) / 255.0F, ((FLOOR >> 8) & 0xFF) / 255.0F,
                         (FLOOR & 0xFF) / 255.0F, ALPHA);
             }
             VertexConsumer lines = buffers.getBuffer(RenderType.lines());
             AABB outline = AABB.encapsulatingFullBlocks(min, max).inflate(0.01);
-            LevelRenderer.renderLineBox(pose, lines, outline, 1.0F, 1.0F, 1.0F, 0.8F);
+            FromTheEye.edges(pose, lines, outline, cam, 1.0F, 1.0F, 1.0F, 0.8F);
             if (label != null) {
                 Vec3 labelAt = new Vec3(outline.getCenter().x, outline.maxY + 0.5, outline.getCenter().z);
                 LinkOverlayRenderer.label(pose, buffers, Minecraft.getInstance().font, camera, cam, labelAt,

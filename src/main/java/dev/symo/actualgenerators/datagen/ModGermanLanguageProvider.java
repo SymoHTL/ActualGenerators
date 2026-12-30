@@ -274,6 +274,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.data.apply.tip", "Klick: übernimmt den Text als Daten des Eintrags und schaltet NBT ein");
         add("gui.actualgenerators.filter.entry.data.bad", "Nicht gesetzt: %s");
         add("gui.actualgenerators.filter.entry.data.too_deep", "zu tief verschachtelt");
+        add("gui.actualgenerators.filter.entry.data.too_much", "zu viele Daten");
         add("gui.actualgenerators.filter.entry.data.placeholder", "Keine Daten in diesem Eintrag. Komponenten hier eintippen und Setzen.");
         add("gui.actualgenerators.filter.entry.item", "Item-Eintrag");
         add("gui.actualgenerators.filter.entry.match", "NBT");

@@ -37,10 +37,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -141,8 +143,9 @@ public class LinkNetworkManager extends SavedData {
     private @Nullable MinecraftServer server;
     /** Who has a name being looked up on the internet right now ({@link #invite(UUID, Player, String, Runnable)}). */
     private final Set<UUID> lookingUp = new HashSet<>();
-    /** The name each of them typed since: it is looked up next, and the last one typed counts. */
-    private final Map<UUID, Runnable> lookUpNext = new HashMap<>();
+    /** The names each of them typed since: looked up one after the other, {@link #MOST_WAITING} of them. */
+    private final Map<UUID, Deque<Runnable>> lookUpNext = new HashMap<>();
+    private static final int MOST_WAITING = 16;
     /** Somebody changed teams since the last tick ({@link #teamsChanged}). */
     private static volatile boolean teamsMoved;
 
@@ -915,15 +918,22 @@ public class LinkNetworkManager extends SavedData {
         }
         if (!lookingUp.add(by.getUUID())) {
             // The name before this one is looked up still, and its answer comes first.
-            lookUpNext.put(by.getUUID(), () -> invite(id, by, name, letIn));
+            Deque<Runnable> waiting = lookUpNext.computeIfAbsent(by.getUUID(), any -> new ArrayDeque<>());
+            if (waiting.size() < MOST_WAITING) {
+                waiting.add(() -> invite(id, by, name, letIn));
+            }
             return;
         }
         cache.getAsync(wanted).whenCompleteAsync((profile, failed) -> {
             lookingUp.remove(by.getUUID());
             letIn.accept(failed == null && profile.isPresent() && invite(id, by, profile.get().getId(), profile.get().getName()));
-            Runnable next = lookUpNext.remove(by.getUUID());
-            if (next != null) {
-                next.run();
+            // One found among who is online is answered at once, and the one behind it is next.
+            Deque<Runnable> waiting = lookUpNext.getOrDefault(by.getUUID(), new ArrayDeque<>());
+            while (!waiting.isEmpty() && !lookingUp.contains(by.getUUID())) {
+                waiting.poll().run();
+            }
+            if (waiting.isEmpty()) {
+                lookUpNext.remove(by.getUUID());
             }
         }, server);
     }

@@ -109,7 +109,7 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
         }
 
         // Each tick does its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        progress += burn(generatedEnergyPerTick(processing.getCount()), baseTicksPerStage());
+        progress += burn(generatedEnergyPerTick(processing.getCount()), baseTicksPerStage(), progress);
         setChanged();
         if (progress >= WHOLE_OPERATION) {
             deliver();

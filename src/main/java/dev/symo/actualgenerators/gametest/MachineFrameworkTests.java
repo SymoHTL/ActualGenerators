@@ -3740,6 +3740,70 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * What nobody sees stays where it is when a player double-clicks for more of the same, with Shift or without: the Filters
+     * of a pad's other channels, which lie under the one on show, and the upgrades fitted in a machine, whose panel the server
+     * does not know to be open. The game asks every slot of a window, a hidden one too: three Filters gathered so were three
+     * channels that let everything through (found by reading, 2026-12-30).
+     */
+    @GameTest(template = EMPTY)
+    public static void aDoubleClickLeavesWhatNobodySees(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(WINDOW_SPOT.above(2))));
+        List<ItemStack> things = new ArrayList<>(List.of(ModItems.FILTER.toStack(), ModItems.IRON_TIER_UPGRADE.toStack()));
+        for (UpgradeType type : UpgradeType.values()) {
+            things.add(ModItems.upgradeItem(type).toStack());
+        }
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        int kept = everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> gatherWalk(player, name, things, wrong));
+        clearFloor(helper, player);
+
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " slots gave to a double click what nobody saw: "
+                + String.join("; ", wrong.subList(0, Math.min(6, wrong.size()))));
+        helper.assertTrue(kept > 100, "the walk found " + kept + " slots to double-click for in " + windows.size() + " windows");
+        helper.succeed();
+    }
+
+    /** Fills each such slot with what fits it and double-clicks an empty slot of the player with the same in hand; how many slots it asked. */
+    private static int gatherWalk(ServerPlayer player, String name, List<ItemStack> things, List<String> wrong) {
+        var menu = player.containerMenu;
+        int asked = 0;
+        for (ItemStack thing : things) {
+            player.getInventory().clearContent();
+            List<Slot> filled = menu.slots.stream().filter(slot -> slot.container != player.getInventory()
+                    && (!slot.isActive() || slot instanceof MachineMenu.UpgradeSlot || slot instanceof MachineMenu.TierSlot)
+                    && slot.mayPlace(thing)).toList();
+            filled.forEach(slot -> slot.set(thing.copy()));
+            Slot empty = menu.slots.stream().filter(slot -> slot.container == player.getInventory()).findFirst().orElse(null);
+            for (Slot slot : filled) {
+                if (empty == null || !slot.hasItem()) {
+                    wrong.add(name + ": no " + thing + " left in slot " + slot.index);
+                    continue;
+                }
+                asked++;
+                menu.setCarried(thing.copy());
+                menu.clicked(empty.index, 0, ClickType.PICKUP_ALL, player);
+                if (!slot.hasItem()) {
+                    wrong.add(name + ": a double click took " + thing + " out of slot " + slot.index);
+                    slot.set(thing.copy());
+                }
+                menu.setCarried(ItemStack.EMPTY);
+                if (!slot.isActive()) {
+                    menu.clicked(slot.index, 0, ClickType.QUICK_MOVE, player);
+                    if (!slot.hasItem()) {
+                        wrong.add(name + ": Shift and a double click took " + thing + " out of slot " + slot.index);
+                        slot.set(thing.copy());
+                    }
+                }
+            }
+            filled.forEach(slot -> slot.set(ItemStack.EMPTY));
+        }
+        player.getInventory().clearContent();
+        return asked;
+    }
+
+    /**
      * Every window of ours, every slot of its block that holds more than a vanilla stack (a
      * fitted machine's, a graded hatch's), clicked the ways a player's hand clicks.
      * <ul>

@@ -203,6 +203,10 @@ public final class HarvesterTests {
                     HarvesterBlockEntity.leaveTheBush(withItsBush, Items.AZALEA);
                     helper.assertValueEqual(withItsBush.stream().map(ItemStack::getItem).toList(), List.of(Items.APPLE),
                             "what is picked off a bush that drops itself and its fruit");
+                    List<ItemStack> withAStick = new ArrayList<>(List.of(new ItemStack(Items.SWEET_BERRIES, 3), new ItemStack(Items.STICK)));
+                    HarvesterBlockEntity.leaveTheBush(withAStick, Blocks.SWEET_BERRY_BUSH.asItem());
+                    helper.assertValueEqual(withAStick.stream().map(ItemStack::getItem).toList(), List.of(Items.SWEET_BERRIES, Items.STICK),
+                            "what is picked off a bush planted with its berry, with a stick a pack adds");
                 })
                 .thenSucceed();
     }

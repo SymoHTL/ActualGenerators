@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
-import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
@@ -20,7 +19,6 @@ import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
-import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModCreativeTabs;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -36,7 +34,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -134,19 +131,14 @@ public final class ModClientEvents {
     }
 
     /**
-     * The mod's tab has a map for each ore the world's recipes bring up, after the rig's own blocks. Only a client has a tab to
-     * fill, and the recipes are there before anybody opens it.
+     * The maps in the mod's tab ({@link ModCreativeTabs#addOreMaps}). Only a client has a tab to fill, and the recipes are there
+     * before anybody opens it.
      */
     @SubscribeEvent
     public static void fillTab(BuildCreativeModeTabContentsEvent event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (event.getTab() == ModCreativeTabs.MAIN.get() && level != null) {
-            ItemStack before = ModItems.DRILL_PIPE.toStack();
-            for (Item ore : ChunkOres.all(level.getRecipeManager())) {
-                ItemStack map = OreMapItem.of(ore);
-                event.insertAfter(before, map, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
-                before = map;
-            }
+            ModCreativeTabs.addOreMaps(event, level.getRecipeManager());
         }
     }
 

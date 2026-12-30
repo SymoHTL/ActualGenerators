@@ -137,7 +137,7 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
         }
 
         // Each tick burns its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        progress += burn(generatedEnergyPerTick(), baseTicksPerItem());
+        progress += burn(generatedEnergyPerTick(), baseTicksPerItem(), progress);
         setChanged();
         if (progress >= WHOLE_OPERATION) {
             deliver();

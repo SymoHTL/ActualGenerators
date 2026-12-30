@@ -1,14 +1,22 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.processing.ChunkOres;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.Set;
 
 public final class ModCreativeTabs {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
@@ -129,6 +137,33 @@ public final class ModCreativeTabs {
                     .build());
 
     private ModCreativeTabs() {
+    }
+
+    /**
+     * A map for each ore the world's recipes bring up, after the rig's own blocks. In a tab without the Drill Pipe (a pack or
+     * another mod may take anything out of it) they go to the end: the event throws for a neighbor that is not there, and
+     * for a map that is there already, and that closed the game of whoever opened the creative inventory.
+     */
+    public static void addOreMaps(BuildCreativeModeTabContentsEvent event, RecipeManager recipes) {
+        ItemStack before = ModItems.DRILL_PIPE.toStack();
+        for (Item ore : ChunkOres.all(recipes)) {
+            ItemStack map = OreMapItem.of(ore);
+            put(event, event.getParentEntries(), before, map, CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
+            put(event, event.getSearchEntries(), before, map, CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
+            before = map;
+        }
+    }
+
+    private static void put(BuildCreativeModeTabContentsEvent event, Set<ItemStack> there, ItemStack before, ItemStack map,
+                            CreativeModeTab.TabVisibility list) {
+        if (there.contains(map)) {
+            return;
+        }
+        if (there.contains(before)) {
+            event.insertAfter(before, map, list);
+        } else {
+            event.accept(map, list);
+        }
     }
 
     public static void register(IEventBus modEventBus) {

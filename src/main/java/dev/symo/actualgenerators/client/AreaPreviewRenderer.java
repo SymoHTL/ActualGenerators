@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
@@ -110,16 +109,13 @@ public final class AreaPreviewRenderer {
         }
         Vec3 camera = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
-        pose.pushPose();
-        pose.translate(-camera.x, -camera.y, -camera.z);
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         for (Shown each : shown) {
-            LevelRenderer.renderLineBox(pose, buffers.getBuffer(type), AABB.of(each.box()).inflate(CLEAR),
+            FromTheEye.edges(pose, buffers.getBuffer(type), AABB.of(each.box()).inflate(CLEAR), camera,
                     FastColor.ARGB32.red(each.colour()) / 255.0F, FastColor.ARGB32.green(each.colour()) / 255.0F,
                     FastColor.ARGB32.blue(each.colour()) / 255.0F, alpha);
         }
         buffers.endBatch(type);
-        pose.popPose();
     }
 
     private static boolean stands(ClientLevel level, BlockPos pos) {

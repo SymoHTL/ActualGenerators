@@ -1705,7 +1705,7 @@ public final class ServerConfig {
                 "FE an Energy Injector spends to move one item across a network.",
                 "Wireless logistics is not free: every pass is paid for out of the injectors linked",
                 "to that network, and a network with no injector on it moves nothing at all.",
-                "Zero makes item transfer free.");
+                "At zero it costs nothing, though the injectors still have to hold some FE.");
         LINK_FE_PER_ITEM = BUILDER.defineInRange("energyPerItem", 10, 0, 1_000_000);
 
         BUILDER.comment("FE spent per bucket of fluid moved. Charged per millibucket, so a trickle still pays.");

@@ -1314,6 +1314,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.data.applied", "Applied");
         add("gui.actualgenerators.filter.entry.data.bad", "Not applied: %s");
         add("gui.actualgenerators.filter.entry.data.too_deep", "nested too deeply");
+        add("gui.actualgenerators.filter.entry.data.too_much", "too much data");
         add("gui.actualgenerators.filter.marks", "%s, for %s");
         add("gui.actualgenerators.filter.marks.none", "Applies to nothing yet");
         add("gui.actualgenerators.filter.remove.short", "Remove");

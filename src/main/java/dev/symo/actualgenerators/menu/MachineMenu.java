@@ -1142,6 +1142,15 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return stillValid(access, player, machineBlock());
     }
 
+    /**
+     * A double click gathers no upgrade that is fitted: the game asks every slot, those in the closed panel as well, and
+     * whether it is closed only the client knows. The click itself, asked with nothing in the hand, may begin on one.
+     */
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return (stack.isEmpty() || !(slot instanceof UpgradeSlot) && !(slot instanceof TierSlot)) && super.canTakeItemForPickAll(stack, slot);
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);

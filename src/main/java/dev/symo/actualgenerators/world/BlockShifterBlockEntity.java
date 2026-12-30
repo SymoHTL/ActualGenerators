@@ -262,7 +262,8 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     /** The slot the next block to place comes out of, or -1. */
     private int nextSlot() {
         for (int slot = 0; slot < inputs.getSlots(); slot++) {
-            if (!inputs.getStackInSlot(slot).isEmpty()) {
+            // Asked here too: a save from before the slots refused it may hold a bucket of powder snow.
+            if (LaidByAMachine.mayLay(inputs.getStackInSlot(slot))) {
                 return slot;
             }
         }

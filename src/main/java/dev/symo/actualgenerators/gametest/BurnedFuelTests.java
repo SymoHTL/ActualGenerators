@@ -51,8 +51,8 @@ public final class BurnedFuelTests {
     }
 
     /**
-     * One load of fuel twice: once with every FE drawn at once, and once behind a full buffer that somebody draws a
-     * quarter of the machine's pace from.
+     * One load of fuel three times: once with every FE drawn at once, and twice behind a full buffer that somebody draws
+     * from, a quarter of the machine's pace and nearly all of it.
      *
      * @param ticks what one load takes it
      */
@@ -66,20 +66,31 @@ public final class BurnedFuelTests {
                 .thenExecuteAfter(2, () -> {
                     whole[0] = drawn(helper, LONG_ENOUGH, Long.MAX_VALUE);
                     helper.assertTrue(whole[0] > ticks, "the rig: one load made " + whole[0] + " FE");
-                    helper.setBlock(AT, Blocks.AIR);
-                    helper.setBlock(AT, generator);
-                    MachineEnergyStorage buffer = buffer(helper);
-                    buffer.setEnergy(buffer.capacity());
-                    load.run();
+                    behindAFullBuffer(helper, generator, load);
                 })
                 .thenExecuteAfter(2, () -> {
-                    long pace = whole[0] / ticks;
-                    long full = buffer(helper).stored();
-                    long slowly = drawn(helper, 5 * LONG_ENOUGH, Math.max(1, pace / 4)) - full;
-                    helper.assertTrue(slowly >= whole[0] && slowly <= whole[0] + 2 * pace,
-                            "a load worth " + whole[0] + " FE paid " + slowly + " FE to somebody who drew a quarter of its pace");
+                    paidSlowly(helper, whole[0], ticks, 25);
+                    behindAFullBuffer(helper, generator, load);
                 })
+                // Its last tick is a small rest here, and was paid in full: 1.98 times the worth of an item a config burns in one tick.
+                .thenExecuteAfter(2, () -> paidSlowly(helper, whole[0], ticks, 93))
                 .thenSucceed();
+    }
+
+    private static void behindAFullBuffer(GameTestHelper helper, Block generator, Runnable load) {
+        helper.setBlock(AT, Blocks.AIR);
+        helper.setBlock(AT, generator);
+        MachineEnergyStorage buffer = buffer(helper);
+        buffer.setEnergy(buffer.capacity());
+        load.run();
+    }
+
+    private static void paidSlowly(GameTestHelper helper, long whole, int ticks, int percent) {
+        long pace = whole / ticks;
+        long full = buffer(helper).stored();
+        long slowly = drawn(helper, 5 * LONG_ENOUGH, Math.max(1, pace * percent / 100)) - full;
+        helper.assertTrue(slowly >= whole - pace / 8 && slowly <= whole + pace / 8,
+                "a load worth " + whole + " FE paid " + slowly + " FE to somebody who drew " + percent + " percent of its pace, " + pace + " FE a tick");
     }
 
     /** What came out of it, with what still lies in its buffer at the end. */

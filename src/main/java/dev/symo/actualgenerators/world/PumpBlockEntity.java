@@ -363,7 +363,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
      */
     private void fillTheHole(ServerLevel level, FakePlayer placer, BlockPos pos) {
         ItemStack filling = fill.getStackInSlot(0).copyWithCount(1);
-        if (!(filling.getItem() instanceof BlockItem)) {
+        if (!LaidByAMachine.mayLay(filling)) {
             return;
         }
         BlockState wanted = LaidByAMachine.stateWhoeverIsThere(level, placer, pos, facing(getBlockState()), filling, true);

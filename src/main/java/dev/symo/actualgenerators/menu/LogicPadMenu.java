@@ -2086,6 +2086,12 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return face.cardsOn(channel);
     }
 
+    /** A double click gathers what is in sight: the Filters of the other channels lie under the one that is shown. */
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return slot.isActive() && super.canTakeItemForPickAll(stack, slot);
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);
@@ -2096,7 +2102,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         ItemStack original = stack.copy();
 
         if (index < PAD_SLOTS) {
-            if (!moveItemStackTo(stack, PAD_SLOTS, slots.size(), true)) {
+            // Shift and a double click ask this of every slot that holds the same, those nobody sees included.
+            if (!slot.isActive() || !moveItemStackTo(stack, PAD_SLOTS, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
         } else {

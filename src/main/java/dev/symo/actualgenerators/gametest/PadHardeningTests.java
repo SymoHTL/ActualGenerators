@@ -609,21 +609,21 @@ public final class PadHardeningTests {
                 .thenSucceed();
     }
 
-    /** Who types the next name while the first is still looked up hears of both. */
+    /** Who types the next names while the first is still looked up hears of all. */
     @GameTest(template = PLATFORM, timeoutTicks = 400)
-    public static void twoNamesInvitedAtOnceAreBothAnswered(GameTestHelper helper) {
+    public static void namesInvitedAtOnceAreAllAnswered(GameTestHelper helper) {
         ServerPlayer owner = testPlayer(helper, "ag-invites-two");
         LinkNetworkManager manager = manager(helper);
         UUID mine = manager.create("Mine", helper.getLevel().dimension(), owner);
         List<String> answered = new ArrayList<>();
-        for (String name : List.of("nobody_at_all", "nobody_either")) {
+        for (String name : List.of("nobody_at_all", "nobody_either", "nor_is_this")) {
             manager.invite(mine, owner, name, letIn -> answered.add(name + " " + letIn));
         }
         helper.startSequence()
                 .thenIdle(100)
                 .thenExecute(() -> {
                     manager.delete(mine, owner);
-                    helper.assertValueEqual(answered, List.of("nobody_at_all false", "nobody_either false"), "the names that were answered");
+                    helper.assertValueEqual(answered, List.of("nobody_at_all false", "nobody_either false", "nor_is_this false"), "the names that were answered");
                 })
                 .thenSucceed();
     }

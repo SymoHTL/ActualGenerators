@@ -918,7 +918,7 @@ public final class BlockShifterTests {
      * A bucket of powder snow lays a block as an item of one does, and gives the bucket back in a hand. A machine that
      * lays blocks out of its slots has nowhere to put that bucket: it takes none.
      */
-    @GameTest(template = ARENA)
+    @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aBucketThatLaysABlockStaysOutOfTheSlots(GameTestHelper helper) {
         ItemStack bucket = new ItemStack(Items.POWDER_SNOW_BUCKET);
         BlockShifterBlockEntity shifter = stand(helper, "place", 1);
@@ -933,7 +933,16 @@ public final class BlockShifterTests {
         helper.assertTrue(shifter.inputHandler().insertItem(0, new ItemStack(Items.STONE), true).isEmpty()
                 && pump.fillHandler().insertItem(0, new ItemStack(Items.STONE), true).isEmpty(), "the rig: both take a block's item");
         helper.assertTrue(wrong.isEmpty(), "a Powder Snow Bucket goes into " + String.join(" and ", wrong) + ", and the bucket is lost");
-        helper.succeed();
+        // One that lies there from before.
+        IItemHandlerModifiable slots = (IItemHandlerModifiable) shifter.inputHandler();
+        slots.setStackInSlot(0, bucket.copy());
+        helper.startSequence()
+                .thenExecuteFor(60, () -> WorldMachineRigs.power(shifter))
+                .thenExecute(() -> helper.assertTrue(slots.getStackInSlot(0).is(Items.POWDER_SNOW_BUCKET), "a Powder Snow Bucket from an older save was laid, and the bucket is lost"))
+                .thenExecute(() -> slots.setStackInSlot(1, new ItemStack(Items.STONE)))
+                .thenExecuteFor(60, () -> WorldMachineRigs.power(shifter))
+                .thenExecute(() -> helper.assertTrue(slots.getStackInSlot(1).isEmpty(), "the stone behind it is laid all the same"))
+                .thenSucceed();
     }
 
     /** The head of a piston that is out is no block of its own: it goes with its piston, into the slots, or stays with one outside the area. */

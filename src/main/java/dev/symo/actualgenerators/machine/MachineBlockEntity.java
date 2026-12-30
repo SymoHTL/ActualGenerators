@@ -363,11 +363,19 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * operation that was. With room for a part of it only that part is burned. Until 2026-12-30 the whole
      * tick was, whatever fitted, and behind a consumer that drew less than the generator made most of an
      * item was gone for nothing.
+     *
+     * @param progress how much of the operation is burned already: after ticks that were paid in part, the last one
+     *                 pays for what is left of it alone
      */
-    protected final int burn(long due, int baseTicks) {
-        long made = make(due);
+    protected final int burn(long due, int baseTicks, int progress) {
         int share = tickOf(baseTicks);
-        return made >= due ? share : (int) Math.ceilDiv(share * made, due);
+        int left = WHOLE_OPERATION - progress;
+        if (left < share && progress % share != 0) {
+            due = Math.max(1, (long) (due * ((double) left / share)));
+            share = left;
+        }
+        long made = make(due);
+        return made >= due ? share : (int) Math.ceil(share * ((double) made / due));
     }
 
     /** FE the machine's own work took, where {@link #pay} does not fit: out of the buffer and into the figure. Returns what was spent. */

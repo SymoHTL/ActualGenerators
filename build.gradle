@@ -802,6 +802,35 @@ def checkLayersHideWithTheGui = tasks.register('checkLayersHideWithTheGui') {
 }
 tasks.named('check') { dependsOn checkLayersHideWithTheGui }
 
+// What is drawn is a float: a corner as it stands in the world, with the camera taken off in the pose, jumps by a
+// sixteenth of a block a million blocks out, and a label drawn into such a pose had the camera taken off twice and was
+// never seen over a hologram (2026-12-30). client/FromTheEye takes it off the numbers first.
+def checkTheWorldIsDrawnFromTheEye = tasks.register('checkTheWorldIsDrawnFromTheEye') {
+    def sources = fileTree('src/main/java') { include '**/client/**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def boxes = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            if (file.name == 'FromTheEye.java') {
+                boxes = (code =~ /\brenderLineBox\b|\brenderFilledBox\b/).count
+            } else if (code =~ /\brenderLineBox\b|\brenderFilledBox\b|\btranslate\(\s*(?:\(float\)\s*)?-\s*(?:cam|camera|eye)\b/) {
+                offenders << root.relativize(file.toPath()).toString()
+            }
+        }
+        if (boxes != 2) {
+            throw new GradleException("checkTheWorldIsDrawnFromTheEye: client/FromTheEye draws no boxes; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkTheWorldIsDrawnFromTheEye: count the corners from the camera first (client/FromTheEye):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkTheWorldIsDrawnFromTheEye: nothing in client/ hands the world's own numbers to the screen")
+    }
+}
+tasks.named('check') { dependsOn checkTheWorldIsDrawnFromTheEye }
+
 // The game's own reader of written data goes a call deeper for every bracket: a pasted text of some
 // thousand of them closed the game of whoever pasted it (2026-12-29). FromClient.read counts first.
 def checkTypedDataIsReadOnce = tasks.register('checkTypedDataIsReadOnce') {
@@ -813,7 +842,7 @@ def checkTypedDataIsReadOnce = tasks.register('checkTypedDataIsReadOnce') {
         def allowed = 0
         sources.each { file ->
             def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
-            if (code =~ /\bTagParser\s*(?:\.\s*parseTag|\(|::)|\bnew\s+TagParser\b/) {
+            if (code =~ /\bTagParser\s*(?:\.\s*parseTag|\(|::)|\bnew\s+TagParser\b|\bprettyPrint\b|\bSnbtPrinterTagVisitor\s*\(/) {
                 if (file.name == 'FromClient.java') {
                     allowed++
                 } else {
@@ -825,7 +854,7 @@ def checkTypedDataIsReadOnce = tasks.register('checkTypedDataIsReadOnce') {
             throw new GradleException("checkTypedDataIsReadOnce: network/FromClient reads no data; nothing was checked")
         }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkTypedDataIsReadOnce: read it with FromClient.read, which counts the brackets first:\n  " + offenders.join('\n  '))
+            throw new GradleException("checkTypedDataIsReadOnce: read it with FromClient.read, which counts the brackets first, and write it with FromClient.write, which it reads back:\n  " + offenders.join('\n  '))
         }
         logger.lifecycle("checkTypedDataIsReadOnce: written data is read in FromClient and nowhere else")
     }

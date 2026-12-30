@@ -26,7 +26,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
@@ -65,7 +64,8 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     /** What the open entry has open in the list's place. */
     public enum Drawer { NONE, PICK, DATA, MORE }
 
-    private static final int DATA_TEXT_LIMIT = 1 << 14;
+    /** A longer text is cut by the box, and what was cut would be gone from the entry: at this length Apply refuses it. */
+    private static final int DATA_TEXT_LIMIT = 1 << 16;
     /** How long an open entry may be missing from the list before it is closed: the server's older word may come between. */
     private static final int GONE_TICKS = 20;
 
@@ -751,7 +751,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         if (patch.isEmpty()) {
             return "";
         }
-        return DataComponentPatch.CODEC.encodeStart(ops(), patch).result().map(NbtUtils::prettyPrint).orElse("");
+        return DataComponentPatch.CODEC.encodeStart(ops(), patch).result().map(FromClient::write).orElse("");
     }
 
     private RegistryOps<Tag> ops() {
@@ -767,6 +767,10 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     private void applyData() {
         FilterContents.Entry entry = menu.entry(index);
         if (dataEditor == null || !FilterMenu.canMatch(entry) || minecraft == null || minecraft.level == null) {
+            return;
+        }
+        if (dataEditor.getValue().length() >= DATA_TEXT_LIMIT) {
+            tooMuchData();
             return;
         }
         String text = dataEditor.getValue().strip();
@@ -793,10 +797,20 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         FilterContents.Entry next = entry.repictured(picture);
         if (!patch.isEmpty()) {
             next = next.withMatchComponents(true);
+            // The server takes the data off an entry with more than it keeps: said here, where the text still stands.
+            if (!next.asSentByAClient(minecraft.level.registryAccess()).matchComponents()) {
+                tooMuchData();
+                return;
+            }
         }
         send(index, next);
         setFocused(null);
         status(Component.translatable("gui.actualgenerators.filter.entry.data.applied"), false);
+    }
+
+    private void tooMuchData() {
+        status(Component.translatable("gui.actualgenerators.filter.entry.data.bad",
+                Component.translatable("gui.actualgenerators.filter.entry.data.too_much")), true);
     }
 
     private void status(Component text, boolean bad) {

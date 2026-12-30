@@ -914,6 +914,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // What a resize that stopped part-way left standing of the old box comes down first.
         Rebuild rest = rebuildPlan(server, player);
         Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
+        if (rest != null && !pouredWhereNoFloorIs(server, rest.old(), corners[0], corners[1]).isEmpty()) {
+            countAnew(plan);
+            tellWhatIsInTheWay(player, plan);
+            setChanged();
+            return;
+        }
         List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
         building = plan.wanted().isEmpty() && down.isEmpty() ? null
                 : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1], thrownDownFor(server, player));
@@ -1182,7 +1188,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** What stands, or what is left of the box a resize began taking down; null for neither. */
-    private @Nullable Structure oldBox() {
+    public @Nullable Structure oldBox() {
         return structure != null ? structure : halfDown;
     }
 

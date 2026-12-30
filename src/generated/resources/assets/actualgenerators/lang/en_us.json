@@ -250,6 +250,7 @@
   "gui.actualgenerators.filter.entry.data.placeholder": "No data on this entry. Type components here and Apply.",
   "gui.actualgenerators.filter.entry.data.tip": "Its data: enchantments, name, damage",
   "gui.actualgenerators.filter.entry.data.too_deep": "nested too deeply",
+  "gui.actualgenerators.filter.entry.data.too_much": "too much data",
   "gui.actualgenerators.filter.entry.item": "Item entry",
   "gui.actualgenerators.filter.entry.key.mod": "Click: another mod",
   "gui.actualgenerators.filter.entry.key.name": "Click: another name",

@@ -222,6 +222,12 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
         public boolean mayPlace(ItemStack stack) {
             return false;
         }
+
+        /** Full with what is in it: a shift-click adds to a stack without asking {@link #mayPlace}. */
+        @Override
+        public int getMaxStackSize(ItemStack stack) {
+            return getItem().getCount();
+        }
     }
 
     /** Energy upgrades, as many as the tuning counts — the same ceiling a machine slot has. */

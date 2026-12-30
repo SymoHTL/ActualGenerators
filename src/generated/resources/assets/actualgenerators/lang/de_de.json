@@ -250,6 +250,7 @@
   "gui.actualgenerators.filter.entry.data.placeholder": "Keine Daten in diesem Eintrag. Komponenten hier eintippen und Setzen.",
   "gui.actualgenerators.filter.entry.data.tip": "Seine Daten: Verzauberungen, Name, Schaden",
   "gui.actualgenerators.filter.entry.data.too_deep": "zu tief verschachtelt",
+  "gui.actualgenerators.filter.entry.data.too_much": "zu viele Daten",
   "gui.actualgenerators.filter.entry.item": "Item-Eintrag",
   "gui.actualgenerators.filter.entry.key.mod": "Klick: eine andere Mod",
   "gui.actualgenerators.filter.entry.key.name": "Klick: ein anderer Name",

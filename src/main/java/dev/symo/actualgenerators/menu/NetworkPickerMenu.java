@@ -740,7 +740,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
                 if (letIn) {
                     resend(player, level);
                 } else {
-                    WindowAnswer.tell(player, WindowAnswer.NO_SUCH_PLAYER);
+                    WindowAnswer.tell(player, manager.takesNobodyMore(current) ? WindowAnswer.PLAYERS_FULL : WindowAnswer.NO_SUCH_PLAYER);
                 }
             });
         }

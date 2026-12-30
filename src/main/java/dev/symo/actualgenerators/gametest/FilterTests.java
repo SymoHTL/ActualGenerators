@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -10,13 +12,16 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.network.FromClient;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -33,11 +38,20 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
@@ -332,6 +346,58 @@ public final class FilterTests {
         helper.assertTrue(ItemStack.isSameItemSameComponents(menu.filter(), ModItems.FILTER.toStack()),
                 "and the filter is the one the crafting table makes, so the two stack");
         helper.assertTrue(!menu.clickMenuButton(player, FilterMenu.BUTTON_RESET), "an empty filter has nothing to reset");
+        helper.succeed();
+    }
+
+    /**
+     * What an entry's Data page shows is what Apply reads: the same text, not touched, is the same data again. The game's
+     * print for a debugger wrote a list as {@code list<TAG_String>[1] [} and an array without its numbers, so an item with
+     * lore, a full Shulker Box or a player's head was refused as it stood (found by reading, 2026-12-30).
+     */
+    @GameTest(template = EMPTY)
+    public static void theDataPageReadsBackWhatItShows(GameTestHelper helper) {
+        ItemStack lore = new ItemStack(Items.STICK);
+        lore.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("it's \"one\" line \\ {of, two}"), Component.literal("\u00e4 \u00a7cred\nnew"))));
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(lore, ItemStack.EMPTY, new ItemStack(Items.DIRT, 5))));
+        ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+        head.set(DataComponents.PROFILE, new ResolvableProfile(new GameProfile(new UUID(-3, 7), "Somebody")));
+        ItemStack blade = new ItemStack(Items.DIAMOND_SWORD);
+        blade.setDamageValue(12);
+        blade.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY.withModifierAdded(Attributes.ATTACK_DAMAGE,
+                new AttributeModifier(ResourceLocation.withDefaultNamespace("test"), -2.5, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND));
+        ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+        rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(
+                new FireworkExplosion(FireworkExplosion.Shape.STAR, IntList.of(0xFF0000, -1), IntList.of(2), true, false))));
+        CompoundTag every = new CompoundTag();
+        every.putByteArray("bytes", new byte[] {1, -2});
+        every.putIntArray("ints", new int[] {3, -4});
+        every.putLongArray("longs", new long[] {5, Long.MIN_VALUE});
+        every.putIntArray("none", new int[0]);
+        every.putByte("a key: with, signs", (byte) 6);
+        every.putShort("short", (short) 7);
+        every.putLong("long", 8);
+        every.putFloat("float", 0.1F);
+        every.putDouble("double", 1.0E-9);
+        every.put("empty", new ListTag());
+        every.put("compound", new CompoundTag());
+        ItemStack numbers = new ItemStack(Items.PAPER);
+        numbers.set(DataComponents.CUSTOM_DATA, CustomData.of(every));
+
+        RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        List<String> wrong = new ArrayList<>();
+        for (ItemStack stack : List.of(lore, box, head, blade, rocket, numbers)) {
+            Tag shown = DataComponentPatch.CODEC.encodeStart(ops, stack.getComponentsPatch()).getOrThrow();
+            try {
+                Tag read = FromClient.read(FromClient.write(shown));
+                if (!read.equals(shown) || !DataComponentPatch.CODEC.parse(ops, read).getOrThrow().equals(stack.getComponentsPatch())) {
+                    wrong.add(stack + " comes back as " + read);
+                }
+            } catch (CommandSyntaxException e) {
+                wrong.add(stack + " is refused: " + e.getMessage());
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of 6 on the Data page: " + String.join("; ", wrong));
         helper.succeed();
     }
 
