@@ -580,7 +580,12 @@ public final class PatternPushTests {
 
     /** The same for these kinds; returns the door. */
     static PadFace mixedRig(GameTestHelper helper, List<BlockPos> machines, TransferKind... kinds) {
-        helper.setBlock(PUSHER, Blocks.BARREL);
+        return mixedRig(helper, Blocks.BARREL.defaultBlockState(), machines, kinds);
+    }
+
+    /** The same with another block to push out of. It stands from the start: a pad falls off a block that becomes another. */
+    static PadFace mixedRig(GameTestHelper helper, BlockState pusher, List<BlockPos> machines, TransferKind... kinds) {
+        helper.setBlock(PUSHER, pusher);
         LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
         List<PadFace> pads = new ArrayList<>();
         for (BlockPos machine : machines) {

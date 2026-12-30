@@ -569,7 +569,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         };
     }
 
-    /** The redstone and spread buttons of the cards that are on, the cards' own switches, and the pause: up, the pad runs. */
+    /** The redstone and spread buttons and the numbers of the cards that are on, the cards' own switches, and the pause: up, the pad runs. */
     @Override
     public List<Turn> turns() {
         List<Turn> turns = new ArrayList<>();
@@ -585,6 +585,14 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                 case PAUSE -> turns.add(Turn.toggle(target.box, BUTTON_PAUSE, !paused()));
                 default -> {
                 }
+            }
+        }
+        PadCards cards = PadCards.of(activeKind());
+        for (int field = 0; field < FIELD_COUNT; field++) {
+            PadCards.Stepper number = cards.number(field);
+            if (number != null && roleOn(cardOf(field))) {
+                int which = field;
+                turns.add(Turn.number(number.whole(), (size, up) -> canNudge(which, up) ? nudgeButton(which, size, up) : Turn.NOTHING));
             }
         }
         return turns;
@@ -1515,7 +1523,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
         PadChannel link = face.link(activeChannel(), tab);
         return switch (field) {
-            case FIELD_KEEP_IN, FIELD_KEEP_OUT -> up ? link.keep(cardOf(field)) < PadChannel.ceilingFor(tab) : link.keep(cardOf(field)) > 0;
+            case FIELD_KEEP_IN, FIELD_KEEP_OUT -> up ? link.keep(cardOf(field)) < PadChannel.MAX_KEEP : link.keep(cardOf(field)) > 0;
             case FIELD_AMOUNT -> up
                     ? link.amount() < face.amountCeiling(tab, link.delayTicks())
                     : link.amount() > PadChannel.unitFor(tab);
@@ -2122,7 +2130,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     @Override
     public boolean stillValid(Player player) {
         PadFace face = face();
-        return face != null && isTheOneOpened(face) && !padBlock.isRemoved() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
+        return face != null && isTheOneOpened(face) && !padBlock.isRemoved() && player.level() == padBlock.getLevel() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
                 && mayUse(face, player);
     }
 
@@ -2150,6 +2158,10 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     private class PadData implements ContainerData {
         @Override
         public int get(int index) {
+            return MachineMenu.inASlot(number(index));
+        }
+
+        private int number(int index) {
             PadFace face = face();
             LinkNetworkManager manager = face != null && face.level() instanceof ServerLevel serverLevel
                     ? LinkNetworkManager.get(serverLevel.getServer())
@@ -2169,7 +2181,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                 default -> {
                     if (index >= DATA_MOVED_BASE && index < DATA_SIZE) {
                         int bits = Float.floatToIntBits(moved[(index - DATA_MOVED_BASE) / 2]);
-                        yield (index - DATA_MOVED_BASE) % 2 == 0 ? bits & 0xFFFF : bits >>> Short.SIZE;
+                        yield (index - DATA_MOVED_BASE) % 2 == 0 ? (short) bits : bits >> Short.SIZE;
                     }
                     if (index >= DATA_KINDS_BASE && index < DATA_KINDS_BASE + KIND_SLOTS) {
                         yield face == null ? 0 : packedKinds(face, manager, (index - DATA_KINDS_BASE) * CHANNELS_PER_KIND_SLOT);

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import java.util.function.BooleanSupplier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
@@ -23,8 +24,11 @@ public final class SidedItemHandler implements IItemHandler {
     private final @Nullable IItemHandler outputs;
     private final int inputSlots;
     private final int outputSlots;
+    private final BooleanSupplier over;
 
-    public SidedItemHandler(@Nullable IItemHandler inputs, @Nullable IItemHandler outputs) {
+    /** @param over whether the block is gone: what goes in then is nowhere */
+    public SidedItemHandler(@Nullable IItemHandler inputs, @Nullable IItemHandler outputs, BooleanSupplier over) {
+        this.over = over;
         this.inputs = inputs;
         this.outputs = outputs;
         this.inputSlots = inputs == null ? 0 : inputs.getSlots();
@@ -54,13 +58,18 @@ public final class SidedItemHandler implements IItemHandler {
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
         // Outputs are results; nothing may be pushed back into them.
-        return isInput(slot) ? inputs.insertItem(slot, stack, simulate) : stack;
+        if (!isInput(slot) || over.getAsBoolean()) {
+            return stack;
+        }
+        // An empty slot keeps the very stack it is handed, and whoever handed it over may go on using theirs.
+        ItemStack left = inputs.insertItem(slot, simulate ? stack : stack.copy(), simulate);
+        return left.getCount() == stack.getCount() ? stack : left;
     }
 
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        // Inputs are the machine's to consume; only results may be taken.
-        if (!isOutput(slot)) {
+        // Inputs are the machine's to consume; only results may be taken. NeoForge's own slots grow by what less than nothing asks for.
+        if (amount <= 0 || !isOutput(slot) || over.getAsBoolean()) {
             return ItemStack.EMPTY;
         }
         ItemStack there = outputs.getStackInSlot(slot - inputSlots);

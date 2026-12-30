@@ -251,6 +251,7 @@ public final class ArcSuit {
         if (grade < 0) {
             return;
         }
+        Wearer.of(player).struckAt = CarriedClock.now(player);
         if (!Float.isFinite(event.getNewDamage())) {
             // Of endless damage there is no share to take off. Armour makes no number at all of it, which would leave the
             // wearer with a health that is none either: neither alive nor dead.
@@ -274,20 +275,17 @@ public final class ArcSuit {
         if (each > 0 && !player.hasInfiniteMaterials()) {
             off = Math.clamp(GearPower.energy(chest) / (double) each - byArmour, 0, off);
         }
-        boolean kills = event.getNewDamage() - off >= player.getHealth() + player.getAbsorptionAmount();
+        float left = off > 0 ? (float) (event.getNewDamage() - off) : event.getNewDamage();
+        // Worked out as the game does afterwards, or a rounding decides that it was a deadly one after all.
+        boolean kills = player.getHealth() - (left - Math.min(player.getAbsorptionAmount(), left)) <= 0;
         if (kills && Undying.takes(player, event)) {
             return;
         }
         if (byArmour + off > 0) {
-            long due = Math.round((byArmour + off) * each);
-            if (kills && Undying.savesFrom(player, event.getSource())) {
-                // A Totem takes this one, and what the next one costs is not to go along with it.
-                due = Math.min(due, GearPower.energy(chest) - GearPower.cost(chest, GearCost.UNDYING));
-            }
-            GearPower.pay(player, chest, due);
+            GearPower.pay(player, chest, Math.round((byArmour + off) * each));
         }
         if (off > 0) {
-            event.setNewDamage((float) (event.getNewDamage() - off));
+            event.setNewDamage(left);
         }
     }
 

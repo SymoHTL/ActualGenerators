@@ -52,6 +52,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -882,9 +883,9 @@ public class LinkNetworkManager extends SavedData {
      * on the internet: only for somebody who may invite, off the server's own thread, and one name a
      * player at a time.
      *
-     * @param done runs on the server's thread once somebody was let in
+     * @param letIn hears on the server's thread whether somebody was: nobody is of that name, or it is the owner's own
      */
-    public void invite(@Nullable UUID id, Player by, String name, Runnable done) {
+    public void invite(@Nullable UUID id, Player by, String name, Consumer<Boolean> letIn) {
         Network network = of(id);
         String wanted = name.strip();
         if (server == null || wanted.isEmpty() || network == null || !owns(network, by)) {
@@ -892,21 +893,22 @@ public class LinkNetworkManager extends SavedData {
         }
         for (ServerPlayer online : server.getPlayerList().getPlayers()) {
             if (online.getGameProfile().getName().equalsIgnoreCase(wanted)) {
-                if (invite(id, by, online.getUUID(), online.getGameProfile().getName())) {
-                    done.run();
-                }
+                letIn.accept(invite(id, by, online.getUUID(), online.getGameProfile().getName()));
                 return;
             }
         }
         GameProfileCache cache = server.getProfileCache();
-        if (cache == null || !lookingUp.add(by.getUUID())) {
+        if (cache == null) {
+            letIn.accept(false);
+            return;
+        }
+        if (!lookingUp.add(by.getUUID())) {
+            // The name before this one is looked up still, and its answer comes.
             return;
         }
         cache.getAsync(wanted).whenCompleteAsync((profile, failed) -> {
             lookingUp.remove(by.getUUID());
-            if (failed == null && profile.isPresent() && invite(id, by, profile.get().getId(), profile.get().getName())) {
-                done.run();
-            }
+            letIn.accept(failed == null && profile.isPresent() && invite(id, by, profile.get().getId(), profile.get().getName()));
         }, server);
     }
 

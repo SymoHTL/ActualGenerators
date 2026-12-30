@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.gear.GearPower;
@@ -79,7 +80,11 @@ public final class RandomPowerTests {
         int[] rested = {0};
         helper.startSequence().thenExecuteFor(ROUND * ROUNDS, () -> {
             int now = tick[0] % ROUND;
+            Reload.once(helper.getLevel(), tick[0], ROUND * ROUNDS);
             int round = tick[0]++ / ROUND;
+            if (now == PLAY / 2) {
+                Reload.recipes(helper.getLevel());
+            }
             for (Rig rig : rigs) {
                 if (now == 0) {
                     rig.begin(round);
@@ -123,6 +128,8 @@ public final class RandomPowerTests {
         private final List<ItemStack> bag = new ArrayList<>();
         private final Deque<String> last = new ArrayDeque<>();
         private RandomSource random = RandomSource.create();
+        /** What another mod's time wand does, by a random of its own. */
+        private RandomSource hurry = RandomSource.create();
         private long seed;
         /** FE that is in nobody's block or crystal: carried by hand from one to the other. */
         private long purse;
@@ -165,6 +172,7 @@ public final class RandomPowerTests {
             mostBefore = 0;
             seed = round * 7919L + number * 104_729L;
             random = RandomSource.create(seed);
+            hurry = RandomSource.create(seed + 1);
             random.nextInt();
             for (BlockPos at : places) {
                 if (random.nextInt(4) != 0) {
@@ -203,7 +211,20 @@ public final class RandomPowerTests {
                     }
                     sweep();
                     check("tick " + now + ", at once", 0);
+                    // What the hand has just put in may be gone by the next look.
+                    mostBefore = ConfigAtItsEdge.inUse() ? Math.max(mostBefore, share()) : mostBefore;
                 }
+                for (BlockPos at : now % WindowSays.EVERY == 0 ? places : List.<BlockPos>of()) {
+                    if (WindowSays.wrong(level, at) instanceof String says) {
+                        fail("tick " + now + ", the window of the " + named(at) + ": " + says);
+                    }
+                }
+                int times = Hurried.timesNow(hurry);
+                BlockPos at = places.get(hurry.nextInt(places.size()));
+                Hurried.tick(level, at, times, () -> {
+                    sweep();
+                    check("tick " + now + ", the " + named(at) + " hurried " + times + " times", mayLeak);
+                });
             } else if (now == PLAY + REST - 1) {
                 worked = work();
                 // Banks as large as a config allows level out for minutes, which looks like rest on every tick.
@@ -237,17 +258,28 @@ public final class RandomPowerTests {
          * that a tick, to no more than all of them three times over: what one has leaked from may be the next one's at once.
          */
         private long leak() {
-            long most = 0;
-            for (BlockPos at : places) {
-                if (level.getBlockEntity(at) instanceof SurgeBankBlockEntity bank) {
-                    most += bank.leakPermillePerSecond() == 0 ? 0 : bank.energyStorage().stored() / 1000 * bank.leakPermillePerSecond() + bank.leakPermillePerSecond() + 1;
-                }
-            }
+            long most = share();
             long whole = Math.max(most, mostBefore);
             mostBefore = most;
             // A config may let a bank leak a whole second's share the tick after it was used.
             mayLeak = ConfigAtItsEdge.inUse() ? 3 * whole : Math.min(3 * whole, mayLeak + whole / 20 + 1);
             return mayLeak;
+        }
+
+        /**
+         * What the banks would lose at once of what they hold. A config at its edge has a machine push all it holds into a bank and the bank
+         * leak it whole, in one tick between two looks: there what any machine holds counts.
+         */
+        private long share() {
+            int permille = ServerConfig.SURGE_BANK_LEAK_PERMILLE.get();
+            long most = 0;
+            for (BlockPos at : places) {
+                if (permille > 0 && level.getBlockEntity(at) instanceof MachineBlockEntity machine
+                        && (machine instanceof SurgeBankBlockEntity || ConfigAtItsEdge.inUse())) {
+                    most += machine.energyStorage().stored() / 1000 * permille + permille;
+                }
+            }
+            return most;
         }
 
         /** Whether FE could go round here for good: in a ring of open faces, or out of a full block into a bank that leaks. */

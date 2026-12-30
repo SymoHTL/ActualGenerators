@@ -1,13 +1,13 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.CountedItems;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * A whole system in the shape the movers know, to put into. Its slots are all empty and all the same way in: one
  * for a send, as many as a pattern has parts for a pattern, which seats one part a slot.
  */
-record SystemItems(SystemStore system, int ways) implements IItemHandler, WholeSystem {
+record SystemItems(SystemStore system, int ways) implements CountedItems, WholeSystem {
     @Override
     public int getSlots() {
         return ways;
@@ -16,6 +16,12 @@ record SystemItems(SystemStore system, int ways) implements IItemHandler, WholeS
     @Override
     public ItemStack getStackInSlot(int slot) {
         return ItemStack.EMPTY;
+    }
+
+    /** A system knows at any time what it holds, whoever put it in. */
+    @Override
+    public long held(ItemStack what) {
+        return system.held(what);
     }
 
     @Override

@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PatternParts;
+import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.logistics.StandingPads;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -48,7 +49,9 @@ import net.neoforged.neoforge.items.IItemHandler;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -167,6 +170,65 @@ public final class StoreDoorTests {
                     }
                     LinkTransfer.moveItems(out, Distribution.EVEN_SPLIT, StoreTests.items(helper, PUSHED_INTO, Direction.SOUTH), both, ITEMS, 64);
                     helper.assertValueEqual(rig.depot().stock().items(), 3L, "ingots in a Depot whose two input pads each keep three");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Depot and a Crate show iron as ingots alone, and its blocks and nuggets go in as well. A Keep of 64 on blocks found none in
+     * them, however many had gone in, and let 64 more in with every send. One pattern and the redstone reading count the same way.
+     */
+    @GameTest(template = FIELD)
+    public static void aKeepCountsAMetalInWhicheverFormItComes(GameTestHelper helper) {
+        int keep = 64;
+        StoreRigs.Store rig = depot(helper, 2);
+        BlockPos alone = BESIDE.getFirst();
+        CrateBlockEntity crate = StoreRigs.crate(helper, alone, ItemStack.EMPTY, 0);
+        BlockPos front = rig.controllerPos().north();
+        LogicPadTests.pad(helper, front, Direction.SOUTH);
+        LogicPadTests.pad(helper, alone.south(), Direction.NORTH);
+        Container barrel = LogicPadTests.barrel(helper, PUSHED_INTO);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    ForeignInventoryTests.topTier(helper, PUSHED_INTO.south());
+                    PadChannel out = face(helper, PUSHED_INTO.south()).link(ITEMS, TransferKind.ITEM);
+                    out.setRole(false, true);
+                    Map<String, PadFace> doors = new LinkedHashMap<>();
+                    doors.put("a Crate", face(helper, alone.south()));
+                    doors.put("a Depot's front", face(helper, front, Direction.SOUTH));
+                    doors.put("a Depot's hatch", into(helper, rig));
+                    doors.forEach((name, pad) -> {
+                        PadChannel in = pad.link(ITEMS, TransferKind.ITEM);
+                        in.setRole(true, false);
+                        in.setKeep(PadAction.IN, keep);
+                        PadChannel level = pad.link(ITEMS, TransferKind.REDSTONE);
+                        level.setSignalSource(SignalSource.STOCK);
+                        level.setKeep(PadAction.OUT, 2 * keep);
+                    });
+                    long inDepot = 0;
+                    for (ItemStack form : List.of(new ItemStack(Items.IRON_NUGGET), IRON, IRON_BLOCK)) {
+                        long unit = ItemFamily.of(helper.getLevel(), form).unit(ItemFamily.of(helper.getLevel(), form).formOf(form));
+                        for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
+                            barrel.setItem(slot, form.copyWithCount(64));
+                        }
+                        for (Map.Entry<String, PadFace> door : doors.entrySet()) {
+                            String what = " of " + form + " behind the pad on " + door.getKey();
+                            for (int send = 0; send < 3; send++) {
+                                LinkTransfer.moveItems(out, Distribution.NEAREST_FIRST, StoreTests.items(helper, PUSHED_INTO, Direction.SOUTH),
+                                        List.of(door.getValue()), ITEMS, 1_000);
+                            }
+                            DepotStock.Holding holding = held(helper, stock, form);
+                            long there = door.getKey().equals("a Crate") ? crate.count() : holding == null ? 0 : holding.count();
+                            helper.assertValueEqual(there / unit, (long) keep, "after three sends with a Keep of " + keep + ", how many" + what);
+                            IItemHandler items = door.getValue().targetItems();
+                            helper.assertValueEqual(door.getValue().link(ITEMS, TransferKind.ITEM).acceptableCount(form, items), 0, "how many more a pattern may bring" + what);
+                            door.getValue().filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.REDSTONE), StoreRigs.only(form));
+                            helper.assertValueEqual(door.getValue().readSignal(ITEMS), 8, "the signal of a stock of 64 that is full at 128," + what);
+                        }
+                        helper.assertTrue(stock.items() > inDepot, "the rig: more iron in the Depot with every form");
+                        inDepot = stock.items();
+                    }
                 })
                 .thenSucceed();
     }

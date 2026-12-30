@@ -31,7 +31,8 @@ import java.util.function.Consumer;
  * them whatever happens to the walls; the controller counts them and holds nothing.
  */
 public class DepotBlockEntity extends StoreBlockEntity {
-    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksMissing, this::getLevel, this::stockChanged,
+    /** Finds nothing once this controller is gone: the Crates are counted by the one that stands there now. */
+    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksMissing, () -> isRemoved() ? null : getLevel(), this::stockChanged,
             () -> counting().open(this));
     /** Goes up with every change: what a window compares to know that its list is old. */
     @dev.symo.actualgenerators.machine.NotSaved("a counter for open windows: starts again with the world")

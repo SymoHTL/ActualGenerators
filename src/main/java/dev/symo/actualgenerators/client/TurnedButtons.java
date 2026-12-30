@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.Wheel;
 import net.minecraft.Util;
+import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,6 +28,24 @@ final class TurnedButtons {
         this.window = window;
     }
 
+    /** Which of its steps a number goes by: Ctrl is the big one, Shift (or the right button) the middle one. */
+    static int stepSize(boolean right) {
+        if (Screen.hasControlDown()) {
+            return 2;
+        }
+        return right || Screen.hasShiftDown() ? 1 : 0;
+    }
+
+    /** The same where a number has two steps only. */
+    static boolean isBigStep(boolean right) {
+        return stepSize(right) > 0;
+    }
+
+    /** How far the wheel was turned. A Mac turns it sideways while Shift is held; the game's own hotbar reads that the same way. */
+    static double notches(double sideways, double by) {
+        return by == 0 ? -sideways : by;
+    }
+
     /** @return whether the click was one of theirs */
     boolean click(double mouseX, double mouseY, int button) {
         Turn turn = window.turnAt(mouseX, mouseY);
@@ -40,7 +59,7 @@ final class TurnedButtons {
     /** @return whether the mouse is on one of theirs, which keeps the wheel though there may be nothing left to press */
     boolean scroll(double mouseX, double mouseY, double by) {
         Turn turn = by == 0 ? null : window.turnAt(mouseX, mouseY);
-        int id = turn == null ? Turn.NOTHING : wheel.scroll(turn, by, Util.getMillis());
+        int id = turn == null ? Turn.NOTHING : wheel.scroll(turn.by(stepSize(false)), by, Util.getMillis());
         if (id != Turn.NOTHING) {
             window.pressTurn(id);
         }

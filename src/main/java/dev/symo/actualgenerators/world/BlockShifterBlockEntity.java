@@ -52,6 +52,7 @@ import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -61,8 +62,8 @@ import java.util.function.Consumer;
  * The Block Shifter: takes blocks out of its area, sets blocks into it, or puts one kind in the
  * place of another.
  *
- * <p><b>It learns a kind of block once.</b> The first block of a kind it breaks or places takes
- * several times as long, alone; every one after that goes in batches at full speed. What it knows
+ * <p><b>It learns a kind of block once.</b> The first block of a kind it breaks or places counts as
+ * several in its batch, and takes that much longer where it is alone; every one after that counts as one. What it knows
  * stays on its item and a Config Card carries it on.
  *
  * <p>A Silk Touch or Fortune book in its slot is what it breaks with, and wears out over
@@ -117,8 +118,12 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     };
     /** The kinds of block it has broken or placed once. In the order it met them, so a card is stable. */
     private final Set<ResourceLocation> known = new LinkedHashSet<>();
-    /** Whether the operation under way is the first with a kind. */
+    /** Whether a block of the operation under way is the first of its kind. */
     private boolean learning;
+    @NotSaved("counted while an operation is picked, and kept as its batch")
+    private int load;
+    @NotSaved("the kinds of the operation that is being picked")
+    private final Set<Block> met = new HashSet<>();
 
     @NotSaved("made again from the book in its slot")
     private @Nullable ItemStack tool;
@@ -148,10 +153,15 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return EnergyTier.perTick(ServerConfig.SHIFTER_ENERGY_TIER, 1);
     }
 
+    /** Longer only for a first block that counts as more than the machine takes at once: it is alone then. */
     @Override
     public int baseTicks() {
-        return ServerConfig.valueOr(ServerConfig.SHIFTER_TICKS, 10)
-                * (learning ? ServerConfig.valueOr(ServerConfig.SHIFTER_LEARN_MULTIPLIER, 4) : 1);
+        int ticks = ServerConfig.valueOr(ServerConfig.SHIFTER_TICKS, 10);
+        return learning ? Math.max(ticks, Math.ceilDiv(ticks * firstCountsAs(), Math.max(1, batch()))) : ticks;
+    }
+
+    private static int firstCountsAs() {
+        return ServerConfig.valueOr(ServerConfig.SHIFTER_LEARN_MULTIPLIER, 4);
     }
 
     // ------------------------------------------------------------------ the area and the mode
@@ -170,6 +180,12 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected String standInName() {
         return "[Block Shifter]";
+    }
+
+    /** What it lays may hang on a wall or stand on a floor that is outside its area. */
+    @Override
+    protected int hearsAround() {
+        return mode() == BREAK ? 0 : 1;
     }
 
     /** Set from the ground up and taken down from the top, so nothing it is about to take falls on it. */
@@ -221,7 +237,17 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (slot < 0 || mode() == SWAP && state.is(blockIn(slot))) {
             return null;
         }
-        return toPlace(level, standIn(level), pos, inputs.getStackInSlot(slot)) == null ? null : pos;
+        BlockState laid = LaidByAMachine.stateWhoeverIsThere(level, standIn(level), pos, facing(getBlockState()),
+                inputs.getStackInSlot(slot), mode() == PLACE);
+        if (laid == null) {
+            cannotStandYet(pos);
+            return null;
+        }
+        if (!LaidByAMachine.isFree(level, pos, laid)) {
+            isStoodIn(pos);
+            return null;
+        }
+        return pos;
     }
 
     /** The slot the next block to place comes out of, or -1. */
@@ -276,15 +302,40 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return slot < 0 ? 0 : Math.min(maxBatch(), inputs.getStackInSlot(slot).getCount());
     }
 
-    /** A kind it does not know is worked on alone. */
+    /**
+     * The first block of a kind counts as several. Until 2026-12-30 it was worked on alone and slowly, and a fitted
+     * machine that had just been set down stood still nine tenths of its first seconds.
+     */
     @Override
     protected boolean joins(ServerLevel level, BlockPos pos, BlockState state, boolean first) {
-        boolean knows = (mode() == PLACE || knows(state.getBlock())) && (mode() == BREAK || knows(blockIn(nextSlot())));
         if (first) {
-            learning = !knows;
-            return true;
+            load = 0;
+            learning = false;
+            met.clear();
         }
-        return knows && !learning;
+        boolean news = mode() != PLACE && isNews(state.getBlock()) || mode() != BREAK && isNews(blockIn(nextSlot()));
+        int counts = news ? firstCountsAs() : 1;
+        if (!first && load + counts > maxBatch()) {
+            return false;
+        }
+        load += counts;
+        learning |= news;
+        if (mode() != PLACE) {
+            met.add(state.getBlock());
+        }
+        if (mode() != BREAK) {
+            met.add(blockIn(nextSlot()));
+        }
+        return true;
+    }
+
+    private boolean isNews(Block block) {
+        return !met.contains(block) && !knows(block);
+    }
+
+    @Override
+    protected int sizeOf(int positions) {
+        return Math.min(load, maxBatch());
     }
 
     // ------------------------------------------------------------------ the work
@@ -423,7 +474,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return known.size();
     }
 
-    /** Whether the operation under way is the first of its kind, which takes longer. */
+    /** Whether the operation under way has the first block of a kind in it. */
     public boolean isLearning() {
         return learning;
     }

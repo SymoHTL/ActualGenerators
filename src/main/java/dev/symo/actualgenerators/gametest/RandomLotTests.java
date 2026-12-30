@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -100,7 +101,11 @@ public final class RandomLotTests {
         int rounds = all.size() * RandomClickTests.ROUNDS;
         helper.startSequence().thenExecuteFor(ROUND * rounds, () -> {
             int now = tick[0] % ROUND;
+            Reload.once(helper.getLevel(), tick[0], ROUND * rounds);
             int round = tick[0]++ / ROUND;
+            if (now == PLAY / 2) {
+                Reload.recipes(helper.getLevel());
+            }
             if (now == 0) {
                 rig[0] = new Rig(helper, all.get(round % all.size()), round);
             } else if (rig[0].wrong == null) {
@@ -147,6 +152,8 @@ public final class RandomLotTests {
         private final String name;
         private final long seed;
         private final RandomSource random;
+        /** What another mod's time wand does, by a random of its own. */
+        private final RandomSource hurry;
         private final BlockPos corner;
         private final BlockPos far;
         private final BlockPos controller;
@@ -174,6 +181,7 @@ public final class RandomLotTests {
             this.name = BuiltInRegistries.BLOCK.getKey(plan.block()).getPath();
             this.seed = name.hashCode() * 31L + round * 7919L;
             this.random = RandomSource.create(seed);
+            this.hurry = RandomSource.create(seed + 1);
             random.nextInt();
             BlockPos min = plan.box().min();
             BlockPos max = plan.box().max();
@@ -241,6 +249,16 @@ public final class RandomLotTests {
                 if (random.nextInt(5) == 0) {
                     done(now, act());
                 }
+                if (now % WindowSays.EVERY == 0) {
+                    says(now, controller);
+                    hatches.forEach(hatch -> says(now, hatch));
+                }
+                int times = Hurried.timesNow(hurry);
+                BlockPos at = hurry.nextInt(3) != 0 ? controller : hatches.get(hurry.nextInt(hatches.size()));
+                Hurried.tick(level, at, times, () -> {
+                    sweep();
+                    look("tick " + now + ", the " + named(at) + " hurried " + times + " times", true);
+                });
             } else if (now < PLAY + REST) {
                 if (now == PLAY) {
                     while (!holes.isEmpty()) {
@@ -255,7 +273,8 @@ public final class RandomLotTests {
                 still = looks.equals(looked) ? still + 1 : 0;
                 looked = looks;
                 if (now == PLAY + REST - 1) {
-                    atRest = still >= STILL;
+                    // One that sleeps for as long as its config lets it has not come to rest yet.
+                    atRest = still >= Math.max(STILL, 2 * ServerConfig.idleRecheckTicks());
                     if (atRest) {
                         reload(controller);
                     }
@@ -735,6 +754,12 @@ public final class RandomLotTests {
             }
             int beam = machine.saveWithFullMetadata(level.registryAccess()).getInt("Beam");
             return (beam > 0 ? "beam " + beam + ", " : "") + (machine.isFormed() ? "stands, says " : "does not stand, says ") + machine.halt() + " " + held() + " " + count(Held.NOTHING);
+        }
+
+        private void says(int now, BlockPos at) {
+            if (WindowSays.wrong(level, at) instanceof String says) {
+                fail("tick " + now + ", the window of the " + named(at) + ": " + says);
+            }
         }
 
         private void fail(String what) {

@@ -253,6 +253,31 @@ tasks.named('jar') {
     (devPackages + devFiles).each { exclude "${it}**" }
     from('LICENSE') { into 'META-INF' }
 }
+// The loader makes every mod at the same time, so in our constructor another mod may not have been made yet: Refined Storage stops the game when
+// it is asked for something before its turn (found by a review, 2026-12-30). There a door of compat/ may only listen to our own bus, and
+// what calls into another mod is told after all of them stand (ActualGenerators.askOtherMods, in the common setup).
+def checkOtherModsAreAskedLast = tasks.register('checkOtherModsAreAskedLast') {
+    def source = file('src/main/java/dev/symo/actualgenerators/ActualGenerators.java')
+    inputs.file(source)
+    doLast {
+        def code = source.getText('UTF-8')
+        def made = code.indexOf('public ActualGenerators(')
+        def setUp = code.indexOf('private void commonSetup(')
+        def asked = code.indexOf('private static void askOtherMods()')
+        def door = ~/\w+Compat\.init\((\w*)\)/
+        if (made < 0 || setUp < made || asked < setUp || !code.contains('event.enqueueWork(ActualGenerators::askOtherMods)')
+                || !(code.substring(asked) =~ door).find()) {
+            throw new GradleException('checkOtherModsAreAskedLast: ActualGenerators no longer asks the other mods in askOtherMods() at its common setup; nothing was checked')
+        }
+        def early = (code.substring(made, setUp) =~ door).findAll { it[1] != 'modEventBus' }.collect { it[0] }
+        if (!early.isEmpty()) {
+            throw new GradleException("checkOtherModsAreAskedLast: called in the mod's constructor, where another mod may not stand yet: ${early.join(', ')}")
+        }
+        logger.lifecycle('checkOtherModsAreAskedLast: the constructor calls into no other mod')
+    }
+}
+tasks.named('check') { dependsOn checkOtherModsAreAskedLast }
+
 def checkJarShipsOnlyTheMod = tasks.register('checkJarShipsOnlyTheMod') {
     def builtJar = tasks.named('jar').flatMap { it.archiveFile }
     def packages = devPackages
@@ -1883,8 +1908,8 @@ dependencies {
     // AE2's crafting-machine hook (compat/ae2): the AE2 of the pack's list, compiled against and
     // never a dependency; the mod loads it only when AE2 is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
-    // Refined Storage's Interface (compat/refinedstorage), the same way: a pad on one works on the
-    // whole network of that mod, only when it is there.
+    // Refined Storage's Interface and Autocrafter (compat/refinedstorage), the same way: a pad on the one works on the
+    // whole network of that mod, and the other pushes its patterns whole, only when it is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('refined-storage:') }}"
     // Modern Industrialization's multiblock hatches (compat/mi), the same way: a pattern pushed
     // through the pads asks which structure a hatch belongs to, only when that mod is there.

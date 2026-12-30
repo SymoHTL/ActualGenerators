@@ -408,7 +408,8 @@ public final class TeslaArrayTests {
                                     + 16.0 * ServerConfig.TESLA_STORM_RADIUS_CHUNKS.get(),
                             "the cell is the array and two chunks");
                     helper.assertValueEqual(entity.waterHeld(), 0, "the hatch's water is spent");
-                    helper.assertTrue(entity.seedCooldownLeft() > 0, "the clouds are spent for a while");
+                    helper.assertTrue(entity.seedCooldownLeft() > Short.MAX_VALUE, "the clouds are spent for a while, and longer than one number of a window can say");
+                    helper.assertTrue(WindowSays.wrong(level, entity.getBlockPos()) == null, "the window of a field that has seeded: " + WindowSays.wrong(level, entity.getBlockPos()));
 
                     // An Arc Caster shoots out of this storm for nothing, and with an empty crystal, but not without one.
                     ServerPlayer shooter = LogicPadTests.testPlayer(helper);
@@ -497,6 +498,65 @@ public final class TeslaArrayTests {
                 })
                 .thenIdle(40)
                 .thenExecute(() -> helper.assertTrue(array(helper, controller).hasLocalStorm(), "left on \"when ready\" it seeds nothing"))
+                .thenSucceed();
+    }
+
+    /**
+     * Set to a signal it seeds as the signal comes on, and once: a signal that stays on, over a save and a load too, is the one
+     * it has answered, and the next one seeds again.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true)
+    public static void aSignalSeedsOnceHoweverLongItStays(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(SEED_SIZE).radius() - 1);
+        BlockPos signal = controller.north();
+        Runnable fill = () -> {
+            TeslaArrayBlockEntity entity = array(helper, controller);
+            entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+            entity.energyStorage().generate(SEED_ENERGY);
+        };
+        Runnable ready = () -> helper.assertTrue(array(helper, controller).canSeed(), "the rig: it is ready to seed");
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.getLevel().setWeatherParameters(6_000, 0, false, false);
+                    MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> !pos.equals(hatch));
+                    helper.setBlock(hatch, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    fill.run();
+                    ready.run();
+                    array(helper, controller).setSeedMode(SeedMode.WITH_SIGNAL);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(array(helper, controller).waterHeld(), SEED_WATER, "water left with no signal");
+                    helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertTrue(array(helper, controller).hasLocalStorm(), "a signal that comes on seeds nothing");
+                    helper.assertValueEqual(array(helper, controller).waterHeld(), 0, "water left after the signal");
+                    // Much later, and the chunk was away in between: the signal is on all the while, and all it needs is there.
+                    fill.run();
+                    Saves.reload(helper, controller, saved -> {
+                        saved.putLong("NextSeed", 0);
+                        saved.putLong("StormUntil", 0);
+                    });
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertTrue(!array(helper, controller).hasLocalStorm(), "a signal that was on all along seeds a second time after a load");
+                    helper.assertValueEqual(array(helper, controller).waterHeld(), SEED_WATER, "water left with the same signal still on");
+                    ready.run();
+                    helper.setBlock(signal, Blocks.AIR);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(array(helper, controller).waterHeld(), SEED_WATER, "water left after the signal went");
+                    helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> helper.assertTrue(array(helper, controller).hasLocalStorm(), "the next signal seeds nothing"))
                 .thenSucceed();
     }
 

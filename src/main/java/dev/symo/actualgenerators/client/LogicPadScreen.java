@@ -37,7 +37,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
@@ -1110,7 +1109,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     private List<Component> fieldTooltip(int field, TransferKind kind, String how) {
         int value = menu.fieldValueOf(field);
-        Component text = PadWindowText.valueText(field, kind, value);
+        Component text = PadWindowText.wholeValueText(field, kind, value);
         Component headline = switch (field) {
             case LogicPadMenu.FIELD_PRIORITY -> tr("priority", Numbers.grouped(value));
             case LogicPadMenu.FIELD_KEEP_IN -> value > 0 ? tr("keep.stops", text) : tr("keep.off");
@@ -1229,7 +1228,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     /** A right click is the bigger step on a stepper, and leaving on the network's key, the second time. */
     private boolean pressRight(LogicPadMenu.Target target) {
         switch (target.part()) {
-            case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(target.which(), stepIndex(true), target.part() == LogicPadMenu.Part.PLUS));
+            case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(target.which(), TurnedButtons.stepSize(true), target.part() == LogicPadMenu.Part.PLUS));
             case NETWORK -> {
                 if (menu.isLinked()) {
                     pressAsked(LogicPadMenu.BUTTON_NETWORK_LEAVE);
@@ -1268,7 +1267,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             case TAB -> press(LogicPadMenu.BUTTON_TAB_BASE + which);
             case SOURCE -> press(LogicPadMenu.BUTTON_SOURCE_BASE + which);
             case NUMBER -> openEditor(which);
-            case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(which, stepIndex(false), target.part() == LogicPadMenu.Part.PLUS));
+            case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(which, TurnedButtons.stepSize(false), target.part() == LogicPadMenu.Part.PLUS));
             case FILTER -> {
                 if (menu.opensFilter()) {
                     press(LogicPadMenu.BUTTON_FILTER);
@@ -1290,14 +1289,6 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             text = text.substring(0, PadSnapshot.LONGEST_TEXT);
         }
         PacketDistributor.sendToServer(new ImportPadConfigPayload(menu.containerId, text));
-    }
-
-    /** Ctrl is the big step, shift (or the right button) the middle one. */
-    private static int stepIndex(boolean big) {
-        if (Screen.hasControlDown()) {
-            return 2;
-        }
-        return big || Screen.hasShiftDown() ? 1 : 0;
     }
 
     /** A press the menu asks about first. */

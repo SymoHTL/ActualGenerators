@@ -2,7 +2,7 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 14
+protocol 15
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
 enum item.gear.ArcCutterItem$Cut ONE_LOG, WHOLE_TREE
@@ -55,7 +55,7 @@ enum menu.PadWindowText$Align LEFT, CENTRE, RIGHT
 enum menu.PadWindowText$Tone TEXT, MUTED, LIGHT, SOFT, BAD, ALERT, NAME, FADED, QUIET, DIM, HINT, NA, ON, WARN, INK, PLAIN, ACCENT, GOOD
 enum menu.StatisticsMenu$Page ITEMS, FLUIDS, ENERGY, CHEMICALS, PADS, STORED
 enum menu.WhatFits NUMBER, PRIORITY, TICKS, PERCENT, SLOTS, MOD, TAG, NAME
-enum menu.WindowAnswer NONE, EXPORTED, IMPORTED, IMPORT_BAD, TOO_BIG, LOCKED, LABELS_FULL, FILTER_BUSY, TOO_MANY_EMPTY, CLAIMED, LABEL_GONE, CHARGE_NEEDS_THEM, NOT_YOURS, HEIR_FULL
+enum menu.WindowAnswer NONE, EXPORTED, IMPORTED, IMPORT_BAD, TOO_BIG, LOCKED, LABELS_FULL, FILTER_BUSY, TOO_MANY_EMPTY, CLAIMED, LABEL_GONE, CHARGE_NEEDS_THEM, NOT_YOURS, HEIR_FULL, NO_SUCH_PLAYER
 enum processing.BeamNews$What NOTHING, INSERTION, COLLISION
 enum processing.ChemicalPlantBlockEntity$Note NONE, SHAKEN, DRILLING_DOWN, SHARED, BEAM_TOO_SLOW
 enum processing.DrillingRigBlockEntity$MapState NONE, FOUND, NOT_BELOW, OFF

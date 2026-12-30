@@ -1,8 +1,11 @@
 package dev.symo.actualgenerators.menu;
 
+import org.jetbrains.annotations.Nullable;
+
 /**
  * What a click and the mouse wheel press on a button that is turned ({@link Turn}). A notch down is a left click and a
- * notch up a right one; a switch is put on by a notch up and off by a notch down, and pressed only where that changes it.
+ * notch up a right one; a switch is put on by a notch up and off by a notch down, and pressed only where that changes it; a
+ * number goes up with a notch up.
  */
 public final class Wheel {
     /** How long a switch counts as what it was last asked to be: until the server's answer shows on it. */
@@ -10,15 +13,15 @@ public final class Wheel {
     /** A touchpad sends a notch in small pieces, and ten tenths are a little less than one. */
     private static final double NOTCH = 1 - 1.0E-4;
 
-    private int over = Turn.NOTHING;
+    private MachineLayout.@Nullable Box over;
     private double turned;
     private int asked = Turn.NOTHING;
     private boolean wanted;
     private long until;
 
-    /** The id a click presses, or {@link Turn#NOTHING}. */
+    /** The id a click presses, or {@link Turn#NOTHING}: on a number it is for its arrows to say, which are half of it each. */
     public int click(Turn turn, int button, long now) {
-        int id = button == 0 ? turn.on() : button == 1 ? turn.back() : Turn.NOTHING;
+        int id = turn.isNumber() ? Turn.NOTHING : button == 0 ? turn.on() : button == 1 ? turn.back() : Turn.NOTHING;
         if (id != Turn.NOTHING && turn.isSwitch()) {
             ask(turn, !isOn(turn, now), now);
         }
@@ -34,10 +37,10 @@ public final class Wheel {
         if (turn.asks()) {
             return Turn.NOTHING;
         }
-        if (turn.on() != over || turned * by < 0) {
+        if (!turn.box().equals(over) || turned * by < 0) {
             turned = 0;
         }
-        over = turn.on();
+        over = turn.box();
         turned += by;
         if (Math.abs(turned) < NOTCH) {
             return Turn.NOTHING;

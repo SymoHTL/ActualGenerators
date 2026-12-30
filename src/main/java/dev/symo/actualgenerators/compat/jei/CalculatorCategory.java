@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.compat.jei;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.client.PageDrawing;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.Wheel;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.CalculatorPage;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -105,7 +106,8 @@ public class CalculatorCategory implements IRecipeCategory<Calculator> {
         List<IRecipeSlotDrawable> pool = List.copyOf(builder.getRecipeSlots().getSlots());
         builder.addSlottedWidget(new Dealt(calculator, pool), pool);
         builder.addInputHandler(new PageCategory.Clicks(CalculatorPage.WIDTH, CalculatorPage.HEIGHT,
-                (x, y, big, asking) -> PageDrawing.click(calculator, x, y, big, asking)));
+                (x, y, big, asking) -> PageDrawing.click(calculator, x, y, big, asking),
+                (wheel, x, y, by) -> PageDrawing.scroll(wheel, calculator, x, y, by), new Wheel()));
     }
 
     @Override

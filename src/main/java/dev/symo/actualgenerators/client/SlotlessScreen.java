@@ -162,7 +162,8 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
 
     @Override
     public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return turned.scroll(mouseX, mouseY, scrollY) || scrolled(mouseX, mouseY, scrollY)
+        double by = TurnedButtons.notches(scrollX, scrollY);
+        return turned.scroll(mouseX, mouseY, by) || scrolled(mouseX, mouseY, by)
                 || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 

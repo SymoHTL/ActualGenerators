@@ -30,8 +30,8 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
  */
 public record FilterTerms(String mod, NamePattern name, boolean written, Enchanted enchanted, int from, int to,
                           int keep, int amount, SlotList slots) {
-    /** The highest Keep or Amount an entry takes: a pad's own for a fluid, the highest of all kinds. */
-    public static final int HIGHEST = PadChannel.ceilingFor(TransferKind.FLUID);
+    /** The highest Amount an entry takes: a pad's own for a fluid, the highest of all kinds. */
+    public static final int HIGHEST_AMOUNT = PadChannel.ceilingFor(TransferKind.FLUID);
     private static final int LONGEST_MOD = 64;
 
     /** Nothing asked for, nothing said. */
@@ -81,8 +81,8 @@ public record FilterTerms(String mod, NamePattern name, boolean written, Enchant
         mod = ResourceLocation.isValidNamespace(mod) && mod.length() <= LONGEST_MOD ? mod : "";
         from = Math.clamp(from, 0, 100);
         to = Math.clamp(to, from, 100);
-        keep = Math.clamp(keep, 0, HIGHEST);
-        amount = Math.clamp(amount, 0, HIGHEST);
+        keep = Math.clamp(keep, 0, PadChannel.MAX_KEEP);
+        amount = Math.clamp(amount, 0, HIGHEST_AMOUNT);
     }
 
     /** Whether a thing has to be enchanted. */

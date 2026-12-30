@@ -358,14 +358,15 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
 
     /**
      * The next block out of its slot, laid as a hand lays it: a torch over nothing stays in the slot. Asked with the hole
-     * empty already, or a slab would stand there with the water in it that is in the tank.
+     * empty already, or a slab would stand there with the water in it that is in the tank. Whoever swims there is not asked: the
+     * hole would stay open for good.
      */
     private void fillTheHole(ServerLevel level, FakePlayer placer, BlockPos pos) {
         ItemStack filling = fill.getStackInSlot(0).copyWithCount(1);
         if (!(filling.getItem() instanceof BlockItem)) {
             return;
         }
-        BlockState wanted = LaidByAMachine.stateInAHole(level, placer, pos, facing(getBlockState()), filling);
+        BlockState wanted = LaidByAMachine.stateWhoeverIsThere(level, placer, pos, facing(getBlockState()), filling, true);
         doesNotStand = wanted == null ? filling.getItem() : null;
         if (wanted != null && AsPlayer.place(level, placer, pos, wanted, () -> LaidByAMachine.rest(level, placer, pos, filling))) {
             fill.extractItem(0, 1, false);

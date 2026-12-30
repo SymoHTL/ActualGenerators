@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.Map;
 import net.minecraft.core.HolderLookup;
@@ -91,6 +92,17 @@ public final class ItemFamily {
     public int formAt(int slot) {
         int larger = forms.size() - 1 - main();
         return slot <= larger ? main() + slot : forms.size() - 1 - slot;
+    }
+
+    /** The first of them in that order that may pass, or -1 for none. */
+    int firstForm(Predicate<ItemStack> lets) {
+        for (int place = 0; place < forms.size(); place++) {
+            int form = formAt(place);
+            if (lets.test(forms.get(form))) {
+                return form;
+            }
+        }
+        return -1;
     }
 
     /** The forms the way every window shows them: ingot, block, nugget. */

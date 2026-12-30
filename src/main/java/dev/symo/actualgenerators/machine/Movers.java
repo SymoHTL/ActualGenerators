@@ -1,13 +1,19 @@
 package dev.symo.actualgenerators.machine;
 
+import com.mojang.logging.LogUtils;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import org.slf4j.Logger;
 
 /**
  * Moving things between two handlers, the way every machine face and every hatch does it.
@@ -29,6 +35,9 @@ public final class Movers {
      */
     public static final int ASKS_PER_SLOT = 256;
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Set<Class<?>> BROKE_ITS_WORD = ConcurrentHashMap.newKeySet();
+
     private Movers() {
     }
 
@@ -41,7 +50,7 @@ public final class Movers {
                 if (extractable.isEmpty()) {
                     break;
                 }
-                ItemStack leftover = ItemHandlerHelper.insertItem(to, extractable, false);
+                ItemStack leftover = give(to, extractable);
                 int count = extractable.getCount() - leftover.getCount();
                 if (count <= 0) {
                     break;
@@ -78,17 +87,49 @@ public final class Movers {
         return Math.min(most, stack.getCount());
     }
 
-    /** As much of a fluid as another tank takes, in one fill; what it left comes back. */
+    /** As much of a fluid as another tank takes, in one fill; what it left comes back, a stack of our own. */
     public static FluidStack give(IFluidHandler to, FluidStack fluid) {
         int took = to.fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE);
         return fluid.copyWithAmount(fluid.getAmount() - Math.clamp(took, 0, fluid.getAmount()));
     }
 
-    /** Everything extractable from {@code from} that {@code into} has room for, the room checked first. */
-    public static boolean pullItems(IItemHandler into, IItemHandler from) {
+    /** As much FE as another storage takes, in one call: how much that was, never more than was offered. */
+    public static int give(IEnergyStorage to, int offered) {
+        return Math.clamp(to.receiveEnergy(offered, false), 0, offered);
+    }
+
+    /** Up to so much FE out of another storage, in one call; what it gives beyond that goes back into it. */
+    public static int draw(IEnergyStorage from, int want) {
+        int drawn = from.extractEnergy(want, false);
+        handBack(from, drawn - want, from);
+        return Math.clamp(drawn, 0, want);
+    }
+
+    /**
+     * FE that found no room goes back into the storage it came out of, in one call. What that takes not either is gone, as a fluid is.
+     *
+     * @param store the one that did not do what it had said
+     * @return how much is gone
+     */
+    public static int handBack(IEnergyStorage from, int over, Object store) {
+        if (over <= 0) {
+            return 0;
+        }
+        int gone = over - give(from, over);
+        if (gone > 0) {
+            lost(gone, "FE", store);
+        }
+        return gone;
+    }
+
+    /**
+     * Everything extractable from {@code from} that {@code into} has room for, the room checked first; {@code floor} as for
+     * {@link #pullSlot}.
+     */
+    public static boolean pullItems(IItemHandler into, IItemHandler from, Consumer<ItemStack> floor) {
         boolean moved = false;
         for (int slot = 0; slot < from.getSlots(); slot++) {
-            moved |= pullSlot(from, slot, Long.MAX_VALUE, (stack, simulate) -> ItemHandlerHelper.insertItem(into, stack, simulate)) > 0;
+            moved |= pullSlot(from, slot, Long.MAX_VALUE, (stack, simulate) -> ItemHandlerHelper.insertItem(into, stack, simulate), floor) > 0;
         }
         return moved;
     }
@@ -99,8 +140,12 @@ public final class Movers {
     }
 
     /**
+     * Up to {@code want} items out of one slot of another inventory, the room for them asked first and the
+     * slot asked again while all it gave went in ({@link #ASKS_PER_SLOT}). Another mod's slot may
+     * give more than the amount requested: what did not go in after all goes back, and what that block
+     * does not take back lies on the {@code floor}. How many it moved.
      */
-    public static long pullSlot(IItemHandler from, int slot, long want, Into into) {
+    public static long pullSlot(IItemHandler from, int slot, long want, Into into, Consumer<ItemStack> floor) {
         long moved = 0;
         for (int ask = 0; ask < ASKS_PER_SLOT && moved < want; ask++) {
             ItemStack offered = from.extractItem(slot, offerable(want - moved), true);
@@ -111,8 +156,9 @@ public final class Movers {
             }
             int got = taken.getCount();
             ItemStack rest = into.lay(taken, false);
-            if (!rest.isEmpty()) {
-                ItemHandlerHelper.insertItem(from, rest, false);
+            ItemStack back = rest.isEmpty() ? ItemStack.EMPTY : give(from, rest);
+            if (!back.isEmpty()) {
+                floor.accept(back);
             }
             moved += got - rest.getCount();
             if (room < offered.getCount() || got < room || !rest.isEmpty()) {
@@ -169,10 +215,10 @@ public final class Movers {
             // less than it said a moment ago, and that must neither vanish nor appear.
             int taken;
             if (push) {
-                taken = Math.clamp(to.receiveEnergy(accepted, false), 0, accepted);
+                taken = give(to, accepted);
                 from.extractEnergy(taken, false);
             } else {
-                taken = from.extractEnergy(accepted, false);
+                taken = draw(from, accepted);
                 to.receiveEnergy(taken, false);
             }
             if (taken <= 0) {
@@ -190,20 +236,63 @@ public final class Movers {
      * As much as {@code to} takes of what {@code from} gives, in one go. A tank that holds several
      * fluids offers its first one, and one that nobody takes would keep all the others in: each is
      * offered in turn, and the first that goes is the pass's.
+     *
+     * @param push whether {@code from} is ours
      */
-    public static boolean moveFluid(IFluidHandler from, IFluidHandler to) {
+    public static boolean moveFluid(IFluidHandler from, IFluidHandler to, boolean push) {
         // Whole tanks a pass; a fluid rate config when someone wants a slow hatch.
-        if (!FluidUtil.tryFluidTransfer(to, from, Integer.MAX_VALUE, true).isEmpty()) {
+        if (moveFluid(from, to, from.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.SIMULATE), push)) {
             return true;
         }
         int tanks = from.getTanks();
         for (int tank = 0; tanks > 1 && tank < tanks; tank++) {
             FluidStack held = from.getFluidInTank(tank);
-            if (!held.isEmpty() && !FluidUtil.tryFluidTransfer(to, from, held.copy(), true).isEmpty()) {
+            if (!held.isEmpty() && moveFluid(from, to, from.drain(held.copy(), IFluidHandler.FluidAction.SIMULATE), push)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Theirs acts first and ours by what it did, as FE does. */
+    private static boolean moveFluid(IFluidHandler from, IFluidHandler to, FluidStack offered, boolean push) {
+        if (offered.isEmpty()) {
+            return false;
+        }
+        if (push) {
+            int took = offered.getAmount() - give(to, offered).getAmount();
+            if (took > 0) {
+                from.drain(offered.copyWithAmount(took), IFluidHandler.FluidAction.EXECUTE);
+            }
+            return took > 0;
+        }
+        int room = Math.min(to.fill(offered.copy(), IFluidHandler.FluidAction.SIMULATE), offered.getAmount());
+        FluidStack taken = room <= 0 ? FluidStack.EMPTY : from.drain(offered.copyWithAmount(room), IFluidHandler.FluidAction.EXECUTE);
+        if (taken.isEmpty()) {
+            return false;
+        }
+        FluidStack rest = give(to, taken);
+        if (!rest.isEmpty()) {
+            lost(give(from, rest).getAmount(), BuiltInRegistries.FLUID.getKey(rest.getFluid()), from);
+        }
+        return rest.getAmount() < taken.getAmount();
+    }
+
+    /**
+     * What neither end of a move would hold and no floor can: said in the log, the first time for each kind of store
+     * that gave more than the amount requested, or refused what it had promised to take.
+     */
+    public static void lost(long amount, ResourceLocation what, Object store) {
+        if (amount > 0) {
+            lost(amount, "mB of " + what, store);
+        }
+    }
+
+    private static void lost(long amount, String what, Object store) {
+        if (BROKE_ITS_WORD.add(store.getClass())) {
+            LOGGER.warn("{} {} are gone: a store did not do what it had said ({}), and the store they came out of took them not back. "
+                    + "Said once for that kind of store", amount, what, store.getClass().getName());
+        }
     }
 
     /** A budget as the capability can express it: one transfer call is int-bound whatever we hold. */

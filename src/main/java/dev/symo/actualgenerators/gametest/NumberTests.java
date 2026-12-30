@@ -141,6 +141,30 @@ public final class NumberTests {
         helper.succeed();
     }
 
+    /** A short number at each step of its writing: never rounded up to an amount that is not there. */
+    @GameTest(template = EMPTY)
+    public static void aShortNumberIsNeverMoreThanThereIs(GameTestHelper helper) {
+        Map<Long, String> written = new LinkedHashMap<>();
+        written.put(0L, "0");
+        written.put(999L, "999");
+        written.put(1_000L, "1.0k");
+        written.put(1_299L, "1.2k");
+        written.put(9_999L, "9.9k");
+        written.put(10_000L, "10k");
+        written.put(999_999L, "999k");
+        written.put(1_000_000L, "1.0M");
+        written.put(1_299_999L, "1.2M");
+        written.put(9_999_999L, "9.9M");
+        written.put(45_900_000L, "45M");
+        written.put(999_999_999L, "999M");
+        written.put(3_199_999_999L, "3.1G");
+        written.put(Long.MAX_VALUE, "9.2E");
+        Map<Long, String> are = new LinkedHashMap<>();
+        written.keySet().forEach(count -> are.put(count, readIn("en_us", () -> Numbers.compact(count))));
+        helper.assertValueEqual(are, written, "short numbers");
+        helper.succeed();
+    }
+
     /** A line that writes its number short is measured at the widest that can get, for every rate an {@code int} holds. */
     @GameTest(template = EMPTY)
     public static void aBriefNumberIsNeverWiderThanItIsMeasuredAt(GameTestHelper helper) {

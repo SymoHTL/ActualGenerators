@@ -1056,6 +1056,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.answer.too_many_empty", "Zu viele leere Netzwerke");
         add("gui.actualgenerators.picker.answer.heir_full", "Spieler hat keinen Platz");
         add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
+        add("gui.actualgenerators.picker.answer.no_such_player", "Spieler nicht gefunden");
         add("gui.actualgenerators.picker.members", "Eingeladen");
         add("gui.actualgenerators.picker.members.none", "Niemand eingeladen");
         add("gui.actualgenerators.picker.name", "Name");
@@ -1108,6 +1109,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Braucht Signal");
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
+        add("message.actualgenerators.network.no_such_player", "Es gibt keinen anderen Spieler mit diesem Namen");
         add("message.actualgenerators.network.heir_full", "Zu viele leere Netzwerke oder Labels: Der Spieler muss erst welche löschen");
         add("message.actualgenerators.network.injector_not_yours", "Umhängen kann ihn nur, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele leere Netzwerke (%s). Lösche zuerst einige.");
@@ -1357,12 +1359,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.opens.held", "Einstellungen: %s oder schleichen und Rechtsklick in die Luft");
         add("gui.actualgenerators.gear.opens.worn", "Einstellungen: %s, angezogen oder in der Hand");
         add("gui.actualgenerators.gear.next", "%1$s → %2$s");
-        add("gui.actualgenerators.gear.next.tip", "Der zweite Wert gilt mit: %s");
         add("gui.actualgenerators.gear.with_next", "Mit %1$s → %2$s");
         add("gui.actualgenerators.gear.stat.speed", "Geschwindigkeit: %s");
         add("gui.actualgenerators.gear.stat.speed.tip", "Abbaugeschwindigkeit");
-        add("gui.actualgenerators.gear.stat.digs_like", "Stufe: %s");
-        add("gui.actualgenerators.gear.stat.digs_like.tip", "Es kann alles abbauen, was Werkzeuge aus diesem Material abbauen");
+        add("gui.actualgenerators.gear.stat.digs_like", "Abbaustufe: %s");
+        add("gui.actualgenerators.gear.stat.digs_like.tip", "Baut jeden Block ab, den ein Werkzeug aus diesem Material abbauen kann");
         add("gui.actualgenerators.gear.stat.hit", "Schaden: %s");
         add("gui.actualgenerators.gear.stat.hit.tip", "Angriffsschaden eines voll aufgeladenen Schlags");
         add("gui.actualgenerators.gear.stat.damage", "Schaden: %s");
@@ -1386,6 +1387,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.stat.sprint", "Sprint: +%s%%");
         add("gui.actualgenerators.gear.stat.sprint.tip", "Zusätzliche Geschwindigkeit beim Sprinten");
         add("gui.actualgenerators.gear.material.wooden", "Holz");
+        add("gui.actualgenerators.gear.level_in_tools", "Abbaustufe in Werkzeugen: %s");
         add("gui.actualgenerators.gear.material.stone", "Stein");
         add("gui.actualgenerators.gear.material.iron", "Eisen");
         add("gui.actualgenerators.gear.material.gold", "Gold");

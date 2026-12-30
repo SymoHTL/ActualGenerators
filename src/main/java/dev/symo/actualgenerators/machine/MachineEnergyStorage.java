@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import java.util.function.BooleanSupplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -29,6 +30,10 @@ public class MachineEnergyStorage implements IEnergyStorage {
     private final Runnable onChanged;
     private final Runnable onRoomMade;
     private final Runnable onEnough;
+
+    /** Whether the block this belongs to is gone: what it held went with its item, so nobody who still holds this gets any of it. */
+    @NotSaved("the machine hands it over in its constructor")
+    private BooleanSupplier over = () -> false;
 
     private long energy;
     /**
@@ -80,9 +85,18 @@ public class MachineEnergyStorage implements IEnergyStorage {
         this.onEnough = onEnough;
     }
 
+    /** From when on this is a dead block's, for everybody but the block itself. */
+    void isOverOnce(BooleanSupplier gone) {
+        over = gone;
+    }
+
+    boolean isOver() {
+        return over.getAsBoolean();
+    }
+
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        if (!canReceive() || toReceive <= 0) {
+        if (isOver() || !canReceive() || toReceive <= 0) {
             return 0;
         }
         int accepted = (int) Math.min(room(), Math.min(maxReceive, toReceive));
@@ -94,7 +108,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
-        if (!canExtract() || toExtract <= 0) {
+        if (isOver() || !canExtract() || toExtract <= 0) {
             return 0;
         }
         int extracted = (int) Math.min(energy, Math.min(maxExtract, toExtract));

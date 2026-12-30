@@ -215,7 +215,7 @@ public final class HydrostaticGeneratorTests {
                     HydrostaticGeneratorMenu menu =
                             new HydrostaticGeneratorMenu(1, player.getInventory(), generator);
 
-                    helper.assertValueEqual(menu.column(), 3, "the screen should see the real column");
+                    helper.assertValueEqual(menu.columnHeight(), 3, "the screen should see the real column");
                     helper.assertValueEqual(menu.maxColumn(), MAX_COLUMN, "and the depth it is capped at");
                     // Measured (machine/EnergyMeter): what the last tick brought.
                     helper.assertValueEqual(menu.energyPerTick(), generator.displayedEnergyRate(),

@@ -52,7 +52,7 @@ import java.util.TreeSet;
 @PrefixGameTestTemplate(false)
 public final class BlocksOthersMoveTests {
     private static final String ARENA = "arena";
-    private static final BlockPos FROM = new BlockPos(2, 2, 2);
+    static final BlockPos FROM = new BlockPos(2, 2, 2);
     private static final BlockPos TO = new BlockPos(6, 2, 6);
     private static final int KEPT_AT_LEAST = 20;
 
@@ -222,12 +222,12 @@ public final class BlocksOthersMoveTests {
 
     // ------------------------------------------------------------------ rigs
 
-    private interface Look {
+    interface Look {
         void at(Block block, String name);
     }
 
     /** Every block of ours with something in it, one a tick, on a stone at {@link #FROM}. */
-    private static void forEachOfOurs(GameTestHelper helper, Look look, Runnable then) {
+    static void forEachOfOurs(GameTestHelper helper, Look look, Runnable then) {
         var sequence = helper.startSequence();
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             Block block = entry.get();
@@ -262,7 +262,7 @@ public final class BlocksOthersMoveTests {
         found(helper).forEach(ItemEntity::discard);
     }
 
-    private static void fill(GameTestHelper helper, BlockPos pos) {
+    static void fill(GameTestHelper helper, BlockPos pos) {
         BlockEntity entity = helper.getBlockEntity(pos);
         CompoundTag saved = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
         Tag stone = new ItemStack(Items.STONE).save(helper.getLevel().registryAccess());

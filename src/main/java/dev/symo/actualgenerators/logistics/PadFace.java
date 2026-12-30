@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntUnaryOperator;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -700,17 +702,46 @@ public class PadFace {
      * @return whether the whole pattern went
      */
     public boolean pushWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
+        Runnable push = planWhole(parts, pusherSides, busy);
+        if (push != null) {
+            push.run();
+        }
+        return push != null;
+    }
+
+    /**
+     * The same in two steps, for a pusher that asks first and lets go of its things on a yes.
+     *
+     * @return what pushes the pattern where it was found to fit, to be run before anything there changes, or null where it does not fit
+     */
+    public @Nullable Runnable planWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
         LinkNetworkManager manager = manager();
         List<PadFace> doors = manager == null || pushing > 0 || parts.isEmpty() ? List.of() : doors(pusherSides);
         if (doors.isEmpty()) {
-            return false;
+            return null;
         }
         pushing++;
         try {
-            return WholePush.push(manager, doors, parts, busy);
+            Runnable push = WholePush.plan(manager, doors, parts, busy);
+            return push == null ? null : () -> carryOut(push);
         } finally {
             pushing--;
         }
+    }
+
+    private void carryOut(Runnable push) {
+        pushing++;
+        try {
+            push.run();
+        } finally {
+            pushing--;
+        }
+    }
+
+    /** The machines a pattern pushed in here could go to, as the network is now. */
+    public WholePush.Machines pushesTo(Set<Direction> pusherSides) {
+        LinkNetworkManager manager = manager();
+        return manager == null ? WholePush.Machines.NONE : WholePush.machines(manager, doors(pusherSides));
     }
 
     /** Every linked pad in reach on a face of the pusher that pushes: this one first, where it is one. */
@@ -856,9 +887,12 @@ public class PadFace {
                 return 0;
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
-                ItemStack stack = handler.getStackInSlot(slot);
-                if (!stack.isEmpty() && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.IN)), slot)
-                        && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.OUT)), slot)) {
+                int at = slot;
+                Predicate<ItemStack> read = stack -> isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.IN)), at)
+                        && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.OUT)), at);
+                // An entry for blocks of iron counts the blocks a Depot would give, though it shows ingots.
+                ItemStack stack = handler instanceof CountedItems.InForms forms ? forms.getStackInSlot(slot, read) : handler.getStackInSlot(slot);
+                if (!stack.isEmpty() && read.test(stack)) {
                     count += stack.getCount();
                 }
             }

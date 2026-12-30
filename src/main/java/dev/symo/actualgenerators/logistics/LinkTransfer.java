@@ -1,9 +1,10 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.CountedItems;
+import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
-import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
@@ -18,15 +19,12 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What one sending pad does on one channel when its wait is over: one send.
@@ -58,9 +56,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class LinkTransfer {
     /** {@link #hand}'s answer when a receiver has no slot that takes any of what it is offered. */
     static final int REFUSED = -1;
-    private static final Logger LOGGER = LogUtils.getLogger();
-    /** The stores {@link #lost} has named. */
-    private static final Set<Class<?>> BROKE_ITS_WORD = ConcurrentHashMap.newKeySet();
 
     private LinkTransfer() {
     }
@@ -375,13 +370,13 @@ public final class LinkTransfer {
     private static final class Stock {
         private final Object2LongOpenCustomHashMap<ItemStack> held =
                 new Object2LongOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
-        /** A system knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
-        private final @Nullable SystemStore system;
+        /** One that knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
+        private final @Nullable CountedItems counted;
         /** The slots it was counted from. */
         private final @Nullable IItemHandler shown;
 
-        private Stock(@Nullable SystemStore system, @Nullable IItemHandler shown) {
-            this.system = system;
+        private Stock(@Nullable CountedItems counted, @Nullable IItemHandler shown) {
+            this.counted = counted;
             this.shown = shown;
         }
 
@@ -390,8 +385,8 @@ public final class LinkTransfer {
         }
 
         static Stock of(IItemHandler handler) {
-            if (handler instanceof SystemItems whole) {
-                return new Stock(whole.system(), handler);
+            if (handler instanceof CountedItems counted) {
+                return new Stock(counted, handler);
             }
             Stock stock = new Stock(null, handler);
             for (int slot = 0; slot < handler.getSlots(); slot++) {
@@ -404,11 +399,11 @@ public final class LinkTransfer {
         }
 
         long of(ItemStack item) {
-            return system != null ? system.held(item) : held.getLong(item);
+            return counted != null ? counted.held(item) : held.getLong(item);
         }
 
         void add(ItemStack item, long count) {
-            if (system != null) {
+            if (counted != null) {
                 return;
             }
             if (held.containsKey(item)) {
@@ -781,13 +776,12 @@ public final class LinkTransfer {
                 // The source will not give what it showed; the next receiver would find the same.
                 break;
             }
-            int accepted = handler.fill(taken, IFluidHandler.FluidAction.EXECUTE);
-            if (accepted < taken.getAmount()) {
+            FluidStack refused = Movers.give(handler, taken);
+            int accepted = taken.getAmount() - refused.getAmount();
+            if (!refused.isEmpty()) {
                 // There is no floor for a fluid: what neither end takes back here is gone, and
                 // only a block that breaks the promise of its own single simulated fill gets here.
-                int over = taken.getAmount() - accepted;
-                lost(over - source.fill(taken.copyWithAmount(over), IFluidHandler.FluidAction.EXECUTE),
-                        BuiltInRegistries.FLUID.getKey(taken.getFluid()), handler);
+                Movers.lost(Movers.give(source, refused).getAmount(), BuiltInRegistries.FLUID.getKey(taken.getFluid()), handler);
             }
             if (before != null && !OneStore.Level.of(source, available).isBelow(before)) {
                 // Out of a tank and into the same one: nothing was moved, and nothing is paid.
@@ -942,17 +936,9 @@ public final class LinkTransfer {
         if (accepted < taken) {
             // As for a fluid: only a block that breaks the promise of its own simulated insert gets here.
             long over = taken - accepted;
-            lost(over - source.insert(chemical, over, false), chemical, store);
+            Movers.lost(over - source.insert(chemical, over, false), chemical, store);
         }
         return accepted;
-    }
-
-    /** What neither end of a send would hold, said in the log: the first time for each kind of store that refuses what it promised. */
-    private static void lost(long amount, ResourceLocation what, Object store) {
-        if (amount > 0 && BROKE_ITS_WORD.add(store.getClass())) {
-            LOGGER.warn("{} mB of {} were refused by a store that had promised to take them ({}) and by the store they came out of: "
-                    + "they are gone. Said once for that kind of store", amount, what, store.getClass().getName());
-        }
     }
 
     // ------------------------------------------------------------------ energy
@@ -1016,10 +1002,8 @@ public final class LinkTransfer {
                 if (drawn <= 0) {
                     break;
                 }
-                int accepted = handler.receiveEnergy(drawn, false);
-                if (accepted < drawn) {
-                    source.receiveEnergy(drawn - accepted, false);
-                }
+                int accepted = Movers.give(handler, drawn);
+                Movers.handBack(source, drawn - accepted, handler);
                 if (accepted <= 0) {
                     break;
                 }

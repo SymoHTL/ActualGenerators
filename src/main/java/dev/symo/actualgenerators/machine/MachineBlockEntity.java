@@ -189,6 +189,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         int rate = baseTransferRate.getAsInt();
         this.energy = new MachineEnergyStorage(baseCapacity.getAsLong(), rate, rate,
                 this::onEnergyChanged, this::onBufferHasRoom, this::wake);
+        this.energy.isOverOnce(this::isRemoved);
     }
 
     // ------------------------------------------------------------------ subclass contract
@@ -1045,11 +1046,6 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return (long) perTick * Math.max(ticks, 1);
     }
 
-    /** A budget as the capability can express it: one transfer call is int-bound whatever we hold. */
-    private static int offerable(long amount) {
-        return (int) Math.clamp(amount, 0, Integer.MAX_VALUE);
-    }
-
     /**
      * Offers the budget in one capability call per tick the pass covers, not all at once.
      *
@@ -1060,7 +1056,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         long moved = 0;
         boolean stopped = false;
         for (int call = 0; call < calls && remaining > 0; call++) {
-            int accepted = neighbour.receiveEnergy(offerable(remaining), false);
+            int accepted = Movers.give(neighbour, Movers.offerable(remaining));
             if (accepted <= 0) {
                 stopped = true;
                 break;
@@ -1079,7 +1075,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         long moved = 0;
         boolean stopped = false;
         for (int call = 0; call < calls && remaining > 0; call++) {
-            int drawn = neighbour.extractEnergy(offerable(remaining), false);
+            int drawn = Movers.draw(neighbour, Movers.offerable(remaining));
             if (drawn <= 0) {
                 stopped = true;
                 break;
@@ -1139,8 +1135,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                     perTickFluid.drop(side, push);
                     continue;
                 }
-                boolean moved = push ? Movers.moveFluid(tank, neighbour) || perTickFluid.hasGoneOut(side, level.getGameTime())
-                        : Movers.moveFluid(neighbour, tank);
+                boolean moved = push ? Movers.moveFluid(tank, neighbour, true) || perTickFluid.hasGoneOut(side, level.getGameTime())
+                        : Movers.moveFluid(neighbour, tank, false);
                 if (moved && !push) {
                     wake();
                 }
@@ -1156,7 +1152,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     private void pullItems(IItemHandler into, IItemHandler from) {
-        if (Movers.pullItems(into, from)) {
+        if (Movers.pullItems(into, from, stack -> spill(level, worldPosition, stack))) {
             wake();
         }
     }
@@ -1307,7 +1303,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             return null;
         }
         if (side == null) {
-            return new SidedItemHandler(machineInputs, machineOutputs);
+            return new SidedItemHandler(machineInputs, machineOutputs, this::isRemoved);
         }
         IoMode mode = opens(TransferKind.ITEM, side);
         if (!mode.isActive()) {
@@ -1315,7 +1311,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
         SidedItemHandler view = new SidedItemHandler(
                 mode.canInput() ? machineInputs : null,
-                mode.canOutput() ? machineOutputs : null);
+                mode.canOutput() ? machineOutputs : null, this::isRemoved);
         return view.isEmptyView() ? null : view;
     }
 
@@ -1325,11 +1321,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (tank == null) {
             return null;
         }
-        if (side == null) {
-            return tank;
-        }
-        IoMode mode = opens(TransferKind.FLUID, side);
-        return mode.isActive() ? new SidedFluidHandler(tank, mode) : null;
+        IoMode mode = side == null ? IoMode.BOTH : opens(TransferKind.FLUID, side);
+        return mode.isActive() ? new SidedFluidHandler(tank, mode, this::isRemoved) : null;
     }
 
     /**

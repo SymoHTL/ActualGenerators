@@ -31,18 +31,22 @@ import java.util.List;
 public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEntity> {
     public static final int DATA_COILS = MULTIBLOCK_DATA_SIZE;
     public static final int DATA_COILS_SKY = MULTIBLOCK_DATA_SIZE + 1;
-    public static final int DATA_WEATHER_PERMILLE = MULTIBLOCK_DATA_SIZE + 2;
-    public static final int DATA_WATER_LO = MULTIBLOCK_DATA_SIZE + 3;
-    public static final int DATA_WATER_HI = MULTIBLOCK_DATA_SIZE + 4;
-    /** Ticks left on the seeding cooldown, in twentieths of a second so a long one still fits an int. */
-    public static final int DATA_SEED_COOLDOWN = MULTIBLOCK_DATA_SIZE + 5;
+    /** In two halves, like the two times below: a config may ask for more than one slot can say, and the cooldown is more by itself. */
+    public static final int DATA_WEATHER_PERMILLE_LO = MULTIBLOCK_DATA_SIZE + 2;
+    public static final int DATA_WEATHER_PERMILLE_HI = MULTIBLOCK_DATA_SIZE + 3;
+    public static final int DATA_WATER_LO = MULTIBLOCK_DATA_SIZE + 4;
+    public static final int DATA_WATER_HI = MULTIBLOCK_DATA_SIZE + 5;
+    /** Ticks left on the seeding cooldown. */
+    public static final int DATA_SEED_COOLDOWN_LO = MULTIBLOCK_DATA_SIZE + 6;
+    public static final int DATA_SEED_COOLDOWN_HI = MULTIBLOCK_DATA_SIZE + 7;
     /** Bit 0: everything a seeding needs is there. Bits 1 and up: the mode. */
-    public static final int DATA_SEED_FLAGS = MULTIBLOCK_DATA_SIZE + 6;
+    public static final int DATA_SEED_FLAGS = MULTIBLOCK_DATA_SIZE + 8;
     /** Sky and weather together: what the gauge shows and a reporting hatch reports. */
-    public static final int DATA_EFFICIENCY_PERMILLE = MULTIBLOCK_DATA_SIZE + 7;
+    public static final int DATA_EFFICIENCY_PERMILLE = MULTIBLOCK_DATA_SIZE + 9;
     /** Ticks left on this field's own storm; zero when there is none. */
-    public static final int DATA_STORM_LEFT = MULTIBLOCK_DATA_SIZE + 8;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 9;
+    public static final int DATA_STORM_LEFT_LO = MULTIBLOCK_DATA_SIZE + 10;
+    public static final int DATA_STORM_LEFT_HI = MULTIBLOCK_DATA_SIZE + 11;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 12;
 
     /** Seeds a storm now. */
     public static final int BUTTON_SEED = SUBCLASS_BUTTON_START;
@@ -112,7 +116,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
 
     public int weatherPermille() {
-        return data.get(DATA_WEATHER_PERMILLE);
+        return wide(DATA_WEATHER_PERMILLE_LO);
     }
 
     /** What the weather is worth, as the figure after the multiplication sign: whole, or to one decimal. */
@@ -129,18 +133,18 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     }
 
     /** Millibuckets of water in the fluid input hatches. */
-    public int water() {
+    public int waterHeld() {
         return wide(DATA_WATER_LO);
     }
 
     /** Ticks left on the storm over this field; zero when there is none. */
-    public int stormLeft() {
-        return data.get(DATA_STORM_LEFT);
+    public int stormTicksLeft() {
+        return wide(DATA_STORM_LEFT_LO);
     }
 
     /** Ticks left before the array may seed again. */
-    public int seedCooldown() {
-        return data.get(DATA_SEED_COOLDOWN);
+    public int seedCooldownLeft() {
+        return wide(DATA_SEED_COOLDOWN_LO);
     }
 
     public boolean canSeed() {
@@ -212,13 +216,16 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
             return switch (index) {
                 case DATA_COILS -> machine.coils();
                 case DATA_COILS_SKY -> machine.coilsWithSky();
-                case DATA_WEATHER_PERMILLE -> (int) Math.round(machine.weatherFactor() * PERMILLE);
+                case DATA_WEATHER_PERMILLE_LO -> low((int) Math.round(machine.weatherFactor() * PERMILLE));
+                case DATA_WEATHER_PERMILLE_HI -> high((int) Math.round(machine.weatherFactor() * PERMILLE));
                 case DATA_WATER_LO -> low(machine.waterHeld());
                 case DATA_WATER_HI -> high(machine.waterHeld());
-                case DATA_SEED_COOLDOWN -> (int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft());
+                case DATA_SEED_COOLDOWN_LO -> low((int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft()));
+                case DATA_SEED_COOLDOWN_HI -> high((int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft()));
                 case DATA_SEED_FLAGS -> (machine.canSeed() ? 1 : 0) | (machine.seedMode().ordinal() << 1);
                 case DATA_EFFICIENCY_PERMILLE -> machine.efficiencyPermille();
-                case DATA_STORM_LEFT -> (int) Math.min(Integer.MAX_VALUE, machine.stormTicksLeft());
+                case DATA_STORM_LEFT_LO -> low((int) Math.min(Integer.MAX_VALUE, machine.stormTicksLeft()));
+                case DATA_STORM_LEFT_HI -> high((int) Math.min(Integer.MAX_VALUE, machine.stormTicksLeft()));
                 default -> 0;
             };
         }

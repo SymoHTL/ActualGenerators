@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -114,21 +115,24 @@ public final class HatchIntake {
         return loose.test(stack);
     }
 
-    /** Pulls out of {@code store} into {@code hatch} what this intake takes. True when anything moved. */
-    public boolean pull(MachineItemHandler hatch, IItemHandler store) {
+    /**
+     * Pulls out of {@code store} into {@code hatch} what this intake takes; {@code floor} as for {@link Movers#pullSlot}. True
+     * when anything moved.
+     */
+    public boolean pull(MachineItemHandler hatch, IItemHandler store, Consumer<ItemStack> floor) {
         if (this == ANYTHING) {
-            return Movers.pullItems(hatch, store);
+            return Movers.pullItems(hatch, store, floor);
         }
         boolean moved = false;
         int keep = 0;
         int recipe = choose(hatch, store);
         if (recipe >= 0) {
-            Pull pull = new Pull(recipe, hatch, store);
+            Pull pull = new Pull(recipe, hatch, store, floor);
             moved = pull.run();
             keep = pull.missing;
         }
         if (looseSlots > 0) {
-            moved |= pullLoose(hatch, store, keep);
+            moved |= pullLoose(hatch, store, keep, floor);
         }
         return moved;
     }
@@ -210,6 +214,7 @@ public final class HatchIntake {
         final List<SizedIngredient> ingredients;
         final MachineItemHandler hatch;
         final IItemHandler store;
+        final Consumer<ItemStack> floor;
         final int recipe;
         /** Per store slot: the ingredient it holds, or -1. */
         final int[] slotIngredient;
@@ -224,11 +229,12 @@ public final class HatchIntake {
         /** Of {@link #keep}: the slots kept for ingredients, which the fuel may not take either. */
         final int missing;
 
-        Pull(int recipe, MachineItemHandler hatch, IItemHandler store) {
+        Pull(int recipe, MachineItemHandler hatch, IItemHandler store, Consumer<ItemStack> floor) {
             this.recipe = recipe;
             this.ingredients = recipes.get(recipe);
             this.hatch = hatch;
             this.store = store;
+            this.floor = floor;
             int count = ingredients.size();
             offered = new long[count];
             held = new long[count];
@@ -325,7 +331,7 @@ public final class HatchIntake {
                     if (slotIngredient[slot] != ingredient) {
                         continue;
                     }
-                    long took = move(hatch, store, slot, want, budget);
+                    long took = move(hatch, store, slot, want, budget, floor);
                     moved |= took > 0;
                     want -= took;
                 }
@@ -404,7 +410,7 @@ public final class HatchIntake {
      * and into empty ones while the hatch holds it in fewer than {@link #looseSlots} slots and
      * the slots kept for missing ingredients stay empty.
      */
-    private boolean pullLoose(MachineItemHandler hatch, IItemHandler store, int keep) {
+    private boolean pullLoose(MachineItemHandler hatch, IItemHandler store, int keep, Consumer<ItemStack> floor) {
         int holding = 0;
         int empty = 0;
         for (int slot = 0; slot < hatch.getSlots(); slot++) {
@@ -423,7 +429,7 @@ public final class HatchIntake {
             if (stack.isEmpty() || !loose.test(stack) || isIngredient(stack)) {
                 continue;
             }
-            moved |= move(hatch, store, slot, Long.MAX_VALUE, budget) > 0;
+            moved |= move(hatch, store, slot, Long.MAX_VALUE, budget, floor) > 0;
         }
         return moved;
     }
@@ -445,9 +451,10 @@ public final class HatchIntake {
      * the hatch took all it gave ({@link Movers#ASKS_PER_SLOT}), the hatch's empty slots spent
      * out of {@code budget}. What it moved.
      */
-    private static long move(MachineItemHandler hatch, IItemHandler store, int slot, long want, int[] budget) {
+    private static long move(MachineItemHandler hatch, IItemHandler store, int slot, long want, int[] budget,
+                             Consumer<ItemStack> floor) {
         return Movers.pullSlot(store, slot, want,
-                (stack, simulate) -> place(hatch, stack, budget[0], simulate, simulate ? null : budget));
+                (stack, simulate) -> place(hatch, stack, budget[0], simulate, simulate ? null : budget), floor);
     }
 
     /**

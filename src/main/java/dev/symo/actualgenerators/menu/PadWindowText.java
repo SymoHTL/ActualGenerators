@@ -233,6 +233,15 @@ public final class PadWindowText {
         return Numbers.grouped(Math.round(value));
     }
 
+    /** The unit behind a number of buckets: "12B", and "2M B" with a gap where a letter ends the number. */
+    private static String inBuckets(String number) {
+        return number + (Character.isLetter(number.charAt(number.length() - 1)) ? " B" : "B");
+    }
+
+    /**
+     * Millibuckets: "250mB" under a bucket, then buckets with as many decimals as fit ("1.25B", "12.5B", "999B"), and "2M B"
+     * from ten thousand on: without the gap that is a megabyte to read and two millibuckets to type.
+     */
     public static String buckets(long millibuckets) {
         if (Math.abs(millibuckets) < 1000) {
             return Numbers.grouped(millibuckets) + "mB";
@@ -246,9 +255,9 @@ public final class PadWindowText {
         } else if (Math.abs(buckets) < 1000) {
             text = Numbers.grouped(Math.round(buckets));
         } else {
-            return compact(Math.round(buckets)) + "B";
+            text = compact(Math.round(buckets));
         }
-        return text + "B";
+        return inBuckets(text);
     }
 
     /** A rate per tick: grouped with one decimal from one up, two decimals under one, "<0.01" for a trickle. */
@@ -458,6 +467,15 @@ public final class PadWindowText {
             return tr(kind == TransferKind.REDSTONE ? "value.any" : field == LogicPadMenu.FIELD_KEEP_OUT ? "value.off.out" : "value.off");
         }
         return literal(kind.inMillibuckets() ? buckets(value) : compact(value));
+    }
+
+    /** The same to the last item for the tooltip, where the field itself says "12k" of 12,345. */
+    public static Component wholeValueText(int field, TransferKind kind, int value) {
+        if (value < 10_000 || field == LogicPadMenu.FIELD_PRIORITY || field == LogicPadMenu.FIELD_DELAY) {
+            return valueText(field, kind, value);
+        }
+        return literal(!kind.inMillibuckets() ? Numbers.grouped(value)
+                : value % 1000 == 0 ? Numbers.grouped(value / 1000) + "B" : Numbers.grouped(value) + "mB");
     }
 
     /** What Out may send at the most, with the sum it comes from: "0.4 items/t (4/10t)". */

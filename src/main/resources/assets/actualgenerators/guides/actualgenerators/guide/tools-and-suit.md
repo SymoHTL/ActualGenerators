@@ -58,7 +58,7 @@ block or shot: from then on it is no tool until it is charged. What each one cos
 
 In creative nothing is paid, but there has to be a crystal in it.
 
-| Crystal | Digs like | Speed | Arc Caster | Arc Suit | Blocks of any damage | Modules in a tool |
+| Crystal | Mining level | Speed | Arc Caster | Arc Suit | Blocks of any damage | Modules in a tool |
 |---|---|---|---|---|---|---|
 | Lead | iron | 10 | 8 damage, 3 jumps, 24 blocks | 15 armor | 40 % | 1 |
 | Nickel | diamond | 18 | 12, 5, 32 | 20, toughness 8 | 55 % | 2 |
@@ -66,7 +66,10 @@ In creative nothing is paid, but there has to be a crystal in it.
 | Lithium | netherite | 36 | 20, 8, 48 | 20, toughness 12 | 80 % | 4 |
 | Darmstadtium | netherite | 50 | 26, 10, 64 | 24, toughness 16 | 95 % | 5, the Arc Cutter 4 |
 
-The window shows what the next crystal would give, after an arrow. For comparison: a netherite pickaxe or axe has a mining speed of 9,
+The **mining level** says which blocks give you something: with Diamond the drill and the cutter mine all that a diamond tool can. It stands in the
+tooltip of the tool and of the crystal, and in the tool's window.
+
+The window shows what the next crystal would give, after an arrow or when you point at the line. For comparison: a netherite pickaxe or axe has a mining speed of 9,
 and 35 with Efficiency V. The drill and the cutter take Efficiency as well.
 
 ## Tuning Drill
@@ -223,9 +226,10 @@ such as golden apples and chorus fruit, or food with harmful effects, such as ro
 something applies one again and again, such as a Wither Rose, you pay once per second.
 
 The **Undying** module works while the crystal holds a quarter of its charge. A hit that would kill you leaves you with four hearts,
-extinguishes you and removes your effects, and the module needs 60 seconds until it works again. The chestplate's window shows when.
-Taking the chestplate off or wearing another one does not change that. It does not save you from the void, and a Totem of Undying in your
-hand is used first.
+extinguishes you and does what a Totem of Undying does: your effects are removed, and you get Regeneration, Fire Resistance and a few seconds of
+Absorption. The module needs 60 seconds until it works again. The chestplate's window shows when.
+Taking the chestplate off or wearing another one does not change that. It does not save you from the void. It goes before a Totem of Undying, which
+stays unused until the module is not ready.
 
 With the **Reach** module you also hit, feed, milk, shear and trade from farther away. Opening a chest or a machine beyond your normal range
 costs nothing.

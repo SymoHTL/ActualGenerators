@@ -51,6 +51,8 @@ public final class AreaWatch {
         private final Watcher watcher;
         private @Nullable LevelAccessor level;
         private @Nullable BoundingBox box;
+        /** The box and what lies around it: whose chunks it is told of. */
+        private @Nullable BoundingBox told;
 
         public Watch(Watcher watcher) {
             this.watcher = watcher;
@@ -58,24 +60,32 @@ public final class AreaWatch {
 
         /** Watches this box from now on, or nothing for null; whether that is another one than before. */
         public boolean over(LevelAccessor level, @Nullable BoundingBox now) {
-            if (Objects.equals(now, box)) {
+            return over(level, now, 0);
+        }
+
+        /** Told as well of the blocks this far around the box, which {@link #covers} does not count in. */
+        public boolean over(LevelAccessor level, @Nullable BoundingBox now, int around) {
+            BoundingBox all = now == null ? null : now.inflatedBy(around);
+            if (Objects.equals(now, box) && Objects.equals(all, told)) {
                 return false;
             }
             stop();
-            if (now != null) {
-                add(watcher, level, now);
+            if (all != null) {
+                add(watcher, level, all);
                 this.level = level;
                 box = now;
+                told = all;
             }
             return true;
         }
 
         public void stop() {
-            if (box != null) {
-                remove(watcher, level, box);
+            if (told != null) {
+                remove(watcher, level, told);
             }
             level = null;
             box = null;
+            told = null;
         }
 
         public boolean covers(BlockPos pos) {

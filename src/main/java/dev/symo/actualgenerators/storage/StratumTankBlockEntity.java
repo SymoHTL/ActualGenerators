@@ -64,6 +64,7 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     public StratumTankBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STRATUM_TANK.get(), pos, state, () -> 0L,
                 () -> ServerConfig.valueOr(ServerConfig.TANK_MAX_SIZE, 9));
+        tank.isOverOnce(this::isRemoved);
     }
 
     @Override

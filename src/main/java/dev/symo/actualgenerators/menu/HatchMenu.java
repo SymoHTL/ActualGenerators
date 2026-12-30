@@ -213,7 +213,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     }
 
     /** FE an energy hatch lends the buffer; nothing on the plain grade or another kind. */
-    public long lent() {
+    public long energyBonus() {
         return huge(DATA_LENT);
     }
 
@@ -287,8 +287,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
             case ENERGY -> {
                 int passes = Math.max(0, energyRate());
                 lines.add(Component.translatable("gui.actualgenerators.hatch.flow", passes < IN_FULL ? TextWidth.number(passes) : Numbers.scaled(passes)));
-                if (lent() > 0) {
-                    lines.add(Component.translatable("gui.actualgenerators.hatch.lends", TextWidth.number(lent())));
+                if (energyBonus() > 0) {
+                    lines.add(Component.translatable("gui.actualgenerators.hatch.lends", TextWidth.number(energyBonus())));
                 }
             }
             case ITEM -> {

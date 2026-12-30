@@ -362,6 +362,42 @@ public final class StraightOutTests {
                 .thenSucceed();
     }
 
+    /** And a fluid a hatch's Filter keeps in: the tank past that hatch sees none of it until the Filter is out. */
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void aFilterThatKeepsAFluidInKeepsItFromTheTankAsWell(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REFINING;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, 1);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, 1);
+        Supplier<ChemicalPlantBlockEntity> plant = () -> (ChemicalPlantBlockEntity) rig.machine().get();
+        Supplier<HatchBlockEntity> outlet = () -> EnergyBalanceTests.at(helper, hatches.fluidOut(), HatchBlockEntity.class);
+        ForeignInventories.Tanks past = new ForeignInventories.Tanks(1_000_000, new FluidStack(ModFluids.ETHANOL.source().get(), 1));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, hatches.fluidOut().east(), past);
+                    EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+                    outlet.get().setAuto(true);
+                    outlet.get().filter().setStackInSlot(0, StoreRigs.only(new FluidStack(Fluids.WATER, 1)));
+                })
+                .thenExecuteAfter(5, () -> {
+                    MachineItemHandler sugar = EnergyBalanceTests.at(helper, hatches.itemIn(), HatchBlockEntity.class).items();
+                    sugar.insertItem(0, new ItemStack(Items.SUGAR, 64), false);
+                    HatchBlockEntity inlet = EnergyBalanceTests.at(helper, hatches.fluidIn(), HatchBlockEntity.class);
+                    inlet.tank().setFluid(new FluidStack(Fluids.WATER, inlet.tank().getCapacity()));
+                    EnergyBalanceTests.prime(plant.get());
+                })
+                .thenExecuteFor(200, () -> OwnPassTests.hold(plant.get()))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(past.total(), 1L, "ethanol in the tank past a hatch that lets only water through");
+                    helper.assertValueEqual(plant.get().halt(), Halt.FILTERED, "what the refinery says");
+                    outlet.get().filter().setStackInSlot(0, ItemStack.EMPTY);
+                })
+                .thenWaitUntil(() -> {
+                    OwnPassTests.hold(plant.get());
+                    helper.assertTrue(past.total() > 1, "with the Filter out the ethanol goes on, but the refinery says " + plant.get().halt());
+                })
+                .thenSucceed();
+    }
+
     /** The same for a fluid: a tank full of water beside one that takes the ethanol. */
     @GameTest(template = FIELD, timeoutTicks = 900)
     public static void aFullTankHoldsUpNothingTheTankPastItTakes(GameTestHelper helper) {

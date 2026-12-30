@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -97,7 +98,11 @@ public final class RandomWorldMachineTests {
         int rounds = World.values().length * RandomClickTests.ROUNDS;
         helper.startSequence().thenExecuteFor(ROUND * rounds, () -> {
             int now = tick[0] % ROUND;
+            Reload.once(helper.getLevel(), tick[0], ROUND * rounds);
             int round = tick[0]++ / ROUND;
+            if (now == PLAY / 2) {
+                Reload.recipes(helper.getLevel());
+            }
             if (now == 0) {
                 rig[0] = new Rig(helper, World.values()[round % World.values().length], round);
             } else if (rig[0].wrong == null) {
@@ -131,6 +136,8 @@ public final class RandomWorldMachineTests {
         private final World world;
         private final long seed;
         private final RandomSource random;
+        /** What another mod's time wand does, by a random of its own. */
+        private final RandomSource hurry;
         private final BlockPos corner;
         private final BlockPos far;
         private final List<Block> blocks;
@@ -157,6 +164,7 @@ public final class RandomWorldMachineTests {
             this.world = world;
             this.seed = world.name().hashCode() * 31L + round;
             this.random = RandomSource.create(seed);
+            this.hurry = RandomSource.create(seed + 1);
             BlockPos one = helper.absolutePos(CORNER);
             BlockPos other = helper.absolutePos(CORNER.offset(WIDE - 1, TALL - 1, WIDE - 1));
             this.corner = BlockPos.min(one, other);
@@ -269,6 +277,20 @@ public final class RandomWorldMachineTests {
                     sweep();
                     check("tick " + now + ", at once");
                 }
+                int times = Hurried.timesNow(hurry);
+                List<AreaMachineBlockEntity> there = machines();
+                for (AreaMachineBlockEntity machine : now % WindowSays.EVERY == 0 && wrong == null ? there : List.<AreaMachineBlockEntity>of()) {
+                    if (WindowSays.wrong(level, machine.getBlockPos()) instanceof String says) {
+                        fail("tick " + now, "the window of the " + named(machine.getBlockState()) + ": " + says);
+                    }
+                }
+                if (times > 0 && !there.isEmpty()) {
+                    BlockPos at = there.get(hurry.nextInt(there.size())).getBlockPos();
+                    Hurried.tick(level, at, times, () -> {
+                        sweep();
+                        check("tick " + now + ", the " + named(level.getBlockState(at)) + " hurried " + times + " times");
+                    });
+                }
                 return;
             }
             machines().forEach(WorldMachineRigs::power);
@@ -282,7 +304,9 @@ public final class RandomWorldMachineTests {
             }
             if (now == PLAY + REST) {
                 // One a claim refused is left alone for longer than this waits.
-                lookedAnew = refusing == 0 && now - since > 620;
+                // On a config at its edge one block may take a machine longer than this waits: that one is at work.
+                lookedAnew = refusing == 0 && now - since > 620
+                        && (!ConfigAtItsEdge.inUse() || machines().stream().noneMatch(machine -> machine.halt() == Halt.NONE));
                 if (lookedAnew) {
                     machines().forEach(machine -> reload(machine.getBlockPos()));
                 }

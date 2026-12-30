@@ -2,13 +2,17 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -18,6 +22,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -25,8 +30,14 @@ import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.Turns;
 import dev.symo.actualgenerators.menu.Wheel;
 import dev.symo.actualgenerators.network.Costly;
+import dev.symo.actualgenerators.recipe.Calculator;
+import dev.symo.actualgenerators.recipe.CalculatorPage;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.RecipePage;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,6 +51,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -47,6 +59,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +79,8 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
  * buttons ({@link Turns}), the screens' shared base brings clicks and wheel to them, and what a notch presses is
  * {@link Wheel}'s.
  *
- * <p>Which button is one is not taken from anybody's word: a press that a few more of the same undo is one that is turned.
+ * <p>Which button is one is found by trying: a press that a few more of the same undo is one that is turned. The
+ * numbers with arrows are counted as well.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -145,6 +159,89 @@ public final class WheelTests {
         helper.assertValueEqual(clicked.scroll(off, DOWN, 200), 7, "and a notch down");
         helper.assertValueEqual(new Wheel().click(off, 1, 0), Turn.NOTHING, "a right click on a switch for the left button alone");
         helper.assertValueEqual(new Wheel().click(Turn.eitherWay(ONE, 7, false), 1, 0), 7, "a right click on one for either");
+        helper.succeed();
+    }
+
+    /** Up counts up and down counts down by the arrows' own steps, a click is left to the arrows, and at an end nothing is pressed. */
+    @GameTest(template = EMPTY)
+    public static void aNumberCountsUpWithANotchUp(GameTestHelper helper) {
+        Turn number = Turn.number(ONE, (size, up) -> 100 + size * 10 + (up ? 1 : 0));
+        for (int size = 0; size < 3; size++) {
+            helper.assertValueEqual(new Wheel().scroll(number.by(size), UP, 0), 101 + size * 10, "a notch up by step " + size);
+            helper.assertValueEqual(new Wheel().scroll(number.by(size), DOWN, 0), 100 + size * 10, "a notch down by step " + size);
+        }
+        for (int button = 0; button < 3; button++) {
+            helper.assertValueEqual(new Wheel().click(number, button, 0), Turn.NOTHING, "what mouse button " + button + " presses on a number by itself");
+        }
+        Turn atItsEnd = Turn.number(ONE, (size, up) -> up ? Turn.NOTHING : 7);
+        helper.assertValueEqual(new Wheel().scroll(atItsEnd, UP, 0), Turn.NOTHING, "a notch up on a number at its end");
+        helper.assertValueEqual(new Wheel().scroll(atItsEnd, DOWN, 0), 7, "a notch down from there");
+
+        Wheel touchpad = new Wheel();
+        int presses = 0;
+        for (int tenth = 0; tenth < 30; tenth++) {
+            presses += touchpad.scroll(number, 0.1, 0) == 101 ? 1 : 0;
+        }
+        helper.assertValueEqual(presses, 3, "steps of thirty tenths of a notch");
+        for (int tenth = 0; tenth < 9; tenth++) {
+            touchpad.scroll(number, 0.1, 0);
+        }
+        helper.assertValueEqual(touchpad.scroll(Turn.number(OTHER, (size, up) -> 100), 0.1, 0), Turn.NOTHING, "what is left of a notch on the next number");
+        helper.succeed();
+    }
+
+    /** The calculator's numbers and the size on a recipe's page in the recipe viewer, by the same wheel. */
+    @GameTest(template = EMPTY)
+    public static void theWheelCountsTheNumbersOfTheRecipeViewer(GameTestHelper helper) {
+        int numbers = 0;
+        for (Calculator calculator : Calculator.all(helper.getLevel().getRecipeManager(), helper.getLevel().registryAccess())) {
+            for (Calculator.Tab tab : Calculator.Tab.values()) {
+                calculator.press(Calculator.Act.TAB, tab.ordinal(), 1);
+                for (CalculatorPage.Count count : calculator.page().counts()) {
+                    String what = calculator.block() + ", " + count.turn().box().name();
+                    numbers++;
+                    for (int way : new int[]{1, -1}) {
+                        CalculatorPage.Button arrow = calculator.page().buttons().stream()
+                                .filter(button -> button.act() == count.act() && button.index() == count.index() && button.by() == way).findFirst().orElse(null);
+                        // A choice goes on with a notch down, as every button that goes through its settings does; a number goes up with one up.
+                        double notch = count.turn().isNumber() == way > 0 ? UP : DOWN;
+                        helper.assertValueEqual(new Wheel().scroll(count.turn(), notch, 0), arrow == null ? Turn.NOTHING : way,
+                                "what the wheel steps where the arrow " + (arrow == null ? "is not there" : "goes " + way) + ", " + what);
+                        if (arrow != null) {
+                            MachineLayout.Box key = arrow.box();
+                            helper.assertTrue(Turn.at(List.of(count.turn()), key.x(), key.y()) != null
+                                            && Turn.at(List.of(count.turn()), key.x() + key.width() - 1, key.y() + key.height() - 1) != null,
+                                    "the wheel works on the arrow itself, " + what);
+                        }
+                    }
+                }
+                long arrows = calculator.page().buttons().stream().filter(button -> button.picture() != null)
+                        .map(button -> button.act() + " " + button.index()).distinct().count();
+                helper.assertValueEqual((long) calculator.page().counts().size() >= arrows, true, "every number with an arrow is the wheel's too, "
+                        + calculator.block() + " on " + tab + ": " + calculator.page().counts().size() + " for " + arrows);
+            }
+        }
+        helper.assertTrue(numbers > 30, "the walk found the numbers of the calculators: " + numbers);
+
+        int sizes = 0;
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            if (!(holder.value() instanceof ChemicalRecipe chemical)) {
+                continue;
+            }
+            for (MultiblockPlan size : MultiblockPlan.of(ModBlocks.plant(chemical.kind())).sizes()) {
+                RecipePage.Strip strip = RecipePage.of(chemical, size).strip();
+                sizes++;
+                for (int way : new int[]{1, -1}) {
+                    RecipePage.Step key = strip.steps().stream().filter(step -> step.by() == way).findFirst().orElse(null);
+                    helper.assertValueEqual(new Wheel().scroll(strip.turn(), way > 0 ? UP : DOWN, 0), key == null ? Turn.NOTHING : way,
+                            "what the wheel makes of the size on the page of " + holder.id() + " where the key " + (key == null ? "is not there" : "goes " + way));
+                    helper.assertTrue(key == null || Turn.at(List.of(strip.turn()), key.box().x(), key.box().y()) != null
+                            && Turn.at(List.of(strip.turn()), key.box().x() + key.box().width() - 1, key.box().y() + key.box().height() - 1) != null,
+                            "the wheel works on the size's own key, " + holder.id());
+                }
+            }
+        }
+        helper.assertTrue(sizes > 30, "the walk found the sizes on the recipe pages: " + sizes);
         helper.succeed();
     }
 
@@ -229,6 +326,10 @@ public final class WheelTests {
     private static void walk(Open open, Found found) {
         open.ready.run();
         found.windows.add(Objects.requireNonNull(BuiltInRegistries.MENU.getKey(open.menu().getType())).getPath());
+        long numbers = open.turns.get().stream().filter(Turn::isNumber).count();
+        if (numbers != numbersOf(open.menu())) {
+            found.wrong.add(open.name + ": the wheel reaches " + numbers + " of its " + numbersOf(open.menu()) + " numbers with arrows");
+        }
         everyTurnIsOne(open, found);
         everyOneIsATurn(open, found);
     }
@@ -237,7 +338,11 @@ public final class WheelTests {
     private static void everyTurnIsOne(Open open, Found found) {
         for (Turn turn : open.turns.get()) {
             String what = open.name + ", " + turn.box().name();
-            found.turned.merge(open.menu().getClass().getSimpleName() + (turn.isSwitch() ? " switch" : " cycle"), 1, Integer::sum);
+            found.turned.merge(open.menu().getClass().getSimpleName() + (turn.isSwitch() ? " switch" : turn.isNumber() ? " number" : " cycle"), 1, Integer::sum);
+            if (turn.isNumber()) {
+                counts(open, turn, what, found);
+                continue;
+            }
             boolean asksFirst = open.menu() instanceof SecondPress.Asks asks && (asks.asksTwice(turn.on()) || asks.asksTwice(turn.back()));
             if (asksFirst != turn.asks()) {
                 found.wrong.add(what + (asksFirst ? ": the first press only asks, and the wheel presses it"
@@ -272,6 +377,105 @@ public final class WheelTests {
                 open.ready.run();
             }
         }
+    }
+
+    /** A step of a number and one back is where it was, by every size, and at neither end is there a press that does nothing. */
+    private static void counts(Open open, Turn turn, String what, Found found) {
+        if (turn.back() == Turn.NOTHING && turn.on() == Turn.NOTHING) {
+            // A size there is only one of is written without arrows.
+            if (!(open.menu() instanceof MultiblockControllerMenu<?> multiblock) || Arrays.stream(multiblock.sliders())
+                    .noneMatch(extent -> multiblock.stepperBox(extent).equals(turn.box()) && multiblock.sliderMin(extent) == multiblock.sliderMax(extent))) {
+                found.wrong.add(what + ": the wheel steps it neither way");
+            }
+            return;
+        }
+        int moved = 0;
+        long small = 0;
+        // Once there and back beforehand: a number nobody has touched is not written down until then.
+        boolean up = turn.back() != Turn.NOTHING;
+        open.press(up ? turn.back() : turn.on());
+        Turn there = again(open, turn);
+        open.press(up ? there.on() : there.back());
+        for (int size = 0; size < 3; size++) {
+            Turn sized = again(open, turn).by(size);
+            Object start = open.state.get();
+            long before = value(open.menu(), turn);
+            if (!open.press(up ? sized.back() : sized.on())) {
+                found.wrong.add(what + ": no press of it, by step " + size);
+                continue;
+            }
+            long step = value(open.menu(), turn) - before;
+            if (up ? step <= 0 : step >= 0) {
+                found.wrong.add(what + ": a notch " + (up ? "up" : "down") + " makes " + (before + step) + " of " + before + ", by step " + size);
+            }
+            found.presses++;
+            if (open.state.get().equals(start)) {
+                found.wrong.add(what + ": a press changes nothing, by step " + size);
+                continue;
+            }
+            moved++;
+            Turn now = again(open, turn).by(size);
+            boolean atItsEnd = (up ? now.back() : now.on()) == Turn.NOTHING;
+            if (size == 1 && !atItsEnd && Math.abs(step) <= small) {
+                found.wrong.add(what + ": with Shift a notch goes no further than without, " + step);
+            }
+            small = Math.max(small, Math.abs(step));
+            open.press(up ? now.on() : now.back());
+            if (size == 0 && !open.state.get().equals(start)) {
+                found.wrong.add(what + ": a notch down does not take back what one up did");
+            }
+        }
+        if (moved == 0) {
+            found.wrong.add(what + ": the wheel moves it by no step");
+        }
+    }
+
+    /** What stands between the arrows of a number. */
+    private static long value(AbstractContainerMenu menu, Turn turn) {
+        switch (menu) {
+            case AreaMachineMenu<?> area -> {
+                for (int index = 0; index < WorkArea.NUMBERS; index++) {
+                    if (AreaMachineMenu.stepperBox(index).equals(turn.box())) {
+                        return area.areaNumber(index);
+                    }
+                }
+            }
+            case MultiblockControllerMenu<?> multiblock -> {
+                for (Extent extent : multiblock.sliders()) {
+                    if (multiblock.stepperBox(extent).equals(turn.box())) {
+                        return multiblock.previewSize(extent);
+                    }
+                }
+            }
+            case LogicPadMenu pad -> {
+                for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+                    PadCards.Stepper number = PadCards.of(pad.activeKind()).number(field);
+                    if (number != null && number.whole().equals(turn.box())) {
+                        return pad.fieldValueOf(field);
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+        throw new GameTestAssertException("a number the test cannot read: " + turn.box());
+    }
+
+    /** The same number as the window has it now. */
+    private static Turn again(Open open, Turn turn) {
+        return open.turns.get().stream().filter(each -> each.box().equals(turn.box())).findFirst().orElse(turn);
+    }
+
+    /** How many numbers with arrows a window draws as it stands. */
+    private static int numbersOf(AbstractContainerMenu menu) {
+        return switch (menu) {
+            case AreaMachineMenu<?> area -> WorkArea.NUMBERS;
+            case MultiblockControllerMenu<?> multiblock -> multiblock.showsPreviewRow() ? multiblock.sliders().length : 0;
+            case LogicPadMenu pad -> (int) LogicPadMenu.targets(pad.activeKind(), Chemicals.present()).stream()
+                    .filter(target -> target.part() == LogicPadMenu.Part.PLUS || target.part() == LogicPadMenu.Part.MINUS)
+                    .map(LogicPadMenu.Target::which).distinct().count();
+            default -> 0;
+        };
     }
 
     /** And whatever comes round is named: any other button the wheel does not reach. */
@@ -355,6 +559,9 @@ public final class WheelTests {
                 if (open.menu() instanceof MachineMenu<?> machine && machine.hasSideConfig()) {
                     machine.sideKinds().forEach(kind -> turns.addAll(machine.sideTurns(kind)));
                 }
+                if (open.menu() instanceof AreaMachineMenu<?> area) {
+                    turns.addAll(area.areaTurns());
+                }
                 return turns;
             };
             if (entity instanceof MultiblockControllerBlockEntity controller && player.containerMenu instanceof TeslaArrayMenu) {
@@ -369,7 +576,7 @@ public final class WheelTests {
         });
         report(helper, "every block's window", found, ofBlocks(), Map.of("ResonanceCrusherMenu cycle", 13, "ResonanceCrusherMenu switch", 4,
                 "HatchMenu cycle", 12, "TeslaArrayMenu cycle", 1, "HarvesterMenu cycle", 7, "BlockShifterMenu cycle", 8, "LogicPadMenu cycle", 20,
-                "LogicPadMenu switch", 14));
+                "LogicPadMenu switch", 14, "LogicPadMenu number", 12, "BlockShifterMenu number", WorkArea.NUMBERS));
         helper.assertTrue(windows.size() > 20, "the walk opened the windows: " + windows.size());
         helper.succeed();
     }

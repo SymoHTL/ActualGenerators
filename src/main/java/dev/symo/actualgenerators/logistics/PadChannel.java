@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.stats.Book;
@@ -37,6 +38,12 @@ public class PadChannel {
     public static final int MAX_ITEMS = 9_999;
     public static final int MAX_MILLIBUCKETS = 999_000;
     public static final int MAX_ENERGY = Integer.MAX_VALUE;
+
+    /**
+     * The most a Keep holds a block at, items or millibuckets: a big Depot has room for billions.
+     * Under the most a slot can show, so that a block can be seen to have reached it.
+     */
+    public static final int MAX_KEEP = 2_000_000_000;
 
     /** The longest a pad may be told to wait between sends: a minute, which is already a choice. */
     public static final int MAX_DELAY_TICKS = 1200;
@@ -165,6 +172,7 @@ public class PadChannel {
         return kind == TransferKind.ENERGY || kind != null && kind.inMillibuckets() ? 1000 : 1;
     }
 
+    /** The most one send may be told to carry. */
     public static int ceilingFor(@Nullable TransferKind kind) {
         if (kind != null && kind.inMillibuckets()) {
             return MAX_MILLIBUCKETS;
@@ -279,8 +287,8 @@ public class PadChannel {
      */
     void sanitize() {
         priority = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
-        keepIn = Math.clamp(keepIn, 0, ceilingFor(kind));
-        keepOut = Math.clamp(keepOut, 0, ceilingFor(kind));
+        keepIn = Math.clamp(keepIn, 0, MAX_KEEP);
+        keepOut = Math.clamp(keepOut, 0, MAX_KEEP);
         if (amount != 0) {
             amount = Math.clamp(amount, unitFor(kind), ceilingFor(kind));
         }
@@ -327,7 +335,7 @@ public class PadChannel {
     }
 
     public void setKeep(PadAction action, long value) {
-        int within = (int) Math.clamp(value, 0, ceilingFor(kind));
+        int within = (int) Math.clamp(value, 0, MAX_KEEP);
         switch (action) {
             case IN -> keepIn = within;
             case OUT -> keepOut = within;
@@ -568,13 +576,13 @@ public class PadChannel {
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
         int keep = keepUnder(itemRule(stack, PadAction.IN), PadAction.IN);
-        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, countOf(stack, target));
+        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, CountedItems.in(target, stack));
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
         int keep = keepUnder(itemRule(stack, PadAction.OUT), PadAction.OUT);
-        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, countOf(stack, source));
+        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, CountedItems.in(source, stack));
     }
 
     /** How many more may go into a block that is to hold {@code keep} and holds {@code held}. */
@@ -631,21 +639,6 @@ public class PadChannel {
     /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */
     void spill(ItemStack stack) {
         pad.spill(stack);
-    }
-
-    /** In a long: a drawer's slot holds more than a stack and two of them more than an int. */
-    private static long countOf(ItemStack stack, IItemHandler handler) {
-        if (handler instanceof SystemItems whole) {
-            return whole.system().held(stack);
-        }
-        long held = 0;
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack inSlot = handler.getStackInSlot(slot);
-            if (ItemStack.isSameItemSameComponents(inSlot, stack)) {
-                held += inSlot.getCount();
-            }
-        }
-        return held;
     }
 
     static long amountOf(FluidStack fluid, IFluidHandler handler) {

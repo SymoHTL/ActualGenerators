@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.OptionalLong;
+import java.util.regex.Pattern;
 
 /**
  * What a player types into one of the pad's numbers: {@code 400k}, {@code 1.5M}, {@code 2G},
@@ -14,7 +15,7 @@ import java.util.OptionalLong;
  * <p>The four arithmetic operators, brackets and a unary minus, on numbers with a suffix:
  * {@code k} a thousand, {@code m} a million, {@code g} a billion, {@code b} a bucket (on a fluid
  * only: "2B" of energy could be two billion or two buckets' worth, so it is refused rather than
- * guessed), {@code s} seconds in ticks, {@code t} ticks. The window writes numbers with the same
+ * guessed; {@code 2M B} is two million of them), {@code s} seconds in ticks, {@code t} ticks. The window writes numbers with the same
  * letters ({@code PadWindowText.compact}), so what it shows can be typed back. Unit words
  * ({@code FE}, {@code mB}) and spaces are ignored. Anything else is not a number, and the field
  * says so rather than guessing.
@@ -25,6 +26,10 @@ import java.util.OptionalLong;
  * it is: "1.5M" and "1,5M" can only mean one thing.
  */
 public final class AmountExpression {
+    private static final Pattern MILLIONS_OF_BUCKETS = Pattern.compile("M\\s*[bB]|m\\s+[bB]");
+    /** Stands for the B of those while "mb" is taken out as a unit. */
+    private static final char BUCKETS = '\u0001';
+
     private final String text;
     private final @Nullable TransferKind kind;
     private int at;
@@ -36,7 +41,9 @@ public final class AmountExpression {
 
     /** The value the text works out to, or empty when it does not work out at all. */
     public static OptionalLong parse(String raw, @Nullable TransferKind kind) {
-        String text = raw.toLowerCase(Locale.ROOT).replaceAll("\\s+", "").replace("fe", "").replace("mb", "");
+        // "2M B" is millions of buckets, "2 mB" two millibuckets: the capital or the gap tells, and both go next.
+        String marked = MILLIONS_OF_BUCKETS.matcher(raw).replaceAll("m" + BUCKETS);
+        String text = marked.toLowerCase(Locale.ROOT).replaceAll("\\s+", "").replace("fe", "").replace("mb", "").replace(BUCKETS, 'b');
         String thousands = Numbers.thousandsMark();
         if (!thousands.isEmpty() && !thousands.equals(",") && !thousands.equals(".")) {
             // "1'500", or the narrow space a translation may write: it can stand between thousands only.
@@ -116,16 +123,12 @@ public final class AmountExpression {
             throw new IllegalStateException("not a number: " + text.substring(start, at));
         }
         if (at < text.length()) {
-            double scale = switch (peek()) {
+            char letter = peek();
+            double scale = switch (letter) {
                 case 'k' -> 1_000;
                 case 'm' -> 1_000_000;
                 case 'g' -> 1_000_000_000;
-                case 'b' -> {
-                    if (kind == null || !kind.inMillibuckets()) {
-                        throw new IllegalStateException("a bucket is a fluid's unit");
-                    }
-                    yield 1_000;
-                }
+                case 'b' -> aBucket();
                 case 's' -> 20;
                 case 't' -> 1;
                 default -> 0;
@@ -134,8 +137,19 @@ public final class AmountExpression {
                 at++;
                 value *= scale;
             }
+            if ("kmg".indexOf(letter) >= 0 && at < text.length() && peek() == 'b') {
+                at++;
+                value *= aBucket();
+            }
         }
         return value;
+    }
+
+    private double aBucket() {
+        if (kind == null || !kind.inMillibuckets()) {
+            throw new IllegalStateException("a bucket is a fluid's unit");
+        }
+        return 1_000;
     }
 
     /** The digits as Java reads them: no mark between thousands, a point before the decimals. */

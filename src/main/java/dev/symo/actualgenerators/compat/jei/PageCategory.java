@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.compat.jei;
 
 import dev.symo.actualgenerators.client.PageDrawing;
+import dev.symo.actualgenerators.menu.Wheel;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.LotRecipe;
 import dev.symo.actualgenerators.recipe.RecipePage;
@@ -21,7 +22,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -128,7 +128,8 @@ abstract class PageCategory<T> implements IRecipeCategory<T> {
         Calculator calculator = calculator(recipe);
         if (calculator != null) {
             builder.addInputHandler(new Clicks(RecipePage.WIDTH, height,
-                    (x, y, big, asking) -> PageDrawing.click(page(recipe), calculator, x, y, big, asking)));
+                    (x, y, big, asking) -> PageDrawing.click(page(recipe), calculator, x, y, big, asking),
+                    (wheel, x, y, by) -> PageDrawing.scroll(wheel, page(recipe), calculator, x, y, by), new Wheel()));
         }
     }
 
@@ -137,8 +138,13 @@ abstract class PageCategory<T> implements IRecipeCategory<T> {
         boolean at(double x, double y, boolean big, boolean asking);
     }
 
-    /** The two mouse buttons over a whole page: right, or shift, is the bigger step. */
-    record Clicks(int width, int height, Press press) implements IJeiInputHandler {
+    /** What a turn of the wheel does on a page: whether it was over a number. */
+    interface Scroll {
+        boolean at(Wheel wheel, double x, double y, double by);
+    }
+
+    /** The two mouse buttons and the wheel over a whole page: right, or shift, or ctrl, is the bigger step. */
+    record Clicks(int width, int height, Press press, Scroll scroll, Wheel wheel) implements IJeiInputHandler {
         @Override
         public ScreenRectangle getArea() {
             return new ScreenRectangle(0, 0, width, height);
@@ -151,8 +157,15 @@ abstract class PageCategory<T> implements IRecipeCategory<T> {
                     || key.getValue() != InputConstants.MOUSE_BUTTON_LEFT && key.getValue() != InputConstants.MOUSE_BUTTON_RIGHT) {
                 return false;
             }
-            boolean big = key.getValue() == InputConstants.MOUSE_BUTTON_RIGHT || Screen.hasShiftDown();
+            boolean big = PageDrawing.isBigStep(key.getValue() == InputConstants.MOUSE_BUTTON_RIGHT);
             return press.at(x, y, big, input.isSimulate());
+        }
+
+        /** Over a number the wheel is that number's; anywhere else JEI turns to the next recipes with it. */
+        @Override
+        public boolean handleMouseScrolled(double x, double y, double sideways, double by) {
+            double notches = PageDrawing.notches(sideways, by);
+            return notches != 0 && scroll.at(wheel, x, y, notches);
         }
     }
 

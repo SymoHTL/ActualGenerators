@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterTermsLayout.Term;
@@ -267,7 +268,7 @@ public final class FilterTermsTests {
         helper.assertTrue(mended.slots().isAll() && mended.keep() == 0 && mended.amount() == 12, "a save somebody wrote into: " + mended);
         FilterTerms sent = new FilterTerms("Not a mod!", NamePattern.NONE, false, FilterTerms.Enchanted.ANY, -7, 900, Integer.MIN_VALUE,
                 Integer.MAX_VALUE, SlotList.ALL);
-        helper.assertValueEqual(sent, FilterTerms.NONE.withAmount(FilterTerms.HIGHEST), "what a modified client could send, held to what can be typed");
+        helper.assertValueEqual(sent, FilterTerms.NONE.withAmount(FilterTerms.HIGHEST_AMOUNT), "what a modified client could send, held to what can be typed");
         helper.succeed();
     }
 
@@ -282,7 +283,8 @@ public final class FilterTermsTests {
         List<String> wrong = new ArrayList<>();
         for (Case each : List.of(new Case(Term.KEEP, ingots, "64", "64"), new Case(Term.KEEP, ingots, "2*64", "128"),
                 new Case(Term.KEEP, ingots, "", ""), new Case(Term.KEEP, ingots, "0", ""), new Case(Term.KEEP, ingots, "many", null),
-                new Case(Term.KEEP, ingots, "-3", null), new Case(Term.KEEP, water, "4B", "4000"), new Case(Term.KEEP, ingots, "99999999", "999000"),
+                new Case(Term.KEEP, ingots, "-3", null), new Case(Term.KEEP, water, "4B", "4000"), new Case(Term.KEEP, ingots, "99999999", "99999999"),
+                new Case(Term.KEEP, ingots, "9G", "2000000000"), new Case(Term.KEEP, water, "3M B", "2000000000"), new Case(Term.AMOUNT, ingots, "99999999", "999000"),
                 new Case(Term.AMOUNT, ingots, "8", "8"), new Case(Term.AMOUNT, ingots, "x", null),
                 new Case(Term.SLOTS, ingots, "12, 1-9,3", "1-9, 12"), new Case(Term.SLOTS, ingots, "5-5", "5"), new Case(Term.SLOTS, ingots, "", ""),
                 new Case(Term.SLOTS, ingots, "0", null), new Case(Term.SLOTS, ingots, "9-1", null), new Case(Term.SLOTS, ingots, "1-", null),
@@ -323,7 +325,7 @@ public final class FilterTermsTests {
             slots.append(slots.isEmpty() ? "" : ", ").append(slot);
         }
         Map<Term, List<String>> longest = new java.util.EnumMap<>(Map.of(
-                Term.KEEP, List.of(Integer.toString(FilterTerms.HIGHEST)), Term.AMOUNT, List.of(Integer.toString(FilterTerms.HIGHEST)),
+                Term.KEEP, List.of(Integer.toString(PadChannel.MAX_KEEP)), Term.AMOUNT, List.of(Integer.toString(FilterTerms.HIGHEST_AMOUNT)),
                 Term.SLOTS, List.of(slots.toString()), Term.NAME, List.of("n".repeat(NamePattern.LONGEST)),
                 Term.MOD, net.neoforged.fml.ModList.get().getMods().stream().map(net.neoforged.neoforgespi.language.IModInfo::getModId).toList(),
                 Term.FROM, List.of("100"), Term.TO, List.of("0")));

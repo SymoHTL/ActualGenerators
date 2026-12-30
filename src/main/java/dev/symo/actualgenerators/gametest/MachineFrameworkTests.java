@@ -264,6 +264,8 @@ public final class MachineFrameworkTests {
 
         helper.assertTrue(overclock.isRampedUp(tuning), "the ramp should be full after exactly the configured ticks");
         assertNear(helper, 1.0, overclock.progress(tuning), "a full ramp reads as 1.0");
+        helper.assertTrue(!overclock.tick(true, tuning) && !new OverclockState().tick(false, tuning),
+                "a ramp that is full and works on, or empty and stands still, has nothing new to save");
 
         overclock.tick(true, tuning);
         assertNear(helper, 1.0, overclock.progress(tuning), "the ramp must not climb past full");
@@ -2541,7 +2543,8 @@ public final class MachineFrameworkTests {
     /**
      * A window whose block is gone closes, though another of the same block stands there again in
      * the same tick (a block a machine or a builder's tool moved, or swapped for one of its kind):
-     * its slots are the old block's, and what goes into them goes nowhere.
+     * its slots are the old block's, and what goes into them goes nowhere. It closes as well on a player who is
+     * in another dimension at the same place, where only a changed game keeps it open.
      */
     @GameTest(template = EMPTY)
     public static void everyWindowClosesWithItsBlockThoughAnotherTakesItsPlace(GameTestHelper helper) {
@@ -2555,6 +2558,11 @@ public final class MachineFrameworkTests {
             if (!menu.stillValid(player)) {
                 wrong.add(name + " closes though its block stands");
             }
+            player.setServerLevel(helper.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER));
+            if (menu.stillValid(player)) {
+                wrong.add(name + " stays open in another dimension");
+            }
+            player.setServerLevel(helper.getLevel());
             // By the level: the helper's relativePos turns the place half round.
             BlockPos at = entity.getBlockPos();
             BlockState state = entity.getBlockState();

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -296,7 +297,7 @@ public class FluxCouplerItem extends Item {
             if (battery == null) {
                 continue;
             }
-            moved += Math.max(0, battery.receiveEnergy((int) Math.min(left, Integer.MAX_VALUE), false));
+            moved += Movers.give(battery, Movers.offerable(left));
         }
         return moved;
     }

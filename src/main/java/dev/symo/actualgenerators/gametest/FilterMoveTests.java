@@ -374,6 +374,34 @@ public final class FilterMoveTests {
         helper.succeed();
     }
 
+    /** A Keep in the billions holds a block to the item, by a pad's own number and by an entry's, and the redstone level is reckoned from it. */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aKeepInTheBillionsHoldsABlockToTheItem(GameTestHelper helper) {
+        int many = 1_999_999_000;
+        DeepSlots from = behindAPad(helper, SOURCE, new DeepSlots(2, 2_100_000_000L, false).with(0, IRON, many + 70L).with(1, GOLD, 500));
+        DeepSlots to = behindAPad(helper, NEAR, new DeepSlots(4, 2_100_000_000L, false).with(0, GOLD, many - 30L));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                    items(helper, SOURCE_PAD).setKeep(PadAction.OUT, many);
+                    filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON), Entry.ofItem(GOLD).withTerms(FilterTerms.NONE.withKeep(1)));
+                    filter(helper, NEAR_PAD, TransferKind.ITEM, Entry.ofItem(IRON), Entry.ofItem(GOLD).withTerms(FilterTerms.NONE.withKeep(many)));
+                    PadChannel level = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE);
+                    level.setSignalSource(SignalSource.STOCK);
+                    level.setKeep(PadAction.OUT, PadChannel.MAX_KEEP);
+                    filter(helper, SOURCE_PAD, TransferKind.REDSTONE, Entry.ofItem(IRON));
+                    helper.assertValueEqual(face(helper, SOURCE_PAD).readSignal(ITEMS), 14, "the signal of a stock a thousand under two billion");
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(from, IRON), many, "iron left behind by a pad that keeps " + many);
+                    helper.assertValueEqual(held(to, GOLD), many, "gold in a block whose entry keeps " + many);
+                    helper.assertValueEqual(held(from, GOLD), 470, "gold still in the first block");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ the rig
 
     private static PadChannel items(GameTestHelper helper, BlockPos pad) {

@@ -579,6 +579,36 @@ public final class PadHardeningTests {
         helper.succeed();
     }
 
+    /** An invited name that is nobody's is answered, and the window had said nothing. The test server looks no name up. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void whoInvitesANameThatIsNobodysIsToldSo(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "ag-invites");
+        owner.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        LogicPadTests.pad(helper, at.south(), Direction.NORTH);
+        PadFace pad = face(helper, at.south());
+        LinkNetworkManager manager = manager(helper);
+        UUID mine = manager.create("Mine", helper.getLevel().dimension(), owner);
+        manager.join(pad, mine, owner);
+        NetworkPickerMenu.open(owner, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
+        NetworkPickerMenu picker = LogicPadTests.picker(helper, owner);
+        picker.invite(owner, " ");
+        WindowAnswer toNothing = picker.answer();
+        picker.invite(owner, "nobody_at_all");
+        WindowAnswer[] toNobody = {picker.answer()};
+        // Among the pack's mods the server has a list of names, and asks it on another thread.
+        helper.startSequence()
+                .thenExecuteFor(100, () -> toNobody[0] = toNobody[0] == WindowAnswer.NONE ? picker.answer() : toNobody[0])
+                .thenExecute(() -> {
+                    manager.leave(pad);
+                    manager.delete(mine, owner);
+                    helper.assertValueEqual(toNothing, WindowAnswer.NONE, "what the window says to an empty name");
+                    helper.assertValueEqual(toNobody[0], WindowAnswer.NO_SUCH_PLAYER, "what the window says to a name that is nobody's");
+                })
+                .thenSucceed();
+    }
+
     /** A player makes networks until there are too many with nothing on them, and is told so; one deleted, and it goes on. */
     @GameTest(template = PLATFORM)
     public static void nobodyFillsTheSaveWithEmptyNetworks(GameTestHelper helper) {

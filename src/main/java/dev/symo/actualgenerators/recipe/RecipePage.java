@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.network.chat.Component;
@@ -76,6 +77,12 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
      */
     public record Strip(MachineLayout.Box divider, MachineLayout.Box minus, MachineLayout.Box plus, boolean down, boolean up,
                         MultiblockPlan.Choice choice) {
+        /** The size and its two keys, for the wheel. */
+        public Turn turn() {
+            return CalculatorPage.number(new MachineLayout.Box("the size and its keys", 0, minus.y(), plus.x() + plus.width(), minus.height()),
+                    by -> by > 0 ? up : down);
+        }
+
         /** Each step that is there and the picture on it: a step that would move nothing is not drawn. */
         public List<Step> steps() {
             List<Step> steps = new ArrayList<>();
@@ -269,7 +276,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     public static String fluidAmount(long millibuckets) {
         String written = PadWindowText.buckets(millibuckets);
         int unit = written.endsWith("mB") ? 2 : 1;
-        return written.substring(0, written.length() - unit) + " " + written.substring(written.length() - unit);
+        return written.substring(0, written.length() - unit).strip() + " " + written.substring(written.length() - unit);
     }
 
     // ------------------------------------------------------------------ the layout

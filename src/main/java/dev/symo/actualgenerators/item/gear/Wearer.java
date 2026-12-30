@@ -28,6 +28,8 @@ final class Wearer {
     float burned;
     /** When Fins last took away something that slows. */
     long finsAt = Long.MIN_VALUE / 2;
+    /** When a blow last reached the player: a death in the same tick came of it. */
+    long struckAt = Long.MIN_VALUE / 2;
     /** Blocks the Spring added to the jump the player is in. */
     double leapt;
     /** The block the player clicked last, where only the Long Reach reaches it, and when. */

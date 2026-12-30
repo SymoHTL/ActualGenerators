@@ -69,6 +69,11 @@ public final class PadCards {
                     new MachineLayout.Box(name + " plus", plus, y, KEY, KEY));
         }
 
+        /** Both keys and the value between them. */
+        public MachineLayout.Box whole() {
+            return new MachineLayout.Box(value.name() + " and its keys", minus.x(), minus.y(), plus.x() + plus.width() - minus.x(), minus.height());
+        }
+
         /** Where the number is typed: from its name to the end of its value, since a sum needs more than a value's width. */
         public MachineLayout.Box typing() {
             return new MachineLayout.Box(value.name(), caption.x(), value.y(), value.x() + value.width() - caption.x(), value.height());

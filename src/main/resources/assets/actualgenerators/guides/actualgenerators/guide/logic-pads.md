@@ -80,13 +80,16 @@ fluids, energy and chemicals all go through this way.
 **Push** is its own switch beside In and Out. Out is the timed pull from the block behind the pad, and a
 hopper there would be pulled from as well as pushing, so leave Out off unless you want both.
 
-An AE2 pattern provider's pattern goes whole to ONE machine. Every pad on the provider's faces is
+A pattern of an AE2 pattern provider or of a Refined Storage Autocrafter goes whole to ONE machine. Every pad on the provider's faces is
 one door, and all the pattern's ingredients go to a single block whose pads take every one of them
 (a hatch counts as its structure's controller). A Metallurgic Infuser with one pad for the metal and
 one for the infusing item gets both; two pads on the provider, on two networks, work the same. While
-the machines a pattern fits are busy or full it is refused, and AE2 keeps the ingredients. With
+the machines a pattern fits are busy or full it is refused, and the autocrafting system keeps the ingredients. With
 AE2's blocking mode on, a machine that still holds ingredients of a pattern gets no second one, so
 twenty patterns go to twenty idle machines.
+
+A Refined Storage Autocrafter pushes out of the side it faces, so the pad with Push goes there. Its setting that locks it
+until the connected machine is empty works like AE2's blocking mode: a machine that still holds an item or a fluid is passed over.
 
 Items and fluids go together in one pattern: switch both kinds on in the channel, **Push** at the
 provider's pad and **In** at the machine's, each on both kinds. A machine of one block needs one
@@ -102,7 +105,7 @@ highest priority, the others to the blocks round it.
 
 - **Keep** says how much a block gets. Without it a block that holds a stack is given a stack: of nine
   chests for nine pedestals, all nine lie on one.
-- The pads do not wait for a craft to finish. The pattern provider does, if you tell it: set its **Lock
+- The pads do not wait for a craft to finish. AE2's pattern provider does, if you tell it: set its **Lock
   Crafting** to **Until primary crafting result is returned** and send the finished item back into that
   provider. With its **Blocking Mode** on, the next pattern waits while an ingredient still lies on any of
   the blocks.

@@ -284,7 +284,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      * never a part of, and worked for it from anywhere.
      */
     public @Nullable MultiblockControllerBlockEntity controller() {
-        MultiblockControllerBlockEntity controller = controllerPos == null || level == null ? null
+        // One that is gone leads nowhere: a pipe may hold on to its door while the store behind it stands on.
+        MultiblockControllerBlockEntity controller = controllerPos == null || level == null || isRemoved() ? null
                 : LiveChunks.entityAt(level, controllerPos, MultiblockControllerBlockEntity.class);
         return controller != null && controller.isFormed() && controller.structure() != null
                 && controller.structure().hatches().contains(worldPosition) ? controller : null;
@@ -411,7 +412,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             }
             IFluidHandler fluids = tank.isEmpty() ? null : storeFluids();
             if (fluids != null) {
-                Movers.moveFluid(tank, fluids);
+                Movers.moveFluid(tank, fluids, true);
             }
         } finally {
             handingOver = false;
@@ -672,11 +673,11 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         boolean stopped;
         if (controller.doorItems() != null) {
             HatchDoors.Items store = new HatchDoors.Items(this, side);
-            moved = inward ? store.pull(theirs) : Movers.hasRoom(theirs) && Movers.pushItems(store, theirs);
+            moved = inward ? store.pull(theirs, this::drop) : Movers.hasRoom(theirs) && Movers.pushItems(store, theirs);
             // A store has room or something left more often than not, and asking all of it costs a walk.
             stopped = moved;
         } else if (inward) {
-            moved = controller.hatchIntake(level).pull(items, theirs);
+            moved = controller.hatchIntake(level).pull(items, theirs, this::drop);
             if (moved) {
                 controller.wake();
             }
@@ -686,6 +687,11 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             stopped = moved && !Movers.isEmpty(items);
         }
         perTick.after(side, !inward, moved ? 1 : 0, stopped);
+    }
+
+    /** Where what another block gave too much of lies when neither side holds it. */
+    private void drop(ItemStack stack) {
+        MachineBlockEntity.spill(level, worldPosition, stack);
     }
 
     /** Fluid: as much as the other side takes or gives in one go, judged as items are. */
@@ -698,8 +704,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         boolean store = controller.doorFluids() != null;
         IFluidHandler mine = store ? new HatchDoors.Fluids(this, side) : tank;
-        boolean moved = inward ? Movers.moveFluid(theirs, mine)
-                : Movers.moveFluid(mine, theirs) || perTick.hasGoneOut(side, level.getGameTime());
+        boolean moved = inward ? Movers.moveFluid(theirs, mine, false)
+                : Movers.moveFluid(mine, theirs, true) || perTick.hasGoneOut(side, level.getGameTime());
         if (moved && inward) {
             controller.wake();
         }

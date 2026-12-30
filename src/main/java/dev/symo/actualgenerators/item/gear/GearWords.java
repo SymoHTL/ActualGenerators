@@ -72,9 +72,9 @@ public final class GearWords {
     private static List<Number> numbers(Gear kind) {
         return switch (kind) {
             case TuningDrillItem drill -> List.of(new Number("speed", (grade, on) -> decimal(GearStats.digSpeed(grade, on))),
-                    new Number("digs_like", (grade, on) -> material(grade)), new Number("hit", (grade, on) -> decimal(1 + drill.hit(grade))));
+                    new Number("digs_like", (grade, on) -> miningLevel(grade)), new Number("hit", (grade, on) -> decimal(1 + drill.hit(grade))));
             case ArcCutterItem cutter -> List.of(new Number("speed", (grade, on) -> decimal(GearStats.digSpeed(grade, on))),
-                    new Number("digs_like", (grade, on) -> material(grade)), new Number("hit", (grade, on) -> decimal(1 + cutter.hit(grade))));
+                    new Number("digs_like", (grade, on) -> miningLevel(grade)), new Number("hit", (grade, on) -> decimal(1 + cutter.hit(grade))));
             case ArcCasterItem caster -> List.of(new Number("damage", (grade, on) -> decimal(GearStats.casterDamage(grade, on))),
                     new Number("jumps", (grade, on) -> plain(Numbers.grouped(GearStats.casterJumps(grade, on)))),
                     new Number("reach", (grade, on) -> plain(Numbers.grouped(GearStats.casterReach(grade)))));
@@ -98,8 +98,8 @@ public final class GearWords {
         return plain(Numbers.trimmed(share * 100, 1) + "%");
     }
 
-    /** One of the game's tool materials by its name; another mod's by what its id says. */
-    private static Component material(int grade) {
+    /** What a crystal of this grade makes a tool mine like: one of the game's tool materials by its name, another mod's by what its id says. */
+    public static Component miningLevel(int grade) {
         ResourceLocation like = GearStats.digsAs(grade);
         return Component.translatableWithFallback(KEY + "material." + like.getPath(), like.getPath().replace('_', ' '));
     }

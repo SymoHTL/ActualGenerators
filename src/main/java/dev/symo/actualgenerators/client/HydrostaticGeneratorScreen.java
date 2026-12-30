@@ -17,13 +17,13 @@ public class HydrostaticGeneratorScreen extends MachineScreen<HydrostaticGenerat
     @Override
     protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
         int max = menu.maxColumn();
-        renderGauge(graphics, max <= 0 ? 0.0 : menu.column() / (double) max, WindowColours.WATER_LOW, WindowColours.WATER_HIGH);
+        renderGauge(graphics, max <= 0 ? 0.0 : menu.columnHeight() / (double) max, WindowColours.WATER_LOW, WindowColours.WATER_HIGH);
     }
 
     @Override
     protected List<Component> gaugeTooltip() {
         return List.of(
-                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(menu.column()), Numbers.grouped(menu.maxColumn())),
+                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(menu.columnHeight()), Numbers.grouped(menu.maxColumn())),
                 Component.translatable("gui.actualgenerators.depth.hint"));
     }
 }

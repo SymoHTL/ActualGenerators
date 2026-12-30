@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.machine.Movers;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -53,13 +55,13 @@ final class HatchDoors {
             return store == null ? 0 : store.placesFor(things);
         }
 
-        /** Everything another inventory gives that the Filter lets through and the store has room for. */
-        boolean pull(IItemHandler theirs) {
+        /** Everything another inventory gives that the Filter lets through and the store has room for ({@link Movers#pullSlot}). */
+        boolean pull(IItemHandler theirs, Consumer<ItemStack> floor) {
             StoreItems store = takesIn() ? store() : null;
             boolean moved = false;
             for (int slot = 0; store != null && slot < theirs.getSlots(); slot++) {
                 moved |= Movers.pullSlot(theirs, slot, Long.MAX_VALUE, (stack, simulate) -> !hatch.lets(stack) ? stack
-                        : stack.copyWithCount(stack.getCount() - store.insert(stack, stack.getCount(), simulate))) > 0;
+                        : stack.copyWithCount(stack.getCount() - store.insert(stack, stack.getCount(), simulate)), floor) > 0;
             }
             return moved;
         }
@@ -74,6 +76,18 @@ final class HatchDoors {
         public ItemStack getStackInSlot(int slot) {
             StoreItems store = store();
             return store == null ? ItemStack.EMPTY : takesIn() ? store.getStackInSlot(slot) : store.getStackInSlot(slot, hatch::lets);
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot, Predicate<ItemStack> lets) {
+            StoreItems store = store();
+            return store == null ? ItemStack.EMPTY : store.getStackInSlot(slot, stack -> (takesIn() || hatch.lets(stack)) && lets.test(stack));
+        }
+
+        @Override
+        public long held(ItemStack what) {
+            StoreItems store = store();
+            return store == null || !takesIn() && !hatch.lets(what) ? 0 : store.held(what);
         }
 
         @Override

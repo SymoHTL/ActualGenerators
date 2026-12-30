@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.Turn;
+import dev.symo.actualgenerators.menu.Wheel;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
@@ -31,7 +33,6 @@ import java.util.List;
  */
 public final class PageDrawing {
     /** What a press with shift, or the right button, steps by. */
-    private static final int BIG_STEP = 8;
 
     private PageDrawing() {
     }
@@ -176,10 +177,20 @@ public final class PageDrawing {
                 Minecraft minecraft = Minecraft.getInstance();
                 minecraft.setScreen(new RateScreen(minecraft.screen, calculator));
             } else {
-                calculator.press(button.act(), button.index(), button.by() * (big ? BIG_STEP : 1));
+                calculator.press(button.act(), button.index(), button.by() * (big ? CalculatorPage.BIG_STEP : 1));
             }
         }
         return true;
+    }
+
+    /** Whether a click on a page's number is the bigger step, as in a window of ours. */
+    public static boolean isBigStep(boolean right) {
+        return TurnedButtons.isBigStep(right);
+    }
+
+    /** How far the wheel was turned over a page, as in a window of ours. */
+    public static double notches(double sideways, double by) {
+        return TurnedButtons.notches(sideways, by);
     }
 
     /** A click on a recipe page's strip, for the controller the page is reckoned with. */
@@ -190,7 +201,35 @@ public final class PageDrawing {
         }
         if (!asking) {
             clicked();
-            calculator.stepFor(page.strip().choice(), step * (big ? BIG_STEP : 1));
+            calculator.stepFor(page.strip().choice(), step * (big ? CalculatorPage.BIG_STEP : 1));
+        }
+        return true;
+    }
+
+    /** The wheel over the calculator: whether it is over a number, which keeps it from turning JEI's page though there may be nothing left to step. */
+    public static boolean scroll(Wheel wheel, Calculator calculator, double mouseX, double mouseY, double by) {
+        for (CalculatorPage.Count count : calculator.page().counts()) {
+            if (Turn.at(List.of(count.turn()), mouseX, mouseY) != null) {
+                int step = wheel.scroll(count.turn().by(TurnedButtons.stepSize(false)), by, Util.getMillis());
+                if (step != Turn.NOTHING) {
+                    clicked();
+                    calculator.press(count.act(), count.index(), step);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The wheel over the size on a recipe page's strip. */
+    public static boolean scroll(Wheel wheel, RecipePage page, Calculator calculator, double mouseX, double mouseY, double by) {
+        if (page.strip() == null || Turn.at(List.of(page.strip().turn()), mouseX, mouseY) == null) {
+            return false;
+        }
+        int step = wheel.scroll(page.strip().turn().by(TurnedButtons.stepSize(false)), by, Util.getMillis());
+        if (step != Turn.NOTHING) {
+            clicked();
+            calculator.stepFor(page.strip().choice(), step);
         }
         return true;
     }

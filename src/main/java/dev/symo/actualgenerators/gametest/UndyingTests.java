@@ -17,6 +17,7 @@ import net.minecraft.nbt.IntTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,6 +30,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -108,6 +110,7 @@ public final class UndyingTests {
         for (Holder.Reference<DamageType> type : types) {
             for (float amount : new float[] {200, 1.0E9F, Float.MAX_VALUE, Float.POSITIVE_INFINITY}) {
                 String what = amount + " of " + type.key().location();
+                player.removeAllEffects();
                 player.setHealth(20);
                 player.invulnerableTime = 0;
                 player.removeData(ModAttachments.UNDYING_REST);
@@ -134,13 +137,10 @@ public final class UndyingTests {
     public static void beingSavedCostsAQuarterOfTheCrystal(GameTestHelper helper) {
         ServerPlayer player = wearer(helper);
         player.setRemainingFireTicks(200);
-        player.addEffect(new MobEffectInstance(MobEffects.POISON, 600));
-        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600));
-        helper.assertTrue(CommonHooks.onLivingDeath(player, player.damageSources().starve()), "the death is prevented");
+        blow(player);
+        standsAgain(helper, player, "a blow while one burns");
         helper.assertValueEqual(fe(1_000_000) - charge(player), fe(PRICE), "FE for a death that was prevented");
-        helper.assertValueEqual(player.getHealth(), 8.0F, "health after it");
         helper.assertTrue(!player.isOnFire(), "it burns no more");
-        helper.assertValueEqual(player.getActiveEffects().size(), 0, "effects left, of which a Totem leaves none");
         helper.assertValueEqual(LogicPadTests.heard(player), List.of(TOLD), "what its wearer is told");
 
         // It costs that and nothing more: the suit does not pay for its share of the same blow besides.
@@ -163,13 +163,7 @@ public final class UndyingTests {
                 deaths.add(event.getSource().getMsgId());
             }
         };
-        Consumer<LivingUseTotemEvent> refuses = event -> {
-            if (event.getEntity() == player) {
-                event.setCanceled(true);
-            }
-        };
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, hears);
-        NeoForge.EVENT_BUS.addListener(refuses);
         try {
             for (float amount : new float[] {1_000, Float.POSITIVE_INFINITY}) {
                 player.removeData(ModAttachments.UNDYING_REST);
@@ -179,18 +173,107 @@ public final class UndyingTests {
                 standsAgain(helper, player, "a blow of " + amount);
                 helper.assertTrue(deaths.isEmpty(), "a blow of " + amount + " that did not kill was told as a death: " + deaths);
             }
-
-            // A Totem that somebody forbids is left in the hand, and the module does it.
-            player.removeData(ModAttachments.UNDYING_REST);
-            refill(player);
-            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
-            blow(player);
-            standsAgain(helper, player, "a blow with a Totem that is forbidden");
-            helper.assertTrue(!player.getOffhandItem().isEmpty(), "the forbidden Totem is used up");
         } finally {
             NeoForge.EVENT_BUS.unregister(hears);
+        }
+        helper.succeed();
+    }
+
+    /** What a Totem takes away and gives, to the tick, and nobody has used one by it: it stands in no statistic. */
+    @GameTest(template = EMPTY)
+    public static void itDoesWhatATotemDoes(GameTestHelper helper) {
+        ServerPlayer has = wearer(helper);
+        has.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        has.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        ServerPlayer wears = wearer(helper);
+        List<List<String>> after = new ArrayList<>();
+        for (ServerPlayer player : List.of(has, wears)) {
+            player.addEffect(new MobEffectInstance(MobEffects.POISON, 600));
+            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600));
+            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 4));
+            int before = player.getStats().getValue(Stats.ITEM_USED.get(Items.TOTEM_OF_UNDYING));
+            blow(player);
+            helper.assertTrue(!player.isDeadOrDying(), "one of them died");
+            helper.assertValueEqual(player.getStats().getValue(Stats.ITEM_USED.get(Items.TOTEM_OF_UNDYING)) - before, player == has ? 1 : 0, "Totems used");
+            after.add(player.getActiveEffects().stream().map(effect -> effect.getEffect().getRegisteredName() + " " + effect.getAmplifier()
+                    + " for " + effect.getDuration()).sorted().toList());
+        }
+        helper.assertTrue(has.getOffhandItem().isEmpty() && after.getFirst().size() == 3, "the rig: a Totem gave " + after.getFirst());
+        helper.assertValueEqual(after.getLast(), after.getFirst(), "effects after the module saved its wearer, against a Totem's");
+        helper.assertValueEqual(wears.getAbsorptionAmount(), has.getAbsorptionAmount(), "yellow health after it, against a Totem's");
+        helper.succeed();
+    }
+
+    /** Whoever forbids a Totem of Undying, an arena or a boss of another mod, forbids this one with it. */
+    @GameTest(template = EMPTY)
+    public static void whoeverForbidsATotemForbidsItToo(GameTestHelper helper) {
+        ServerPlayer player = wearer(helper);
+        Consumer<LivingUseTotemEvent> refuses = event -> {
+            if (event.getEntity() == player) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(refuses);
+        try {
+            blow(player);
+        } finally {
             NeoForge.EVENT_BUS.unregister(refuses);
         }
+        helper.assertTrue(player.isDeadOrDying(), "it saves where a Totem is forbidden");
+        helper.assertValueEqual(rests(helper, player), 0, "ticks it rests after it was forbidden");
+        helper.succeed();
+    }
+
+    /** Where a Totem does nothing it does nothing either: a death that somebody simply declares came of no blow. */
+    @GameTest(template = EMPTY)
+    public static void aDeathWithoutABlowIsOne(GameTestHelper helper) {
+        ServerPlayer player = wearer(helper);
+        helper.assertTrue(!CommonHooks.onLivingDeath(player, player.damageSources().starve()), "it refuses a death that no blow brought");
+        helper.assertValueEqual(rests(helper, player), 0, "ticks it rests after that");
+        helper.succeed();
+    }
+
+    /** A blow that another mod makes a deadly one when the suit has had its say already. */
+    @GameTest(template = EMPTY)
+    public static void aBlowThatBecomesDeadlyAfterwardsIsTakenToo(GameTestHelper helper) {
+        ServerPlayer player = wearer(helper);
+        Consumer<LivingDamageEvent.Pre> raises = event -> {
+            if (event.getEntity() == player) {
+                event.setNewDamage(1_000);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, raises);
+        try {
+            player.hurt(player.damageSources().magic(), 1);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(raises);
+        }
+        standsAgain(helper, player, "a blow that became a deadly one");
+        helper.succeed();
+    }
+
+    /** An effect that kills is taken off while the game goes through all of them, and whoever burns in lava does not die a second later. */
+    @GameTest(template = EMPTY)
+    public static void nothingKillsRightAfterIt(GameTestHelper helper) {
+        ServerPlayer withers = wearer(helper);
+        withers.setHealth(0.1F);
+        withers.addEffect(new MobEffectInstance(MobEffects.WITHER, 600, 4));
+        withers.addEffect(new MobEffectInstance(MobEffects.POISON, 600, 4));
+        for (int tick = 0; tick < 80; tick++) {
+            withers.doTick();
+        }
+        helper.assertTrue(rests(helper, withers) > 0, "the rig: the Wither effect would have killed");
+        helper.assertTrue(!withers.isDeadOrDying() && !withers.hasEffect(MobEffects.WITHER), "the effect that would have killed is still there");
+
+        ServerPlayer burns = wearer(helper);
+        burns.invulnerableTime = 0;
+        burns.hurt(burns.damageSources().lava(), 1_000);
+        standsAgain(helper, burns, "lava");
+        for (int more = 0; more < 40; more++) {
+            burns.invulnerableTime = 0;
+            burns.hurt(burns.damageSources().lava(), 4);
+        }
+        helper.assertTrue(!burns.isDeadOrDying(), "lava kills right after it saved its wearer from it");
         helper.succeed();
     }
 
@@ -220,18 +303,21 @@ public final class UndyingTests {
         helper.succeed();
     }
 
-    /** A Totem in a hand is used first, as the game does, and leaves the module ready; the one after that is the module's. */
+    /**
+     * The module works before a Totem or a worn item does: a Totem stays where it is, and takes the blow the module
+     * rests for.
+     */
     @GameTest(template = EMPTY)
-    public static void aTotemInAHandGoesFirst(GameTestHelper helper) {
+    public static void itGoesBeforeATotem(GameTestHelper helper) {
         for (InteractionHand hand : InteractionHand.values()) {
             ServerPlayer player = wearer(helper);
             player.setItemInHand(hand, new ItemStack(Items.TOTEM_OF_UNDYING));
             blow(player);
-            helper.assertTrue(player.getItemInHand(hand).isEmpty(), "the Totem in the " + hand + " is used up");
-            helper.assertValueEqual(player.getHealth(), 1.0F, "health a Totem in the " + hand + " leaves");
-            helper.assertValueEqual(rests(helper, player), 0, "ticks the module rests after the Totem in the " + hand);
+            standsAgain(helper, player, "a blow with a Totem in the " + hand);
+            helper.assertTrue(player.getItemInHand(hand).is(Items.TOTEM_OF_UNDYING), "the Totem in the " + hand + " is used up before the module");
             blow(player);
-            standsAgain(helper, player, "the blow after the Totem in the " + hand);
+            helper.assertTrue(player.getItemInHand(hand).isEmpty(), "the Totem in the " + hand + " does not take the second blow");
+            helper.assertValueEqual(player.getHealth(), 1.0F, "health a Totem in the " + hand + " leaves");
         }
         helper.succeed();
     }

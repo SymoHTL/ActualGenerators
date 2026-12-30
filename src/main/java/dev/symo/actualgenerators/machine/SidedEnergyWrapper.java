@@ -37,7 +37,7 @@ public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode, boo
 
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        if (!mode.canInput() || toReceive <= 0) {
+        if (!mode.canInput() || toReceive <= 0 || delegate.isOver()) {
             return 0;
         }
         if (!unthrottled) {
@@ -52,7 +52,7 @@ public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode, boo
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
-        if (!mode.canOutput() || toExtract <= 0) {
+        if (!mode.canOutput() || toExtract <= 0 || delegate.isOver()) {
             return 0;
         }
         if (!unthrottled) {

@@ -35,12 +35,18 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
     public static @Nullable BlockState state(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack,
                                              boolean intoAFreeSpot) {
         BlockState wanted = wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, intoAFreeSpot);
-        return wanted != null && level.isUnobstructed(wanted, pos, CollisionContext.empty()) ? wanted : null;
+        return wanted != null && isFree(level, pos, wanted) ? wanted : null;
     }
 
-    /** The same for a hole a machine makes and fills in one go, whoever swims there: the hole would stay open for good. */
-    public static @Nullable BlockState stateInAHole(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack) {
-        return wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, true);
+    /** Whether nobody stands in the way of this block there. */
+    public static boolean isFree(ServerLevel level, BlockPos pos, BlockState wanted) {
+        return level.isUnobstructed(wanted, pos, CollisionContext.empty());
+    }
+
+    /** The same, whoever stands there. */
+    public static @Nullable BlockState stateWhoeverIsThere(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing,
+                                                           ItemStack stack, boolean intoAFreeSpot) {
+        return wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, intoAFreeSpot);
     }
 
     private static @Nullable BlockState wanted(LaidByAMachine context, ItemStack stack, boolean intoAFreeSpot) {
