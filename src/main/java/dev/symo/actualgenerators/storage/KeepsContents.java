@@ -3,24 +3,28 @@ package dev.symo.actualgenerators.storage;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
 /**
  * A block that is there to keep things, and takes them along on its item: a Crate, a Flux Rack, a
- * Stratum Tank. One that holds something is never lost for the reason that the player
- * who took it down is in creative and gets no blocks: the item comes out as it does in survival, the
- * way the game's own shulker boxes do it.
+ * Stratum Tank. One that holds something is never lost for the reason that nobody gets a block for it:
+ * not to a player in creative, not to one who dug it with the wrong tool, the way the game's own shulker boxes
+ * do it, and the Ender Dragon flies through none.
  */
-public interface KeepsContents {
+public interface KeepsContents extends IBlockExtension {
     /** What on its item says that it holds something. */
     DataComponentType<?> contents();
 
@@ -30,11 +34,18 @@ public interface KeepsContents {
                 && stack.has(keeper.contents());
     }
 
-    /** For {@code playerWillDestroy}: a creative player breaks it and its loot table is not asked. */
-    static void dropInCreative(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && player.isCreative()) {
+    /** For {@code playerWillDestroy}: in creative, and without a pickaxe, its loot table is not asked. */
+    static void dropWhereNoLootIs(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && (player.isCreative() || !state.canHarvestBlock(level, pos, player))) {
             inCreative(state, level.getBlockEntity(pos)).ifPresent(item -> Block.popResource(level, pos, item));
         }
+    }
+
+    /** She takes a block out of the world without a word to it, and nothing drops. */
+    @Override
+    default boolean canEntityDestroy(BlockState state, BlockGetter level, BlockPos pos, Entity entity) {
+        return !(entity instanceof EnderDragon && inCreative(state, level.getBlockEntity(pos)).isPresent())
+                && IBlockExtension.super.canEntityDestroy(state, level, pos, entity);
     }
 
     /** What a creative player who takes a block down gets for it: nothing, or the one that holds something. */

@@ -449,10 +449,13 @@ public final class ArcSuitTests {
         helper.succeed();
     }
 
-    /** Who rides moves with what they ride, and the suit has no part in it; and a spectator wears a suit that does nothing for them. */
+    /**
+     * Who rides moves with what they ride, and the suit has no part in it; and a spectator wears a suit that does nothing for them. The
+     * dead lie there for a second, and where a death takes nothing out of the inventory their suit is still on.
+     */
     @GameTest(template = EMPTY)
-    public static void aPassengerAndASpectatorPayNothing(GameTestHelper helper) {
-        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO, GearModule.SIGHT);
+    public static void aPassengerASpectatorAndTheDeadPayNothing(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO, GearModule.SIGHT, GearModule.FEEDER);
         ArmorStand seat = new ArmorStand(helper.getLevel(), player.getX(), player.getY(), player.getZ());
         helper.getLevel().addFreshEntity(seat);
         long walks = second(player);
@@ -467,6 +470,15 @@ public final class ArcSuitTests {
         seat.discard();
         helper.assertTrue(rides > 0 && rides < walks, "FE for a second of riding: " + rides + ", of walking: " + walks + ", and Night Vision takes some in both");
         helper.assertValueEqual(watches, 0L, "FE for a second as a spectator");
+        player.getInventory().add(new ItemStack(Items.BREAD));
+        player.getFoodData().setFoodLevel(5);
+        player.setHealth(0);
+        long lies = second(player);
+        int eaten = player.getFoodData().getFoodLevel() - 5;
+        player.setHealth(20);
+        helper.assertTrue(lies == 0 && eaten == 0, "the suit of a dead player drew " + lies + " FE and fed them " + eaten);
+        ArcSuit.pass(player, chest(player));
+        helper.assertTrue(player.getFoodData().getFoodLevel() > 5, "the rig: the living are fed");
         helper.succeed();
     }
 

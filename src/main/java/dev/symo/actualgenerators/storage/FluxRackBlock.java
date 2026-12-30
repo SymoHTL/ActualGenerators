@@ -46,7 +46,7 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock,
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        KeepsContents.dropInCreative(level, pos, state, player);
+        KeepsContents.dropWhereNoLootIs(level, pos, state, player);
         return super.playerWillDestroy(level, pos, state, player);
     }
 

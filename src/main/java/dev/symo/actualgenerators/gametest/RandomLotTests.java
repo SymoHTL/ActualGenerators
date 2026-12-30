@@ -270,7 +270,9 @@ public final class RandomLotTests {
                     power();
                 }
                 String looks = looks();
-                still = looks.equals(looked) ? still + 1 : 0;
+                // A rig on its way down is paid for and shows nothing of it yet: it works, and stops with the last charge it was given.
+                boolean works = standing() instanceof MachineBlockEntity machine && machine.isWorking();
+                still = looks.equals(looked) && !works ? still + 1 : 0;
                 looked = looks;
                 if (now == PLAY + REST - 1) {
                     // One that sleeps for as long as its config lets it has not come to rest yet.
