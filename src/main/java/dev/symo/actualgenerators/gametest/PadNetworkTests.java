@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -22,6 +24,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -184,6 +187,55 @@ public final class PadNetworkTests {
             helper.assertTrue(manager.share(network, owner, Sharing.PRIVATE), "the owner closes it");
             helper.assertTrue(!face(helper, SOURCE_PAD).isLinked(), "and the mate's pad comes off");
         });
+        helper.succeed();
+    }
+
+    /**
+     * A pad and an injector that somebody else set up, linked by a player the network lets in: they stay on it when their
+     * chunk comes back, though whoever set them up was never let in. They had been gone without a word. At an operator's
+     * word they are the owner's, and one that is a guest's stays the guest's.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whatAFriendSetUpStaysOnTheNetworkItWasLinkedTo(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        ServerPlayer operator = testPlayer(helper, "ag-operator", 2);
+        UUID friend = UUID.randomUUID();
+        UUID network = network(helper, owner);
+        manager.invite(network, owner, guest.getUUID(), "ag-guest");
+        barrel(helper, SOURCE);
+        PadFace pad = face(helper, SOURCE_PAD);
+        EnergyInjectorBlockEntity injector = LogicPadTests.injectorAt(helper, LogicPadTests.INJECTOR);
+        Map<String, UUID> wrong = new LinkedHashMap<>();
+        record Case(String who, @Nullable UUID placedBy, ServerPlayer linkedBy, UUID whose) {
+        }
+        for (Case each : List.of(new Case("a stranger's, linked by the owner", friend, owner, owner.getUUID()),
+                new Case("a stranger's, linked by a guest", friend, guest, guest.getUUID()),
+                new Case("a stranger's, linked by an operator", friend, operator, owner.getUUID()),
+                new Case("an operator's own", operator.getUUID(), operator, owner.getUUID()),
+                new Case("nobody's, linked by a guest", null, guest, guest.getUUID()),
+                new Case("a guest's, linked by the owner", guest.getUUID(), owner, guest.getUUID()))) {
+            manager.leave(pad);
+            manager.leaveInjector(injector);
+            pad.setPlacer(each.placedBy());
+            injector.setPlacer(each.placedBy());
+            manager.join(pad, network, each.linkedBy());
+            manager.joinInjector(injector, network, each.linkedBy());
+            // What a chunk does when it comes back.
+            manager.refresh(pad);
+            manager.refreshInjector(injector);
+            if (!network.equals(pad.networkId()) || !each.whose().equals(pad.placer())) {
+                wrong.put("pad, " + each.who() + (pad.isLinked() ? "" : ", is off the network"), pad.placer());
+            }
+            if (!network.equals(injector.networkId()) || !each.whose().equals(injector.placer())) {
+                wrong.put("injector, " + each.who() + (injector.networkId() != null ? "" : ", is off the network"), injector.placer());
+            }
+        }
+        manager.leave(pad);
+        manager.leaveInjector(injector);
+        manager.delete(network, owner);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " are somebody else's or gone after a load: " + wrong.keySet());
         helper.succeed();
     }
 

@@ -125,6 +125,8 @@ public class LinkNetworkManager extends SavedData {
     public static final int MOST_LABELLED = 16 << 20;
     /** How many networks with nothing on them one player may have. */
     public static final int MOST_EMPTY_NETWORKS = 100;
+    /** How many players may be invited to one network. */
+    public static final int MOST_INVITED = 256;
 
     private static final SavedData.Factory<LinkNetworkManager> FACTORY =
             new SavedData.Factory<>(LinkNetworkManager::new, LinkNetworkManager::load, null);
@@ -139,6 +141,8 @@ public class LinkNetworkManager extends SavedData {
     private @Nullable MinecraftServer server;
     /** Who has a name being looked up on the internet right now ({@link #invite(UUID, Player, String, Runnable)}). */
     private final Set<UUID> lookingUp = new HashSet<>();
+    /** The name each of them typed since: it is looked up next, and the last one typed counts. */
+    private final Map<UUID, Runnable> lookUpNext = new HashMap<>();
     /** Somebody changed teams since the last tick ({@link #teamsChanged}). */
     private static volatile boolean teamsMoved;
 
@@ -869,12 +873,19 @@ public class LinkNetworkManager extends SavedData {
     /** Lets a player onto the network; the owner's call, and the owner needs no letting. */
     public boolean invite(@Nullable UUID id, Player by, UUID member, String memberName) {
         Network network = of(id);
-        if (network == null || !owns(network, by) || member.equals(network.owner)) {
+        if (network == null || !owns(network, by) || member.equals(network.owner)
+                || !network.members.containsKey(member) && takesNobodyMore(id)) {
             return false;
         }
         network.members.put(member, memberName);
         setDirty();
         return true;
+    }
+
+    /** Whether as many players are invited to the network as it remembers. */
+    public boolean takesNobodyMore(@Nullable UUID id) {
+        Network network = of(id);
+        return network != null && network.members.size() >= MOST_INVITED;
     }
 
     /**
@@ -903,12 +914,17 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         if (!lookingUp.add(by.getUUID())) {
-            // The name before this one is looked up still, and its answer comes.
+            // The name before this one is looked up still, and its answer comes first.
+            lookUpNext.put(by.getUUID(), () -> invite(id, by, name, letIn));
             return;
         }
         cache.getAsync(wanted).whenCompleteAsync((profile, failed) -> {
             lookingUp.remove(by.getUUID());
             letIn.accept(failed == null && profile.isPresent() && invite(id, by, profile.get().getId(), profile.get().getName()));
+            Runnable next = lookUpNext.remove(by.getUUID());
+            if (next != null) {
+                next.run();
+            }
         }, server);
     }
 
@@ -1025,15 +1041,11 @@ public class LinkNetworkManager extends SavedData {
         return joined;
     }
 
-    /**
-     * {@link #join(PadFace, UUID)} at a player's word. A pad nobody placed (a builder's gadget or
-     * a command set its block) is from then on that player's: the first to link it, since the
-     * network asks whose a pad is when it stops admitting somebody.
-     */
+    /** {@link #join(PadFace, UUID)} at a player's word, which may make the pad theirs ({@link #whose}). */
     public @Nullable UUID join(PadFace face, @Nullable UUID id, @Nullable Player by) {
         UUID joined = join(face, id);
-        if (joined != null && by != null && face.placer() == null) {
-            face.setPlacer(by.getUUID());
+        if (joined != null && by != null) {
+            face.setPlacer(whose(of(joined), face.placer(), by));
         }
         return joined;
     }
@@ -1041,10 +1053,23 @@ public class LinkNetworkManager extends SavedData {
     /** {@link #joinInjector(EnergyInjectorBlockEntity, UUID)} at a player's word, as {@link #join(PadFace, UUID, Player)}. */
     public @Nullable UUID joinInjector(EnergyInjectorBlockEntity injector, @Nullable UUID id, @Nullable Player by) {
         UUID joined = joinInjector(injector, id);
-        if (joined != null && by != null && injector.placer() == null) {
-            injector.setPlacer(by.getUUID());
+        if (joined != null && by != null) {
+            injector.setPlacer(whose(of(joined), injector.placer(), by));
         }
         return joined;
+    }
+
+    /**
+     * Whose a block is from the moment a player links it. It stays its placer's where the network lets them in. One that
+     * nobody placed (a builder's gadget or a command set it), or somebody the network does not let in, is the player's who
+     * linked it: the network asks whose a block is at every load and drops a stranger's. An operator who was not let in
+     * either acts for the owner.
+     */
+    private static @Nullable UUID whose(Network network, @Nullable UUID placer, Player by) {
+        if (placer != null && admitsId(network, placer)) {
+            return placer;
+        }
+        return admitsId(network, by.getUUID()) ? by.getUUID() : network.owner;
     }
 
     /**

@@ -25,7 +25,8 @@ public record OpenGearPayload() implements CustomPacketPayload {
 
     public static void handle(OpenGearPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer player && player.isAlive() && !player.isSpectator() && !GearMenu.openAtHand(player)) {
+            ServerPlayer player = ModNetwork.whoActs(context);
+            if (player != null && !GearMenu.openAtHand(player)) {
                 player.displayClientMessage(Component.translatable("message.actualgenerators.gear.nothing_at_hand"), true);
             }
         });

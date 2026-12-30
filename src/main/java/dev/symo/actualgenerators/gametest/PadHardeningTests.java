@@ -609,6 +609,57 @@ public final class PadHardeningTests {
                 .thenSucceed();
     }
 
+    /** Who types the next name while the first is still looked up hears of both. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void twoNamesInvitedAtOnceAreBothAnswered(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "ag-invites-two");
+        LinkNetworkManager manager = manager(helper);
+        UUID mine = manager.create("Mine", helper.getLevel().dimension(), owner);
+        List<String> answered = new ArrayList<>();
+        for (String name : List.of("nobody_at_all", "nobody_either")) {
+            manager.invite(mine, owner, name, letIn -> answered.add(name + " " + letIn));
+        }
+        helper.startSequence()
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    manager.delete(mine, owner);
+                    helper.assertValueEqual(answered, List.of("nobody_at_all false", "nobody_either false"), "the names that were answered");
+                })
+                .thenSucceed();
+    }
+
+    /** An owner invites until the network takes nobody more, and is told so; one removed, and it goes on. */
+    @GameTest(template = PLATFORM)
+    public static void nobodyFillsTheSaveWithInvitedPlayers(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "ag-many-guests");
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        PadFace pad = face(helper, at.south());
+        LinkNetworkManager manager = manager(helper);
+        UUID mine = manager.create("Mine", helper.getLevel().dimension(), owner);
+        manager.join(pad, mine, owner);
+        owner.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
+        NetworkPickerMenu.open(owner, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
+        NetworkPickerMenu picker = LogicPadTests.picker(helper, owner);
+        UUID first = UUID.randomUUID();
+        int let = manager.invite(mine, owner, first, "guest") ? 1 : 0;
+        for (int count = 1; count < LinkNetworkManager.MOST_INVITED + 5; count++) {
+            let += manager.invite(mine, owner, UUID.randomUUID(), "guest" + count) ? 1 : 0;
+        }
+        boolean again = manager.invite(mine, owner, first, "renamed");
+        picker.invite(owner, "one_more");
+        WindowAnswer said = picker.answer();
+        boolean removed = manager.removeMember(mine, owner, first);
+        boolean after = manager.invite(mine, owner, UUID.randomUUID(), "with room again");
+        manager.leave(pad);
+        manager.delete(mine, owner);
+        helper.assertValueEqual(let, LinkNetworkManager.MOST_INVITED, "the players a network took");
+        helper.assertValueEqual(said, WindowAnswer.PLAYERS_FULL, "what the window says to one more");
+        helper.assertTrue(again, "somebody who is invited already may be invited again");
+        helper.assertTrue(removed && after, "with one removed the next is let in");
+        helper.succeed();
+    }
+
     /** A player makes networks until there are too many with nothing on them, and is told so; one deleted, and it goes on. */
     @GameTest(template = PLATFORM)
     public static void nobodyFillsTheSaveWithEmptyNetworks(GameTestHelper helper) {

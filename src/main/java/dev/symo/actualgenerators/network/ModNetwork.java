@@ -1,11 +1,13 @@
 package dev.symo.actualgenerators.network;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,6 +36,12 @@ public final class ModNetwork {
         AbstractContainerMenu open = player.containerMenu;
         return type.isInstance(open) && open.containerId == containerId && !player.isSpectator()
                 && open.stillValid(player) ? type.cast(open) : null;
+    }
+
+    /** The player behind a payload that names no window: nobody where they are dead or only look on, as with a window. */
+    @Nullable
+    public static ServerPlayer whoActs(IPayloadContext context) {
+        return context.player() instanceof ServerPlayer player && player.isAlive() && !player.isSpectator() ? player : null;
     }
 
     @SubscribeEvent

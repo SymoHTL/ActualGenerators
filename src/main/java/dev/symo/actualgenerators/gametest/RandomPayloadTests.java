@@ -46,6 +46,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -156,6 +157,11 @@ public final class RandomPayloadTests {
         player.setPos(beside.add(2, 0, 0));
         ApplyPadConfigPayload.handle(paste, new ServerPayloadContext(player.connection, ApplyPadConfigPayload.TYPE.id()));
         helper.assertValueEqual(to.label(), "copied", "the label of a pad beside the player");
+        to.setLabel("");
+        player.setGameMode(GameType.SPECTATOR);
+        player.setPos(beside.add(2, 0, 0));
+        ApplyPadConfigPayload.handle(paste, new ServerPayloadContext(player.connection, ApplyPadConfigPayload.TYPE.id()));
+        helper.assertValueEqual(to.label(), "", "the label of a pad beside somebody who only looks on");
         helper.succeed();
     }
 

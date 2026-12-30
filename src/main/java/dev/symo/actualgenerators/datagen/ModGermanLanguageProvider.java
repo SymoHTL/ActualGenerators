@@ -1057,6 +1057,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.answer.heir_full", "Spieler hat keinen Platz");
         add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
         add("gui.actualgenerators.picker.answer.no_such_player", "Spieler nicht gefunden");
+        add("gui.actualgenerators.picker.answer.players_full", "Zu viele Spieler");
         add("gui.actualgenerators.picker.members", "Eingeladen");
         add("gui.actualgenerators.picker.members.none", "Niemand eingeladen");
         add("gui.actualgenerators.picker.name", "Name");
@@ -1110,6 +1111,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
         add("message.actualgenerators.network.no_such_player", "Es gibt keinen anderen Spieler mit diesem Namen");
+        add("message.actualgenerators.network.players_full", "Zu viele Spieler sind in dieses Netzwerk eingeladen: Entferne erst einen");
         add("message.actualgenerators.network.heir_full", "Zu viele leere Netzwerke oder Labels: Der Spieler muss erst welche löschen");
         add("message.actualgenerators.network.injector_not_yours", "Umhängen kann ihn nur, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele leere Netzwerke (%s). Lösche zuerst einige.");

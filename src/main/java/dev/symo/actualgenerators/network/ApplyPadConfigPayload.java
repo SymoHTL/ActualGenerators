@@ -35,7 +35,8 @@ public record ApplyPadConfigPayload(BlockPos pos, Direction face, boolean flood)
 
     public static void handle(ApplyPadConfigPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer player) {
+            ServerPlayer player = ModNetwork.whoActs(context);
+            if (player != null) {
                 ConfigCardItem.applyPad(player, payload.pos(), payload.face(), payload.flood());
             }
         });

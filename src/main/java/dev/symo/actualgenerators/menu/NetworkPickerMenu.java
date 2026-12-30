@@ -727,7 +727,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
     public void invite(Player player, String name) {
         UUID current = current();
         if (current != null && mayChange(player) && !isTooOften(player) && player.level() instanceof ServerLevel level) {
-            LinkNetworkManager.get(level.getServer()).invite(current, player, name, letIn -> {
+            LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
+            if (manager.takesNobodyMore(current)) {
+                WindowAnswer.tell(player, WindowAnswer.PLAYERS_FULL);
+                return;
+            }
+            manager.invite(current, player, name, letIn -> {
                 // The name may have taken a while to look up.
                 if (player.containerMenu != this) {
                     return;
