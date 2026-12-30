@@ -195,21 +195,18 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
      *
      * <p>Enchanted books are the one thing that cannot simply be stripped — an enchanted book
      * with nothing on it is a nonsense item — so they come back as the plain book they were
-     * written from.
+     * written from, under the name they had.
      */
     public static ItemStack stripped(ItemStack stack) {
         if (stack.isEmpty()) {
             return ItemStack.EMPTY;
-        }
-        if (stack.is(Items.ENCHANTED_BOOK)) {
-            return new ItemStack(Items.BOOK);
         }
         ItemStack result = stack.copyWithCount(1);
         // Emptied, not removed: every item is born with an empty list, and one without any list
         // stacks with none of its kind and can never be enchanted again.
         result.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         result.remove(DataComponents.STORED_ENCHANTMENTS);
-        return result;
+        return stack.is(Items.ENCHANTED_BOOK) ? result.transmuteCopy(Items.BOOK) : result;
     }
 
     /**

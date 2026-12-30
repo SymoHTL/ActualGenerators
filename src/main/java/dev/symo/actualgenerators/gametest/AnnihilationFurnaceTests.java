@@ -1471,16 +1471,58 @@ public final class AnnihilationFurnaceTests {
                     press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
                 })
                 .thenExecuteAfter(40, () -> {
-                    int sources = 0;
-                    for (int x = 1; x < 4; x++) {
-                        for (int z = 1; z < 4; z++) {
-                            sources += helper.getLevel().getFluidState(helper.absolutePos(CORNER.offset(x, 1, z))).isSource() ? 1 : 0;
-                        }
-                    }
-                    helper.assertValueEqual(sources, 9, "buckets of Corium on the floor after a press for a box of three");
+                    helper.assertValueEqual(sources(helper), 9, "buckets of Corium on the floor after a press for a box of three");
                     helper.assertTrue(!furnace(helper, controller).isBuilding(), "it waits for them to be taken");
                 })
                 .thenSucceed();
+    }
+
+    /** Nor does a Build where a box fell apart, by a pickaxe or by whatever else, and after the world was opened again: what was poured is there still. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aBuildWhereABoxFellApartLaysNothingOverTheFloorsFluid(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 5);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 5, HEIGHT, 5, pos -> true);
+                    heatFloor(helper, 5, 5, ModBlocks.CORIUM.get());
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box of five stands");
+                    helper.setBlock(CORNER.offset(0, HEIGHT - 1, 4), Blocks.AIR);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!furnace(helper, controller).isFormed(), "the rig: it falls apart"))
+                .thenExecute(() -> Saves.reload(helper, controller))
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(!machine.isFormed(), "the rig: it is still apart");
+                    machine.setPreviewSize(Extent.WIDTH, 3);
+                    machine.setPreviewSize(Extent.DEPTH, 3);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
+                })
+                .thenExecuteAfter(40, () -> {
+                    helper.assertValueEqual(sources(helper), 9, "buckets of Corium on the floor after a press for a box of three");
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "it waits for them to be taken");
+                    furnace(helper, controller).setPreviewSize(Extent.WIDTH, 5);
+                    furnace(helper, controller).setPreviewSize(Extent.DEPTH, 5);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(furnace(helper, controller).isFormed(), "the same box is not built up again over its own floor"))
+                .thenExecute(() -> helper.assertValueEqual(sources(helper), 9, "buckets of Corium on the floor of the box built up again"))
+                .thenSucceed();
+    }
+
+    /** The sources on the floor of a box of five. */
+    private static int sources(GameTestHelper helper) {
+        int sources = 0;
+        for (int x = 1; x < 4; x++) {
+            for (int z = 1; z < 4; z++) {
+                sources += helper.getLevel().getFluidState(helper.absolutePos(CORNER.offset(x, 1, z))).isSource() ? 1 : 0;
+            }
+        }
+        return sources;
     }
 
     /** A block that carries something is worth more than its hardness: it is not burned, whoever made it, and a plain one of the same is. */

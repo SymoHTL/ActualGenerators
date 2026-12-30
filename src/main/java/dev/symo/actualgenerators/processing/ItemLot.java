@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -36,8 +37,9 @@ final class ItemLot {
         }
     }
 
-    /** The work is done: from here the lot owes its products and nothing else. */
+    /** The work is done: from here the lot owes its products, and what is left of the items it used up. */
     void workDone() {
+        charge.stream().map(Remainders::of).filter(left -> !left.isEmpty()).forEach(pending::add);
         charge.clear();
     }
 

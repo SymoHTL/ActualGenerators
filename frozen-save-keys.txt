@@ -203,6 +203,7 @@ key MachineItemHandler Size
 key MachineItemHandler Slot
 key MultiblockControllerBlockEntity HalfDown
 key MultiblockControllerBlockEntity Hatches
+key MultiblockControllerBlockEntity LastFloor
 key MultiblockControllerBlockEntity Max
 key MultiblockControllerBlockEntity Min
 key MultiblockControllerBlockEntity Preview

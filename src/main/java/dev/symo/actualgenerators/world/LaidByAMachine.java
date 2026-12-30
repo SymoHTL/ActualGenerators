@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SolidBucketItem;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
@@ -16,6 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * A block laid the way a dispenser in the machine's place lays it, with the machine's stand-in as the player. A
@@ -32,9 +35,14 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
         this.facing = facing;
     }
 
-    /** Whether a machine lays this out of a slot: a bucket that lays a block comes back empty to a hand, and a machine has none. */
+    /** Whether a machine lays this out of a slot. */
     public static boolean mayLay(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem && !(stack.getItem() instanceof SolidBucketItem);
+        return stack.getItem() instanceof BlockItem;
+    }
+
+    /** What a hand has left of one of these once its block stands: the empty bucket of powder snow. The machine that lays it gives it out. */
+    public static List<ItemStack> leavesBehind(ItemStack stack) {
+        return stack.getItem() instanceof SolidBucketItem ? List.of(new ItemStack(Items.BUCKET)) : List.of();
     }
 
     /** The block of this item as it would stand there; null where it may not. {@code intoAFreeSpot}: only where a hand could lay it. */

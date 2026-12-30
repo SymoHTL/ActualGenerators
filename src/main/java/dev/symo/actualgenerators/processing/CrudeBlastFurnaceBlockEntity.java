@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
@@ -316,11 +317,16 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
             if (slot < 0) {
                 break;
             }
-            int burn = charge.extractItem(slot, 1, false).getBurnTime(null);
+            ItemStack fuel = charge.extractItem(slot, 1, false);
+            int burn = fuel.getBurnTime(null);
             if (burn <= 0) {
                 break;
             }
             fuelPool = bank(burn);
+            ItemStack left = Remainders.of(fuel);
+            if (!left.isEmpty() && level != null) {
+                spill(level, worldPosition, bringOut(left));
+            }
         }
         int good = Math.min(wanted, fuelPool / fuelTicksPerItem());
         fuelPool -= fuelTicksPerItem() * good;

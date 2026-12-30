@@ -450,7 +450,8 @@ public final class ModBlocks {
     public static final DeferredBlock<DrillPipeBlock> DRILL_PIPE = BLOCKS.registerBlock(
             "drill_pipe",
             DrillPipeBlock::new,
-            shell().noOcclusion()
+            // Too thin for the game to call it solid by itself, and what is not solid goes with the first water that runs over it.
+            shell().forceSolidOn().noOcclusion()
                     .isViewBlocking((state, level, pos) -> false)
                     .isSuffocating((state, level, pos) -> false));
 

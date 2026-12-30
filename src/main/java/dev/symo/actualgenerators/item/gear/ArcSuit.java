@@ -150,6 +150,10 @@ public final class ArcSuit {
 
     /** Once a second: what works is paid for, and what ran out of charge stops. */
     public static void pass(ServerPlayer player, ItemStack chest) {
+        if (player.isSpectator()) {
+            // The game goes on ticking what a spectator wears.
+            return;
+        }
         long due = 0;
         for (GearModule module : SUIT) {
             GearCost cost = module.draws();
@@ -220,8 +224,9 @@ public final class ArcSuit {
         return switch (module) {
             case SIGHT -> true;
             case BREATHER -> player.getEyeInFluidType().canDrownIn(player);
-            case SERVO -> player.getKnownMovement().horizontalDistanceSqr() > STANDS && !player.getAbilities().flying;
-            case FLIGHT -> player.getAbilities().flying && !player.isCreative() && !player.isSpectator();
+            // A passenger moves with what they ride, and the suit has no part in it.
+            case SERVO -> player.getKnownMovement().horizontalDistanceSqr() > STANDS && !player.getAbilities().flying && !player.isPassenger();
+            case FLIGHT -> player.getAbilities().flying && !player.isCreative() && !player.isPassenger();
             case FINS -> Fins.isBusy(player);
             default -> false;
         };

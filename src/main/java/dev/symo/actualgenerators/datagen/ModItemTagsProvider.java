@@ -62,6 +62,8 @@ public class ModItemTagsProvider extends ItemTagsProvider {
     private void gear() {
         tag(ItemTags.PICKAXES).add(ModItems.TUNING_DRILL.get());
         tag(ItemTags.SHOVELS).add(ModItems.TUNING_DRILL.get());
+        // The game lists its own pickaxes one by one here: only these get the whole of an amethyst cluster.
+        tag(ItemTags.CLUSTER_MAX_HARVESTABLES).add(ModItems.TUNING_DRILL.get());
         tag(Tags.Items.MINING_TOOL_TOOLS).add(ModItems.TUNING_DRILL.get());
         tag(ItemTags.AXES).add(ModItems.ARC_CUTTER.get());
         tag(Tags.Items.TOOLS_SHEAR).add(ModItems.ARC_CUTTER.get());

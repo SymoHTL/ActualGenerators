@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
@@ -36,16 +37,20 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     @Override
     protected void addMachineSlots() {
         addSlot(new WorkSlot(machine.fillHandler(), 0, 8, 41, () -> mode() == PumpBlockEntity.DRAIN));
+        // Seen only while something lies in it: the empty buckets of the powder snow it filled holes with.
+        addSlot(new WorkSlot(machine.outputHandler(), 0, 8, 59, () -> false));
     }
 
     @Override
     protected int machineSlotCount() {
-        return 1;
+        return 2;
     }
 
+    /** Its tank, or the slot of the empty buckets. */
     @Override
     protected String haltWord(Halt why) {
-        return why == Halt.NO_ROOM ? "tank" : super.haltWord(why);
+        return why == Halt.NO_ROOM && machine.outputHandler().insertItem(0, new ItemStack(Items.BUCKET), true).isEmpty()
+                ? "tank" : super.haltWord(why);
     }
 
     @Override

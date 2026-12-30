@@ -14,9 +14,11 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,12 +46,15 @@ public final class CorrosionCellTests {
     public static void oxidisesCopperAndGeneratesPower(GameTestHelper helper) {
         helper.setBlock(CELL, ModBlocks.CORROSION_CELL.get());
         CorrosionCellBlockEntity hot = runHot(cell(helper));
-        hot.inputHandler().insertItem(0, new ItemStack(Items.COPPER_BLOCK, 4), false);
+        ItemStack copper = new ItemStack(Items.COPPER_BLOCK, 4);
+        copper.set(DataComponents.CUSTOM_NAME, Component.literal("Old roof"));
+        hot.inputHandler().insertItem(0, copper, false);
 
         helper.startSequence()
                 .thenIdle(oneStage(hot))
                 .thenExecute(() -> {
                     CorrosionCellBlockEntity cell = cell(helper);
+                    helper.assertValueEqual(cell.outputHandler().getStackInSlot(0).getHoverName().getString(), "Old roof", "the name of what came out");
 
                     helper.assertTrue(cell.energyStorage().getEnergyStored() > 0,
                             "the cell should have generated power while oxidising");

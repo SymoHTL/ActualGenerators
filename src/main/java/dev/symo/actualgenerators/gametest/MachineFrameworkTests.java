@@ -3740,10 +3740,12 @@ public final class MachineFrameworkTests {
     }
 
     /**
-     * What nobody sees stays where it is when a player double-clicks for more of the same, with Shift or without: the Filters
-     * of a pad's other channels, which lie under the one on show, and the upgrades fitted in a machine, whose panel the server
+     * What nobody sees stays where it is when a player double-clicks for more of the same: the Filters of a pad's other
+     * channels, which lie under the one on show, and the upgrades fitted in a machine, whose panel the server
      * does not know to be open. The game asks every slot of a window, a hidden one too: three Filters gathered so were three
-     * channels that let everything through (found by reading, 2026-12-30).
+     * channels that let everything through (found by reading, 2026-12-30). With Shift the client sends every slot by itself, and
+     * the server refuses what it knows to be hidden, the Filters; the upgrades behind a shut panel are kept by the client
+     * alone ({@code WindowScreen.slotClicked}), and no test sees that.
      */
     @GameTest(template = EMPTY)
     public static void aDoubleClickLeavesWhatNobodySees(GameTestHelper helper) {

@@ -59,6 +59,7 @@ import java.util.function.Consumer;
  * <p><b>Drain</b> takes the pool away, source by source from the top layer down, and sets a block
  * out of its slot in the place of each if there is one. The sources go without a word to their
  * neighbours, so the pool does not run into its own hole; when nothing is left the edges are told.
+ * What a block leaves behind, the empty bucket of powder snow, goes into a slot of its own.
  */
 public class PumpBlockEntity extends SearchingMachineBlockEntity {
     public static final int PUMP = 0;
@@ -118,7 +119,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         super(ModBlockEntities.PUMP.get(), pos, state,
                 () -> ServerConfig.valueOr(ServerConfig.PUMP_CAPACITY, 100_000),
                 () -> ServerConfig.valueOr(ServerConfig.PUMP_TRANSFER, 1_000),
-                defaultSides(), 0, true);
+                defaultSides(), 1, true);
     }
 
     /** Fluid out of every face and power in, blocks to fill the hole with in from the top. */
@@ -327,6 +328,9 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             again(pos);
             return Outcome.DONE;
         }
+        if (!hasRoomFor(LaidByAMachine.leavesBehind(fill.getStackInSlot(0)))) {
+            return Outcome.NO_ROOM;
+        }
         FakePlayer placer = standIn(level);
         Outcome whyNot = whyNotTake(level, placer, pos, state);
         if (whyNot != null) {
@@ -370,6 +374,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         doesNotStand = wanted == null ? filling.getItem() : null;
         if (wanted != null && AsPlayer.place(level, placer, pos, wanted, () -> LaidByAMachine.rest(level, placer, pos, filling))) {
             fill.extractItem(0, 1, false);
+            collect(LaidByAMachine.leavesBehind(filling));
         }
     }
 

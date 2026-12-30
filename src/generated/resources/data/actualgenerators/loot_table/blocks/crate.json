@@ -10,6 +10,7 @@
             {
               "function": "minecraft:copy_components",
               "include": [
+                "minecraft:custom_name",
                 "actualgenerators:crate"
               ],
               "source": "block_entity"

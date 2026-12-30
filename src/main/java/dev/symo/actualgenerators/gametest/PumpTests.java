@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -201,6 +203,45 @@ public final class PumpTests {
                     assertHolds(helper, pump(helper, RAISED), Fluids.LAVA, 9_000);
                     helper.assertValueEqual(pump(helper, RAISED).fillHandler().getStackInSlot(0).getCount(), 3, "the bricks it has left");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * Powder snow fills a hole out of its bucket, and the empty bucket is handed on: out of a face that gives items, else into the slot
+     * that shows for it. While sixteen lie there the source stays, for the seventeenth would have nowhere to go.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aBucketThatFillsAHoleComesBackEmpty(GameTestHelper helper) {
+        BlockPos hole = MACHINE;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, RAISED, List.of(hole), Blocks.LAVA);
+                    PumpBlockEntity pump = stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2));
+                    EnergyBalanceTests.fill(pump.outputHandler(), Items.BUCKET);
+                    helper.assertTrue(pump.fillHandler().insertItem(0, new ItemStack(Items.POWDER_SNOW_BUCKET), false).isEmpty(),
+                            "a Powder Snow Bucket does not go in");
+                })
+                .thenIdle(THREE)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.LAVA, hole);
+                    assertHolds(helper, pump(helper, RAISED), Fluids.LAVA, 0);
+                    helper.assertTrue(pump(helper, RAISED).fillHandler().getStackInSlot(0).is(Items.POWDER_SNOW_BUCKET), "the full bucket waits");
+                    WorldMachineRigs.assertHalt(helper, pump(helper, RAISED), Halt.NO_ROOM, "with no room for the bucket");
+                    EnergyBalanceTests.empty(pump(helper, RAISED).outputHandler());
+                })
+                .thenIdle(THREE)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.POWDER_SNOW, hole);
+                    assertHolds(helper, pump(helper, RAISED), Fluids.LAVA, 1_000);
+                    helper.assertTrue(pump(helper, RAISED).fillHandler().getStackInSlot(0).isEmpty(), "the full bucket is used up");
+                    helper.assertValueEqual(WorldMachineRigs.count(pump(helper, RAISED).outputHandler(), Items.BUCKET), 1, "empty buckets it has");
+                    helper.setBlock(RAISED.east(), Blocks.CHEST);
+                    pump(helper, RAISED).sideConfig().setAll(TransferKind.ITEM, IoMode.OUTPUT);
+                    pump(helper, RAISED).sideConfig().setAuto(TransferKind.ITEM, true, true);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(WorldMachineRigs.count(pump(helper, RAISED).outputHandler(), Items.BUCKET) == 0,
+                        "the bucket stays in the Pump, with a chest at a face that gives items"))
+                .thenExecute(() -> helper.assertValueEqual(LogicPadTests.count(helper, RAISED.east(), Items.BUCKET), 1, "empty buckets in the chest"))
                 .thenSucceed();
     }
 

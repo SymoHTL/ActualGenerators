@@ -29,6 +29,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.storage.StoreItem;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
@@ -306,19 +307,19 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem(ModBlocks.DRILL_PIPE);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> STRATUM_TANK =
-            ITEMS.registerSimpleBlockItem(ModBlocks.STRATUM_TANK);
+            store("stratum_tank", ModBlocks.STRATUM_TANK);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_VAULT =
             ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_VAULT);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_RACK =
-            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_RACK);
+            store("flux_rack", ModBlocks.FLUX_RACK);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> DEPOT =
             ITEMS.registerSimpleBlockItem(ModBlocks.DEPOT);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CRATE =
-            ITEMS.registerSimpleBlockItem(ModBlocks.CRATE);
+            store("crate", ModBlocks.CRATE);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_GLASS =
             ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_GLASS);
@@ -426,6 +427,11 @@ public final class ModItems {
         for (GearModule module : GearModule.values()) {
             GEAR_MODULES.put(module, ITEMS.registerItem(module.id() + "_module", properties -> new GearModuleItem(module, properties)));
         }
+    }
+
+    /** A block that keeps what is in it on its item. */
+    private static DeferredItem<net.minecraft.world.item.BlockItem> store(String id, java.util.function.Supplier<? extends net.minecraft.world.level.block.Block> block) {
+        return ITEMS.register(id, () -> new StoreItem(block.get(), new Item.Properties()));
     }
 
     private static DeferredItem<ArcSuitItem> suitPiece(String id, ArmorItem.Type type) {

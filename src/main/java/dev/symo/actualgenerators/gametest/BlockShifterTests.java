@@ -9,7 +9,6 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.LaidByAMachine;
-import dev.symo.actualgenerators.world.PumpBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -915,34 +914,57 @@ public final class BlockShifterTests {
     }
 
     /**
-     * A bucket of powder snow lays a block as an item of one does, and gives the bucket back in a hand. A machine that
-     * lays blocks out of its slots has nowhere to put that bucket: it takes none.
+     * No item is ever lost, the bucket included: a bucket of powder snow lays its block, and the empty
+     * bucket comes back as it comes back to a hand, whichever way the block was laid. With no room for the
+     * bucket nothing is laid.
      */
-    @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void aBucketThatLaysABlockStaysOutOfTheSlots(GameTestHelper helper) {
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aBucketThatLaysABlockComesBackEmpty(GameTestHelper helper) {
         ItemStack bucket = new ItemStack(Items.POWDER_SNOW_BUCKET);
-        BlockShifterBlockEntity shifter = stand(helper, "place", 1);
-        PumpBlockEntity pump = WorldMachineRigs.stand(helper, MACHINE.above(3), ModBlocks.PUMP.get(), PumpBlockEntity.class);
-        List<String> wrong = new ArrayList<>();
-        if (shifter.inputHandler().insertItem(0, bucket.copy(), true).isEmpty()) {
-            wrong.add("the Block Shifter's slot");
-        }
-        if (pump.fillHandler().insertItem(0, bucket.copy(), true).isEmpty()) {
-            wrong.add("the Pump's");
-        }
-        helper.assertTrue(shifter.inputHandler().insertItem(0, new ItemStack(Items.STONE), true).isEmpty()
-                && pump.fillHandler().insertItem(0, new ItemStack(Items.STONE), true).isEmpty(), "the rig: both take a block's item");
-        helper.assertTrue(wrong.isEmpty(), "a Powder Snow Bucket goes into " + String.join(" and ", wrong) + ", and the bucket is lost");
-        // One that lies there from before.
-        IItemHandlerModifiable slots = (IItemHandlerModifiable) shifter.inputHandler();
-        slots.setStackInSlot(0, bucket.copy());
         helper.startSequence()
-                .thenExecuteFor(60, () -> WorldMachineRigs.power(shifter))
-                .thenExecute(() -> helper.assertTrue(slots.getStackInSlot(0).is(Items.POWDER_SNOW_BUCKET), "a Powder Snow Bucket from an older save was laid, and the bucket is lost"))
-                .thenExecute(() -> slots.setStackInSlot(1, new ItemStack(Items.STONE)))
-                .thenExecuteFor(60, () -> WorldMachineRigs.power(shifter))
-                .thenExecute(() -> helper.assertTrue(slots.getStackInSlot(1).isEmpty(), "the stone behind it is laid all the same"))
+                .thenExecute(() -> {
+                    BlockShifterBlockEntity shifter = stand(helper, "place", 1, Blocks.POWDER_SNOW, Blocks.STONE);
+                    helper.assertTrue(shifter.inputHandler().insertItem(0, bucket.copy(), false).isEmpty(), "a Powder Snow Bucket does not go in");
+                })
+                .thenExecuteFor(ONCE, () -> WorldMachineRigs.power(shifter(helper)))
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.POWDER_SNOW, SPOT);
+                    handedBack(helper, "laid into the air", 1);
+                    // The same over a block that has to go first.
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    set(shifter(helper), "swap", 1, Blocks.POWDER_SNOW, Blocks.STONE);
+                    shifter(helper).inputHandler().insertItem(0, bucket.copy(), false);
+                })
+                .thenExecuteFor(ONCE, () -> WorldMachineRigs.power(shifter(helper)))
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.POWDER_SNOW, SPOT);
+                    handedBack(helper, "swapped for a stone", 2);
+                    // No room for the bucket: the snow waits in its slot.
+                    helper.setBlock(SPOT, Blocks.AIR);
+                    set(shifter(helper), "place", 1, Blocks.POWDER_SNOW, Blocks.STONE);
+                    EnergyBalanceTests.empty(shifter(helper).outputHandler());
+                    EnergyBalanceTests.fill(shifter(helper).outputHandler(), Items.DIRT);
+                    shifter(helper).inputHandler().insertItem(0, bucket.copy(), false);
+                })
+                .thenExecuteFor(ONCE, () -> WorldMachineRigs.power(shifter(helper)))
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.AIR, SPOT);
+                    helper.assertTrue(shifter(helper).inputHandler().getStackInSlot(0).is(Items.POWDER_SNOW_BUCKET), "the full bucket waits in its slot");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NO_ROOM, "with no room for the bucket");
+                    EnergyBalanceTests.empty(shifter(helper).outputHandler());
+                })
+                .thenExecuteFor(ONCE, () -> WorldMachineRigs.power(shifter(helper)))
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.POWDER_SNOW, SPOT);
+                    handedBack(helper, "laid once there was room", 1);
+                })
                 .thenSucceed();
+    }
+
+    private static void handedBack(GameTestHelper helper, String when, int buckets) {
+        BlockShifterBlockEntity shifter = shifter(helper);
+        helper.assertTrue(shifter.inputHandler().getStackInSlot(0).isEmpty(), "the full bucket is used up, " + when);
+        helper.assertValueEqual(WorldMachineRigs.count(shifter.outputHandler(), Items.BUCKET), buckets, "empty buckets in its slots, " + when);
     }
 
     /** The head of a piston that is out is no block of its own: it goes with its piston, into the slots, or stays with one outside the area. */

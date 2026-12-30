@@ -94,6 +94,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private static final String KEY_STRUCTURE = "Structure";
     private static final String KEY_PREVIEW = "Preview";
     private static final String KEY_HALF_DOWN = "HalfDown";
+    private static final String KEY_LAST_FLOOR = "LastFloor";
 
     /** The three sizes of a box, as the player sees them from the front. */
     public enum Extent {
@@ -168,6 +169,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * spots inside that {@link #interiorPart} blocks the player carries may go into.
      */
     private record Plan(List<BlockPos> wanted, int inTheWay, List<BlockPos> inside) {
+        /** With this many more spots in the way. */
+        private Plan with(int more) {
+            return new Plan(wanted, inTheWay + more, inside);
+        }
     }
 
     /** A rebuild: what comes down, what goes up, and the box it makes. */
@@ -236,6 +241,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * for good. Gone once a structure stands, or once none of its walls is left.
      */
     private @Nullable Structure halfDown;
+    /**
+     * The box that stood here last, of a controller whose floor takes a fluid ({@link #floorTakesFluid}): what was poured on it lies
+     * there still, however the box came down, and a build would lay its walls over it. Gone once a structure stands.
+     */
+    private @Nullable Structure lastFloor;
     @NotSaved("the last build's count for its answer; a build is not saved either")
     private int blockedByBuild;
     /** Spots something else's protection refused, and the chunks it refused them in. */
@@ -913,8 +923,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         BlockPos[] corners = previewBounds();
         // What a resize that stopped part-way left standing of the old box comes down first.
         Rebuild rest = rebuildPlan(server, player);
-        Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
-        if (rest != null && !pouredWhereNoFloorIs(server, rest.old(), corners[0], corners[1]).isEmpty()) {
+        int poured = pouredWhereNoFloorIs(server, corners[0], corners[1]).size();
+        Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of()).with(poured);
+        if (poured > 0) {
             countAnew(plan);
             tellWhatIsInTheWay(player, plan);
             setChanged();
@@ -1166,19 +1177,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         // Worked from its end too: the top course comes down first.
         down.sort(java.util.Comparator.comparingInt(BlockPos::getY));
-        Plan up = plan(server, player, min, max, new HashSet<>(down));
-        int poured = pouredWhereNoFloorIs(server, old, min, max).size();
-        return new Rebuild(old, down, new Plan(up.wanted(), up.inTheWay() + poured, up.inside()), min, max);
+        Plan up = plan(server, player, min, max, new HashSet<>(down)).with(pouredWhereNoFloorIs(server, min, max).size());
+        return new Rebuild(old, down, up, min, max);
     }
 
     /**
-     * The sources on the old box's floor a box from {@code min} to {@code max} would lay its casing over, or leave to run
-     * out beside it. Each is a bucket somebody poured: in the way, as a block of theirs would be.
+     * The sources on the floor of the box that stands or stood last which a box from {@code min} to {@code max} would lay its
+     * casing over, or leave to run out beside it. Each is a bucket somebody poured: in the way, as a block of theirs would be.
      */
-    public List<BlockPos> pouredWhereNoFloorIs(Level level, Structure old, BlockPos min, BlockPos max) {
+    public List<BlockPos> pouredWhereNoFloorIs(Level level, BlockPos min, BlockPos max) {
         List<BlockPos> poured = new ArrayList<>();
-        if (floorTakesFluid()) {
-            for (BlockPos pos : old.floor()) {
+        Structure last = structure != null ? structure : lastFloor != null ? lastFloor : halfDown;
+        if (floorTakesFluid() && last != null) {
+            for (BlockPos pos : last.floor()) {
                 if (level.getFluidState(pos).isSource() && (!within(min, max, 0, pos) || wantedAt(min, max, pos) != null)) {
                     poured.add(pos.immutable());
                 }
@@ -1188,7 +1199,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** What stands, or what is left of the box a resize began taking down; null for neither. */
-    public @Nullable Structure oldBox() {
+    private @Nullable Structure oldBox() {
         return structure != null ? structure : halfDown;
     }
 
@@ -1820,6 +1831,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (found != null) {
             lookOwed = false;
             halfDown = null;
+            lastFloor = null;
             BlockPos min = found.min();
             BlockPos max = found.max();
             shapes.removeIf(known -> !known.covers(min, max));
@@ -1838,6 +1850,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (structure != null) {
             onStructureLeaving(level);
             detach(level, structure);
+            lastFloor = found == null && floorTakesFluid() ? structure : null;
         }
         structure = found;
         if (found != null) {
@@ -2366,7 +2379,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // A copy: the tag keeps the array it is handed, and the chunk is written on another thread later.
         tag.putIntArray(KEY_PREVIEW, preview.clone());
         if (halfDown != null) {
-            tag.putLongArray(KEY_HALF_DOWN, new long[] {halfDown.min().asLong(), halfDown.max().asLong()});
+            tag.putLongArray(KEY_HALF_DOWN, corners(halfDown));
+        }
+        if (lastFloor != null) {
+            tag.putLongArray(KEY_LAST_FLOOR, corners(lastFloor));
         }
     }
 
@@ -2378,10 +2394,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (savedPreview.length == preview.length) {
             System.arraycopy(savedPreview, 0, preview, 0, preview.length);
         }
-        long[] half = tag.getLongArray(KEY_HALF_DOWN);
-        halfDown = half.length == 2
-                ? stillHere(new Structure(BlockPos.of(half[0]), BlockPos.of(half[1]), List.of(), List.of())) : null;
+        halfDown = between(tag.getLongArray(KEY_HALF_DOWN));
+        lastFloor = between(tag.getLongArray(KEY_LAST_FLOOR));
         super.loadAdditional(tag, registries);
+    }
+
+    private static long[] corners(Structure box) {
+        return new long[] {box.min().asLong(), box.max().asLong()};
+    }
+
+    private @Nullable Structure between(long[] corners) {
+        return corners.length == 2 ? stillHere(new Structure(BlockPos.of(corners[0]), BlockPos.of(corners[1]), List.of(), List.of())) : null;
     }
 
     /** A saved box this controller is in; null for one that it was carried away from with all it had. */

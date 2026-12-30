@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.recipe;
 
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.storage.KeepsContents;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
@@ -42,9 +43,12 @@ public final class HatchRecipe {
     /**
      * What a hatch carries goes into one hatch: a pack's recipe that makes two of one would hand it out
      * twice, and one that takes two hatches would lose what the second has. Neither takes a hatch with
-     * anything on it.
+     * anything on it. Nor does any take a full Crate, tank or rack: nothing they are made into has a place for what is in them.
      */
     static boolean carriesOnce(CraftingInput input, ItemStack made) {
+        if (input.items().stream().anyMatch(KeepsContents::holds)) {
+            return false;
+        }
         long carrying = input.items().stream().filter(in -> in.getItem() instanceof HatchBlockItem && !in.isComponentsPatchEmpty()).count();
         return carrying == 0 || carrying == 1 && made.getCount() == 1;
     }

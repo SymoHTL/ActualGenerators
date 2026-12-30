@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-29T19:01:49.5093605	Recipes
+// 1.21.1	2026-12-30T17:40:18.7945378	Recipes
 e45c977fb899fd13059aa7d9b2722a850b3e72ff data/actualgenerators/advancement/recipes/building_blocks/aluminum_block.json
 fc10a82ada698c915a60dc16cd0353dd0cf1d42f data/actualgenerators/advancement/recipes/building_blocks/beam_magnet.json
 801c911e72d240698b8bb696c43b84abf80e70bb data/actualgenerators/advancement/recipes/building_blocks/beam_tube.json
@@ -314,7 +314,7 @@ fca5be982497bf9501a8cc998dd879e130250ff4 data/actualgenerators/recipe/crushing/r
 27d390479143cc65c1a6e499d2e5f5fdf558ff78 data/actualgenerators/recipe/crystal_charger.json
 6ed048bdc65b0a97650edbb97506ec1fbf7e5779 data/actualgenerators/recipe/damper_module.json
 3e1b01628e354e9eae7ac065b377b69c2a12389f data/actualgenerators/recipe/darmstadtium_flux_crystal.json
-30b3203f9c1947aadb508103b2784423bd63f477 data/actualgenerators/recipe/depot.json
+472fedebd7aa29ae68b11793297753980325e407 data/actualgenerators/recipe/depot.json
 78c82ac70c5a3d7629968861647c472975866311 data/actualgenerators/recipe/derrick_frame.json
 7dafd12d31660b3d24ada16ae43b84b22343fb41 data/actualgenerators/recipe/detector.json
 ba15700723386efe06a857fa6946cb349cede468 data/actualgenerators/recipe/diamond_energy_input_hatch.json

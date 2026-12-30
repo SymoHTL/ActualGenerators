@@ -39,6 +39,8 @@ public final class ShifterPaceTests {
     private static final int WIDE = 16;
     /** The stretch an eye sees as one: a second. */
     private static final int SECOND = 20;
+    /** What a machine takes at once with four Stack Upgrades. */
+    private static final int FOUR_STACKS = 9;
 
     private ShifterPaceTests() {
     }
@@ -51,24 +53,23 @@ public final class ShifterPaceTests {
                 : y < tall / 2 ? Blocks.DEEPSLATE : Blocks.STONE;
     }
 
-    /** With every upgrade it warms up from three blocks a tick to nearly five, and never takes its nine at once. */
+    /** With every upgrade: nine blocks at a time, and hardly a tick between two batches. */
     @GameTest(template = FIELD, timeoutTicks = 1200, batch = "pace")
     public static void aFittedShifterDigsEvenlyFromItsFirstBlock(GameTestHelper helper) {
-        digs(helper, Map.of(UpgradeType.SPEED, 4, UpgradeType.OVERCLOCK, 4, UpgradeType.STACK, 4, UpgradeType.ENERGY, 16), 6, 5);
+        digs(helper, Map.of(UpgradeType.SPEED, 4, UpgradeType.OVERCLOCK, 4, UpgradeType.STACK, 4, UpgradeType.ENERGY, 16), 6);
     }
 
     @GameTest(template = FIELD, timeoutTicks = 1200, batch = "pace")
     public static void aShifterThatNeverWarmsUpDigsEvenlyToo(GameTestHelper helper) {
-        digs(helper, Map.of(UpgradeType.SPEED, 4, UpgradeType.STACK, 4, UpgradeType.ENERGY, 16), 6, 3);
+        digs(helper, Map.of(UpgradeType.SPEED, 4, UpgradeType.STACK, 4, UpgradeType.ENERGY, 16), 6);
     }
 
-    /** It knows none of the kinds it meets, and the nine blocks of an operation of ten ticks go one after the other. */
     @GameTest(template = FIELD, timeoutTicks = 1200, batch = "pace")
-    public static void aBatchGoesOneBlockAfterTheOther(GameTestHelper helper) {
-        digs(helper, Map.of(UpgradeType.STACK, 4), 3, 1);
+    public static void aBatchGoesAllAtOnce(GameTestHelper helper) {
+        digs(helper, Map.of(UpgradeType.STACK, 4), 3);
     }
 
-    private static void digs(GameTestHelper helper, Map<UpgradeType, Integer> upgrades, int tall, int mostATick) {
+    private static void digs(GameTestHelper helper, Map<UpgradeType, Integer> upgrades, int tall) {
         List<BlockPos> hill = new ArrayList<>();
         BlockPos.betweenClosed(ROCK, ROCK.offset(WIDE - 1, tall - 1, WIDE - 1)).forEach(pos -> hill.add(pos.immutable()));
         hill.forEach(pos -> helper.setBlock(pos, rock(pos.getX(), pos.getY() - ROCK.getY(), pos.getZ(), tall)));
@@ -77,24 +78,24 @@ public final class ShifterPaceTests {
         shifter.setArea(new WorkArea(WIDE, tall, WIDE, ROCK.getX() - MACHINE.getX() + (WIDE - 1) / 2,
                 ROCK.getY() - MACHINE.getY() + (tall - 1) / 2, ROCK.getZ() - MACHINE.getZ() + (WIDE - 1) / 2));
         WorldMachineRigs.setMode(shifter, "break");
-        watch(helper, shifter, MACHINE, upgrades, hill, state -> !state.isAir(), mostATick, machine -> EnergyBalanceTests.empty(machine.outputHandler()));
+        watch(helper, shifter, MACHINE, upgrades, hill, state -> !state.isAir(), FOUR_STACKS, machine -> EnergyBalanceTests.empty(machine.outputHandler()));
     }
 
-    /** Its siblings share the way they work: what a Harvester cuts and what a Pump drains goes one after the other as well. */
+    /** Its siblings share the way they work: a Harvester cuts its batch and a Pump drains its own in one go as well. */
     @GameTest(template = ARENA, timeoutTicks = 600, batch = "pace")
-    public static void aHarvesterCutsOnePlantAfterTheOther(GameTestHelper helper) {
+    public static void aHarvesterCutsItsBatchAtOnce(GameTestHelper helper) {
         BlockPos at = new BlockPos(4, 1, 4);
         List<BlockPos> plants = WorldMachineRigs.around(at).stream().map(BlockPos::above).toList();
         BlockState ripe = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE);
         plants.forEach(pos -> helper.setBlock(pos.below(), Blocks.FARMLAND));
         plants.forEach(pos -> helper.setBlock(pos, ripe));
         HarvesterBlockEntity harvester = WorldMachineRigs.stand(helper, at, ModBlocks.HARVESTER.get(), HarvesterBlockEntity.class);
-        watch(helper, harvester, at, Map.of(UpgradeType.STACK, 4), plants, ripe::equals, 1,
+        watch(helper, harvester, at, Map.of(UpgradeType.STACK, 4), plants, ripe::equals, FOUR_STACKS,
                 machine -> EnergyBalanceTests.empty(machine.outputHandler()));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 600, batch = "pace")
-    public static void aPumpDrainsOneSourceAfterTheOther(GameTestHelper helper) {
+    public static void aPumpDrainsItsBatchAtOnce(GameTestHelper helper) {
         BlockPos at = new BlockPos(4, 3, 4);
         List<BlockPos> lava = new ArrayList<>(WorldMachineRigs.around(at.below()));
         lava.add(at.below());
@@ -102,18 +103,17 @@ public final class ShifterPaceTests {
         PumpBlockEntity pump = WorldMachineRigs.stand(helper, at, ModBlocks.PUMP.get(), PumpBlockEntity.class);
         pump.setArea(WorldMachineRigs.sheet(-1));
         WorldMachineRigs.setMode(pump, "drain");
-        watch(helper, pump, at, Map.of(UpgradeType.STACK, 4), lava, state -> state.getFluidState().isSource(), 1,
+        watch(helper, pump, at, Map.of(UpgradeType.STACK, 4), lava, state -> state.getFluidState().isSource(), FOUR_STACKS,
                 machine -> machine.tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE));
     }
 
     /**
-     * Watches a machine from the first place it works to the last. No tick takes more than its share of a batch, and no second
-     * in between less than three tenths of what a second usually takes: what is new to a machine slows it and does not
-     * bring it to a crawl. How many kinds the first second meets hangs on where the chunks' edges cut the hill: worked out for all 256
-     * ways it can lie, the slowest second is a third of the usual one at least, and it was 1 of 45 while a new kind was worked alone.
+     * Watches a machine from the first place it works to the last. A batch goes in one tick, and no second in between takes less
+     * than a fifth of what a second usually takes: a block of a new kind counts as four in its batch, which slows a machine and
+     * does not bring it to a crawl. It was 1 of 45 while a new kind was worked alone.
      */
     private static <M extends AreaMachineBlockEntity> void watch(GameTestHelper helper, M machine, BlockPos at, Map<UpgradeType, Integer> upgrades,
-                                                                 List<BlockPos> places, Predicate<BlockState> isToDo, int mostATick,
+                                                                 List<BlockPos> places, Predicate<BlockState> isToDo, int atOnce,
                                                                  Consumer<M> empties) {
         upgrades.forEach((type, count) -> ShowroomStations.upgrade(helper, at, type, count));
         List<Integer> done = new ArrayList<>();
@@ -130,8 +130,11 @@ public final class ShifterPaceTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(left[0] == 0, left[0] + " of " + places.size() + " are still to do");
             int most = done.stream().mapToInt(Integer::intValue).max().orElseThrow();
-            helper.assertTrue(most <= mostATick, "it takes " + most + " in one tick and stands still between, instead of "
-                    + mostATick + " at most: " + done.subList(0, Math.min(60, done.size())));
+            helper.assertTrue(most == atOnce, "it takes " + most + " at once, not the " + atOnce + " of its batch: "
+                    + done.subList(0, Math.min(60, done.size())));
+            if (places.size() <= atOnce) {
+                return;
+            }
             List<Integer> seconds = new ArrayList<>();
             for (int from = 0; from + SECOND <= done.size(); from++) {
                 seconds.add(done.subList(from, from + SECOND).stream().mapToInt(Integer::intValue).sum());
@@ -139,7 +142,7 @@ public final class ShifterPaceTests {
             helper.assertTrue(!seconds.isEmpty(), "the rig: it was done after " + done.size() + " ticks");
             int usual = seconds.stream().sorted().toList().get(seconds.size() / 2);
             int slowest = seconds.stream().mapToInt(Integer::intValue).min().orElseThrow();
-            helper.assertTrue(slowest * 10 >= usual * 3, "it takes " + slowest + " in the second that begins " + seconds.indexOf(slowest)
+            helper.assertTrue(slowest * 5 >= usual, "it takes " + slowest + " in the second that begins " + seconds.indexOf(slowest)
                     + " ticks after its first one, and " + usual + " in a usual one");
         });
     }

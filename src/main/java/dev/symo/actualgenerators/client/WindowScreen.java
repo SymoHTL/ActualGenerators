@@ -9,6 +9,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -23,6 +25,17 @@ import java.util.List;
 abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractContainerScreen<M> implements TurnedButtons.Window {
     protected WindowScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
+    }
+
+    /**
+     * Shift and a double click move every slot of a window that holds the same, hidden ones too, and only this side knows which
+     * are hidden: the upgrades behind a shut panel stay in their machine.
+     */
+    @Override
+    protected void slotClicked(@Nullable Slot slot, int slotId, int mouseButton, ClickType type) {
+        if (type != ClickType.QUICK_MOVE || slot == null || slot.isActive()) {
+            super.slotClicked(slot, slotId, mouseButton, type);
+        }
     }
 
     /** The first place of the header; null for a window that has none. */

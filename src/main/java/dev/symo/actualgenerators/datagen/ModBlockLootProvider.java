@@ -13,6 +13,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -93,6 +94,19 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
     }
 
     /**
+     * A block with a block entity keeps the name an anvil gave it, as the game's own chests and furnaces do. Unlike them it outlasts
+     * every explosion, as each block of ours that takes something along.
+     */
+    @Override
+    protected void dropSelf(Block block) {
+        if (block instanceof EntityBlock) {
+            add(block, this::itselfCarrying);
+        } else {
+            super.dropSelf(block);
+        }
+    }
+
+    /**
      * A hatch drops itself with its tank on the item ({@code FLUIDS}, which only a fluid hatch's
      * block entity sets), the way a shulker box keeps its name: a fluid has no floor to go to.
      */
@@ -101,13 +115,13 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
     }
 
     /**
-     * The block itself with one component its block entity puts on its item: a hatch's tank, a
+     * The block itself with its name and what else its block entity puts on its item: a hatch's tank, a
      * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner), what a
      * Resonance Crusher has calibrated, the kinds a Block Shifter knows, a Flux Rack's crystals, a
      * Crate's items. With no condition that an explosion may cost the
      * block, as the game's shulker boxes have none: what is on the item would go with it.
      */
-    private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {
+    private LootTable.Builder itselfCarrying(Block block, DataComponentType<?>... carried) {
         return LootTable.lootTable().withPool(carrying(block, carried));
     }
 
@@ -119,12 +133,13 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
                                 .hasProperty(ArcPylonBlock.HALF, DoubleBlockHalf.LOWER))));
     }
 
-    private static LootPool.Builder carrying(Block block, DataComponentType<?> carried) {
-        return LootPool.lootPool()
-                .setRolls(ConstantValue.exactly(1))
-                .add(LootItem.lootTableItem(block)
-                        .apply(CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
-                                .include(carried)));
+    private static LootPool.Builder carrying(Block block, DataComponentType<?>... carried) {
+        CopyComponentsFunction.Builder taken = CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY)
+                .include(DataComponents.CUSTOM_NAME);
+        for (DataComponentType<?> component : carried) {
+            taken.include(component);
+        }
+        return LootPool.lootPool().setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(block).apply(taken));
     }
 
     /**

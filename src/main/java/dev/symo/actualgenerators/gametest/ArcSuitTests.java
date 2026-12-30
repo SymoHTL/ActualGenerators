@@ -29,6 +29,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.monster.Zombie;
@@ -39,6 +40,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -445,6 +447,35 @@ public final class ArcSuitTests {
         ItemStack kept = player.getItemBySlot(EquipmentSlot.LEGS).copy();
         helper.assertValueEqual(ArcSuitItem.servoLevel(kept, Gait.WALK), 0, "the setting is the piece's own, so what it says");
         helper.succeed();
+    }
+
+    /** Who rides moves with what they ride, and the suit has no part in it; and a spectator wears a suit that does nothing for them. */
+    @GameTest(template = EMPTY)
+    public static void aPassengerAndASpectatorPayNothing(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO, GearModule.SIGHT);
+        ArmorStand seat = new ArmorStand(helper.getLevel(), player.getX(), player.getY(), player.getZ());
+        helper.getLevel().addFreshEntity(seat);
+        long walks = second(player);
+        helper.assertTrue(player.startRiding(seat, true), "the rig: it rides");
+        seat.setDeltaMovement(0.2, 0, 0);
+        long rides = second(player);
+        player.stopRiding();
+        helper.assertValueEqual(second(player), walks, "FE for a second on foot again");
+        player.setGameMode(GameType.SPECTATOR);
+        long watches = second(player);
+        player.setGameMode(GameType.SURVIVAL);
+        seat.discard();
+        helper.assertTrue(rides > 0 && rides < walks, "FE for a second of riding: " + rides + ", of walking: " + walks + ", and Night Vision takes some in both");
+        helper.assertValueEqual(watches, 0L, "FE for a second as a spectator");
+        helper.succeed();
+    }
+
+    /** What a second costs somebody who moves. */
+    private static long second(ServerPlayer player) {
+        player.setKnownMovement(new Vec3(0.2, 0, 0));
+        long before = GearPower.energy(chest(player));
+        ArcSuit.pass(player, chest(player));
+        return before - GearPower.energy(chest(player));
     }
 
     /** The leggings of a player who wears the whole suit, and the window on them. */

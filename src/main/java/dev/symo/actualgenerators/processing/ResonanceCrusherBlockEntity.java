@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.WorkSound;
@@ -253,6 +254,7 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
             count += bonusRolls(level.getRandom(), batch, bonusChance());
         }
 
+        ItemStack left = Remainders.of(inputs.getStackInSlot(0).copyWithCount(recipe.inputCount() * batch));
         inputs.extractItem(0, recipe.inputCount() * batch, false);
         lot = 0;
         progress = 0;
@@ -263,6 +265,9 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         // Past the faces first, then into the slot. The batch was sized to fit; if a recipe, an upgrade or a neighbour that
         // breaks its word ever makes that untrue, the items go on the floor rather than quietly nowhere.
         spill(level, getBlockPos(), outputs.insertItem(0, handOn(recipe.result().copyWithCount(count)), false));
+        if (!left.isEmpty()) {
+            spill(level, getBlockPos(), outputs.insertItem(0, handOn(left), false));
+        }
     }
 
     /** So many items of a batch are rolled for one by one. */

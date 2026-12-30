@@ -900,7 +900,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('P', ModItems.POLYMER_DECKING.get())
                 .define('C', ModItems.CRATE.get())
                 .unlockedBy("has_casing", hasCasing())
-                .save(output);
+                .save(keepingWhatAHatchCarries(output));
 
         // The four that work in a box of the world: what each does
         // with a block, said by the vanilla things that do it.

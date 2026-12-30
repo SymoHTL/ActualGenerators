@@ -872,7 +872,7 @@ def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
     def root = projectDir.toPath()
     inputs.files(sources)
     doLast {
-        def pattern = ~/new\s+(?:java\.lang\.)?(?:IllegalStateException|IllegalArgumentException|RuntimeException|AssertionError|UnsupportedOperationException|NoSuchElementException)\s*\(/
+        def pattern = ~/new\s+(?:java\.lang\.)?(?:IllegalStateException|IllegalArgumentException|RuntimeException|AssertionError|UnsupportedOperationException|NoSuchElementException)\s*\(|\bassertContainer(?:Contains|Empty)\s*\(/
         def offenders = []
         def files = 0
         sources.each { file ->
@@ -889,7 +889,8 @@ def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkRigsFailTheirOwnTest: thrown inside a sequence step this ends the whole "
-                    + "gametest server; throw a GameTestAssertException:\n  " + offenders.join('\n  '))
+                    + "gametest server; throw a GameTestAssertException. The game's assertContainer... throws another one where no "
+                    + "container stands; count what is in it:\n  " + offenders.join('\n  '))
         }
         logger.lifecycle("checkRigsFailTheirOwnTest: ${files} sources of gametest/, every throw of a rig fails its own test")
     }

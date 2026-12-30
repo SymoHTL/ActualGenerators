@@ -44,9 +44,8 @@ import java.util.function.LongSupplier;
  * positions) takes 36 ticks when every section of it might hold something and one or two when none
  * does. A machine asleep costs one comparison every {@code idleRecheckTicks}.
  *
- * <p>An operation is a batch of positions. They are picked when it starts and worked one after the
- * other while its time runs, each once its share of the time is paid for, so a large batch goes as evenly as
- * a small one. What turned out to be gone by then is left out. One that finds no room for
+ * <p>An operation is a batch of positions. They are picked when it starts, worked all at once when its time is
+ * up and paid for, and what turned out to be gone by then is left out. One that finds no room for
  * what it yields waits asleep and goes on with the next free slot.
  */
 public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity implements AreaWatch.Watcher {
@@ -194,7 +193,6 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             }
         }
         boolean paid = false;
-        int before = progress;
         if (progress < WHOLE_OPERATION) {
             if (!pay(currentEnergyPerTick(batch))) {
                 return false;
@@ -202,18 +200,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             paid = true;
             progress += tickOf(baseTicks());
             setChanged();
+            if (progress < WHOLE_OPERATION) {
+                return true;
+            }
         }
-        int later = notPaidFor(before);
-        return job.size() > later && finish(level, later) || paid || stop(Halt.NO_ROOM);
-    }
-
-    /**
-     * How many of the positions left are still to wait after this tick: of nine in nine ticks one goes every tick,
-     * and never one more than was paid for. Before, all nine had gone at the end, and one machine worked unevenly.
-     */
-    private int notPaidFor(int before) {
-        return progress >= WHOLE_OPERATION ? 0
-                : (int) Math.ceilDiv((long) job.size() * (WHOLE_OPERATION - progress), (long) WHOLE_OPERATION - before);
+        return finish(level) || paid || stop(Halt.NO_ROOM);
     }
 
     /** In the middle of a pass it goes on with it the next tick. */
@@ -229,18 +220,18 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return refused.isEmpty() ? nothingToDo() : Halt.CLAIMED;
     }
 
-    /** This tick's part of the operation's work, and what it gave handed over at its end. */
-    private boolean finish(ServerLevel level, int later) {
-        boolean did = workThrough(level, later);
+    /** The operation's work, and what it gave handed over at its end. */
+    private boolean finish(ServerLevel level) {
+        boolean did = workThrough(level);
         handOver();
         return did;
     }
 
     /** True when it did something or is through, false when what is left waits for room. */
-    private boolean workThrough(ServerLevel level, int later) {
+    private boolean workThrough(ServerLevel level) {
         int done = 0;
         boolean waits = false;
-        while (done < job.size() - later) {
+        while (done < job.size()) {
             if (!hasWorkLeft(level)) {
                 job.removeElements(0, done);
                 setChanged();
@@ -266,9 +257,6 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         setChanged();
         if (waits) {
             return done > 0;
-        }
-        if (!job.isEmpty()) {
-            return true;
         }
         progress = 0;
         batch = 0;

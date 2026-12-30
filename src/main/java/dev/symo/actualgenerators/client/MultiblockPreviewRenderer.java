@@ -202,8 +202,8 @@ public final class MultiblockPreviewRenderer {
             Map.Entry<BlockPos, MultiblockPreview.Size> entry = entries.next();
             BlockPos at = entry.getKey();
             if (!level.isLoaded(at)) {
-                // Out of sight, not gone: the hologram is there again when the player comes back.
-                close(PICTURES.remove(at));
+                // Out of sight, not gone: the hologram is there again when the player comes back, and still knows whether its box stood.
+                close(PICTURES.get(at));
                 continue;
             }
             if (!(level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller)) {
@@ -614,14 +614,11 @@ public final class MultiblockPreviewRenderer {
             // shape does not want where they are, the ones outside its box included (a shrink).
             // The positions are the structure's, cached with it (the array's is eight thousand);
             // the verdict per block state is kept the same way as above.
-            MultiblockControllerBlockEntity.Structure old = controller.oldBox();
-            if (old != null) {
-                // What a smaller box would leave to run out is in the way; what its walls would go over is red already.
-                for (BlockPos pos : controller.pouredWhereNoFloorIs(level, old, min, max)) {
-                    if (!wrong.contains(pos)) {
-                        wrong.add(pos);
-                        marked = marked * 31 + pos.hashCode();
-                    }
+            // What a smaller box would leave to run out is in the way; what its walls would go over is red already.
+            for (BlockPos pos : controller.pouredWhereNoFloorIs(level, min, max)) {
+                if (!wrong.contains(pos)) {
+                    wrong.add(pos);
+                    marked = marked * 31 + pos.hashCode();
                 }
             }
             if (standing != null) {

@@ -259,7 +259,7 @@ public final class CraftingTests {
      * drawn, a shapeless one in a row, each ingredient its first item of ours where it has one
      * and else its first item, made into what {@code ready} makes of it.
      */
-    private static @Nullable CraftingInput gridFor(CraftingRecipe recipe, UnaryOperator<ItemStack> ready) {
+    static @Nullable CraftingInput gridFor(CraftingRecipe recipe, UnaryOperator<ItemStack> ready) {
         if (recipe.isSpecial() || recipe.getIngredients().isEmpty()) {
             return null;
         }

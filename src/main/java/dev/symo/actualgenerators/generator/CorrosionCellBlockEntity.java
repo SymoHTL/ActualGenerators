@@ -161,12 +161,11 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
 
     /** Hands on the finished batch. False while some of it has nowhere to go. */
     private boolean deliver() {
-        Item result = nextStageOf(processing);
-        if (result == null) {
+        if (nextStageOf(processing) == null) {
             return handBack();
         }
 
-        if (!bringOut(new ItemStack(result, processing.getCount()))) {
+        if (!bringOut(corroded(processing, processing.getCount()))) {
             return false;
         }
         progress = 0;
@@ -184,8 +183,8 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
     /** Items one operation would advance right now, bounded by the input and the room to put it. */
     public int currentBatch() {
         ItemStack input = inputs.getStackInSlot(0);
-        Item result = nextStageOf(input);
-        if (result == null) {
+        ItemStack result = corroded(input, 1);
+        if (result.isEmpty()) {
             return 0;
         }
         return Math.max(0, Math.min(Math.min(maxBatch(), input.getCount()), roomFor(result)));
@@ -194,8 +193,8 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
     /** The same when the slot has no room for one: as many as a neighbour the cell hands on to would take. */
     private int batchPastTheSlot() {
         ItemStack input = inputs.getStackInSlot(0);
-        Item result = nextStageOf(input);
-        return result == null ? 0 : wouldTake(new ItemStack(result, Math.min(maxBatch(), input.getCount())));
+        ItemStack result = corroded(input, Math.min(maxBatch(), input.getCount()));
+        return result.isEmpty() ? 0 : wouldTake(result);
     }
 
     /** The batch already taken out of the input slot, empty when the cell is between operations. */
@@ -204,13 +203,19 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
     }
 
     /** How many of {@code result} the output slot can still take. */
-    private int roomFor(Item result) {
+    private int roomFor(ItemStack result) {
         ItemStack existing = outputs.getStackInSlot(0);
-        int limit = Math.min(outputs.getSlotLimit(0), new ItemStack(result).getMaxStackSize());
+        int limit = Math.min(outputs.getSlotLimit(0), result.getMaxStackSize());
         if (existing.isEmpty()) {
             return limit;
         }
-        return existing.is(result) ? Math.max(0, limit - existing.getCount()) : 0;
+        return ItemStack.isSameItemSameComponents(existing, result) ? Math.max(0, limit - existing.getCount()) : 0;
+    }
+
+    /** So many of the next stage, with the name and whatever else was on the item; empty for one that has no next stage. */
+    private static ItemStack corroded(ItemStack stack, int count) {
+        Item next = nextStageOf(stack);
+        return next == null ? ItemStack.EMPTY : stack.transmuteCopy(next, count);
     }
 
     /** The next weathering stage of a stack, or null if it does not oxidise. */

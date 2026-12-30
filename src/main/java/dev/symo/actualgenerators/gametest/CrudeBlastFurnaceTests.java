@@ -9,15 +9,24 @@ import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
@@ -29,7 +38,9 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The first machine of the progression. What matters: a 3x3 box of refractory bricks three or
@@ -152,6 +163,41 @@ public final class CrudeBlastFurnaceTests {
                     helper.assertValueEqual(dropped(helper, ModItems.STEEL_INGOT.get()), 0,
                             "and no steel: the work was not done");
                     helper.assertValueEqual(dropped(helper, Items.COAL), 0, "the coal is burnt and stays burnt");
+                })
+                .thenSucceed();
+    }
+
+    /** A pack may burn a Lava Bucket and smelt another: both buckets come back, as out of the game's own furnace. */
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "smelts_a_bucketful")
+    public static void aBucketThatIsBurntOrSmeltedComesBackEmpty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        RecipeManager real = level.getRecipeManager();
+        RecipeManager with = new RecipeManager(level.registryAccess());
+        List<RecipeHolder<?>> recipes = new ArrayList<>(real.getRecipes());
+        recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "a_packs_bucketful"),
+                new BlastSmeltingRecipe(List.of(new SizedIngredient(Ingredient.of(Items.WATER_BUCKET), 1)), List.of(),
+                        List.of(new ItemStack(Items.ICE)), List.of(), 10, 0)));
+        with.replaceRecipes(recipes);
+        Map<TagKey<Item>, List<Holder<Item>>> tags = new HashMap<>();
+        BuiltInRegistries.ITEM.getTags().forEach(pair -> tags.put(pair.getFirst(), pair.getSecond().stream().toList()));
+        Map<TagKey<Item>, List<Holder<Item>>> burns = new HashMap<>(tags);
+        burns.put(ModTags.Items.BLAST_FUEL, List.of(Items.LAVA_BUCKET.builtInRegistryHolder()));
+        Reload.swap(level.getServer(), with);
+        BuiltInRegistries.ITEM.bindTags(burns);
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(2, () -> {
+                    put(helper, new ItemStack(Items.LAVA_BUCKET));
+                    put(helper, new ItemStack(Items.WATER_BUCKET));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    BuiltInRegistries.ITEM.bindTags(tags);
+                    Reload.swap(level.getServer(), real);
+                    MachineItemHandler products = hatch(helper, EAST_HATCH).items();
+                    helper.assertValueEqual(WorldMachineRigs.count(products, Items.ICE) + dropped(helper, Items.ICE), 1, "the rig: ice out of the water");
+                    helper.assertValueEqual(WorldMachineRigs.count(products, Items.BUCKET) + dropped(helper, Items.BUCKET), 2,
+                            "empty buckets, one of the fuel and one of what it smelted");
                 })
                 .thenSucceed();
     }

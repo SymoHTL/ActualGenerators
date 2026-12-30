@@ -262,7 +262,6 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     /** The slot the next block to place comes out of, or -1. */
     private int nextSlot() {
         for (int slot = 0; slot < inputs.getSlots(); slot++) {
-            // Asked here too: a save from before the slots refused it may hold a bucket of powder snow.
             if (LaidByAMachine.mayLay(inputs.getStackInSlot(slot))) {
                 return slot;
             }
@@ -360,7 +359,11 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             return place(level, placer, pos, false);
         }
         List<ItemStack> drops = Block.getDrops(state, level, pos, null, placer, tool());
-        if (!hasRoomFor(drops)) {
+        List<ItemStack> gives = new ArrayList<>(drops);
+        if (mode() == SWAP) {
+            gives.addAll(LaidByAMachine.leavesBehind(inputs.getStackInSlot(nextSlot())));
+        }
+        if (!hasRoomFor(gives)) {
             return Outcome.NO_ROOM;
         }
         Outcome whyNot = whyNotTake(level, placer, pos, state);
@@ -393,7 +396,11 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             }
             return Outcome.GONE;
         }
+        List<ItemStack> leaves = LaidByAMachine.leavesBehind(stack);
         if (!swapping) {
+            if (!hasRoomFor(leaves)) {
+                return Outcome.NO_ROOM;
+            }
             worked();
         }
         Runnable rest = () -> LaidByAMachine.rest(level, placer, pos, stack);
@@ -401,6 +408,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             return Outcome.REFUSED;
         }
         inputs.extractItem(slot, 1, false);
+        collect(leaves);
         learn(block);
         if (!swapping) {
             lastAt = pos;

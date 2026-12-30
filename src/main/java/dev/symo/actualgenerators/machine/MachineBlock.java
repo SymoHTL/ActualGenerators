@@ -229,7 +229,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
      * {@code WrenchOnMachinesTests}.
      */
     public void turn(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
-        if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
+        if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity machine) || !machine.letsIn(player)) {
             return;
         }
         String whyNot = machine.whyNoTurn();

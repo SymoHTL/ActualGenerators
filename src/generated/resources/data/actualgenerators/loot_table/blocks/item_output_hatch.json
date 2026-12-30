@@ -10,6 +10,7 @@
             {
               "function": "minecraft:copy_components",
               "include": [
+                "minecraft:custom_name",
                 "actualgenerators:fluids"
               ],
               "source": "block_entity"

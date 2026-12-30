@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -20,6 +23,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -429,6 +435,30 @@ public final class ResonanceCrusherTests {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** A pack's recipe may crush a bucketful: the bucket comes back as out of a crafting grid, beside the dust if there is no room with it. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "crushes_a_bucketful")
+    public static void aBucketThatIsCrushedComesBackEmpty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        RecipeManager real = level.getRecipeManager();
+        RecipeManager with = new RecipeManager(level.registryAccess());
+        List<RecipeHolder<?>> recipes = new ArrayList<>(real.getRecipes());
+        recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "a_packs_bucketful"),
+                new CrushingRecipe(Ingredient.of(Items.LAVA_BUCKET), 1, new ItemStack(Items.OBSIDIAN), 5)));
+        with.replaceRecipes(recipes);
+        Reload.swap(level.getServer(), with);
+        helper.startSequence()
+                .thenExecute(() -> place(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.LAVA_BUCKET), false))
+                .thenExecuteFor(100, () -> keepPowered(helper, MACHINE))
+                .thenExecute(() -> {
+                    Reload.swap(level.getServer(), real);
+                    helper.assertTrue(crusher(helper, MACHINE).outputHandler().getStackInSlot(0).is(Items.OBSIDIAN), "the rig: it crushed the lava");
+                    int buckets = helper.getEntities(EntityType.ITEM, MACHINE, 4).stream().map(ItemEntity::getItem)
+                            .filter(stack -> stack.is(Items.BUCKET)).mapToInt(ItemStack::getCount).sum();
+                    helper.assertValueEqual(buckets, 1, "empty buckets beside the machine");
+                })
+                .thenSucceed();
+    }
 
     private static ResonanceCrusherBlockEntity place(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, ModBlocks.RESONANCE_CRUSHER.get());

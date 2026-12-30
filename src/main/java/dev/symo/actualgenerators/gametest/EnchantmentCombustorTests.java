@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -90,12 +91,16 @@ public final class EnchantmentCombustorTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     helper.setBlock(COMBUSTOR, ModBlocks.ENCHANTMENT_COMBUSTOR.get());
-                    combustor(helper).inputHandler().insertItem(0, book(helper, Enchantments.SHARPNESS, levels), false);
+                    ItemStack book = book(helper, Enchantments.SHARPNESS, levels);
+                    book.set(DataComponents.CUSTOM_NAME, Component.literal("Volume one"));
+                    combustor(helper).inputHandler().insertItem(0, book, false);
                 })
                 .thenIdle(TICKS_PER_ITEM + 20)
                 .thenExecute(() -> {
                     EnchantmentCombustorBlockEntity combustor = combustor(helper);
                     ItemStack result = combustor.outputHandler().getStackInSlot(0);
+                    helper.assertValueEqual(result.getHoverName().getString(), "Volume one", "the name of the book that came out");
+                    helper.assertTrue(!result.has(DataComponents.STORED_ENCHANTMENTS), "a plain book with enchantments in it");
                     // A blank enchanted book is a nonsense item; the paper it was written on is not.
                     helper.assertTrue(result.is(Items.BOOK), "a stripped enchanted book is just a book");
                     helper.assertValueEqual(combustor.energyStorage().getEnergyStored(), levels * FE_PER_LEVEL,
