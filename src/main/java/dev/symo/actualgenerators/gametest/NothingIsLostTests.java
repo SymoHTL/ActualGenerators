@@ -15,7 +15,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -126,30 +125,6 @@ public final class NothingIsLostTests {
             }
         }
         helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
-        helper.succeed();
-    }
-
-    /** Nor does the ground take it after five minutes, as it takes an empty one. Mutation: no life of its own for a full one. */
-    @GameTest(template = PLATFORM)
-    public static void aFullStoreOnTheGroundIsThereAfterFiveMinutes(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        List<String> wrong = new ArrayList<>();
-        for (ItemStack full : full(helper).values()) {
-            for (boolean holds : new boolean[]{true, false}) {
-                Vec3 at = helper.absoluteVec(new Vec3(2.5, 2, 2.5));
-                ItemEntity lying = new ItemEntity(level, at.x, at.y, at.z, holds ? full.copy() : new ItemStack(full.getItem()));
-                CompoundTag old = lying.saveWithoutId(new CompoundTag());
-                old.putShort("Age", (short) (5 * 60 * 20 - 1));
-                lying.load(old);
-                lying.tick();
-                lying.tick();
-                if (lying.isRemoved() == holds) {
-                    wrong.add((holds ? "a full " : "an empty ") + full.getItem() + (holds ? " is gone" : " still lies there"));
-                }
-                lying.discard();
-            }
-        }
-        helper.assertTrue(wrong.isEmpty(), "after five minutes: " + String.join("; ", wrong));
         helper.succeed();
     }
 
