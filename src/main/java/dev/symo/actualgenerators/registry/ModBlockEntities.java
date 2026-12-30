@@ -202,8 +202,8 @@ public final class ModBlockEntities {
             registerMachineCapabilities(event, type.get());
         }
         // A pad is a door for whatever the block behind it pushes: no inventory, straight onto the network.
-        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthrough);
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthrough);
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthroughForThings);
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthroughForThings);
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, LOGIC_PAD.get(), LogicPadBlockEntity::passthrough);
         // A hatch is a machine: its own slots or tank through its faces, or for an energy hatch a
         // proxy for its controller's buffer that is right whether the box stands or not.

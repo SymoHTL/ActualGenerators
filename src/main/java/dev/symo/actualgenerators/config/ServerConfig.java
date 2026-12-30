@@ -1019,7 +1019,7 @@ public final class ServerConfig {
         BUILDER.comment("Ticks one block takes at base speed, once the machine knows its kind.");
         SHIFTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
 
-        BUILDER.comment("How much longer the first block of a kind takes, on its own and not in a batch.");
+        BUILDER.comment("As how many blocks the first one of a kind counts: alone it takes that much longer.");
         SHIFTER_LEARN_MULTIPLIER = BUILDER.defineInRange("learnMultiplier", 4, 1, 64);
 
         BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for. With an Ultimate Tier Upgrade a book never wears out.");

@@ -7,10 +7,12 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -184,6 +186,39 @@ public final class HeldHandlerTests {
         });
     }
 
+    /** A pipe that counted the slots a while ago asks for one that is not there any more: it is empty, takes nothing, and nobody falls over it. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aSlotThatIsNotThereIsEmpty(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] asked = new int[1];
+        BlockPos at = BlocksOthersMoveTests.FROM;
+        BlocksOthersMoveTests.forEachOfOurs(helper, (block, name) -> {
+            Held held = halfFull(helper, at);
+            asked[0] += held.size();
+            held.beyond().forEach(what -> wrong.add(name + " " + what));
+        }, () -> {
+            helper.assertTrue(asked[0] > 100, "the rig: doors asked, " + asked[0]);
+            wrong.forEach(what -> ActualGenerators.LOGGER.info("[beyond] {}", what));
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " asked for a slot that is not there go wrong: " + wrong.stream().limit(12).toList());
+        });
+    }
+
+    /** What a mod hands over it may go on using, and what it was given is its own: neither changes what lies in the slot. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aStackHandedOverIsNotTheOneInTheSlot(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] moved = new int[1];
+        BlockPos at = BlocksOthersMoveTests.FROM;
+        BlocksOthersMoveTests.forEachOfOurs(helper, (block, name) -> {
+            held(helper.getLevel(), helper.absolutePos(at)).shares(moved).forEach(what -> wrong.add(name + ", empty, " + what));
+            halfFull(helper, at).shares(moved).forEach(what -> wrong.add(name + " " + what));
+        }, () -> {
+            helper.assertTrue(moved[0] > 40, "the rig: stacks that went in, " + moved[0]);
+            wrong.forEach(what -> ActualGenerators.LOGGER.info("[shares] {}", what));
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " slots change with a stack that is not theirs: " + wrong.stream().limit(12).toList());
+        });
+    }
+
     /** Both of these of the doors of the three stores, front and hatches. */
     @GameTest(template = "field", timeoutTicks = 400)
     public static void askedForNothingOrWithoutEndTheDoorsOfAStoreCountRight(GameTestHelper helper) {
@@ -201,6 +236,7 @@ public final class HeldHandlerTests {
             }
             doors.forEach((name, held) -> held.doesForNothing().forEach(what -> wrong.add(name + " " + what)));
             helper.assertValueEqual(inside(stores), before, "mB, FE and items in the three stores, asked for nothing or less");
+            doors.forEach((name, held) -> held.beyond().forEach(what -> wrong.add(name + " " + what)));
             // A Vault shows the part of it that is full, on a scale a pipe can read: its FE are counted in it.
             MachineEnergyStorage vault = stores.get(1).vault().energyStorage();
             doors.forEach((name, held) -> held.power.forEach((side, store) -> {
@@ -295,6 +331,80 @@ public final class HeldHandlerTests {
                 }
             }
             return does;
+        }
+
+        /** Asks every door for slots and tanks that are not there: what is wrong about the answers. */
+        List<String> beyond() {
+            List<String> wrong = new ArrayList<>();
+            for (int past : new int[] {-1, Integer.MIN_VALUE, 0, 1, 100, Integer.MAX_VALUE}) {
+                items.forEach((side, slots) -> {
+                    int slot = past < 0 ? past : (int) Math.min(Integer.MAX_VALUE, (long) slots.getSlots() + past);
+                    String asked = side + " slot " + slot + " of " + slots.getSlots() + " ";
+                    try {
+                        ItemStack shown = slots.getStackInSlot(slot);
+                        ItemStack out = slots.extractItem(slot, 64, true);
+                        ItemStack taken = slots.extractItem(slot, 64, false);
+                        ItemStack left = slots.insertItem(slot, new ItemStack(Items.STONE, 5), true);
+                        slots.isItemValid(slot, new ItemStack(Items.STONE));
+                        if (!shown.isEmpty() || !out.isEmpty() || !taken.isEmpty() || left.getCount() > 5 || slots.getSlotLimit(slot) < 0) {
+                            wrong.add(asked + "shows " + shown + ", gives " + out + " and " + taken + ", leaves " + left);
+                        }
+                    } catch (RuntimeException thrown) {
+                        wrong.add(asked + "throws " + thrown);
+                    }
+                });
+                fluids.forEach((side, tank) -> {
+                    int index = past < 0 ? past : (int) Math.min(Integer.MAX_VALUE, (long) tank.getTanks() + past);
+                    String asked = side + " tank " + index + " of " + tank.getTanks() + " ";
+                    try {
+                        tank.isFluidValid(index, new FluidStack(Fluids.WATER, 5));
+                        if (tank.getTankCapacity(index) < 0) {
+                            wrong.add(asked + "holds " + tank.getTankCapacity(index));
+                        }
+                        tank.getFluidInTank(index).isEmpty();
+                    } catch (RuntimeException thrown) {
+                        wrong.add(asked + "throws " + thrown);
+                    }
+                });
+            }
+            return wrong;
+        }
+
+        /** Empties every slot and fills it with a stack that is used up afterwards: where the slot goes with it. */
+        List<String> shares(int[] moved) {
+            List<String> wrong = new ArrayList<>();
+            items.forEach((side, slots) -> {
+                for (int slot = 0; slot < slots.getSlots(); slot++) {
+                    int before = slots.getStackInSlot(slot).getCount();
+                    ItemStack out = slots.extractItem(slot, 1, true);
+                    out.grow(5);
+                    if (slots.getStackInSlot(slot).getCount() != before) {
+                        wrong.add(side + " slot " + slot + " goes with what it only promised");
+                    }
+                    slots.extractItem(slot, 64, false).grow(5);
+                    int empty = slots.getStackInSlot(slot).getCount();
+                    for (Item item : BuiltInRegistries.ITEM) {
+                        ItemStack mine = new ItemStack(item, 7);
+                        if (mine.isEmpty() || !slots.isItemValid(slot, mine)) {
+                            continue;
+                        }
+                        int in = 7 - slots.insertItem(slot, mine, false).getCount();
+                        if (mine.getCount() != 7) {
+                            wrong.add(side + " slot " + slot + " used up the stack it was handed");
+                        }
+                        if (in > 0) {
+                            moved[0]++;
+                            mine.setCount(1);
+                            if (slots.getStackInSlot(slot).getCount() != empty + in) {
+                                wrong.add(side + " slot " + slot + " holds " + slots.getStackInSlot(slot).getCount() + " and not " + (empty + in)
+                                        + " once whoever put it in used theirs up");
+                            }
+                            break;
+                        }
+                    }
+                }
+            });
+            return wrong;
         }
 
         /** Asks every door for all a number can say, out and then in: where what it answers is not what it shows less or more of. */

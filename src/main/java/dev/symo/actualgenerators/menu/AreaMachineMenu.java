@@ -107,6 +107,16 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
         return BUTTON_AREA_START + index * STEPS_PER_NUMBER + (up ? 0 : 1) + (big ? 2 : 0);
     }
 
+    /** The six numbers, which are there while the popover is open: the screen knows whether it is. */
+    public List<Turn> areaTurns() {
+        List<Turn> turns = new ArrayList<>();
+        for (int index = 0; index < WorkArea.NUMBERS; index++) {
+            int number = index;
+            turns.add(Turn.number(stepperBox(number), (size, up) -> canStep(number, up) ? areaButton(number, up, size > 0) : Turn.NOTHING));
+        }
+        return turns;
+    }
+
     /** "33×33×33": the three lengths as one word, x, y and z in that order. */
     public static String lengths(WorkArea area) {
         return Numbers.sides(area.sizeX(), area.sizeY(), area.sizeZ());

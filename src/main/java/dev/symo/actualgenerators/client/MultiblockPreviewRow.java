@@ -361,7 +361,7 @@ final class MultiblockPreviewRow {
         screen.playClick();
     }
 
-    /** The steppers' arrows. A step while the popover is up asks for the plan again. */
+    /** The steppers' arrows. */
     private boolean clickRow(double mouseX, double mouseY, int button) {
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
@@ -373,14 +373,19 @@ final class MultiblockPreviewRow {
                 if (!menu.canStep(extent, up)) {
                     return true;
                 }
-                int step = (button == 1 || Screen.hasShiftDown() ? 4 : 1) * menu.sizeStep(extent);
+                int step = (button == 1 || Screen.hasShiftDown() ? MultiblockControllerMenu.BIG_STEP : 1) * menu.sizeStep(extent);
                 screen.pressButton(MultiblockControllerMenu.previewButton(extent, up ? step : -step));
-                if (resizing()) {
-                    screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
-                }
+                stepped();
                 return true;
             }
         }
         return false;
+    }
+
+    /** After a step, by an arrow or by the wheel: the open popover says what the new size would take. */
+    void stepped() {
+        if (resizing()) {
+            screen.pressButton(MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+        }
     }
 }

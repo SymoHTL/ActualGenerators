@@ -102,6 +102,7 @@ public class ActualGenerators {
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         LOGGER.info("{} common setup", MODID);
+        event.enqueueWork(ModItems::pourFromDispensers);
     }
 
     private static void onConfigLoad(final ModConfigEvent.Loading event) {

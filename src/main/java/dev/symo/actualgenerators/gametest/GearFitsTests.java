@@ -21,11 +21,13 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -33,6 +35,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -224,6 +227,48 @@ public final class GearFitsTests {
 
     private static boolean has(Component line, String key) {
         return line.getContents() instanceof TranslatableContents says && says.getKey().equals(key);
+    }
+
+    /** The room of a line about a tool in its window. */
+    private static final int GEAR_LINE = 138;
+
+    /**
+     * The mining level is stated by that name in the window, on the tool and on the crystal that
+     * makes it, and the drill mines what the game's pickaxe of that material does.
+     */
+    @GameTest(template = "empty")
+    public static void theMiningLevelIsNamedWhereAPlayerLooks(GameTestHelper helper) {
+        Map<String, String> called = Map.of("en_us", "Mining Level", "de_de", "Abbaustufe");
+        Map<String, List<String>> levels = Map.of("en_us", List.of("Iron", "Diamond", "Diamond", "Netherite", "Netherite"),
+                "de_de", List.of("Eisen", "Diamant", "Diamant", "Netherit", "Netherit"));
+        List<Item> pickaxes = List.of(Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE, Items.NETHERITE_PICKAXE);
+        helper.assertValueEqual(MachineWindowText.languages().keySet(), called.keySet(), "the languages there are");
+        for (int grade = 0; grade < pickaxes.size(); grade++) {
+            for (var tool : List.of(ModItems.TUNING_DRILL, ModItems.ARC_CUTTER)) {
+                ItemStack stack = fitted(new ItemStack(tool.get()), full(grade));
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    Map<String, String> lang = language.getValue();
+                    String level = levels.get(language.getKey()).get(grade);
+                    String says = called.get(language.getKey()) + ": " + level;
+                    String where = tool.getId().getPath() + " with crystal " + grade + " in " + language.getKey();
+                    List<String> window = GearMenu.said(stack, -1, 0).stream()
+                            .map(said -> TextWidth.asWritten(said.line().fit(text -> TextWidth.width(TextWidth.asWritten(text, lang))), lang)).toList();
+                    helper.assertTrue(window.stream().anyMatch(line -> TextWidth.width(line) <= GEAR_LINE && (line.equals(says) || line.startsWith(says + " → "))),
+                            "the window of the " + where + " says " + says + " on a line it has room for, but " + window);
+                    List<String> tooltip = tooltip(helper, stack, TooltipFlag.NORMAL).stream().map(line -> TextWidth.asWritten(line, lang)).toList();
+                    helper.assertTrue(tooltip.stream().anyMatch(line -> line.contains(says)), "the tooltip of the " + where + " says " + says + ", but " + tooltip);
+                    List<String> crystal = tooltip(helper, full(grade), TooltipFlag.NORMAL).stream().map(line -> TextWidth.asWritten(line, lang)).toList();
+                    helper.assertTrue(crystal.stream().anyMatch(line -> line.startsWith(called.get(language.getKey())) && line.endsWith(": " + level)),
+                            "crystal " + grade + " says which mining level it gives in " + language.getKey() + ", but " + crystal);
+                }
+            }
+            ItemStack drill = fitted(new ItemStack(ModItems.TUNING_DRILL.get()), full(grade));
+            ItemStack pickaxe = new ItemStack(pickaxes.get(grade));
+            List<Block> other = BuiltInRegistries.BLOCK.stream().filter(block -> block.defaultBlockState().is(BlockTags.MINEABLE_WITH_PICKAXE))
+                    .filter(block -> drill.isCorrectToolForDrops(block.defaultBlockState()) != pickaxe.isCorrectToolForDrops(block.defaultBlockState())).toList();
+            helper.assertTrue(other.isEmpty(), "a drill with crystal " + grade + " mines what " + pickaxe + " does, all but " + other);
+        }
+        helper.succeed();
     }
 
     /** With Shift held or not, every tooltip that says what fits is on the smallest screen whole, in every language. */

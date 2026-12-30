@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.gear.GearWords;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
@@ -133,6 +134,11 @@ public class FluxCrystalItem extends Item implements StackedBar {
         tooltip.add(Component.translatable("gui.actualgenerators.energy",
                         formatNumber(energyOf(stack)), formatNumber(capacity()))
                 .withStyle(ChatFormatting.GRAY));
+        int grade = rung(stack) - 1;
+        if (grade >= 0) {
+            tooltip.add(Component.translatable("gui.actualgenerators.gear.level_in_tools", GearWords.miningLevel(grade))
+                    .withStyle(ChatFormatting.GRAY));
+        }
     }
 
     private static String formatNumber(long value) {

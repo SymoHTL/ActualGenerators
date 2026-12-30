@@ -58,7 +58,12 @@ public final class SidedItemHandler implements IItemHandler {
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
         // Outputs are results; nothing may be pushed back into them.
-        return isInput(slot) && !over.getAsBoolean() ? inputs.insertItem(slot, stack, simulate) : stack;
+        if (!isInput(slot) || over.getAsBoolean()) {
+            return stack;
+        }
+        // An empty slot keeps the very stack it is handed, and whoever handed it over may go on using theirs.
+        ItemStack left = inputs.insertItem(slot, simulate ? stack : stack.copy(), simulate);
+        return left.getCount() == stack.getCount() ? stack : left;
     }
 
     @Override

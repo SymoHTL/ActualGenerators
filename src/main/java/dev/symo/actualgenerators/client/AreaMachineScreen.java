@@ -159,8 +159,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             if (shifter.isLearning()) {
                 lines.add(Component.translatable("gui.actualgenerators.block_shifter.learning")
                         .withStyle(ChatFormatting.YELLOW));
-            }
-            if (shifter.batch() > 0) {
+            } else if (shifter.batch() > 0) {
                 lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.batch", shifter.batch()),
                         Numbers.grouped(shifter.batch())).withStyle(ChatFormatting.GRAY));
             }
@@ -211,12 +210,15 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** Of what the open popover covers, its own eye alone. */
+    /** Of what the open popover covers, its own eye and its numbers alone. */
     @Override
     public @Nullable Turn turnAt(double mouseX, double mouseY) {
-        return !isOverArea(mouseX, mouseY) ? super.turnAt(mouseX, mouseY)
-                : Turn.at(List.of(Turn.eitherWay(AreaMachineMenu.AREA_EYE_BUTTON, PRESS_EYE, AreaPreview.isShown(machine()))),
-                        mouseX - leftPos, mouseY - topPos);
+        if (!isOverArea(mouseX, mouseY)) {
+            return super.turnAt(mouseX, mouseY);
+        }
+        List<Turn> turns = menu.areaTurns();
+        turns.add(Turn.eitherWay(AreaMachineMenu.AREA_EYE_BUTTON, PRESS_EYE, AreaPreview.isShown(machine())));
+        return Turn.at(turns, mouseX - leftPos, mouseY - topPos);
     }
 
     @Override

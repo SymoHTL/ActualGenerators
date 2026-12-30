@@ -62,11 +62,11 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
         return preview.closePopover() || super.closeInner();
     }
 
-    /** With the hologram's eye, and nothing but that while the resize popover has the window. */
+    /** With the hologram's eye, and nothing but that and the size while the resize popover has the window. */
     @Override
     protected List<Turn> turns() {
         Turn eye = preview.eye();
-        List<Turn> turns = new ArrayList<>(preview.resizing() ? List.of() : super.turns());
+        List<Turn> turns = new ArrayList<>(preview.resizing() ? menu.sizeTurns() : super.turns());
         if (eye != null) {
             turns.add(eye);
         }
@@ -79,6 +79,7 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
             preview.pressEye();
         } else {
             super.pressTurn(id);
+            preview.stepped();
         }
     }
 

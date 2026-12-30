@@ -54,7 +54,7 @@ guide is in English.
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, or single logs by a switch, and
   leaves a house beside them alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
   modules. Helmet: Night Vision, Water Breathing, **Saturation** (eats food from your inventory) and **Purification** (keeps harmful effects off).
-  Chestplate: Flight, **Undying** (a hit that would kill you leaves you standing, once a minute) and **Reach** (blocks and mobs). Leggings: Swiftness (separate speeds for walking and
+  Chestplate: Flight, **Undying** (a hit that would kill you leaves you standing, once a minute, before a Totem of Undying is used) and **Reach** (blocks and mobs). Leggings: Swiftness (separate speeds for walking and
   sprinting, with or without FOV effects), **Fins** (nothing slows down your movement, swimming or mining) and **Fire Resistance**. Boots:
   Feather Falling, **Jump Boost** (up to four blocks) and **Silencer** (no vibrations from your steps). Everything they do costs a share of what the crystal
   holds, so a full charge does as much with every crystal. From Lithium on drill and cutter are faster than netherite with Efficiency V.
@@ -79,7 +79,8 @@ guide is in English.
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
-- The mouse wheel turns every button that goes through its settings, in every window, and puts a switch on (up) or off (down).
+- The mouse wheel turns every button that goes through its settings, in every window, puts a switch on (up) or off (down)
+  and counts a number with arrows up and down.
   A machine that works in the world goes by a new setting after a second, so nothing breaks by one you only pass.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
@@ -144,9 +145,9 @@ guide is in English.
   or by a Building Gadget that copied one; machines moved by the Cut and Paste Gadget take
   their pads along as they were. A pad aimed at another pad's edge goes beside it, and a pad
   nobody placed is the first player's who links it.
-- A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
-  pattern goes whole to one machine through the pads on the provider, so a machine with one pad
-  per ingredient gets every part; AE2's blocking mode counts per machine. Items, fluids and, with
+- A pad is also a door for whatever the block behind it pushes. A pattern of an AE2 pattern provider
+  or of a Refined Storage Autocrafter goes whole to one machine through the pads on the provider, so a machine with one pad
+  per ingredient gets every part; AE2's blocking mode counts per machine, and so does the Autocrafter's lock until the machine is empty. Items, fluids and, with
   Applied Mekanistics, chemicals go together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
   Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
   round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for
@@ -187,6 +188,7 @@ guide is in English.
 
 - Lead, nickel, silver, wolframite, bauxite and Rock Salt in the overworld, each through a
   biome modifier a datapack can turn off. Chunks made before the mod was added get none.
+- A dispenser pours our buckets and fills an empty one with our fluids, as it does with water and lava.
 
 ### Guide
 

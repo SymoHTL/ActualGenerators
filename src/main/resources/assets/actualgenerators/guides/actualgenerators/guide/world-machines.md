@@ -71,8 +71,8 @@ One button, three settings:
   dispenser in its place would set them.
 - **Swap** takes a block out and sets one of its own in the same place, in the same tick.
 
-**The first block of a kind takes four times as long**, on its own. After that the machine knows the
-kind and takes it at full speed, in batches. What it knows stays with it when it is broken or taken
+**The first block of a kind is as much work as four.** After that the machine knows the
+kind and takes it at full speed. What it knows stays with it when it is broken or taken
 down, and a Config Card adds it to what the next one knows.
 
 It breaks like a netherite pickaxe. An enchanted book with **Silk Touch** or **Fortune** in its book

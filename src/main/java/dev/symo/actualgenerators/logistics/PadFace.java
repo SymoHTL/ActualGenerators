@@ -700,17 +700,46 @@ public class PadFace {
      * @return whether the whole pattern went
      */
     public boolean pushWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
+        Runnable push = planWhole(parts, pusherSides, busy);
+        if (push != null) {
+            push.run();
+        }
+        return push != null;
+    }
+
+    /**
+     * The same in two steps, for a pusher that asks first and lets go of its things on a yes.
+     *
+     * @return what pushes the pattern where it was found to fit, to be run before anything there changes, or null where it does not fit
+     */
+    public @Nullable Runnable planWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
         LinkNetworkManager manager = manager();
         List<PadFace> doors = manager == null || pushing > 0 || parts.isEmpty() ? List.of() : doors(pusherSides);
         if (doors.isEmpty()) {
-            return false;
+            return null;
         }
         pushing++;
         try {
-            return WholePush.push(manager, doors, parts, busy);
+            Runnable push = WholePush.plan(manager, doors, parts, busy);
+            return push == null ? null : () -> carryOut(push);
         } finally {
             pushing--;
         }
+    }
+
+    private void carryOut(Runnable push) {
+        pushing++;
+        try {
+            push.run();
+        } finally {
+            pushing--;
+        }
+    }
+
+    /** Whether one of the machines a pattern pushed in here could go to is not busy, or there is none that could be. */
+    public boolean reachesOneThatIsNot(WholePush.Busy busy, Set<Direction> pusherSides) {
+        LinkNetworkManager manager = manager();
+        return manager == null || WholePush.oneIsNot(manager, doors(pusherSides), busy);
     }
 
     /** Every linked pad in reach on a face of the pusher that pushes: this one first, where it is one. */

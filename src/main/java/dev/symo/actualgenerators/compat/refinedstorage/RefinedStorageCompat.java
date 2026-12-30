@@ -2,14 +2,17 @@ package dev.symo.actualgenerators.compat.refinedstorage;
 
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
+import dev.symo.actualgenerators.logistics.WholePush;
 import com.refinedmods.refinedstorage.api.core.Action;
 import com.refinedmods.refinedstorage.api.network.Network;
+import com.refinedmods.refinedstorage.api.network.autocrafting.PatternProviderExternalPatternSink;
 import com.refinedmods.refinedstorage.api.network.impl.node.iface.InterfaceNetworkNode;
 import com.refinedmods.refinedstorage.api.network.node.container.NetworkNodeContainer;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import com.refinedmods.refinedstorage.api.storage.Actor;
+import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
 import com.refinedmods.refinedstorage.common.api.support.network.NetworkNodeContainerProvider;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
@@ -30,7 +33,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * A Refined Storage network behind an Interface of it: a pad puts into the network's storage, by its
+ * A Refined Storage network behind an Interface of it, and its Autocrafter beside a pad ({@link PadPatternSink}): a pad puts into the network's storage, by its
  * priorities and filters, and not into the Interface's slots. Loaded only behind
  * {@code ModList.isLoaded("refinedstorage")}, and nothing outside this package names a class of that mod
  * (gate {@code checkJarShipsOnlyTheMod}).
@@ -41,6 +44,8 @@ public final class RefinedStorageCompat implements SystemStores.Source {
 
     public static void init() {
         SystemStores.ask(new RefinedStorageCompat());
+        WholePush.handsOverWhole(PatternProviderExternalPatternSink.class::isInstance);
+        RefinedStorageApi.INSTANCE.addPatternProviderExternalPatternSinkFactory(PadPatternSink::new);
     }
 
     @Override

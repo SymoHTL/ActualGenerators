@@ -14,6 +14,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -415,6 +416,29 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
      */
     public final boolean showsPreviewRow() {
         return extraChrome().contains(MachineLayout.MULTIBLOCK_ROW);
+    }
+
+    /** What a step with Shift or the right button is of the small one. */
+    public static final int BIG_STEP = 4;
+
+    /** With the size while the row has it; the popover that sets another for what stands is the screen's. */
+    @Override
+    public List<Turn> turns() {
+        List<Turn> turns = super.turns();
+        if (showsPreviewRow()) {
+            turns.addAll(sizeTurns());
+        }
+        return turns;
+    }
+
+    /** The numbers of the size, wherever they are drawn. */
+    public final List<Turn> sizeTurns() {
+        List<Turn> turns = new ArrayList<>();
+        for (Extent extent : sliders()) {
+            turns.add(Turn.number(stepperBox(extent), (size, up) -> canStep(extent, up)
+                    ? previewButton(extent, (up ? 1 : -1) * (size > 0 ? BIG_STEP : 1) * sizeStep(extent)) : Turn.NOTHING));
+        }
+        return turns;
     }
 
     /** Whether a step that way changes the size: an arrow at its end is not drawn. */

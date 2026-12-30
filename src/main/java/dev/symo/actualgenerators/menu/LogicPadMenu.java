@@ -569,7 +569,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         };
     }
 
-    /** The redstone and spread buttons of the cards that are on, the cards' own switches, and the pause: up, the pad runs. */
+    /** The redstone and spread buttons and the numbers of the cards that are on, the cards' own switches, and the pause: up, the pad runs. */
     @Override
     public List<Turn> turns() {
         List<Turn> turns = new ArrayList<>();
@@ -585,6 +585,14 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                 case PAUSE -> turns.add(Turn.toggle(target.box, BUTTON_PAUSE, !paused()));
                 default -> {
                 }
+            }
+        }
+        PadCards cards = PadCards.of(activeKind());
+        for (int field = 0; field < FIELD_COUNT; field++) {
+            PadCards.Stepper number = cards.number(field);
+            if (number != null && roleOn(cardOf(field))) {
+                int which = field;
+                turns.add(Turn.number(number.whole(), (size, up) -> canNudge(which, up) ? nudgeButton(which, size, up) : Turn.NOTHING));
             }
         }
         return turns;

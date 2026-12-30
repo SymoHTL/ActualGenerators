@@ -734,9 +734,10 @@ public class GearMenu extends HeldItemMenu implements Turns {
         List<Component> tip = new ArrayList<>();
         tip.add(tr("stat." + stat.id() + ".tip"));
         if (stat.better() != null) {
-            tip.add(tr("next.tip", GearWords.nextCrystal(grade)));
+            tip.add(tr("with_next", GearWords.nextCrystal(grade), stat.name(stat.better())));
         }
-        return new Said(PadWindowText.line(box, PadWindowText.Tone.TEXT, stat.line()), tip);
+        // Where the next crystal's does not fit behind it, it stands in the tooltip alone.
+        return new Said(PadWindowText.line(box, PadWindowText.Tone.TEXT, stat.line(), stat.name(stat.now())), tip);
     }
 
     /** A piece without a crystal of its own: what the Servo makes of the one in the chestplate, and where the FE is from. */

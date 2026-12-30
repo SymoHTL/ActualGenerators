@@ -170,6 +170,12 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable {
         return face == null ? null : face.passthrough();
     }
 
+    /** The same for items and fluids, which a block that hands a whole pattern over by another way is not to push in once more. */
+    public @Nullable PadPassthrough passthroughForThings(@Nullable Direction side) {
+        PadFace face = door(side);
+        return face == null || WholePush.handsOverWhole(level, face.targetPos()) ? null : face.passthrough();
+    }
+
     /** The pad a player is looking at, or any pad if the hit does not name one. */
     public @Nullable PadFace faceFor(Direction hitSide) {
         PadFace face = faces.get(hitSide.getOpposite());

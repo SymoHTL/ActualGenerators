@@ -33,10 +33,13 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.fluids.DispenseFluidContainer;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -142,6 +145,12 @@ public final class ModItems {
     public static final DeferredItem<BucketItem> THERMAL_SLUDGE_BUCKET = bucket(ModFluids.THERMAL_SLUDGE);
     public static final DeferredItem<BucketItem> DRILLING_MUD_BUCKET = bucket(ModFluids.DRILLING_MUD);
     public static final DeferredItem<BucketItem> LIQUID_EXPERIENCE_BUCKET = bucket(ModFluids.LIQUID_EXPERIENCE);
+
+    /** A dispenser pours our buckets as it pours water and lava. It knows only the game's own, and would throw ours out as an item. */
+    public static void pourFromDispensers() {
+        ITEMS.getEntries().stream().map(DeferredHolder::get).filter(BucketItem.class::isInstance)
+                .forEach(bucket -> DispenserBlock.registerBehavior(bucket, DispenseFluidContainer.getInstance()));
+    }
 
     private static DeferredItem<BucketItem> bucket(ModFluids.Chemical chemical) {
         return ITEMS.registerItem(chemical.name() + "_bucket",

@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.Calculator.Tab;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.IntPredicate;
 
 /**
  * Where everything on a calculator page goes, for one state of a {@link Calculator}: the picture
@@ -35,7 +37,9 @@ import java.util.Objects;
  * Every line is in a box, every button and slot is one, so the test reads the page on a server in
  * both languages.
  */
-public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons, List<Slot> slots, List<Line> lines) {
+public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons, List<Slot> slots, List<Line> lines, List<Count> counts) {
+    /** What a press of an arrow with Shift or the right button moves by. */
+    public static final int BIG_STEP = 8;
     public static final int WIDTH = 174;
     public static final int HEIGHT = 158;
     /** The most slots any state has: a pool the viewer makes once and deals out. */
@@ -55,6 +59,15 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             return label == null ? null : PadWindowText.aligned(PadWindowText.part(box, "text", 1, (box.height() - 7) / 2, box.width() - 2, 9),
                     Align.CENTRE, 0, Tone.LIGHT, label);
         }
+    }
+
+    /** What the wheel turns: a number between its two buttons, or the recipe the figures are for. The ids are how far it goes. */
+    public record Count(Act act, int index, Turn turn) {
+    }
+
+    /** By as much as a press of the arrows, and by nothing at an end. */
+    static Turn number(Box box, IntPredicate can) {
+        return Turn.number(box, (size, up) -> can.test(up ? 1 : -1) ? (up ? 1 : -1) * (size > 0 ? BIG_STEP : 1) : Turn.NOTHING);
     }
 
     /** What the mouse is told on a button. */
@@ -103,7 +116,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         List<Icon> icons = new ArrayList<>();
         List<Slot> slots = new ArrayList<>();
         List<Line> lines = new ArrayList<>();
-        steppers(calculator, buttons, icons, lines);
+        List<Count> counts = new ArrayList<>();
+        steppers(calculator, buttons, icons, lines, counts);
         int half = RIGHT_WIDTH / 2;
         for (Tab tab : Tab.values()) {
             buttons.add(new Button(new Box("the " + tab.name().toLowerCase(Locale.ROOT) + " tab", RIGHT + tab.ordinal() * half, LEFT,
@@ -113,15 +127,15 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         if (calculator.tab() == Tab.BLOCKS) {
             blocks(calculator, slots, lines);
         } else {
-            output(calculator, buttons, slots, lines);
+            output(calculator, buttons, slots, lines, counts);
         }
         return new CalculatorPage(new Box("the picture", LEFT, LEFT, LEFT_WIDTH, 58), List.copyOf(buttons), List.copyOf(icons),
-                List.copyOf(slots), List.copyOf(lines));
+                List.copyOf(slots), List.copyOf(lines), List.copyOf(counts));
     }
 
     // ------------------------------------------------------------------ the left side
 
-    private static void steppers(Calculator calculator, List<Button> buttons, List<Icon> icons, List<Line> lines) {
+    private static void steppers(Calculator calculator, List<Button> buttons, List<Icon> icons, List<Line> lines, List<Count> counts) {
         MultiblockPlan plan = calculator.plan();
         int row = 0;
         Extent[] sliders = plan.sliders();
@@ -129,23 +143,23 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             Component size = sliders.length == 1 ? plan.sizeName()
                     : Component.translatable("jei.actualgenerators.calculator." + sliders[index].name().toLowerCase(Locale.ROOT),
                             Numbers.grouped(plan.size(sliders[index])));
-            stepper(calculator, buttons, lines, row, 0, Act.SIZE, index, size);
+            stepper(calculator, buttons, lines, counts, row, 0, Act.SIZE, index, size);
         }
         if (plan.hasCoils()) {
             icons.add(new Icon(new Box("the coil", LEFT, ROWS_Y + row * ROW, 16, 16), new ItemStack(plan.coil())));
-            stepper(calculator, buttons, lines, row++, 18, Act.COIL, 0, Component.translatable("jei.actualgenerators.heat", Numbers.grouped(plan.coil().heat())),
+            stepper(calculator, buttons, lines, counts, row++, 18, Act.COIL, 0, Component.translatable("jei.actualgenerators.heat", Numbers.grouped(plan.coil().heat())),
                     Component.literal(Numbers.grouped(plan.coil().heat())));
         }
         for (UpgradeType type : plan.upgradesTaken()) {
             icons.add(new Icon(new Box("the " + type.name().toLowerCase(Locale.ROOT) + " upgrade", LEFT, ROWS_Y + row * ROW, 16, 16),
                     new ItemStack(ModItems.upgradeItem(type).get())));
-            stepper(calculator, buttons, lines, row++, 18, Act.UPGRADE, type.ordinal(),
+            stepper(calculator, buttons, lines, counts, row++, 18, Act.UPGRADE, type.ordinal(),
                     Component.literal(Numbers.grouped(plan.upgrades(type)) + " / " + Numbers.grouped(plan.maxUpgrades(type))));
         }
     }
 
     /** Two buttons, each there only while a press moves the number, and the number between them. */
-    private static void stepper(Calculator calculator, List<Button> buttons, List<Line> lines, int row, int indent,
+    private static void stepper(Calculator calculator, List<Button> buttons, List<Line> lines, List<Count> counts, int row, int indent,
                                 Act act, int index, Component... value) {
         int y = ROWS_Y + row * ROW + 2;
         String name = act.name().toLowerCase(Locale.ROOT) + " " + index;
@@ -155,6 +169,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         if (calculator.can(act, index, 1)) {
             buttons.add(Button.step(new Box("more " + name, LEFT + LEFT_WIDTH - STEP, y, STEP, STEP), Icons.PLUS, act, index, 1));
         }
+        counts.add(new Count(act, index, number(new Box(name + " and its buttons", LEFT + indent, y, LEFT_WIDTH - indent, STEP),
+                by -> calculator.can(act, index, by))));
         int x = LEFT + indent + STEP + 1;
         lines.add(PadWindowText.aligned(new Box("the value of " + name, x, y + 2, LEFT + LEFT_WIDTH - STEP - 1 - x, 9),
                 Align.CENTRE, 0, Tone.TEXT, value));
@@ -214,7 +230,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
 
     // ------------------------------------------------------------------ the Output tab
 
-    private static void output(Calculator calculator, List<Button> buttons, List<Slot> slots, List<Line> lines) {
+    private static void output(Calculator calculator, List<Button> buttons, List<Slot> slots, List<Line> lines, List<Count> counts) {
         MultiblockPlan plan = calculator.plan();
         Choice choice = calculator.choice();
         if (choice == null) {
@@ -222,7 +238,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
                     Component.translatable("jei.actualgenerators.calculator.no_recipe")));
             return;
         }
-        chooser(calculator, choice, buttons, slots, lines);
+        chooser(calculator, choice, buttons, slots, lines, counts);
         if (!plan.runs(choice)) {
             lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD, plan.hasBeam()
                     ? Component.translatable("jei.actualgenerators.calculator.needs_beam", BeamSpeed.textOf(choice.heat()))
@@ -281,7 +297,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     }
 
     /** The thing it is reckoned with, a step to either side, and which of how many it is. */
-    private static void chooser(Calculator calculator, Choice choice, List<Button> buttons, List<Slot> slots, List<Line> lines) {
+    private static void chooser(Calculator calculator, Choice choice, List<Button> buttons, List<Slot> slots, List<Line> lines, List<Count> counts) {
         Stream face = choice.face();
         int x = RIGHT;
         if (face != null) {
@@ -292,6 +308,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         if (calculator.can(Act.CHOICE, 0, 1)) {
             buttons.add(Button.step(new Box("the one before", x, 24, STEP, STEP), Icons.BEFORE, Act.CHOICE, 0, -1));
             buttons.add(Button.step(new Box("the next one", x + STEP + 2, 24, STEP, STEP), Icons.NEXT, Act.CHOICE, 0, 1));
+            counts.add(new Count(Act.CHOICE, 0, Turn.cycle(new Box("both ways to another", x, 24, 2 * STEP + 2, STEP), 1, -1)));
             x += 2 * STEP + 5;
         }
         Component which = !choice.key().isEmpty() ? Component.translatable("jei.actualgenerators.calculator.choice." + choice.key())

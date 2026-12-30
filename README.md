@@ -296,8 +296,8 @@ tick.
   ultimate), the upgrades the speed. They look through their box a slice a tick and then
   sleep until the game says that something in it changed, and they do everything as the
   player who placed them, so a claim keeps them out as it keeps the player out.
-  - The **Block Shifter** breaks, places or swaps blocks. The first of a kind takes four
-    times as long, after that it knows the kind and keeps it when it is taken down. An
+  - The **Block Shifter** breaks, places or swaps blocks. The first of a kind is as
+    much work as four, after that it knows the kind and keeps it when it is taken down. An
     enchanted book with Silk Touch or Fortune works in it for 1,024 blocks, and a hopper,
     a pipe or a pad can bring the next one; with an Ultimate Tier Upgrade it lasts forever.
   - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
@@ -444,15 +444,16 @@ nobody takes comes back in the same call. The pad holds nothing in between,
 and what is pushed costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.
 
-An AE2 pattern provider's pattern goes whole to one machine. Every pad on the
-provider's faces is one door, and all of a pattern's ingredients go to a single
+A pattern of an AE2 pattern provider or of a Refined Storage Autocrafter goes
+whole to one machine. Every pad on the provider's faces is one door, and all of a pattern's ingredients go to a single
 block whose pads take every one of them (a hatch counts as its structure's
 controller): a Metallurgic Infuser with one pad for the metal and one for the
 infusing item gets both. Items and fluids go together, and the hatches of one
 standing multiblock of Modern Industrialization, Immersive Engineering, Oritech,
 NuclearCraft or Advanced Rocketry count as one machine too, a pad on each input
-hatch. While the machines a pattern fits are busy, AE2 keeps the ingredients;
-with blocking mode on, a machine still holding a pattern's ingredients gets no
+hatch. While the machines a pattern fits are busy, AE2 or Refined Storage keeps
+the ingredients; with AE2's blocking mode on, or with the Autocrafter locked until
+the machine is empty, a machine still holding a pattern's ingredients gets no
 second one.
 
 Crafting laid out over many single blocks, a core with pedestals or injectors

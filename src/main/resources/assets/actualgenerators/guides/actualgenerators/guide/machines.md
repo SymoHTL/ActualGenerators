@@ -67,7 +67,7 @@ Left click next, right click previous. A machine that is not allowed to run keep
 buffer and does nothing.
 
 The mouse wheel turns every such button too, in every window of the mod: down is the left click, up the right one.
-Over a switch, up turns it on and down turns it off.
+Over a switch, up turns it on and down turns it off. Over a number with arrows, up is more and down is less, with Shift and Ctrl in bigger steps.
 
 ## What you hear
 
