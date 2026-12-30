@@ -27,6 +27,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AttachedStemBlock;
@@ -196,7 +197,8 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             return null;
         }
         if (state.getBlock() instanceof AttachedStemBlock) {
-            return box().isInside(pos.relative(state.getValue(AttachedStemBlock.FACING))) ? pos : null;
+            BlockPos fruit = pos.relative(state.getValue(AttachedStemBlock.FACING));
+            return box().isInside(fruit) && LiveChunks.isThereAround(level, fruit) ? pos : null;
         }
         if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
             return secondOf(level, pos, state.getBlock());
@@ -322,22 +324,24 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         }
         if (block instanceof AttachedStemBlock) {
             BlockPos fruit = pos.relative(state.getValue(AttachedStemBlock.FACING));
-            return take(level, fruit, level.getBlockState(fruit), Blocks.AIR.defaultBlockState(), null);
+            if (!LiveChunks.isThereAround(level, fruit)) {
+                return Outcome.GONE;
+            }
+            return take(level, fruit, level.getBlockState(fruit), Blocks.AIR.defaultBlockState(), false);
         }
         if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
             return cutColumn(level, pos, block);
         }
         if (block instanceof SweetBerryBushBlock) {
-            return take(level, pos, state, state.setValue(SweetBerryBushBlock.AGE, 1),
-                    new ItemStack(Items.SWEET_BERRIES, 2 + level.random.nextInt(2)));
+            return take(level, pos, state, state.setValue(SweetBerryBushBlock.AGE, 1), true);
         }
         if (CaveVines.hasGlowBerries(state)) {
-            return take(level, pos, state, state.setValue(BlockStateProperties.BERRIES, false), new ItemStack(Items.GLOW_BERRIES));
+            return take(level, pos, state, state.setValue(BlockStateProperties.BERRIES, false), true);
         }
         BlockState young = block instanceof CropBlock crop
                 ? keepingTheRest(state, crop.getStateForAge(crop.getAge(state)), crop.getStateForAge(0))
                 : state.setValue(ageOf(state), 0);
-        return take(level, pos, state, young, null);
+        return take(level, pos, state, young, false);
     }
 
     /**
@@ -366,26 +370,30 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
      * Takes what a plant gives and leaves {@code after} in its place, its seed out of the harvest
      * when that is the plant again. Asked as one break: what is left is the same plant.
      *
-     * @param picked what a hand picks off it, or null for what it drops when broken
+     * @param berries whether the plant stays and only its berries go: no seed comes out of them, and where a
+     *                bush of another mod drops itself beside them, the bush stays where it is
      */
-    private Outcome take(ServerLevel level, BlockPos pos, BlockState state, BlockState after, @Nullable ItemStack picked) {
+    private Outcome take(ServerLevel level, BlockPos pos, BlockState state, BlockState after, boolean berries) {
         FakePlayer placer = standIn(level);
-        List<ItemStack> harvest = picked != null ? List.of(picked)
-                : new ArrayList<>(Block.getDrops(state, level, pos, null, placer, new ItemStack(Items.IRON_HOE)));
-        if (picked == null && after.is(state.getBlock())) {
+        List<ItemStack> harvest = new ArrayList<>(Block.getDrops(state, level, pos, null, placer, new ItemStack(Items.IRON_HOE)));
+        if (after.is(state.getBlock())) {
             if (harvest.isEmpty()) {
                 // A plant that gives its fruit only to a hand: to set it back would be to throw the fruit away.
                 leaveAlone(level, pos);
                 return Outcome.GONE;
             }
-            ItemStack seed = state.getBlock().getCloneItemStack(level, pos, state);
-            for (ItemStack stack : harvest) {
-                if (stack.is(seed.getItem())) {
-                    stack.shrink(1);
-                    break;
+            if (berries) {
+                leaveTheBush(harvest, state.getBlock().asItem());
+            } else {
+                ItemStack seed = state.getBlock().getCloneItemStack(level, pos, state);
+                for (ItemStack stack : harvest) {
+                    if (stack.is(seed.getItem())) {
+                        stack.shrink(1);
+                        break;
+                    }
                 }
+                harvest.removeIf(ItemStack::isEmpty);
             }
-            harvest.removeIf(ItemStack::isEmpty);
         }
         if (!hasRoomFor(harvest)) {
             return Outcome.NO_ROOM;
@@ -400,6 +408,13 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return Outcome.DONE;
     }
 
+    /** What a bush drops, without the bush where there is anything else: the game's own bush is planted with its berry. */
+    public static void leaveTheBush(List<ItemStack> harvest, Item bush) {
+        if (harvest.stream().anyMatch(stack -> !stack.is(bush))) {
+            harvest.removeIf(stack -> stack.is(bush));
+        }
+    }
+
     /** From the top down to its second block, so that nothing of it falls on the ground. */
     private Outcome cutColumn(ServerLevel level, BlockPos second, Block plant) {
         BlockPos.MutableBlockPos top = second.mutable();
@@ -410,7 +425,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             if (!hasWorkLeft(level)) {
                 return Outcome.MORE;
             }
-            Outcome cut = take(level, top.immutable(), level.getBlockState(top), Blocks.AIR.defaultBlockState(), null);
+            Outcome cut = take(level, top.immutable(), level.getBlockState(top), Blocks.AIR.defaultBlockState(), false);
             if (cut != Outcome.DONE) {
                 return cut;
             }
@@ -460,7 +475,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             boolean isRoot = TreeFeller.isRoot(state);
             if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || isRoot) {
                 boolean isFoot = felling.size() == 1 || TreeFeller.isFoot(level, at, state);
-                cut = take(level, at, state, Blocks.AIR.defaultBlockState(), null);
+                cut = take(level, at, state, Blocks.AIR.defaultBlockState(), false);
                 if (cut == Outcome.NO_ROOM) {
                     return cut;
                 }
@@ -531,7 +546,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private Outcome clearRoots(ServerLevel level) {
         for (BlockPos at : List.copyOf(sowing)) {
             if (planted.containsKey(at) && LiveChunks.isThereAround(level, at) && TreeFeller.isRoot(level.getBlockState(at))) {
-                Outcome cut = take(level, at, level.getBlockState(at), Blocks.AIR.defaultBlockState(), null);
+                Outcome cut = take(level, at, level.getBlockState(at), Blocks.AIR.defaultBlockState(), false);
                 if (cut == Outcome.NO_ROOM) {
                     return cut;
                 }

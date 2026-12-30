@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -343,6 +344,31 @@ public final class PadCardTests {
         public String toString() {
             return kind.toString();
         }
+    }
+
+    /** The Config Card goes over 256 pads: the empty places round them counted as pads, and a wall of a hundred was left half done. */
+    @GameTest(template = "field")
+    public static void aPasteReachesAsManyPadsAsItSays(GameTestHelper helper) {
+        List<BlockPos> wall = new ArrayList<>();
+        for (int x = 2; x < 19; x++) {
+            for (int y = 2; y < 19; y++) {
+                BlockPos at = new BlockPos(x, y, 5);
+                helper.setBlock(at.north(), Blocks.STONE);
+                pad(helper, at, Direction.NORTH);
+                wall.add(at);
+            }
+        }
+        BlockPos middle = new BlockPos(10, 10, 5);
+        face(helper, middle).setLabel("wall");
+        ServerPlayer player = testPlayer(helper);
+        player.setPos(helper.absoluteVec(Vec3.atCenterOf(middle.south(2))));
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, middle)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        ConfigCardItem.applyPad(player, helper.absolutePos(middle), Direction.NORTH, true);
+        long set = wall.stream().filter(at -> face(helper, at).label().equals("wall")).count();
+        helper.assertValueEqual(set, 256L, "the pads of a wall of " + wall.size() + " that one paste set up");
+        helper.succeed();
     }
 
     private static LogicPadMenu opened(GameTestHelper helper, ServerPlayer player, BlockPos pad, Pair pair) {

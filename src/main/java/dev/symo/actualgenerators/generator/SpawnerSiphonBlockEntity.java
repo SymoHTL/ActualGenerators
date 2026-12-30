@@ -137,10 +137,12 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
      * <p>Deliberately only a few readings' worth rather than something enormous: it has to
      * outlast the gap between readings by a wide margin, but a siphon that is switched off with
      * redstone should hand the spawner back within seconds rather than leaving it dead for the
-     * rest of the evening.
+     * rest of the evening. A siphon on a full buffer looks only as often as an idle machine does,
+     * and the pack sets that too.
      */
     public int suppressedDelay() {
-        return Math.clamp(sampleIntervalTicks() * 3L, 100, MAX_SPAWNER_DELAY);
+        long readings = Math.max(sampleIntervalTicks() * 3L, (sampleIntervalTicks() + idleTicks()) * 2L);
+        return Math.clamp(readings, 100, MAX_SPAWNER_DELAY);
     }
 
     // ------------------------------------------------------------------ the spawner next door

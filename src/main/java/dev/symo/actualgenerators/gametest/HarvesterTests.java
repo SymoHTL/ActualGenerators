@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -164,6 +165,83 @@ public final class HarvesterTests {
                     helper.assertTrue(berries == 2 || berries == 3, "a ripe bush gave " + berries + " berries");
                     helper.assertValueEqual(held(helper, Items.GLOW_BERRIES), 1, "the glow berries it got");
                     helper.assertValueEqual(held(helper, Items.PUMPKIN), 1, "the pumpkins it got");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A bush of another mod that is built on the game's gave Sweet Berries, whatever grows on it: what a bush gives
+     * is what it drops. The bush itself stays where it is, so it is not in the harvest where its drops name it. In a
+     * batch of its own, since the game's bush and vine drop something else meanwhile.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "berries of another mod")
+    public static void aBushGivesWhatGrowsOnIt(GameTestHelper helper) {
+        BlockPos bush = MACHINE.offset(-2, 0, -2);
+        BlockPos vine = MACHINE.offset(2, 1, 2);
+        ResourceKey<LootTable> bushDrops = Blocks.SWEET_BERRY_BUSH.getLootTable();
+        ResourceKey<LootTable> vineDrops = Blocks.CAVE_VINES.getLootTable();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    lootOf(Blocks.SWEET_BERRY_BUSH, Blocks.MELON.getLootTable());
+                    lootOf(Blocks.CAVE_VINES, Blocks.CLAY.getLootTable());
+                    plant(helper, bush, Blocks.GRASS_BLOCK, Blocks.SWEET_BERRY_BUSH.defaultBlockState()
+                            .setValue(SweetBerryBushBlock.AGE, SweetBerryBushBlock.MAX_AGE));
+                    helper.setBlock(vine.above(), Blocks.STONE);
+                    helper.setBlock(vine, Blocks.CAVE_VINES.defaultBlockState().setValue(BlockStateProperties.BERRIES, true));
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    lootOf(Blocks.SWEET_BERRY_BUSH, bushDrops);
+                    lootOf(Blocks.CAVE_VINES, vineDrops);
+                    young(helper, bush, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 1));
+                    int melon = held(helper, Items.MELON_SLICE);
+                    helper.assertTrue(melon >= 3 && melon <= 7, "a bush that drops three to seven slices of melon gave " + melon);
+                    helper.assertValueEqual(held(helper, Items.CLAY_BALL), 4, "the clay balls a vine gave that drops four");
+                    helper.assertValueEqual(held(helper, Items.SWEET_BERRIES) + held(helper, Items.GLOW_BERRIES), 0, "the berries of the game's own plants");
+                    List<ItemStack> withItsBush = new ArrayList<>(List.of(new ItemStack(Items.AZALEA), new ItemStack(Items.APPLE, 2)));
+                    HarvesterBlockEntity.leaveTheBush(withItsBush, Items.AZALEA);
+                    helper.assertValueEqual(withItsBush.stream().map(ItemStack::getItem).toList(), List.of(Items.APPLE),
+                            "what is picked off a bush that drops itself and its fruit");
+                })
+                .thenSucceed();
+    }
+
+    /** A pumpkin in the last row of what is loaded stays: taken, it tells the block beside it, and the server read that chunk. */
+    @GameTest(template = "empty", timeoutTicks = 1200)
+    public static void aFruitAtTheEdgeOfWhatIsLoadedStays(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -74_000, -71_100);
+        BlockPos machine = chunk.at(12, 100, 8);
+        int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        chunk.hold(HeldChunks.ALONE);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
+                    for (BlockPos stem : List.of(chunk.at(12, 100, 6), chunk.at(14, 100, 10))) {
+                        level.setBlock(stem.below(), Blocks.FARMLAND.defaultBlockState(), unheard);
+                        level.setBlock(stem.east(), Blocks.PUMPKIN.defaultBlockState(), unheard);
+                        level.setBlock(stem, Blocks.ATTACHED_PUMPKIN_STEM.defaultBlockState()
+                                .setValue(AttachedStemBlock.FACING, Direction.EAST), unheard);
+                    }
+                    level.setBlock(machine, ModBlocks.HARVESTER.get().defaultBlockState(), unheard);
+                    if (!(level.getBlockEntity(machine) instanceof HarvesterBlockEntity harvester)) {
+                        throw new GameTestAssertException("the rig: no harvester far away");
+                    }
+                    harvester.setArea(new WorkArea(7, 1, 7, 0, 0, 0));
+                    for (int tick = 0; tick < 200; tick++) {
+                        WorldMachineRigs.power(harvester);
+                        harvester.serverTick(level, machine, harvester.getBlockState());
+                    }
+                    boolean loaded = chunk.isNextThere();
+                    boolean inside = level.getBlockState(chunk.at(13, 100, 6)).isAir();
+                    boolean atTheEdge = level.getBlockState(chunk.at(15, 100, 10)).is(Blocks.PUMPKIN);
+                    level.setBlock(machine, Blocks.AIR.defaultBlockState(), unheard);
+                    chunk.letGo();
+                    helper.assertTrue(inside, "the rig: it takes the pumpkin inside the chunk");
+                    helper.assertTrue(!loaded, "a pumpkin at the edge loaded the chunk next to it");
+                    helper.assertTrue(atTheEdge, "the pumpkin at the edge stays");
                 })
                 .thenSucceed();
     }

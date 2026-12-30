@@ -358,6 +358,18 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return made;
     }
 
+    /**
+     * One tick of an operation that burns something for power: pays {@code due} and says how much of the
+     * operation that was. With room for a part of it only that part is burned. Until 2026-12-30 the whole
+     * tick was, whatever fitted, and behind a consumer that drew less than the generator made most of an
+     * item was gone for nothing.
+     */
+    protected final int burn(long due, int baseTicks) {
+        long made = make(due);
+        int share = tickOf(baseTicks);
+        return made >= due ? share : (int) Math.ceilDiv(share * made, due);
+    }
+
     /** FE the machine's own work took, where {@link #pay} does not fit: out of the buffer and into the figure. Returns what was spent. */
     protected final long spend(long fe) {
         long spent = energy.consume(fe);

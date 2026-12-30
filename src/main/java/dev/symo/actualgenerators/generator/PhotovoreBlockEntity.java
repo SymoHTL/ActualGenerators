@@ -57,6 +57,7 @@ import java.util.UUID;
 public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProvider {
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_PLACER = "Placer";
+    private static final String KEY_OWED = "Owed";
     /** The name the placer's stand-in carries when the claim mods look at who is breaking. */
     private static final String STAND_IN_NAME = "[Photovore]";
 
@@ -66,6 +67,8 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     @NotSaved("the larder: an empty one is found again by the first scan")
     private final List<BlockPos> food = new ArrayList<>();
     private int progress;
+    /** What the last meal is worth and the buffer had no room for; a rich one can be worth more than the whole buffer. */
+    private long owed;
     @NotSaved("a load scans at once")
     private long nextScanTick;
     @NotSaved("a claim is asked again after a load")
@@ -141,6 +144,14 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
+        if (owed > 0 && !energy.isFull()) {
+            owed -= make(owed);
+            setChanged();
+            if (owed > 0) {
+                // What it ate goes on paying as fast as somebody draws it, and that is work.
+                return true;
+            }
+        }
         if (energy.isFull()) {
             return stop(Halt.BUFFER_FULL);
         }
@@ -168,7 +179,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             return stop(whyNoLight());
         }
         progress = 0;
-        make(earned);
+        owed = earned - make(earned);
         setChanged();
         return true;
     }
@@ -317,6 +328,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt(KEY_PROGRESS, progress);
+        tag.putLong(KEY_OWED, owed);
         if (placer != null) {
             tag.putUUID(KEY_PLACER, placer);
         }
@@ -327,6 +339,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         progress = SavedCount.of(tag, KEY_PROGRESS);
+        owed = SavedCount.ofLong(tag, KEY_OWED);
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
     }
 }

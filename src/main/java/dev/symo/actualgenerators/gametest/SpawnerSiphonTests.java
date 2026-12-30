@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
@@ -210,6 +211,50 @@ public final class SpawnerSiphonTests {
                     helper.assertTrue(total >= alone - around.size(), "and between them all of it, not " + total);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * With a full buffer a siphon looks at its spawner only as often as an idle machine looks for work, and a pack
+     * may make that ten seconds: the spawner had counted down by then and spawned. Its countdown is run here by
+     * hand, since the game runs it only with a player near.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 700, batch = "a siphon that looks seldom")
+    public static void aFullSiphonHoldsItsSpawnerHoweverSeldomItLooks(GameTestHelper helper) {
+        int shipped = ServerConfig.idleRecheckTicks();
+        int[] ran = {0};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.IDLE_RECHECK_TICKS.set(200);
+                    ServerConfig.invalidate();
+                    helper.setBlock(SPAWNER, Blocks.SPAWNER);
+                    helper.setBlock(SIPHON, ModBlocks.SPAWNER_SIPHON.get());
+                    siphon(helper).energyStorage().setEnergy(siphon(helper).energyStorage().capacity());
+                })
+                .thenIdle(10)
+                .thenExecuteFor(500, () -> {
+                    if (ran[0] >= 0 && countDown(helper) <= 0) {
+                        ran[0] = -1 - ran[0];
+                    } else if (ran[0] >= 0) {
+                        ran[0]++;
+                    }
+                })
+                .thenExecute(() -> {
+                    ServerConfig.IDLE_RECHECK_TICKS.set(shipped);
+                    ServerConfig.invalidate();
+                    helper.assertTrue(siphon(helper).hasSpawner(), "the rig: a siphon at its spawner");
+                    helper.assertTrue(ran[0] > 0, "a full siphon let its spawner spawn after " + (-1 - ran[0]) + " ticks");
+                })
+                .thenSucceed();
+    }
+
+    /** One tick of the spawner's own countdown; what is left of it. */
+    private static int countDown(GameTestHelper helper) {
+        SpawnerBlockEntity spawner = spawner(helper);
+        CompoundTag tag = spawner.getSpawner().save(new CompoundTag());
+        short left = (short) (tag.getShort("Delay") - 1);
+        tag.putShort("Delay", left);
+        spawner.getSpawner().load(null, spawner.getBlockPos(), tag);
+        return left;
     }
 
     private static int spawnerDelay(GameTestHelper helper) {

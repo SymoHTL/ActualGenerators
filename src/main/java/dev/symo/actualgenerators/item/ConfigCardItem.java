@@ -63,7 +63,7 @@ import java.util.Set;
  * kind in it ({@link PadAreaMenu}).
  */
 public class ConfigCardItem extends Item {
-    /** How many pad blocks one paste may walk out to: a wall of pads, not a whole base. */
+    /** How many pads one paste may walk out to: a wall of them, not a whole base. The empty places beside them do not count. */
     private static final int FLOOD_LIMIT = 256;
     private static final Component SEPARATOR = Component.literal(" · ");
     /** How many facts one line over the hotbar has room for on the narrowest screen. */
@@ -272,13 +272,14 @@ public class ConfigCardItem extends Item {
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         seen.add(pos);
         queue.add(pos);
-        int walked = 0;
-        while (!queue.isEmpty() && walked++ < FLOOD_LIMIT) {
+        int pads = 0;
+        while (!queue.isEmpty() && pads < FLOOD_LIMIT) {
             BlockPos at = queue.poll();
             PadFace pad = PadFace.at(level, at, face);
             if (pad == null) {
                 continue;
             }
+            pads++;
             if (pad.networkId() != null && !manager.canAccess(pad.networkId(), player)) {
                 foreign++;
             } else if (!mayTouch(player, hand, at, face)) {
