@@ -89,12 +89,13 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock, Ke
         if (level.isClientSide) {
             return ItemInteractionResult.SUCCESS;
         }
-        int taken = crate.insert(stack, stack.getCount(), false);
-        if (taken > 0) {
-            stack.shrink(taken);
+        int fits = crate.insert(stack, stack.getCount(), true);
+        if (fits > 0) {
+            // Out of the hand first: a neighbour that throws as it hears of the Crate would leave them in both.
+            crate.insert(stack.split(fits), fits, false);
             level.playSound(null, pos, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.5F, 1.2F);
         }
-        player.displayClientMessage(taken > 0 ? crate.says() : crate.saysWhyNot(stack), true);
+        player.displayClientMessage(fits > 0 ? crate.says() : crate.saysWhyNot(stack), true);
         return ItemInteractionResult.CONSUME;
     }
 
@@ -106,10 +107,8 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock, Ke
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        ItemStack out = player.isSecondaryUseActive() ? ItemStack.EMPTY : crate.takeAStack();
-        if (!out.isEmpty()) {
+        if (!player.isSecondaryUseActive() && crate.takeAStack(player.getInventory()::placeItemBackInInventory)) {
             level.playSound(null, pos, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.5F, 1.2F);
-            player.getInventory().placeItemBackInInventory(out);
         }
         player.displayClientMessage(crate.says(), true);
         return InteractionResult.CONSUME;

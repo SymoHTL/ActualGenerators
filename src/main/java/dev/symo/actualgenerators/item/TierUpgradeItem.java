@@ -27,7 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -70,7 +70,7 @@ public class TierUpgradeItem extends Item {
     }
 
     /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */
-    private record TierSlot(IItemHandler handler, int slot, @Nullable PadFace pad) {
+    private record TierSlot(ItemStackHandler handler, int slot, @Nullable PadFace pad) {
     }
 
     private static @Nullable TierSlot tierSlotAt(Level level, BlockPos pos, Direction clickedFace) {
@@ -124,18 +124,20 @@ public class TierUpgradeItem extends Item {
                     tierOf(fitted).displayName()).withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
-        ItemStack old = target.handler().extractItem(target.slot(), 1, false);
-        ItemStack refused = target.handler().insertItem(target.slot(), held.copyWithCount(1), false);
-        if (!refused.isEmpty()) {
-            target.handler().insertItem(target.slot(), old, false);
+        if (!target.handler().isItemValid(target.slot(), held)) {
             player.displayClientMessage(Component.translatable("item.actualgenerators.tier_upgrade.refused")
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
-        held.shrink(1);
-        // No slot packet of its own: the player's inventory window sends what changed on its next
-        // broadcast, as it does for what a pasted card gives back.
-        PadSnapshot.giveBack(player, old);
+        ItemStack old = fitted.copy();
+        try {
+            // Out of the hand first and the old one back whatever happens: a neighbour of another mod may throw as it hears of the block.
+            target.handler().setStackInSlot(target.slot(), held.split(1));
+        } finally {
+            // No slot packet of its own: the player's inventory window sends what changed on its next
+            // broadcast, as it does for what a pasted card gives back.
+            PadSnapshot.giveBack(player, old);
+        }
         level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
         int without = 0;
         if (target.pad() != null) {

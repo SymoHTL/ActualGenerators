@@ -248,36 +248,33 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
             WindowAnswer.tell(player, WindowAnswer.CHARGE_NEEDS_THEM);
             return false;
         }
-        ItemStack taken = take(player, alike, how, spare, claimed);
-        if (taken.isEmpty() && claimed[0]) {
-            // The most that are alike lie behind a claim. Only now is every rack with one of the kind asked.
-            taken = take(player, machine.mostAlike(kind, touching(player, claimed)), how, spare, claimed);
+        // Where the most that are alike lie behind a claim, and only then, every rack with one of the kind is asked.
+        boolean taken = take(player, alike, how, spare, claimed)
+                || claimed[0] && take(player, machine.mostAlike(kind, touching(player, claimed)), how, spare, claimed);
+        if (!taken && claimed[0]) {
+            WindowAnswer.tell(player, WindowAnswer.CLAIMED);
         }
-        if (taken.isEmpty()) {
-            if (claimed[0]) {
-                WindowAnswer.tell(player, WindowAnswer.CLAIMED);
-            }
-            return false;
-        }
-        if (!intoInventory) {
-            setCarried(taken);
-            return true;
-        }
-        ItemStack left = ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), taken, false);
-        if (!left.isEmpty()) {
-            player.drop(left, false);
-        }
-        return true;
+        return taken;
     }
 
     /** Takes as many of these out of the racks as the click asks for, the charge can spare and the player has room for. */
-    private ItemStack take(ServerPlayer player, ItemStack alike, DepotMenu.Take how, int spare, boolean[] claimed) {
+    private boolean take(ServerPlayer player, ItemStack alike, DepotMenu.Take how, int spare, boolean[] claimed) {
         int stack = Math.min(alike.getCount(), alike.getMaxStackSize());
         int wanted = Math.min(spare, how == DepotMenu.Take.HALF ? (stack + 1) / 2 : stack);
         if (how == DepotMenu.Take.INTO_INVENTORY) {
             wanted -= ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), alike.copyWithCount(wanted), true).getCount();
         }
-        return alike.copyWithCount(wanted <= 0 ? 0 : machine.takeCrystals(alike, wanted, touching(player, claimed)));
+        return wanted > 0 && machine.takeCrystals(alike, wanted, touching(player, claimed), count -> {
+            ItemStack taken = alike.copyWithCount(count);
+            if (how != DepotMenu.Take.INTO_INVENTORY) {
+                setCarried(taken);
+                return;
+            }
+            ItemStack left = ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), taken, false);
+            if (!left.isEmpty()) {
+                player.drop(left, false);
+            }
+        });
     }
 
     /** Whether this player may click on a rack; remembers that a claim refused one. */

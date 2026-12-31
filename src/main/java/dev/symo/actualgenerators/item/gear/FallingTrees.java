@@ -123,14 +123,25 @@ public final class FallingTrees {
         wood.remove(hit);
         Falling falling = new Falling(level, player, wood, leaves, hit, replanting);
         Swing.with(level, player, hit, falling.pull, replanting, () -> {
-            if (player instanceof FakePlayer) {
-                // Another mod's machine holds the cutter for this one call, and takes along what falls in it.
-                int before = left;
+            // Another mod's machine holds the cutter for this one call, and takes along what falls in it.
+            boolean atOnce = player instanceof FakePlayer;
+            int before = left;
+            if (atOnce) {
                 left = Integer.MAX_VALUE;
-                goOn(falling);
-                left = before;
-            } else if (!goOn(falling)) {
-                FALLING.add(falling);
+            }
+            try {
+                if (!goOn(falling) && !atOnce) {
+                    FALLING.add(falling);
+                }
+            } catch (RuntimeException | Error thrown) {
+                // The game has not taken the log that was hit yet, and will not now: it stands with the rest, and a hit on either goes on.
+                falling.outOfReach.add(hit);
+                remember(falling);
+                throw thrown;
+            } finally {
+                if (atOnce) {
+                    left = before;
+                }
             }
         });
     }

@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -216,20 +217,26 @@ public class CrateBlockEntity extends BlockEntity {
         }
     }
 
-    /** A stack of the main form for an empty hand, or of the largest one there still is. */
-    public ItemStack takeAStack() {
+    /** Hands over a stack of the main form, or of the largest one there still is; false where there is none. */
+    public boolean takeAStack(Consumer<ItemStack> to) {
         ItemFamily kind = family();
         if (kind == null) {
-            return ItemStack.EMPTY;
+            return false;
         }
         for (int form = kind.main(); form >= 0; form--) {
             ItemStack one = kind.forms().get(form);
-            int taken = extract(form, one.getMaxStackSize(), false);
-            if (taken > 0) {
-                return one.copyWithCount(taken);
+            int there = extract(form, one.getMaxStackSize(), true);
+            if (there > 0) {
+                try {
+                    extract(form, there, false);
+                } finally {
+                    // It is out by the time a neighbour of another mod can throw at it.
+                    to.accept(one.copyWithCount(there));
+                }
+                return true;
             }
         }
-        return ItemStack.EMPTY;
+        return false;
     }
 
     /** Why a stack a hand held out did not go in, for the line over the hotbar. */

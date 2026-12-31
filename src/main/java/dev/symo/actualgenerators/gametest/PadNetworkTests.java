@@ -673,6 +673,29 @@ public final class PadNetworkTests {
         helper.succeed();
     }
 
+    /** The same for the crown: the first press speaks of the heir's team only where the network is a team's, and a team's pads go with it. */
+    @GameTest(template = PLATFORM)
+    public static void aNetworkIsHandedOverOnlyByTheSharingItsWindowShows(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer operator = testPlayer(helper, "ag-operator", 4);
+        ServerPlayer heir = testPlayer(helper, "ag-heir");
+        barrel(helper, SOURCE);
+        UUID network = network(helper, owner);
+        manager.invite(network, owner, heir.getUUID(), "ag-heir");
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+        int crown = NetworkPickerMenu.BUTTON_TRANSFER_BASE;
+        manager.share(network, operator, Sharing.PUBLIC);
+        helper.assertTrue(picker.sharing() == Sharing.PRIVATE, "the rig: the owner's window has not heard of it");
+        picker.clickMenuButton(owner, picker.pressOf(crown));
+        helper.assertTrue(manager.isOwner(network, owner), "a network went to its heir by a press of a window that knew it as private");
+        helper.assertTrue(picker.sharing() == Sharing.PUBLIC, "and the window has heard of the change now");
+        picker.clickMenuButton(owner, picker.pressOf(crown));
+        helper.assertTrue(manager.isOwner(network, heir), "asked anew, it is the heir's");
+        helper.succeed();
+    }
+
     /** Two windows on one network: a press of the one that has not heard of the other's step would go on from there, to a setting nobody chose. */
     @GameTest(template = PLATFORM)
     public static void aPressGoesOnlyFromTheSharingItsWindowShows(GameTestHelper helper) {

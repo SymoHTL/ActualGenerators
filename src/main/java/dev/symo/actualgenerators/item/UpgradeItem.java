@@ -70,7 +70,7 @@ public class UpgradeItem extends Item {
         ItemStack held = context.getItemInHand();
         int installed = machine.upgradeInventory().count(type);
         int moved = held.getCount()
-                - machine.upgradeInventory().insertItem(type.ordinal(), held.copy(), false).getCount();
+                - machine.upgradeInventory().insertItem(type.ordinal(), held.copy(), true).getCount();
 
         if (moved <= 0) {
             player.displayClientMessage(Component.translatable(machine.acceptsUpgrade(type)
@@ -80,7 +80,8 @@ public class UpgradeItem extends Item {
             return InteractionResult.CONSUME;
         }
 
-        held.shrink(moved);
+        // Out of the hand first: a neighbour that throws as it hears of the machine would leave them in both.
+        machine.upgradeInventory().insertItem(type.ordinal(), held.split(moved), false);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.7F, 1.4F);
         player.displayClientMessage(Component.translatable("item.actualgenerators.upgrade.installed",
                 Numbers.sent(moved), Numbers.sent(installed + moved), Numbers.sent(machine.maxUpgrades(type))), true);

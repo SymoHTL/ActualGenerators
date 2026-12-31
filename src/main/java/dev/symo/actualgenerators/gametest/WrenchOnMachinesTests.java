@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -19,7 +20,6 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -27,6 +27,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
@@ -35,6 +36,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -107,21 +109,26 @@ public final class WrenchOnMachinesTests {
         }
         for (int turn = 0; turn < 5; turn++) {
             Direction front = helper.getBlockState(SPOT).getValue(MachineBlock.FACING);
-            List<Direction> taking = new ArrayList<>();
-            pipes.forEach((side, pipe) -> {
-                IItemHandler door = pipe.getCapability();
-                for (int slot = 0; door != null && slot < door.getSlots(); slot++) {
-                    if (door.insertItem(slot, new ItemStack(Items.IRON_ORE), true).isEmpty()) {
-                        taking.add(side);
-                        return;
-                    }
-                }
-            });
-            helper.assertValueEqual(taking, List.of(RelativeSide.LEFT.toDirection(front)),
+            helper.assertValueEqual(taking(pipes), List.of(RelativeSide.LEFT.toDirection(front)),
                     "the sides that take an item with the left side set to input and the front " + front);
             LogicPadTests.rightClick(helper, player, SPOT, false);
         }
         helper.succeed();
+    }
+
+    /** The sides at which a pipe that remembers its door gets an item in. */
+    private static List<Direction> taking(Map<Direction, BlockCapabilityCache<IItemHandler, Direction>> pipes) {
+        List<Direction> taking = new ArrayList<>();
+        pipes.forEach((side, pipe) -> {
+            IItemHandler door = pipe.getCapability();
+            for (int slot = 0; door != null && slot < door.getSlots(); slot++) {
+                if (door.insertItem(slot, new ItemStack(Items.IRON_ORE), true).isEmpty()) {
+                    taking.add(side);
+                    return;
+                }
+            }
+        });
+        return taking;
     }
 
     /**
@@ -448,7 +455,7 @@ public final class WrenchOnMachinesTests {
     /** What lies round the spot, taken off the floor. */
     private static List<ItemStack> floor(GameTestHelper helper) {
         List<ItemStack> found = new ArrayList<>();
-        for (ItemEntity entity : helper.getEntities(EntityType.ITEM, SPOT, 5)) {
+        for (ItemEntity entity : Plot.all(helper, ItemEntity.class)) {
             found.add(entity.getItem().copy());
             entity.discard();
         }
@@ -497,6 +504,101 @@ public final class WrenchOnMachinesTests {
         helper.succeed();
     }
 
+    private static final class NoDrops extends ResonanceCrusherBlockEntity {
+        private NoDrops(BlockPos pos, BlockState state) {
+            super(pos, state);
+        }
+
+        @Override
+        public List<FluidStack> fluidsLeavingWithTheBlock() {
+            throw new GameTestAssertException("somebody who throws at the drops, as the test wants it");
+        }
+    }
+
+    /** Another mod has its say about what a block drops: where it throws there, the machine came off the world and was nowhere. */
+    @GameTest(template = ARENA)
+    public static void aMachineIsThereWhenSomebodyThrowsAtItsDrops(GameTestHelper helper) {
+        List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        BesideOneThatThrowsTests.swap(helper, SPOT, NoDrops::new);
+        ServerPlayer player = wrenchInHand(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        boolean threw = Thrown.by(helper, () -> LogicPadTests.rightClick(helper, player, SPOT, true));
+        helper.assertTrue(threw && helper.getBlockState(SPOT).isAir(), "the rig: somebody throws once the machine is off the world");
+        List<ItemStack> left = floor(helper);
+        left.addAll(carried(player));
+        held.add(ModBlocks.RESONANCE_CRUSHER.toStack());
+        assertSame("the floor and the player after somebody threw at the drops", left, held);
+        helper.succeed();
+    }
+
+    /** As a Refinery with a batch in hand whose drops another mod throws at: that comes before the fluid is put on the item. */
+    private static final class NoDropsAtFirst extends ResonanceCrusherBlockEntity {
+        private boolean threw;
+
+        private NoDropsAtFirst(BlockPos pos, BlockState state) {
+            super(pos, state);
+        }
+
+        @Override
+        public List<FluidStack> fluidsLeavingWithTheBlock() {
+            if (!threw) {
+                threw = true;
+                throw new GameTestAssertException("somebody who throws at the drops, as the test wants it");
+            }
+            return List.of(new FluidStack(Fluids.WATER, 1_250));
+        }
+    }
+
+    /** The fluid no hatch had room for goes with the item of the block, also where that item is made since somebody threw. */
+    @GameTest(template = ARENA)
+    public static void theFluidOfABatchIsOnTheItemWhenSomebodyThrowsAtTheDrops(GameTestHelper helper) {
+        List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        BesideOneThatThrowsTests.swap(helper, SPOT, NoDropsAtFirst::new);
+        ServerPlayer player = wrenchInHand(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        helper.assertTrue(Thrown.by(helper, () -> LogicPadTests.rightClick(helper, player, SPOT, true)), "the rig: somebody throws at the drops");
+        List<ItemStack> left = floor(helper);
+        left.addAll(carried(player));
+        ItemStack itself = ModBlocks.RESONANCE_CRUSHER.toStack();
+        itself.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, 1_250))));
+        held.add(itself);
+        assertSame("the floor and the player after somebody threw at the drops of a block with 1,250 mB in hand", left, held);
+        helper.succeed();
+    }
+
+    /** A neighbour throws as it hears that a machine turned: it has turned, and a pipe at its side sees the side that is there now. */
+    @GameTest(template = ARENA)
+    public static void aTurnTakesTheSidesRoundWhenANeighbourThrows(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        helper.setBlock(SPOT, ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        MachineBlockEntity crusher = helper.getBlockEntity(SPOT);
+        crusher.sideConfig().setAll(TransferKind.ITEM, IoMode.DISABLED);
+        crusher.sideConfig().set(TransferKind.ITEM, RelativeSide.LEFT, IoMode.INPUT);
+        crusher.invalidateCapabilities();
+        BlockPos at = helper.absolutePos(SPOT);
+        Map<Direction, BlockCapabilityCache<IItemHandler, Direction>> pipes = new EnumMap<>(Direction.class);
+        for (Direction side : Direction.values()) {
+            pipes.put(side, BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(), at, side));
+        }
+        helper.assertValueEqual(taking(pipes), List.of(RelativeSide.LEFT.toDirection(Direction.NORTH)), "the rig: the sides that take an item before the turn");
+        Consumer<BlockEvent.NeighborNotifyEvent> broken = event -> {
+            if (event.getPos().equals(at)) {
+                throw new GameTestAssertException("a neighbour that throws, as the test wants it");
+            }
+        };
+        boolean threw = false;
+        NeoForge.EVENT_BUS.addListener(broken);
+        try {
+            threw = Thrown.by(helper, () -> LogicPadTests.rightClick(helper, player, SPOT, false));
+        } finally {
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        Direction front = helper.getBlockState(SPOT).getValue(MachineBlock.FACING);
+        helper.assertTrue(threw && front == Direction.EAST, "the rig: the neighbour throws and the front is " + front);
+        helper.assertValueEqual(taking(pipes), List.of(RelativeSide.LEFT.toDirection(front)), "the sides that take an item once a neighbour threw at the turn");
+        helper.succeed();
+    }
+
     /** The same for a block whose fluid is on its own item and nowhere else. */
     @GameTest(template = ARENA)
     public static void aTanksFluidIsThereWhenANeighbourThrows(GameTestHelper helper) {
@@ -522,9 +624,7 @@ public final class WrenchOnMachinesTests {
         boolean threw = false;
         NeoForge.EVENT_BUS.addListener(broken);
         try {
-            LogicPadTests.rightClick(helper, player, SPOT, true);
-        } catch (GameTestAssertException wanted) {
-            threw = true;
+            threw = Thrown.by(helper, () -> LogicPadTests.rightClick(helper, player, SPOT, true));
         } finally {
             NeoForge.EVENT_BUS.unregister(broken);
         }

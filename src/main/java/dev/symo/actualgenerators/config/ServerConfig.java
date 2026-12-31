@@ -238,6 +238,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_ENERGY_PER_TICK;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_ITEM_DELAY_TICKS;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_DELAY_TICKS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_SHORTEST_DELAY_TICKS;
     public static final ModConfigSpec.IntValue LINK_BASE_RANGE;
     public static final ModConfigSpec.IntValue LINK_AREA_BLOCKS;
     public static final ModConfigSpec.IntValue LINK_AREA_PADS;
@@ -1655,9 +1656,8 @@ public final class ServerConfig {
                 "What a pad moves at its fastest, per tier of the pad: none, iron, gold, diamond,",
                 "netherite, ultimate. A pad sends once every so many ticks (it starts with the delays",
                 "below) and one send carries the rate times that wait, so a pad moves exactly this.",
-                "The player may set a smaller send, a longer wait, and a shorter wait down to the",
-                "first in which one item (or 1000 mB, or 1000 FE) fits the rate: one tick wherever",
-                "the rate is that much a tick. A shorter wait carries a smaller send, never more.",
+                "The player may set a smaller send, a longer wait, and a shorter wait down to",
+                "shortestDelayTicks below. A shorter wait carries a smaller send, never more.",
                 "Items a second (a multiple of 20 is a whole number of items a tick):");
         LINK_TIER_ITEMS_PER_SECOND = BUILDER.<Number>defineList("itemsPerSecond",
                 List.of(8, 40, 160, 640, 2_560, 10_240), entry -> entry instanceof Number);
@@ -1670,13 +1670,19 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "The wait between item sends a pad starts with, in ticks, per tier of the pad.",
-                "Fewer, bigger sends cost the server less than many small ones, so this is the",
-                "default; a player who needs a send every tick sets it in the pad's window. 1 to 1,200.");
+                "Fewer, bigger sends cost the server less than many small ones. Never shorter than",
+                "shortestDelayTicks below, whatever is set here. 1 to 1,200.");
         LINK_TIER_ITEM_DELAY_TICKS = BUILDER.<Number>defineList("itemDelayTicks",
                 List.of(10, 5, 5, 5, 5, 5), entry -> entry instanceof Number);
         BUILDER.comment("The wait between fluid and energy sends a pad starts with, in ticks, per tier of the pad (1 to 1,200, as above).");
         LINK_TIER_DELAY_TICKS = BUILDER.<Number>defineList("delayTicks",
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
+        BUILDER.comment(
+                "The shortest wait between two sends a pad can be set to, in ticks, per tier of the pad,",
+                "for items, fluids, chemicals and energy alike (1 to 1,200). The rate stays the same:",
+                "a pad that waits longer sends more at once.");
+        LINK_TIER_SHORTEST_DELAY_TICKS = BUILDER.<Number>defineList("shortestDelayTicks",
+                List.of(20, 15, 10, 5, 1, 1), entry -> entry instanceof Number);
 
         BUILDER.comment(
                 "How far a network's pads reach from its center with no Link Range Upgrade in its",

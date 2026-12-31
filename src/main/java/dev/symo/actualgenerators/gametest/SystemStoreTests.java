@@ -104,6 +104,41 @@ public final class SystemStoreTests {
                 .thenSucceed();
     }
 
+    /**
+     * Behind nearly every pad is a block that is no way into a system, and a send asked every mod for one: once is enough, until
+     * the block there says that it offers something else.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPlainStoreIsAskedForASystemOnce(GameTestHelper helper) {
+        BlockPos theirs = helper.absolutePos(SOURCE);
+        int[] asked = new int[1];
+        WayIn[] there = new WayIn[1];
+        SystemStores.ask((level, pos, side) -> () -> {
+            if (!pos.equals(theirs)) {
+                return null;
+            }
+            asked[0]++;
+            return there[0];
+        });
+        barrel(helper, SOURCE);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        PadFace pad = face(helper, SOURCE_PAD);
+        for (int send = 0; send < 20; send++) {
+            helper.assertTrue(pad.targetItems() != null && pad.targetSystem() == null, "a barrel is a plain store");
+        }
+        int first = asked[0];
+        helper.assertTrue(first <= 2, "a pad on a barrel asked a storage mod " + first + " times whether it is a way into a system");
+        there[0] = new WayIn(new StandInSystem(1_000));
+        helper.getLevel().invalidateCapabilities(theirs);
+        helper.assertTrue(pad.targetSystem() == there[0], "the block says that it offers something else, and no pad asks what");
+        there[0] = null;
+        helper.assertTrue(pad.targetSystem() == null, "a system that is gone is still sent to");
+        there[0] = new WayIn(new StandInSystem(1_000));
+        helper.getLevel().invalidateCapabilities(theirs);
+        helper.assertTrue(pad.targetSystem() == there[0], "the second time the block says so nobody hears it");
+        helper.succeed();
+    }
+
     /** The same for a fluid. Out of the system it does not come, whatever a filter names: the interface has none in stock. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aFluidGoesIntoTheSystemAndStaysThere(GameTestHelper helper) {

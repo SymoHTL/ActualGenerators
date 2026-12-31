@@ -511,9 +511,7 @@ public final class DenseStoreTests {
                     boolean threw = false;
                     NeoForge.EVENT_BUS.addListener(BlockEvent.NeighborNotifyEvent.class, broken);
                     try {
-                        tank.serverTick(helper.getLevel(), at, tank.getBlockState());
-                    } catch (GameTestAssertException wanted) {
-                        threw = true;
+                        threw = Thrown.by(helper, () -> tank.serverTick(helper.getLevel(), at, tank.getBlockState()));
                     } finally {
                         NeoForge.EVENT_BUS.unregister(broken);
                     }

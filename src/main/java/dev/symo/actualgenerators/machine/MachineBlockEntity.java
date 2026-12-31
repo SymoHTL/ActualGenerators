@@ -186,6 +186,19 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private long trafficSeen;
     @NotSaved("false until the first tick has read it: what a save brings is no traffic")
     private boolean trafficKnown;
+    @NotSaved("the game time of the last tick before its rest, or -1: a load ticks every block, at rest or not")
+    private long restsSince = -1;
+    /** Whether it went to rest with no store of FE beside it to draw from: one that comes ends the rest, so until then its own FE does not. */
+    @NotSaved("of a rest, and no machine is loaded at rest")
+    private boolean restsWhateverItHolds;
+    /** Whether {@link AtRest} has it on the list of those whose lights go out one day; its alone to set. */
+    @NotSaved("of a rest, and no machine is loaded at rest")
+    boolean waitsForDark;
+    /** Whether a block beside it wants to hear of its FE ({@link WhoListens}), and until when that is taken as it was found. */
+    @NotSaved("looked up again")
+    private boolean isListenedTo;
+    @NotSaved("looked up again")
+    private long listenedUntil = Long.MIN_VALUE;
     @NotSaved("the game time each strike of this machine was heard at last: a second later it is heard again")
     private @Nullable Map<SoundEvent, Long> struckAt;
 
@@ -631,6 +644,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     // ------------------------------------------------------------------ ticking
 
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
+        if (restsSince >= 0) {
+            comeBack(level.getGameTime());
+        }
         tickedAt = level.getGameTime();
         applyTuningIfChanged();
         if (powerUnread) {
@@ -705,6 +721,72 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             }
             working = didWork;
             setChanged();
+        }
+        if (isStill() && mayRest() && AtRest.begin(this)) {
+            restsSince = level.getGameTime();
+            restsWhateverItHolds = !hasASourceToAsk();
+            if (lit) {
+                AtRest.untilDark(this);
+            }
+        }
+    }
+
+    /**
+     * Whether a tick would find nothing to do until something happens to it. Then nothing ticks it any more ({@link AtRest}),
+     * and whatever could end that has to come to {@link #wake}: FE that comes or goes, its upgrades, its sides, a block beside
+     * it, what such a block offers, its saved data and a config read again do. For a machine without work of its own; asked at
+     * the end of each tick that found it still, and again when FE came or went meanwhile. Gate: {@code AtRestTests}.
+     */
+    protected boolean mayRest() {
+        return false;
+    }
+
+    /**
+     * Whether a face it draws FE through has a store of FE beside it, full or empty: one that is there tells nobody when it
+     * fills up, so it has to be asked again and again. Where none is, the day one comes ends the rest ({@link #neighbour}).
+     */
+    protected final boolean hasASourceToAsk() {
+        if (!(level instanceof ServerLevel server) || !sideConfig.autoPull(TransferKind.ENERGY)) {
+            return false;
+        }
+        Direction facing = facing(getBlockState());
+        for (Direction side : Direction.values()) {
+            if (sideConfig.get(TransferKind.ENERGY, facing, side).pulls()
+                    && neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, server, worldPosition, side) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Nothing went through it since its lights were asked for, and no door of it is served every tick. */
+    private boolean isStill() {
+        return trafficSeen == traffic() && !perTick.any() && !perTickFluid.any() && !doorsBeyondFacesEveryTick();
+    }
+
+    /** Whether nothing ticks it for now. */
+    public final boolean isAtRest() {
+        return restsSince >= 0;
+    }
+
+    /**
+     * Its first tick after a rest. The clock of its transfer passes went on meanwhile, each of them with nothing to do, so it
+     * comes to its next pass on the tick it would have come to it without the rest.
+     */
+    private void comeBack(long now) {
+        // Not one, where a time wand ticks it once more in the tick it went to rest in.
+        long missed = Math.max(0, now - restsSince - 1);
+        restsSince = -1;
+        AtRest.end(this);
+        int interval = ServerConfig.autoIoIntervalTicks();
+        if (autoIoCooldown > 0 && missed >= autoIoCooldown) {
+            ticksSinceAutoIo = (int) ((missed - autoIoCooldown) % interval);
+            autoIoCooldown = interval - ticksSinceAutoIo;
+            return;
+        }
+        ticksSinceAutoIo += (int) Math.min(missed, interval);
+        if (autoIoCooldown > 0) {
+            autoIoCooldown -= (int) missed;
         }
     }
 
@@ -833,6 +915,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     @Override
     public void setRemoved() {
         super.setRemoved();
+        AtRest.forget(this);
         showLights();
     }
 
@@ -897,9 +980,34 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return ServerConfig.idleRecheckTicks();
     }
 
-    /** Clears the idle back-off. Anything that could give the machine work calls this. */
+    /** Clears the idle back-off and ends a rest. Anything that could give the machine something to do calls this. */
     public void wake() {
         workCooldown = 0;
+        endRest();
+    }
+
+    /**
+     * FE came or went while nothing ticks it. With its lights on, all a tick would do about that is to keep them on, so that is
+     * done here: an Energy Injector pays a send every few ticks, and one that was ticked for as long as it shone never rested.
+     */
+    private boolean staysAtRest() {
+        if (restsSince < 0 || !lit || level == null || !restsWhateverItHolds && !mayRest()) {
+            return false;
+        }
+        trafficSeen = traffic();
+        litUntil = level.getGameTime() + 1 + WorkSound.BEAT_TICKS;
+        return true;
+    }
+
+    /** The game time its lights go out at as things are now. */
+    long darkAt() {
+        return litUntil;
+    }
+
+    private void endRest() {
+        if (restsSince >= 0) {
+            AtRest.end(this);
+        }
     }
 
     /**
@@ -959,6 +1067,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     /** Makes the next tick run an automatic transfer pass instead of waiting for the interval. */
     public void requestAutoIo() {
         autoIoCooldown = 0;
+        endRest();
     }
 
     /**
@@ -1277,12 +1386,15 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
     }
 
-    /** Looked up once a face and kept: a machine running flat out asks its neighbours every tick. */
-    private static <T> @Nullable T neighbour(BlockCapabilityCache<T, @Nullable Direction>[] kept, BlockCapability<T, @Nullable Direction> kind,
-                                             ServerLevel level, BlockPos pos, Direction side) {
+    /**
+     * Looked up once a face and kept: a machine running flat out asks its neighbours every tick. The day the answer is another
+     * one, its chunk coming or going included, ends the rest of a machine that rests on it ({@link #hasASourceToAsk}).
+     */
+    private <T> @Nullable T neighbour(BlockCapabilityCache<T, @Nullable Direction>[] kept, BlockCapability<T, @Nullable Direction> kind,
+                                      ServerLevel level, BlockPos pos, Direction side) {
         BlockCapabilityCache<T, @Nullable Direction> cache = kept[side.ordinal()];
         if (cache == null) {
-            cache = BlockCapabilityCache.create(kind, level, pos.relative(side), side.getOpposite());
+            cache = BlockCapabilityCache.create(kind, level, pos.relative(side), side.getOpposite(), () -> true, this::endRest);
             kept[side.ordinal()] = cache;
         }
         return cache.getCapability();
@@ -1499,6 +1611,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         long capacity = (long) Math.min(Long.MAX_VALUE, Math.round(tuning.capacity(baseCapacity.getAsLong(), installed) * work));
         int rate = (int) Math.min(Integer.MAX_VALUE, Math.round(tuning.transferRate(baseTransferRate.getAsInt(), installed) * work));
         energy.setLimits(capacity, rate, rate);
+        endRest();
     }
 
     /** How many times a bare machine's FE this one draws at base speed: batch times tier speed. */
@@ -1507,8 +1620,25 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     private void onEnergyChanged() {
-        setChanged();
+        if (!staysAtRest()) {
+            endRest();
+        }
+        if (level == null || level.isClientSide || doesAnybodyListen(level)) {
+            setChanged();
+        } else {
+            // Saved like any other change, and told to nobody, as nobody beside it listens.
+            level.blockEntityChanged(worldPosition);
+        }
         bufferChanged();
+    }
+
+    private boolean doesAnybodyListen(Level level) {
+        long now = level.getGameTime();
+        if (now >= listenedUntil || now < listenedUntil - WhoListens.LOOK_EVERY) {
+            isListenedTo = WhoListens.isAnybody(level, worldPosition);
+            listenedUntil = now + WhoListens.LOOK_EVERY;
+        }
+        return isListenedTo;
     }
 
     /** The buffer holds another amount than a moment ago, whoever changed it: for a block whose figure is what PASSES (the Surge Bank). */
@@ -1576,6 +1706,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * here for good. Gate {@code ForeignInventoryTests.aNeighbourThatOffersAnotherStoreIsAskedAgainByEveryDoor}.
      */
     public void neighbourUpdated(BlockPos neighbour) {
+        listenedUntil = Long.MIN_VALUE;
         for (Direction side : Direction.values()) {
             if (worldPosition.relative(side).equals(neighbour)) {
                 energyNeighbours[side.ordinal()] = null;

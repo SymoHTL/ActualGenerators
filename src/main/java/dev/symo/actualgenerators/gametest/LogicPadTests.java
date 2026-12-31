@@ -1024,9 +1024,10 @@ public final class LogicPadTests {
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_DELAY, 1, true));
         helper.assertValueEqual(whiteItems.delayTicks(), start + 8, "up eight ticks");
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_DELAY, 2, false));
-        helper.assertTrue(!whiteItems.delayIsAuto() && whiteItems.delayTicks() == floor && floor < start,
-                "and down past the shortest wait is the shortest wait, a number the player set; it waits "
-                        + whiteItems.delayTicks() + " and the shortest is " + floor);
+        helper.assertTrue(whiteItems.delayTicks() == floor && whiteItems.delayIsAuto() == (floor == start),
+                "and down past the shortest wait is the shortest wait; it waits " + whiteItems.delayTicks() + " and the shortest is " + floor);
+        menu.setNumber(LogicPadMenu.FIELD_DELAY, start + 3);
+        helper.assertTrue(!whiteItems.delayIsAuto() && whiteItems.delayTicks() == start + 3, "a longer one is a number the player set");
         menu.setNumber(LogicPadMenu.FIELD_DELAY, start);
         helper.assertTrue(whiteItems.delayIsAuto(), "set back to the tier's own wait, it follows the tier again");
 
@@ -2207,19 +2208,21 @@ public final class LogicPadTests {
     }
 
     /**
-     * A pad can be set to send on every tick, because some setups need a delay of one tick (a send
-     * of 2,048 every five ticks is the ultimate tier's 409.6 a tick). Every tier and kind: the delay
-     * goes down to the first wait in which
-     * one unit fits the tier's rate (one tick from iron up, for every kind), a send there carries
-     * the rate over that wait and never more, the wait a pad starts with is the config's and its
-     * send the rate over it, and a tier's items a tick are a whole number, on the upgrade's
-     * tooltip too. Then an iron pad set to one tick is watched: its barrel gains on eight ticks
-     * of ten.
+     * How often a pad of a tier can send at the most: netherite every tick, diamond every 5, gold
+     * every 10, iron every 15 and a pad without a tier every 20. Every tier and kind: set to one
+     * tick a pad waits that long, a send there carries the rate over that wait and never more, so
+     * what it moves a tick is the tier's at any of them; the wait a pad starts with is the config's
+     * and none its window can not set, and its send the rate over it; and a tier's items a tick are
+     * a whole number, on the upgrade's tooltip too.
+     * Then two pads set to one tick are watched: netherite's barrel gains on eight ticks of ten,
+     * diamond's on three at the most.
      *
-     * <p>Seen red on 2026-12-16 with the delay list as the floor: "34 wrong of a pad's shortest wait".
+     * <p>Seen red on 2026-12-16 with the delay list as the floor, and on 2026-12-31 before the tiers had a shortest wait.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void aPadCanBeSetToSendEveryTickWhereAUnitATickFitsItsRate(GameTestHelper helper) {
+    public static void aPadSendsNoOftenerThanItsTierAndMovesItsRateAllTheSame(GameTestHelper helper) {
+        Map<MachineTier, Integer> shortest = Map.of(MachineTier.NONE, 20, MachineTier.IRON, 15, MachineTier.GOLD, 10,
+                MachineTier.DIAMOND, 5, MachineTier.NETHERITE, 1, MachineTier.ULTIMATE, 1);
         barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
@@ -2238,12 +2241,12 @@ public final class LogicPadTests {
                 continue;
             }
             pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(tier).copy());
-            for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY)) {
+            for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY, TransferKind.CHEMICAL)) {
                 PadChannel link = pad.link(ITEMS, kind);
                 long rate = tier.linkRate(kind);
                 long every = kind == TransferKind.ITEM ? 20 : 1;
                 int unit = PadChannel.unitFor(kind);
-                int floor = (int) Math.max(1, (unit * every + rate - 1) / rate);
+                int floor = shortest.get(tier);
                 long lot = Math.clamp(rate * floor / every, unit, PadChannel.ceilingFor(kind));
                 String what = tier + " " + kind;
                 if (!link.delayIsAuto() || link.delayTicks() != tier.linkDelayTicks(kind)) {
@@ -2257,7 +2260,7 @@ public final class LogicPadTests {
                 link.setDelay(1);
                 if (link.delayTicks() != floor) {
                     wrong.add(what + ": set to 1 tick it waits " + link.delayTicks() + ", and " + floor
-                            + " is the first wait a unit fits (" + rate + " a " + (every == 20 ? "second" : "tick") + ")");
+                            + " is the tier's shortest");
                 }
                 if (link.amount() != lot) {
                     wrong.add(what + ": at its shortest wait a send carries " + link.amount() + " for " + lot);
@@ -2274,23 +2277,33 @@ public final class LogicPadTests {
                 }
             }
         }
-        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(MachineTier.IRON).copy());
+        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(MachineTier.NETHERITE).copy());
         PadChannel sender = items(helper, SOURCE_PAD);
         sender.setRole(false, true);
         sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         sender.setDelay(1);
+        sender.setAmount(2);
         items(helper, NEAR_PAD).setRole(true, false);
         Set<Integer> seen = new HashSet<>();
+        Set<Integer> slower = new HashSet<>();
         long from = helper.getTick();
         helper.onEachTick(() -> {
-            if (helper.getTick() - from <= 10) {
+            long now = helper.getTick() - from;
+            if (now <= 10) {
                 seen.add(count(helper, NEAR, Items.COBBLESTONE));
+            } else if (now > 12 && now <= 22) {
+                slower.add(count(helper, NEAR, Items.COBBLESTONE));
             }
         });
-        helper.runAfterDelay(12, () -> {
+        helper.runAfterDelay(11, () -> pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrades.get(MachineTier.DIAMOND).copy()));
+        helper.runAfterDelay(24, () -> {
             if (seen.size() < 8) {
-                wrong.add("an iron pad set to 1 tick: its barrel held " + seen.size()
+                wrong.add("a netherite pad set to 1 tick: its barrel held " + seen.size()
                         + " different counts over ten ticks, and a send a tick makes eight at least " + new TreeSet<>(seen));
+            }
+            if (slower.size() < 2 || slower.size() > 3) {
+                wrong.add("the same pad with a Diamond Tier Upgrade: its barrel held " + slower.size()
+                        + " different counts over ten ticks, and a send every five makes two or three " + new TreeSet<>(slower));
             }
             if (!wrong.isEmpty()) {
                 helper.fail(wrong.size() + " wrong of a pad's shortest wait: " + String.join("; ", wrong));
@@ -3817,7 +3830,7 @@ public final class LogicPadTests {
         padBlock(helper, pos).addFace(facing);
     }
 
-    private static LogicPadBlockEntity padBlock(GameTestHelper helper, BlockPos pos) {
+    static LogicPadBlockEntity padBlock(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             return padBlock;
         }

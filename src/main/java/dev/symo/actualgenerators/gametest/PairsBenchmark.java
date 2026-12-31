@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.gametest.PipeBenchmark.Clock;
 import dev.symo.actualgenerators.gametest.PipeBenchmark.Samples;
 import dev.symo.actualgenerators.gametest.TypicalBaseBenchmark.Added;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -70,6 +72,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.registries.DeferredItem;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -102,7 +105,7 @@ import java.util.function.ToDoubleFunction;
  *
  * <p>Baseline and mover take turns for {@link #ROUNDS} rounds as in {@link TypicalBaseBenchmark}, after a round of
  * practice nobody times. {@code pairs:<mover>} is one of them on a server of its own with every load at every setting,
- * {@code pairs} all of them on one server with the loads worth comparing twice, their order turned on by one each
+ * {@code pairs:padTiers} ours at each of its tiers, {@code pairs} all of them on one server with the loads worth comparing twice, their order turned on by one each
  * round, {@code pairs:backwards} the same in the other order. {@code knowledge/pipe-benchmark.md} says how to read it.
  *
  * <p>Nothing here asserts a time. A row that is no measurement fails instead: builds that moved nothing, something
@@ -172,6 +175,16 @@ public final class PairsBenchmark {
     @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
     public static void pairsPadsShared(GameTestHelper helper) {
         alone(helper, () -> new Pads(PadFace.CHANNELS));
+    }
+
+    /** Ours at every tier, one after the other on one server: a tier upgrade in both pads as somebody clicks it in, no number touched. */
+    @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
+    public static void pairsPadTiers(GameTestHelper helper) {
+        List<Supplier<Mover>> movers = new ArrayList<>();
+        for (MachineTier tier : MachineTier.values()) {
+            movers.add(() -> new Pads(1, tier));
+        }
+        PipeBenchmark.drive(helper, new Run(Builds.raise(helper), movers, Program.TIERS));
     }
 
     @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
@@ -329,7 +342,9 @@ public final class PairsBenchmark {
                 new Row(Load.MIX, Setting.MIDDLE, false), new Row(Load.WORKING, Setting.MIDDLE, false), new Row(Load.BACKED_UP, Setting.MIDDLE, false),
                 new Row(Load.IDLE, Setting.MIDDLE, false), new Row(Load.FLOWING, Setting.MIDDLE, false), new Row(Load.MIX, Setting.MIDDLE, true))),
         TOGETHER(List.of(new Row(Load.MIX, Setting.PLACED, false), new Row(Load.MIX, Setting.MIDDLE, false),
-                new Row(Load.BACKED_UP, Setting.MIDDLE, false)));
+                new Row(Load.BACKED_UP, Setting.MIDDLE, false))),
+        TIERS(List.of(new Row(Load.MIX, Setting.PLACED, false), new Row(Load.BACKED_UP, Setting.PLACED, false),
+                new Row(Load.FLOWING, Setting.PLACED, false)));
 
         private final List<Row> rows;
 
@@ -668,7 +683,7 @@ public final class PairsBenchmark {
                     int mover = (turn + round) % movers.size();
                     Setting standing = null;
                     for (Row row : program.rows) {
-                        if (movers.get(mover).get().can(row.setting())) {
+                        if (movers.get(mover).get().can(row)) {
                             add(round, mover, row, standing == null, row.setting() != standing);
                             standing = row.setting();
                         }
@@ -995,9 +1010,10 @@ public final class PairsBenchmark {
             }
             for (int mover = 0; mover < movers.size(); mover++) {
                 for (Row row : program.rows) {
-                    if (!movers.get(mover).get().can(row.setting())) {
-                        rows.add(String.format(Locale.ROOT, "[bench] mover=%s scenario=%s setting=%s load=%s NOT_RUN: it cannot be set to %.1f a tick",
-                                names.get(mover), PAIRS, row.setting().word(), row.load().word(), SAME_RATE));
+                    if (!movers.get(mover).get().can(row)) {
+                        rows.add(String.format(Locale.ROOT, "[bench] mover=%s scenario=%s setting=%s load=%s NOT_RUN: %s",
+                                names.get(mover), PAIRS, row.setting().word(), row.load().word(), row.setting() == Setting.SAME
+                                        ? "it cannot be set to " + SAME_RATE + " a tick" : "one send is more than a chest holds"));
                         continue;
                     }
                     List<Closed> with = closed(mover, row);
@@ -1131,6 +1147,10 @@ public final class PairsBenchmark {
             return true;
         }
 
+        default boolean can(Row row) {
+            return can(row.setting());
+        }
+
         /** What a player places in that build, and what they have to say for it to move anything from the first chest to the second. */
         void build(Builds builds, Pair pair);
 
@@ -1200,17 +1220,32 @@ public final class PairsBenchmark {
      * channels. The injector is full when it is placed and lasts the run.
      */
     private static final class Pads implements Mover {
+        private static final List<DeferredItem<TierUpgradeItem>> UPGRADES = List.of(ModItems.IRON_TIER_UPGRADE, ModItems.GOLD_TIER_UPGRADE,
+                ModItems.DIAMOND_TIER_UPGRADE, ModItems.NETHERITE_TIER_UPGRADE, ModItems.ULTIMATE_TIER_UPGRADE);
         private final int shared;
+        /** What both pads of every build are fitted with as they are placed; null for the settings to say it. */
+        private final @Nullable MachineTier tier;
         private final Map<Integer, UUID> networks = new HashMap<>();
         private final List<EnergyInjectorBlockEntity> injectors = new ArrayList<>();
 
         Pads(int shared) {
+            this(shared, null);
+        }
+
+        Pads(int shared, @Nullable MachineTier tier) {
             this.shared = shared;
+            this.tier = tier;
         }
 
         @Override
         public String name() {
-            return shared > 1 ? "pads-shared" : "pads";
+            return tier != null ? "pads-" + tier.name().toLowerCase(Locale.ROOT) : shared > 1 ? "pads-shared" : "pads";
+        }
+
+        /** The last tier's send is more than there is in a first chest or room in a second one, however often they are filled and emptied. */
+        @Override
+        public boolean can(Row row) {
+            return Mover.super.can(row) && (row.load() != Load.FLOWING || tier != MachineTier.ULTIMATE);
         }
 
         @Override
@@ -1236,7 +1271,16 @@ public final class PairsBenchmark {
             PadChannel giving = giving(builds, pair);
             giving.setRole(false, true);
             giving.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+            if (tier != null && tier != MachineTier.NONE) {
+                fit(builds, pair, UPGRADES.get(tier.ordinal() - 1).toStack());
+            }
             pad(builds, pair, Direction.EAST).link(Builds.channel(pair, shared), TransferKind.ITEM).setRole(true, false);
+        }
+
+        private static void fit(Builds builds, Pair pair, ItemStack upgrade) {
+            for (Direction side : List.of(Direction.WEST, Direction.EAST)) {
+                pad(builds, pair, side).upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, upgrade.copy());
+            }
         }
 
         private static PadFace pad(Builds builds, Pair pair, Direction toChest) {
@@ -1253,9 +1297,7 @@ public final class PairsBenchmark {
 
         @Override
         public void set(Builds builds, Pair pair, Setting setting, boolean filtered) {
-            for (Direction side : List.of(Direction.WEST, Direction.EAST)) {
-                pad(builds, pair, side).upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, ModItems.GOLD_TIER_UPGRADE.toStack());
-            }
+            fit(builds, pair, ModItems.GOLD_TIER_UPGRADE.toStack());
             ItemStack filter = ItemStack.EMPTY;
             if (filtered) {
                 FilterContents contents = FilterContents.EMPTY;

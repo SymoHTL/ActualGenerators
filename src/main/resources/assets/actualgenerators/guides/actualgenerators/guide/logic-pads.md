@@ -88,6 +88,9 @@ the machines a pattern fits are busy or full it is refused, and the autocrafting
 AE2's blocking mode on, a machine that still holds ingredients of a pattern gets no second one, so
 twenty patterns go to twenty idle machines.
 
+In the Pattern Access Terminal a provider with a pad goes by the machine the pad leads to, "Furnace (Pad)" for instance; where it leads to
+several kinds, by its network's name, and the tooltip lists them. An Autocrafter at a pad takes the same name.
+
 A Refined Storage Autocrafter pushes out of the side it faces, so the pad with Push goes there. Its setting that locks it
 until the connected machine is empty works like AE2's blocking mode: a machine that still holds an item or a fluid is passed over.
 

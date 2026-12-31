@@ -51,6 +51,16 @@ public final class LiveChunks {
                 && entityAt(level, entity.getBlockPos(), entity.getClass()) == entity ? level : null;
     }
 
+    /** The chunk a block entity stands in, or null: its chunk is not there, or something else stands in its place. */
+    static @Nullable LevelChunk chunkOf(BlockEntity entity) {
+        if (!(entity.getLevel() instanceof ServerLevel level) || entity.isRemoved()) {
+            return null;
+        }
+        BlockPos pos = entity.getBlockPos();
+        LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return chunk != null && chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK) == entity ? chunk : null;
+    }
+
     /** The block entity of a kind at a place, or null: none of that kind stands there, or its chunk is not there. */
     public static <T extends BlockEntity> @Nullable T entityAt(Level level, BlockPos pos, Class<T> kind) {
         BlockEntity found = isThere(level, pos) ? level.getBlockEntity(pos) : null;

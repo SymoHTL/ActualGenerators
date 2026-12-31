@@ -8,6 +8,9 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.stats.Counting;
 import io.netty.buffer.ByteBuf;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectRBTreeMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectSortedMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -133,6 +136,9 @@ public class LinkNetworkManager extends SavedData {
     /** How many players may be invited to one network. */
     public static final int MOST_INVITED = 256;
 
+    /** A time that does not come: what waits for it waits for nothing. */
+    private static final long NEVER_DUE = Long.MAX_VALUE;
+
     private static final SavedData.Factory<LinkNetworkManager> FACTORY =
             new SavedData.Factory<>(LinkNetworkManager::new, LinkNetworkManager::load, null);
 
@@ -144,6 +150,11 @@ public class LinkNetworkManager extends SavedData {
     private int writtenAt = -WRITTEN_AT_MOST_EVERY;
     /** How many times any network was woken; each waking takes the next number. Never saved. */
     private long wakings;
+    /** The networks by the game time of the tick each is next looked at in; see {@link #lookAt}. */
+    private final Long2ObjectSortedMap<List<Network>> due = new Long2ObjectRBTreeMap<>();
+    /** One on with every tick that looks at networks, and the game time of the last. */
+    private long round;
+    private long lastTick;
     /** What the settings of labels say that were read in this tick, by the very same settings ({@link #partsOf}). Never saved. */
     private final Map<CompoundTag, PadSnapshot.Parts> labelsRead = new IdentityHashMap<>();
     /** The {@link ServerConfig#generation()} the kept lists were sorted by. Never saved. */
@@ -314,6 +325,14 @@ public class LinkNetworkManager extends SavedData {
         private int chunksSeenAt;
         private final ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
         private long nextPassAt;
+        /** The tick it waits for in {@link #due}: nobody looks at it before that. {@link #NEVER_DUE} while it waits for none. */
+        private long waitsFor = NEVER_DUE;
+        /** The {@link #round} it was last looked at in. */
+        private long lookedAtIn = -1;
+        /** The channels that carry anything, and the ones that carry redstone, a bit a channel, while {@link #summedUp}. */
+        private int carrying;
+        private int signals;
+        private boolean summedUp;
         /** The soonest any of its senders is tried again, found during the last pass. */
         private long nextDueAt;
         /** Which waking this network last had: a sender lying quiet since before it is tried again. */
@@ -352,6 +371,7 @@ public class LinkNetworkManager extends SavedData {
         }
 
         private void count(byte @Nullable [] cards, int by) {
+            summedUp = false;
             if (cards == UNSEEN) {
                 unseen += by;
                 if (unseen == 0) {
@@ -369,8 +389,34 @@ public class LinkNetworkManager extends SavedData {
             return unseen > 0 ? channel(channel).before() : channel(channel).kinds();
         }
 
+        /** The channels that carry anything, a bit a channel: a pass goes over those and not over all of them. */
+        int carrying() {
+            sumUp();
+            return carrying;
+        }
+
+        /** The channels that carry redstone, a bit a channel. */
+        int signals() {
+            sumUp();
+            return signals;
+        }
+
+        private void sumUp() {
+            if (summedUp) {
+                return;
+            }
+            carrying = 0;
+            signals = 0;
+            for (int index = 0; index < channels.length; index++) {
+                carrying |= channels[index].carriesAnything() ? 1 << index : 0;
+                signals |= channels[index].carries(TransferKind.REDSTONE) ? 1 << index : 0;
+            }
+            summedUp = true;
+        }
+
         /** Every pad's cards are known: what an older save let the channels carry says nothing more. */
         void forgetBefore() {
+            summedUp = false;
             for (ChannelSettings settings : channels) {
                 settings.forgetBefore();
             }
@@ -495,6 +541,7 @@ public class LinkNetworkManager extends SavedData {
             network.ownerName = owner.getGameProfile().getName();
         }
         networks.put(id, network);
+        lookAt(network, 0);
         setDirty();
         hasNew = true;
         return id;
@@ -1279,6 +1326,7 @@ public class LinkNetworkManager extends SavedData {
             return false;
         }
         networks.remove(id);
+        network.waitsFor = Long.MIN_VALUE;
         setDirty();
         return true;
     }
@@ -1468,6 +1516,7 @@ public class LinkNetworkManager extends SavedData {
             if (quiet || network.told >= TOLD_A_TICK) {
                 if (network.settleAt == 0) {
                     network.settleAt = now + SETTLE_TICKS;
+                    lookAt(network, network.settleAt);
                 }
                 return;
             }
@@ -1627,6 +1676,7 @@ public class LinkNetworkManager extends SavedData {
     private void wakeNow(Network network) {
         network.nextPassAt = 0;
         network.woken = ++wakings;
+        lookAt(network, 0);
     }
 
     /**
@@ -2125,32 +2175,95 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
+    /**
+     * Has a network looked at in the tick of this game time, unless it waits for a sooner one already. One that had its look
+     * in the tick that is running, or in the last one, has the next: once a tick, whoever wakes it meanwhile.
+     */
+    private void lookAt(Network network, long time) {
+        long at = network.lookedAtIn == round ? Math.max(time, lastTick + 1) : time;
+        if (at < network.waitsFor) {
+            network.waitsFor = at;
+            due.computeIfAbsent(at, none -> new ArrayList<>()).add(network);
+        }
+    }
+
+    /**
+     * Only the networks whose time has come are looked at: a server has hundreds that wait for the next send, and to ask each
+     * of them every tick whether it is due cost more than an idle network's passes. One that was put forward still stands under
+     * its old time as well and is passed over there.
+     */
     private void tick(long time) {
         followTheConfig();
-        for (Network network : networks.values()) {
-            if (network.settleAt != 0 && time >= network.settleAt) {
-                recenter(network);
+        round++;
+        lastTick = time;
+        while (!due.isEmpty() && due.firstLongKey() <= time) {
+            long at = due.firstLongKey();
+            for (Network network : due.remove(at)) {
+                if (network.waitsFor == at) {
+                    network.waitsFor = NEVER_DUE;
+                    network.lookedAtIn = round;
+                    look(network, time);
+                    lookAt(network, network.settleAt == 0 ? network.nextPassAt : Math.min(network.settleAt, network.nextPassAt));
+                }
             }
-            if (time < network.nextPassAt) {
-                continue;
-            }
-            network.nextDueAt = Long.MAX_VALUE;
-            long woken = network.woken;
-            runPass(network, time);
-            if (network.woken != woken) {
-                // Woken by what the pass itself did, a level it put out beside a pad that reads one: as
-                // if somebody else had done it, the next tick is a pass.
-                network.nextPassAt = time + 1;
-                continue;
-            }
-            // A network comes back when the next of its senders is tried: one that moved something
-            // on its clock, one that moved nothing an idle interval later, each for itself. The
-            // whole network backing off after a pass that moved nothing put a sender with plenty
-            // to move to sleep behind one with nothing, and behind every pass a wake brought
-            // between two of its sends (the showroom's Tesla Array, 2026-12-19).
-            network.nextPassAt = network.nextDueAt == Long.MAX_VALUE
-                    ? time + idle() : Math.max(time + 1, network.nextDueAt);
         }
+    }
+
+    private void look(Network network, long time) {
+        if (network.settleAt != 0 && time >= network.settleAt) {
+            recenter(network);
+        }
+        if (time < network.nextPassAt) {
+            return;
+        }
+        network.nextDueAt = Long.MAX_VALUE;
+        long woken = network.woken;
+        runPass(network, time);
+        if (network.woken != woken) {
+            // Woken by what the pass itself did, a level it put out beside a pad that reads one: as
+            // if somebody else had done it, the next tick is a pass.
+            network.nextPassAt = time + 1;
+            return;
+        }
+        // A network comes back when the next of its senders is tried: one that moved something
+        // on its clock, one that moved nothing an idle interval later, each for itself. The
+        // whole network backing off after a pass that moved nothing put a sender with plenty
+        // to move to sleep behind one with nothing, and behind every pass a wake brought
+        // between two of its sends (the showroom's Tesla Array, 2026-12-19).
+        network.nextPassAt = network.nextDueAt == Long.MAX_VALUE
+                ? time + idle() : Math.max(time + 1, network.nextDueAt);
+    }
+
+    /** The game time of the tick this network is looked at in next, if nothing wakes it before; for tests. */
+    public long nextLookAt(@Nullable UUID id) {
+        Network network = of(id);
+        return network == null ? NEVER_DUE : network.waitsFor;
+    }
+
+    /**
+     * What is wrong with who waits for which tick, or null; for tests. Every network waits for one tick, no later than there is
+     * something for it to do, and nothing else is looked at: one that fell out would never send again.
+     */
+    public @Nullable String wrongSchedule() {
+        // One that was put forward and then waits for its old time again stands there twice, and is looked at once.
+        Set<UUID> waiting = new HashSet<>();
+        for (Long2ObjectMap.Entry<List<Network>> tick : due.long2ObjectEntrySet()) {
+            for (Network network : tick.getValue()) {
+                if (network.waitsFor == tick.getLongKey()) {
+                    waiting.add(network.id);
+                    if (networks.get(network.id) != network) {
+                        return "a network that is gone waits for tick " + network.waitsFor;
+                    }
+                }
+            }
+        }
+        for (Network network : networks.values()) {
+            long wanted = Math.max(lastTick + 1, network.settleAt == 0 ? network.nextPassAt : Math.min(network.settleAt, network.nextPassAt));
+            if (network.waitsFor > wanted) {
+                return "a network waits for tick " + network.waitsFor + ", and has something to do in tick " + wanted;
+            }
+        }
+        return waiting.size() == networks.size() ? null : waiting.size() + " of " + networks.size() + " networks are due for a look";
     }
 
     /**
@@ -2190,12 +2303,9 @@ public class LinkNetworkManager extends SavedData {
 
         boolean moved = false;
         long quietUntil = time + idle();
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            ChannelSettings settings = network.channel(channel);
-            int kinds = settings.kinds();
-            if (kinds == 0) {
-                continue;
-            }
+        for (int channels = network.carrying(); channels != 0; channels &= channels - 1) {
+            int channel = Integer.numberOfTrailingZeros(channels);
+            int kinds = network.channel(channel).kinds();
             for (TransferKind kind : TransferKind.moved()) {
                 if ((kinds & ChannelSettings.bit(kind)) == 0 || !paid && kind != TransferKind.ENERGY) {
                     continue;
@@ -2239,19 +2349,17 @@ public class LinkNetworkManager extends SavedData {
      * no comparator update reaches.
      */
     private void runSignals(Network network, List<PadFace> pads, long time) {
+        int signals = network.signals();
+        boolean any = signals != 0;
+        if (!any && !network.signalling) {
+            return;
+        }
         int[] levels = new int[PadFace.CHANNELS];
-        boolean any = false;
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            if (!network.channel(channel).carries(TransferKind.REDSTONE)) {
-                continue;
-            }
-            any = true;
+        for (int left = signals; left != 0; left &= left - 1) {
+            int channel = Integer.numberOfTrailingZeros(left);
             for (PadFace sender : sendersFor(network, channel, TransferKind.REDSTONE, pads)) {
                 levels[channel] = Math.max(levels[channel], sender.readSignal(channel));
             }
-        }
-        if (!any && !network.signalling) {
-            return;
         }
         boolean signalling = false;
         for (PadFace face : pads) {
@@ -2319,7 +2427,13 @@ public class LinkNetworkManager extends SavedData {
         } else if (network.chunksStale || network.chunksSeenAt != now) {
             // The old list is looked through first even when it is stale: a chunk that came back in the
             // tick a pad was laid was written down as there, and what was in it heard nothing.
-            List<ChunkSeen> moved = network.chunks.stream().filter(ChunkSeen::moved).toList();
+            List<ChunkSeen> moved = List.of();
+            for (ChunkSeen seen : network.chunks) {
+                if (seen.moved()) {
+                    moved = network.chunks.stream().filter(ChunkSeen::moved).toList();
+                    break;
+                }
+            }
             if (!moved.isEmpty()) {
                 network.changed();
                 Set<GlobalPos> back = new HashSet<>();
@@ -2665,6 +2779,7 @@ public class LinkNetworkManager extends SavedData {
             }
             computeCenter(network);
             manager.networks.put(id, network);
+            manager.lookAt(network, 0);
         }
         return manager;
     }

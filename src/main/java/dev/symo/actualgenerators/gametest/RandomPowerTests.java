@@ -140,6 +140,8 @@ public final class RandomPowerTests {
         private long purse;
         private long all;
         private long worked;
+        /** Which machine holds how much, but for the banks: at rest it is every one's the same on every tick. */
+        private List<Long> lay = List.of();
         private List<String> looked = List.of();
         private long stood;
         private long mayLeak;
@@ -237,11 +239,13 @@ public final class RandomPowerTests {
                 });
             } else if (now == PLAY + REST - 1) {
                 worked = work();
+                lay = inEach();
                 // Banks as large as a config allows level out for minutes, which looks like rest on every tick.
                 atRest = !ConfigAtItsEdge.inUse();
             } else if (now >= PLAY + REST && now < PLAY + REST + WATCH - 1) {
-                // On every tick: FE that goes round in a ring of open faces looks the same every tenth.
-                atRest &= work() == worked;
+                // On every tick: FE that goes round in a ring of open faces looks the same every tenth. And of every machine for itself: a
+                // charger's crystals that empty through a bank into an injector leave the sum as it is on every tick.
+                atRest &= work() == worked && inEach().equals(lay);
             } else if (now == PLAY + REST + WATCH - 1) {
                 looked = looks();
                 atRest &= !goesRound();
@@ -373,7 +377,7 @@ public final class RandomPowerTests {
         private long lies() {
             long there = 0;
             for (BlockPos at : places) {
-                there = 31 * there + (level.getBlockEntity(at) instanceof MachineBlockEntity machine ? machine.energyStorage().stored() + inCrystals(machine) : 0);
+                there = 31 * there + (level.getBlockEntity(at) instanceof MachineBlockEntity machine ? machine.energyStorage().stored() + inCrystals(machine) : 0L);
             }
             return there;
         }
@@ -599,6 +603,16 @@ public final class RandomPowerTests {
                 }
             }
             return fe;
+        }
+
+        /** The same for each of them. */
+        private List<Long> inEach() {
+            List<Long> each = new ArrayList<>();
+            for (BlockPos at : places) {
+                each.add(level.getBlockEntity(at) instanceof MachineBlockEntity machine && !(machine instanceof SurgeBankBlockEntity)
+                        ? machine.energyStorage().stored() + inCrystals(machine) : 0L);
+            }
+            return each;
         }
 
         private static long in(ItemStack stack) {

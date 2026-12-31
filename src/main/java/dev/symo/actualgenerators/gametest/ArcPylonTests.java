@@ -306,7 +306,7 @@ public final class ArcPylonTests {
                     .thenExecute(() -> {
                         helper.assertTrue(!prey[0].isAlive(), "with full slots it spared a player in the mode " + mode);
                         helper.assertValueEqual(lying(helper, Items.DIAMOND), 1 + modes.indexOf(mode), "the diamonds that lie there");
-                        helper.assertTrue(!helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).isEmpty(), "the player's experience is nowhere");
+                        helper.assertTrue(!Plot.all(helper, ExperienceOrb.class).isEmpty(), "the player's experience is nowhere");
                         helper.assertValueEqual(pylon(helper).tank().getFluidAmount(), before[0], "the experience in its tank");
                         // The game asks twice about a player's death.
                         helper.assertValueEqual(said.stream().distinct().toList(), List.of("death.attack.lightningBolt.player block.actualgenerators.arc_pylon"),
@@ -537,7 +537,7 @@ public final class ArcPylonTests {
                     helper.assertTrue(FluidStack.matches(pylon(helper).tank().getFluid(), experience(100)),
                             "its tank holds " + pylon(helper).tank().getFluid());
                     WorldMachineRigs.assertNothingLies(helper, FOOT, 6, "a creeper struck down");
-                    helper.assertValueEqual(helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).size(), 0, "the orbs on the ground");
+                    helper.assertValueEqual(Plot.all(helper, ExperienceOrb.class).size(), 0, "the orbs on the ground");
                 })
                 .thenSucceed();
     }
@@ -570,7 +570,7 @@ public final class ArcPylonTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 0,
                         "the rig: the creepers left alive"))
                 .thenExecute(() -> {
-                    helper.assertTrue(helper.getEntities(EntityType.ITEM, FOOT, 6).stream()
+                    helper.assertTrue(Plot.all(helper, ItemEntity.class).stream()
                             .anyMatch(lying -> lying.getItem().is(Items.DIAMOND_HELMET)), "its helmet lies on the ground");
                     next[0] = WorldMachineRigs.creeper(helper, FOOT.offset(-2, 0, 0), true);
                 })
@@ -578,7 +578,7 @@ public final class ArcPylonTests {
                 .thenExecute(() -> {
                     assertHealth(helper, next[0], 0, "a creeper beside a pylon with full slots");
                     WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.NO_ROOM, "with full slots");
-                    helper.assertTrue(helper.getEntities(EntityType.ITEM, FOOT, 6).stream().anyMatch(lying ->
+                    helper.assertTrue(Plot.all(helper, ItemEntity.class).stream().anyMatch(lying ->
                             lying.getItem().is(Items.DIAMOND_HELMET) && pylon(helper).box().isInside(lying.blockPosition())),
                             "the rig: the helmet rolled out of the area");
                     WorldMachineRigs.power(pylon(helper));
@@ -605,7 +605,7 @@ public final class ArcPylonTests {
                 .thenIdle(100)
                 .thenExecute(() -> {
                     helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 1, "the creepers left alive");
-                    helper.assertTrue(!helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).isEmpty(), "the experience is nowhere");
+                    helper.assertTrue(!Plot.all(helper, ExperienceOrb.class).isEmpty(), "the experience is nowhere");
                     helper.assertTrue(tough[0].getMaxHealth() - tough[0].getHealth() >= 30, "it went on striking: "
                             + (tough[0].getMaxHealth() - tough[0].getHealth()) + " health in five seconds");
                 })
@@ -873,7 +873,7 @@ public final class ArcPylonTests {
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 0, "the rig: the creepers left alive"))
                 .thenExecute(() -> {
-                    int points = helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).stream().mapToInt(ExperienceOrb::getValue).sum();
+                    int points = Plot.all(helper, ExperienceOrb.class).stream().mapToInt(ExperienceOrb::getValue).sum();
                     helper.assertTrue(points > 0 && points <= 5, "a creeper is worth 5 points, and " + points + " lie on the ground");
                 })
                 .thenSucceed();

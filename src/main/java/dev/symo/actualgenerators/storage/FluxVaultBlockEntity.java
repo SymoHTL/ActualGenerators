@@ -22,6 +22,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenCustomHashMap;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -207,22 +208,39 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         return most.copyWithCount(count);
     }
 
-    /** Takes up to {@code most} crystals that are the same as {@code one} out of the racks; says how many. */
-    public int takeCrystals(ItemStack one, int most, Predicate<BlockPos> touch) {
-        int taken = 0;
+    /**
+     * Takes up to {@code most} crystals that are the same as {@code one} out of the racks and hands over how many
+     * came; false where none did. Every claim is asked before the first comes out, and what came out is handed
+     * over whatever a neighbour of the rack does as it hears of it: another mod that throws in between takes no
+     * crystal with it. Gate {@code StoreCrystalTests.aModThatThrowsAtARackTakesNoCrystal}.
+     */
+    public boolean takeCrystals(ItemStack one, int most, Predicate<BlockPos> touch, IntConsumer to) {
+        List<FluxRackBlockEntity> from = new ArrayList<>();
+        int there = 0;
         for (BlockPos pos : inside()) {
-            if (taken >= most) {
+            if (there >= most) {
                 break;
             }
             FluxRackBlockEntity rack = rackAt(pos);
             if (rack != null && rack.count(one) > 0 && touch.test(pos.immutable())) {
-                taken += rack.take(one, most - taken);
+                from.add(rack);
+                there += rack.count(one);
             }
         }
-        if (taken > 0) {
-            crystalsMoved();
+        int taken = 0;
+        try {
+            for (FluxRackBlockEntity rack : from) {
+                int now = rack.isRemoved() ? 0 : Math.min(rack.count(one), most - taken);
+                taken += now;
+                rack.take(one, now);
+            }
+        } finally {
+            if (taken > 0) {
+                to.accept(taken);
+                crystalsMoved();
+            }
         }
-        return taken;
+        return taken > 0;
     }
 
     /**

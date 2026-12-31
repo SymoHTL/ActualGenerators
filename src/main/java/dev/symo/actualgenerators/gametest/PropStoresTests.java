@@ -132,7 +132,9 @@ public final class PropStoresTests {
                         moved += out.isEmpty() ? 0 : 1;
                     }
                     case 4 -> {
-                        ItemStack out = crate.takeAStack();
+                        ItemStack[] handed = {ItemStack.EMPTY};
+                        crate.takeAStack(stack -> handed[0] = stack);
+                        ItemStack out = handed[0];
                         what = "a stack by hand";
                         if (out.isEmpty() != (count == 0) || out.getCount() > out.getMaxStackSize()) {
                             wrong.add(what + " is " + out + " with " + count + " in it");

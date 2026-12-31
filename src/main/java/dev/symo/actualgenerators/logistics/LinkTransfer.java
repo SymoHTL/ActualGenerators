@@ -494,18 +494,21 @@ public final class LinkTransfer {
      */
     public static final class PassRefusals {
         /** For an item the count each receiver refused last. A row stays, empty, when all is forgotten: a send may hold it. */
-        private final Map<ItemStack, Reference2IntOpenHashMap<PadChannel>> rows =
-                new Object2ObjectOpenCustomHashMap<>(2, ItemStackLinkedSet.TYPE_AND_TAG);
+        private @Nullable Map<ItemStack, Reference2IntOpenHashMap<PadChannel>> rows;
         private boolean empty = true;
 
         /** Who refused how many of this item, nought for who did not; null when nobody did. */
         private @Nullable Reference2IntOpenHashMap<PadChannel> of(ItemStack item) {
-            return empty ? null : rows.get(item);
+            return empty || rows == null ? null : rows.get(item);
         }
 
         /** @param row what this or {@link #of} last answered for the item */
         private Reference2IntOpenHashMap<PadChannel> add(@Nullable Reference2IntOpenHashMap<PadChannel> row, ItemStack item,
                                                          PadChannel receiver, int count, int receivers) {
+            if (rows == null) {
+                // Made with the first no: most passes hear none.
+                rows = new Object2ObjectOpenCustomHashMap<>(2, ItemStackLinkedSet.TYPE_AND_TAG);
+            }
             if (row == null) {
                 row = rows.get(item);
             }
@@ -520,7 +523,7 @@ public final class LinkTransfer {
         }
 
         private void clear() {
-            if (!empty) {
+            if (!empty && rows != null) {
                 rows.values().forEach(Reference2IntOpenHashMap::clear);
                 empty = true;
             }

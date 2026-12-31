@@ -84,11 +84,23 @@ public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
         int moves = movesAClick(stack, there);
         if (moves < FluidType.BUCKET_VOLUME) {
             say(player, moves > 0 ? "floor_whole_buckets" : "floor_not_this");
-        } else if (pouring ? pour(server, asker, spot, stack, held) : take(server, asker, spot)) {
-            FluidActionResult moved = move(stack, new Bucketful(there), asker, pouring);
-            // A container that promised a bucket and moved none has no result to hand over: it stays as it is.
-            if (moved.isSuccess()) {
-                player.setItemInHand(hand, moved.getResult());
+        } else {
+            BlockState before = level.getBlockState(spot);
+            boolean went = false;
+            try {
+                went = pouring ? pour(server, asker, spot, stack, held) : take(server, asker, spot);
+            } catch (RuntimeException | Error thrown) {
+                // A neighbour of another mod threw as it heard of it: the bucket is on the floor or off it all the same.
+                went = level.getBlockState(spot) != before;
+                throw thrown;
+            } finally {
+                if (went) {
+                    FluidActionResult moved = move(stack, new Bucketful(there), asker, pouring);
+                    // A container that promised a bucket and moved none has no result to hand over: it stays as it is.
+                    if (moved.isSuccess()) {
+                        player.setItemInHand(hand, moved.getResult());
+                    }
+                }
             }
         }
         return ItemInteractionResult.CONSUME;

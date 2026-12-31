@@ -44,11 +44,16 @@ public enum MachineTier {
     public static final int[] LINK_ENERGY_PER_TICK = {2_048, 32_768, 524_288, 8_388_608, 134_217_728, Integer.MAX_VALUE};
     /**
      * The wait between sends a pad STARTS with: items in lots a fifth of a second apart, since few
-     * big sends cost the server less than many small ones. A player may set it shorter, down to
-     * {@link #linkDelayFloor}: some setups need a send every tick.
+     * big sends cost the server less than many small ones. Never under {@link #LINK_SHORTEST_DELAY}.
      */
     public static final int[] LINK_ITEM_DELAY = {10, 5, 5, 5, 5, 5};
     public static final int[] LINK_DELAY = {10, 8, 5, 2, 1, 1};
+    /**
+     * The shortest wait of a tier, for every kind: 20 ticks with no upgrade, 15 with iron, 10 with gold, 5 with
+     * diamond, and only netherite goes down to 1. The rate stays what it is, so a send grows with the wait.
+     * Until 2026-12-31 a pad of iron went down to one tick.
+     */
+    public static final int[] LINK_SHORTEST_DELAY = {20, 15, 10, 5, 1, 1};
 
     public static MachineTier byOrdinal(int ordinal) {
         MachineTier[] tiers = values();
@@ -104,24 +109,28 @@ public enum MachineTier {
         return Math.max(1, ServerConfig.tierValue(ServerConfig.LINK_TIER_ITEMS_PER_SECOND, ordinal(), LINK_ITEMS_PER_SECOND));
     }
 
-    /** The wait between sends a pad of this grade starts with for a kind, in ticks: none longer than its window can set. */
+    /** The wait between sends a pad of this grade starts with for a kind, in ticks: none its window can not set, longer or shorter. */
     public int linkDelayTicks(@Nullable TransferKind kind) {
         boolean items = kind == null || kind == TransferKind.ITEM;
         return Math.clamp(items
                 ? ServerConfig.tierValue(ServerConfig.LINK_TIER_ITEM_DELAY_TICKS, ordinal(), LINK_ITEM_DELAY)
-                : ServerConfig.tierValue(ServerConfig.LINK_TIER_DELAY_TICKS, ordinal(), LINK_DELAY), 1, PadChannel.MAX_DELAY_TICKS);
+                : ServerConfig.tierValue(ServerConfig.LINK_TIER_DELAY_TICKS, ordinal(), LINK_DELAY), shortestDelay(), PadChannel.MAX_DELAY_TICKS);
+    }
+
+    private int shortestDelay() {
+        return Math.clamp(ServerConfig.tierValue(ServerConfig.LINK_TIER_SHORTEST_DELAY_TICKS, ordinal(), LINK_SHORTEST_DELAY),
+                1, PadChannel.MAX_DELAY_TICKS);
     }
 
     /**
-     * The shortest wait a player may set: the first in which one unit of the kind (an item, a
-     * bucket's thousandth-thousand of fluid or FE, {@link PadChannel#unitFor}) fits the rate, so
-     * the shortest wait still sends something. One tick wherever the rate is a unit a tick or
-     * more, which for items is every tier from iron up. Never longer than the wait a pad starts with.
+     * The shortest wait a player may set: the tier's own ({@link #LINK_SHORTEST_DELAY}), or the first in which one unit of the kind
+     * (an item, a bucket's worth of fluid, 1,000 FE, {@link PadChannel#unitFor}) fits the rate where a config makes that longer, so
+     * the shortest wait still sends something. Never longer than the wait a pad starts with.
      */
     public int linkDelayFloor(@Nullable TransferKind kind) {
         long rate = linkRate(kind);
         long first = ((long) PadChannel.unitFor(kind) * ticksOfARate(kind) + rate - 1) / rate;
-        return (int) Math.clamp(first, 1, linkDelayTicks(kind));
+        return (int) Math.clamp(Math.max(first, shortestDelay()), 1, linkDelayTicks(kind));
     }
 
     /** The most one send of a pad of this grade carries at the wait it starts with. */
@@ -132,8 +141,7 @@ public enum MachineTier {
     /**
      * The most one send carries at a wait of {@code delay} ticks: the rate over that wait in whole
      * units, so a pad at any wait from its shortest to the one it starts with moves {@link #linkRate} and no
-     * more. A pad without an upgrade carries so little that the rest counts: at a wait of four ticks it sends one item of
-     * the 1.6. A longer wait carries what the starting wait does (waiting longer is the player's way
+     * more. A longer wait carries what the starting wait does (waiting longer is the player's way
      * to move less). Never under one unit of the kind.
      */
     public long linkAmount(@Nullable TransferKind kind, int delay) {

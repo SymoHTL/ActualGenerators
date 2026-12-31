@@ -1,0 +1,194 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.TransferKind;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.pad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
+
+/**
+ * Which networks a tick looks at: only those that have something to do in it.
+ *
+ * <p>Two things could go wrong. A network looked at in every tick costs as much as if there were no list of who waits for
+ * what, and nobody would see it. One that fell out of the list never sends again until somebody touches a pad of it. The
+ * random play of {@code RandomPadTests} asks {@link LinkNetworkManager#wrongSchedule()} after every tick as well.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class NetworkScheduleTests {
+    private static final String PLATFORM = "platform";
+    private static final int WATCHED = 120;
+
+    private NetworkScheduleTests() {
+    }
+
+    /** A network with nothing to move is looked at when its sender is tried again and in no tick between, and at once when a pad changes. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aNetworkWithNothingToMoveIsLeftOutOfTheTick(GameTestHelper helper) {
+        int idle = ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40);
+        LinkNetworkManager manager = manager(helper);
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        PadChannel sender = items(helper, SOURCE_PAD);
+        sender.setRole(false, true);
+        sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        items(helper, NEAR_PAD).setRole(true, false);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        Set<Long> looks = new HashSet<>();
+        helper.startSequence()
+                .thenIdle(60)
+                .thenExecuteFor(WATCHED, () -> looks.add(manager.nextLookAt(network)))
+                .thenExecute(() -> {
+                    helper.assertTrue(looks.size() <= WATCHED / idle + 2, "a network with nothing to move was looked at " + looks.size()
+                            + " times in " + WATCHED + " ticks, its sender is tried every " + idle);
+                    helper.assertTrue(looks.size() >= 2, "the rig: the network was not looked at in " + WATCHED + " ticks");
+                    if (helper.getBlockEntity(SOURCE) instanceof Container source) {
+                        source.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
+                    }
+                    sender.setAmount(8);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 8,
+                        "a pad that was just set up differently is tried in the next tick: its barrel's cobblestone is at the other end"))
+                .thenSucceed();
+    }
+
+    /**
+     * A pad that reads what its block holds hears of a change there at once: the chest tells the blocks beside it, as it tells a
+     * comparator, and the network does not wait for its next look. Everybody else's pads pass that over.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aPadThatReadsAStockHearsOfAChangeInTheNextTick(GameTestHelper helper) {
+        Container barrel = barrel(helper, SOURCE);
+        helper.setBlock(NEAR, Blocks.STONE);
+        pad(helper, NEAR_PAD, Direction.NORTH);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        PadChannel sender = face(helper, SOURCE_PAD).link(0, TransferKind.REDSTONE);
+        sender.setRole(false, true);
+        sender.setSignalSource(SignalSource.STOCK);
+        sender.setKeep(64);
+        face(helper, NEAR_PAD).link(0, TransferKind.REDSTONE).setRole(true, false);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        helper.startSequence()
+                .thenIdle(10)
+                .thenWaitUntil(() -> isNotDueFor(helper, network, 10))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(face(helper, NEAR_PAD).signalOut(), 0, "the rig: an empty barrel is level zero");
+                    barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 32));
+                })
+                .thenIdle(2)
+                .thenExecute(() -> helper.assertValueEqual(face(helper, NEAR_PAD).signalOut(), 8,
+                        "the level two ticks after 32 of 64 were put into the barrel, long before the network's next look"))
+                .thenSucceed();
+    }
+
+    /**
+     * Pads that go from a network at rest: its middle is told {@link LinkNetworkManager#SETTLE_TICKS} later, although the network
+     * had no other reason to be looked at by then.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void aPadThatWentIsToldOfInTimeOnANetworkAtRest(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        helper.startSequence()
+                .thenIdle(LinkNetworkManager.SETTLE_TICKS + 10)
+                .thenWaitUntil(() -> isNotDueFor(helper, network, LinkNetworkManager.SETTLE_TICKS + 5))
+                .thenExecute(() -> {
+                    manager.quietly(() -> manager.leave(face(helper, NEAR_PAD)));
+                    check(manager, "after a pad went from a network at rest");
+                })
+                .thenIdle(LinkNetworkManager.SETTLE_TICKS + 1)
+                .thenExecute(() -> {
+                    Vec3 left = Vec3.atCenterOf(helper.absolutePos(SOURCE_PAD));
+                    Vec3 told = face(helper, SOURCE_PAD).networkCenter();
+                    helper.assertTrue(told.distanceTo(left) < 0.01, "the pad that is left takes " + told
+                            + " for the middle, which is its own place, " + left);
+                })
+                .thenSucceed();
+    }
+
+    private static void isNotDueFor(GameTestHelper helper, UUID network, int ticks) {
+        long wait = manager(helper).nextLookAt(network) - helper.getLevel().getGameTime();
+        helper.assertTrue(wait > ticks, "the rig: the network is looked at again in " + wait + " ticks, never later than " + ticks);
+    }
+
+    /** Networks come, are given pads, lose them and are deleted: in every tick each one there is waits for one look, and no other does. */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void everyNetworkWaitsForOneLookAndADeletedOneForNone(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-schedule", 0);
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        List<UUID> made = new ArrayList<>();
+        int[] tick = {0};
+        helper.startSequence()
+                .thenExecuteFor(200, () -> {
+                    check(manager, "after tick " + tick[0]);
+                    int step = tick[0]++ % 20;
+                    if (step == 0) {
+                        made.add(manager.create("ag schedule " + tick[0], Level.OVERWORLD, owner));
+                    } else if (step == 3) {
+                        // Many at once, as a Config Card does it: the pads are told of the middle later.
+                        manager.quietly(() -> {
+                            manager.join(face(helper, SOURCE_PAD), made.getLast(), owner);
+                            manager.join(face(helper, NEAR_PAD), made.getLast(), owner);
+                        });
+                    } else if (step == 12) {
+                        manager.leave(face(helper, SOURCE_PAD));
+                        manager.leave(face(helper, NEAR_PAD));
+                    } else if (step == 14 && tick[0] % 40 < 20) {
+                        helper.assertTrue(manager.delete(made.removeLast(), owner), "the rig: a network without a pad is not deleted");
+                    }
+                    check(manager, "in tick " + tick[0] + ", step " + step);
+                })
+                .thenExecute(() -> made.forEach(id -> manager.delete(id, owner)))
+                .thenExecuteFor(60, () -> check(manager, "with all of them deleted"))
+                .thenSucceed();
+    }
+
+    private static void check(LinkNetworkManager manager, String when) {
+        String wrong = manager.wrongSchedule();
+        if (wrong != null) {
+            throw new GameTestAssertException(when + ": " + wrong);
+        }
+    }
+}

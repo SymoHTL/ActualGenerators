@@ -663,6 +663,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             if (current == null || !manager.isOwner(current, player)) {
                 return false;
             }
+            if (manager.sharing(current) != sharing()) {
+                // Whether the pads of the one who gives it away stay on it hangs on it, as with a member's cross.
+                resend(player, level);
+                return true;
+            }
             if (!manager.canBeHanded(current, to)) {
                 WindowAnswer.tell(player, WindowAnswer.HEIR_FULL);
                 return true;

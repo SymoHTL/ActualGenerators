@@ -211,6 +211,7 @@ config server logic_pads.itemDelayTicks list
 config server logic_pads.itemsPerSecond list
 config server logic_pads.maxRangeUpgrades int
 config server logic_pads.millibucketsPerTick list
+config server logic_pads.shortestDelayTicks list
 config server machines.autoIoIntervalTicks int
 config server machines.batchPerStackUpgrade int
 config server machines.capacityPerEnergyUpgrade double

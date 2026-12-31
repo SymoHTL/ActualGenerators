@@ -193,6 +193,12 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         return false;
     }
 
+    /** A full one has nothing to draw, and one with no store of FE beside it nobody to draw from: until that changes nothing ticks it. */
+    @Override
+    protected boolean mayRest() {
+        return !sideConfig.autoPush(TransferKind.ENERGY) && (energy.isFull() || !hasASourceToAsk());
+    }
+
     @Override
     protected int baseEnergyPerTick() {
         // It neither makes power nor spends it on itself; the network spends it, out of the buffer.

@@ -787,6 +787,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.turn.off", "Klick: aus");
         add("gui.actualgenerators.link.turn.on", "Klick: an");
         add("gui.actualgenerators.link.unlinked", "Kein Netzwerk");
+        add("gui.actualgenerators.pattern_targets.pad", "%s (Pad)");
+        add("gui.actualgenerators.pattern_targets.through", "Über ein Logik-Pad");
+        add("gui.actualgenerators.pattern_targets.through.to", "Über ein Logik-Pad zu:");
+        add("gui.actualgenerators.pattern_targets.network", "Netzwerk: %s");
+        add("gui.actualgenerators.pattern_targets.none", "Gerade keine Maschine dahinter");
         add("gui.actualgenerators.link.unlinked.hint", "Jetzt einrichten, später beitreten · Links: Netzwerk wählen");
         add("gui.actualgenerators.link.value.any", "jede");
         add("gui.actualgenerators.link.value.hint", "Klick: eintippen · 400k, 1,5M, 2G, 64*3");

@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.logistics;
 
 import com.mojang.logging.LogUtils;
+import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.NotSaved;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -8,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.ICapabilityInvalidationListener;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -48,7 +51,8 @@ public final class SystemStores {
     public interface Source {
         /**
          * The system behind one face of a block, or null while the block is no way into one: asked
-         * for every send, so the supplier keeps what it found until the block changes.
+         * for every send, so the supplier keeps what it found until the block changes. After a null it is
+         * asked again only when the capabilities there have been invalidated.
          */
         Supplier<@Nullable SystemStore> behind(ServerLevel level, BlockPos pos, Direction side);
     }
@@ -87,15 +91,55 @@ public final class SystemStores {
                         source.getClass().getName(), moved);
             }
         }
-        return () -> {
-            for (Supplier<@Nullable SystemStore> each : asked) {
+        return new Behind(level, pos.immutable(), asked);
+    }
+
+    /**
+     * The first system any mod has at a place. That none has one, as behind nearly every pad, is kept until the
+     * block there or its chunk says that it is another: without that, every mod was queried at every send.
+     * Gate {@code SystemStoreTests.aPlainStoreIsAskedForASystemOnce}.
+     */
+    private static final class Behind implements Supplier<@Nullable SystemStore>, ICapabilityInvalidationListener {
+        private final ServerLevel level;
+        private final BlockPos pos;
+        private final List<Supplier<@Nullable SystemStore>> ways;
+        @NotSaved("laid on the block again when it is first asked")
+        private boolean listening;
+        @NotSaved("asked again")
+        private boolean nobody;
+
+        private Behind(ServerLevel level, BlockPos pos, List<Supplier<@Nullable SystemStore>> ways) {
+            this.level = level;
+            this.pos = pos;
+            this.ways = ways;
+        }
+
+        @Override
+        public @Nullable SystemStore get() {
+            if (nobody) {
+                return null;
+            }
+            for (Supplier<@Nullable SystemStore> each : ways) {
                 SystemStore system = !MOVED.isEmpty() && MOVED.contains(each) ? null : asked(each);
                 if (system != null) {
                     return system;
                 }
             }
+            if (LiveChunks.isThere(level, pos)) {
+                if (!listening) {
+                    level.registerCapabilityListener(pos, this);
+                    listening = true;
+                }
+                nobody = true;
+            }
             return null;
-        };
+        }
+
+        @Override
+        public boolean onInvalidate() {
+            nobody = false;
+            return true;
+        }
     }
 
     /** A mod that renamed what its class here asks for is not asked again, and its blocks are the plain stores they were. */

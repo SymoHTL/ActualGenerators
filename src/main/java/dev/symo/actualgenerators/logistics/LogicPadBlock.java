@@ -451,7 +451,7 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
     /** The block behind a pad changed what it holds, the way a comparator hears it: a stock sensor looks again. */
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
-        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
+        if (PadChannel.isAnyReadingContents() && level instanceof ServerLevel && level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             padBlock.wakeIfSensing(neighbor);
         }
     }

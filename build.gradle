@@ -69,7 +69,7 @@ def bare = providers.gradleProperty('bare').isPresent()
 def bench = providers.gradleProperty('bench').isPresent()
 def benchScenario = providers.gradleProperty('bench').getOrElse('') ?: 'movers'
 def benchMovers = ['pads', 'pipez', 'logisticsnetwork']
-def benchPairs = ['pads', 'padsShared', 'pipez', 'enderio', 'translocators', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards']
+def benchPairs = ['pads', 'padsShared', 'padTiers', 'pipez', 'enderio', 'translocators', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards']
 def benchOfPairs = benchScenario == 'pairs' || benchScenario.startsWith('pairs:')
 if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody', 'pairs'] + benchMovers.collect { 'typical:' + it }
         + benchMovers.collect { 'movers:' + it } + benchPairs.collect { 'pairs:' + it })) {
@@ -973,6 +973,17 @@ def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
         if (files == 0) {
             throw new GradleException("checkRigsFailTheirOwnTest: no source found under gametest/; nothing was checked")
         }
+        // Caught and passed over: what the game itself had left open when the throw came through stays open (Thrown).
+        def swallowed = ~/catch\s*\(\s*GameTestAssertException\s+(\w+)\s*\)\s*\{([^{}]*)\}/
+        sources.findAll { it.name != 'Thrown.java' }.each { file ->
+            def caught = swallowed.matcher(file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, ''))
+            while (caught.find()) {
+                if (!(caught.group(2) =~ /\bthrow\b|\b${caught.group(1)}\b/)) {
+                    throw new GradleException("checkRigsFailTheirOwnTest: ${root.relativize(file.toPath())} passes over what it threw on "
+                            + "purpose: do it with Thrown.by(helper, ...), or the level goes on noting blocks and tells no neighbour of any")
+                }
+            }
+        }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkRigsFailTheirOwnTest: thrown inside a sequence step this ends the whole "
                     + "gametest server; throw a GameTestAssertException. The game's assertContainer... throws another one where no "
@@ -990,8 +1001,9 @@ def checkTestsStayOnTheirPlot = tasks.register('checkTestsStayOnTheirPlot') {
     def root = projectDir.toPath()
     inputs.files(sources)
     doLast {
-        def searches = ~/getEntitiesOfClass\(\s*(?:ItemEntity|ExperienceOrb|ArmorStand)\.class\s*,[^;]*/
-        def far = ~/inflate\(\s*(?:[5-9]|\d{2,})|new BlockPos\(\s*-/
+        // The second form is the helper's own: a kind, a place in the test and how far round it.
+        def searches = ~/getEntitiesOfClass\(\s*(?:ItemEntity|ExperienceOrb|ArmorStand)\.class\s*,[^;]*|getEntities\(\s*EntityType\.(?:ITEM|EXPERIENCE_ORB|ARMOR_STAND)\s*,(?:[^()]|\([^()]*\))*\)/
+        def far = ~/inflate\(\s*(?:[5-9]|\d{2,})|new BlockPos\(\s*-|^getEntities\(.*,\s*(?:[5-9]|\d{2,})(?:\.\d+)?[DdFf]?\s*\)$/
         def offenders = []
         def looked = 0
         sources.each { file ->

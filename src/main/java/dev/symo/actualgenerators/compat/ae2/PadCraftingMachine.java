@@ -2,9 +2,9 @@ package dev.symo.actualgenerators.compat.ae2;
 
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PatternParts;
+import dev.symo.actualgenerators.logistics.PatternTargets;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.WholePush;
-import dev.symo.actualgenerators.registry.ModItems;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.implementations.blockentities.ICraftingMachine;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
@@ -18,7 +18,6 @@ import appeng.helpers.patternprovider.PatternProviderLogic;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -49,6 +48,20 @@ import java.util.Set;
  * the inventory it was before.
  */
 final class PadCraftingMachine implements ICraftingMachine {
+    private static final PatternTargets.Eye AS_AE2_NAMES_IT = new PatternTargets.Eye() {
+        @Override
+        public PatternTargets.@Nullable Machine look(Level level, BlockPos pos, Direction side) {
+            PatternContainerGroup group = PatternContainerGroup.fromMachine(level, pos, side);
+            return group == null || group.icon() == null ? null : new PatternTargets.Machine(group.icon().toStack(), group.name());
+        }
+
+        /** A cable goes by what is on it on that side. */
+        @Override
+        public boolean isMadeOfParts(BlockEntity entity) {
+            return entity instanceof IPartHost;
+        }
+    };
+
     private final PadFace pad;
 
     /**
@@ -72,11 +85,14 @@ final class PadCraftingMachine implements ICraftingMachine {
         return pad.isLinked();
     }
 
+    /** What the provider goes by in the Pattern Access Terminal: the machines the pad leads to, each as AE2 would name it itself. */
     @Override
     public PatternContainerGroup getCraftingMachineInfo() {
-        String network = pad.networkName();
-        Component name = network.isEmpty() ? ModItems.LOGIC_PAD.get().getDescription() : Component.literal(network);
-        return new PatternContainerGroup(AEItemKey.of(ModItems.LOGIC_PAD.get()), name, List.of());
+        Level level = pad.level();
+        Direction towardsThePad = pad.direction().getOpposite();
+        PatternProviderLogicHost host = level == null ? null : hostAt(level, pad.targetPos(), towardsThePad);
+        PatternTargets targets = pad.patternTargets(host == null ? EnumSet.of(towardsThePad) : host.getTargets(), AS_AE2_NAMES_IT);
+        return new PatternContainerGroup(AEItemKey.of(targets.picture()), targets.name(), targets.lines());
     }
 
     @Override
@@ -104,15 +120,18 @@ final class PadCraftingMachine implements ICraftingMachine {
         return went;
     }
 
+    /** The pattern provider at a place, a block or the part on that side of a cable; null for whatever else pushes patterns. */
+    private static @Nullable PatternProviderLogicHost hostAt(Level level, BlockPos pos, Direction side) {
+        BlockEntity pusher = level.getBlockEntity(pos);
+        if (pusher instanceof PatternProviderLogicHost block) {
+            return block;
+        }
+        return pusher instanceof IPartHost cable && cable.getPart(side) instanceof PatternProviderLogicHost part ? part : null;
+    }
+
     private boolean pushThrough(Level level, BlockPos pusherPos, PatternParts parts) {
         Direction towardsThePad = pad.direction().getOpposite();
-        BlockEntity pusher = level.getBlockEntity(pusherPos);
-        PatternProviderLogicHost host = null;
-        if (pusher instanceof PatternProviderLogicHost block) {
-            host = block;
-        } else if (pusher instanceof IPartHost cable && cable.getPart(towardsThePad) instanceof PatternProviderLogicHost part) {
-            host = part;
-        }
+        PatternProviderLogicHost host = hostAt(level, pusherPos, towardsThePad);
         if (host == null) {
             // something else that pushes patterns: this pad alone, and no switch to read
             return pad.pushWhole(parts, EnumSet.of(towardsThePad), null);

@@ -67,17 +67,16 @@ of items, of a fluid or of a chemical back, use Keep. A chemical's Amount and De
 
 ## Delay
 
-Ticks between this pad's sends of this kind. Left alone it is the tier's own wait: ten ticks for
-an untiered pad; five for items from iron up, one for fluids and energy from netherite up. Step
-it up to make a pad send less often, or down to send less at a time more often: down to one tick
-wherever the tier moves a whole item, bucket or 1,000 FE a tick (items and fluids from iron up,
-energy always), three ticks for items and four for fluids on an untiered pad.
+Ticks between this pad's sends of this kind. Left alone it is the tier's own wait: 20 ticks for an
+untiered pad, 15 with iron, ten with gold, five with diamond, and from netherite up five for items
+and one for the rest. Step it up to make a pad send less often. None but netherite and ultimate can
+go below their own wait: they send items every tick with Delay at 1.
 
 ## Rate
 
 **Rate = Amount / Delay.** Hover over Out's head to see what yours come to; the head itself says what really went
-through. Left alone, a pad moves exactly its tier's rate: an untiered pad four
-items every ten ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
+through. Left alone, a pad moves exactly its tier's rate: an untiered pad eight
+items every 20 ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
 next sender on it is due. A sender that had nothing to move looks again two seconds later, or as
 soon as something wakes its network, and holds up no other sender meanwhile; an idle network costs

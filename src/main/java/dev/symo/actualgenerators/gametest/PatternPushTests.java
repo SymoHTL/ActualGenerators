@@ -69,7 +69,7 @@ public final class PatternPushTests {
     private static final List<BlockPos> FURNACES = List.of(new BlockPos(4, 2, 2), new BlockPos(6, 2, 2), new BlockPos(8, 2, 2));
     private static final BlockPos FIRST_INJECTOR = new BlockPos(3, 4, 1);
     private static final BlockPos SECOND_INJECTOR = new BlockPos(5, 4, 1);
-    private static final int CHANNEL = 0;
+    static final int CHANNEL = 0;
     private static final int INPUT = 0;
     private static final int FUEL = 1;
     /** The provider's sides with a door on them. */

@@ -875,9 +875,7 @@ public final class GearModuleTests {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, BlockDropsEvent.class, counts);
         NeoForge.EVENT_BUS.addListener(when, broken);
         try {
-            breakBlock(helper, player, hit);
-        } catch (GameTestAssertException wanted) {
-            threw = true;
+            threw = Thrown.by(helper, () -> breakBlock(helper, player, hit));
         } finally {
             NeoForge.EVENT_BUS.unregister(counts);
             NeoForge.EVENT_BUS.unregister(broken);
@@ -888,6 +886,76 @@ public final class GearModuleTests {
         experience(helper).forEach(orb -> orb.discard());
         sweep(helper);
         helper.succeed();
+    }
+
+    /** Another mod throws as the second stack of a monster's drops comes: what was not in the bag by then was nowhere, and nobody else got any. */
+    @GameTest(template = FIELD, batch = "magnet_and_a_kill_that_throws")
+    public static void whatAMonsterDroppedIsThereWhenAnotherModThrows(GameTestHelper helper) {
+        Mob mob = target(helper, EntityType.VEX, new BlockPos(14, 2, 14));
+        mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.COBBLESTONE, 130));
+        mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.LAPIS_LAZULI, 20));
+        mob.setDropChance(EquipmentSlot.MAINHAND, 2);
+        mob.setDropChance(EquipmentSlot.OFFHAND, 2);
+        mob.setHealth(1);
+        ServerPlayer shooter = holding(helper, caster(NICKEL, GearModule.MAGNET));
+        stand(helper, shooter, new Vec3(6.5, 2, 14.5), mob.blockPosition().subtract(helper.absolutePos(BlockPos.ZERO)));
+        int[] threw = new int[1];
+        Consumer<ItemEntityPickupEvent.Post> broken = event -> {
+            if (event.getPlayer() == shooter) {
+                threw[0]++;
+                throw new GameTestAssertException("a mod that throws, as the test wants it");
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(broken);
+        try {
+            Thrown.by(helper, () -> GearRigs.useInTheAir(helper, shooter, false));
+        } finally {
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        int bag = shooter.getInventory().countItem(Items.COBBLESTONE) + shooter.getInventory().countItem(Items.LAPIS_LAZULI);
+        helper.assertTrue(!mob.isAlive() && threw[0] == 1 && bag > 0 && bag < 150, "the rig: the shot kills, somebody throws " + threw[0] + " times, " + bag + " in the bag");
+        helper.assertValueEqual(bag + lying(helper, Items.COBBLESTONE) + lying(helper, Items.LAPIS_LAZULI), 150, "pieces in the bag and on the ground, of 150 the monster had");
+        experience(helper).forEach(orb -> orb.discard());
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** Another mod throws at the last log of a tree but the one that was hit: that one still stands, and a hit on it takes the leaves along as it would have. */
+    @GameTest(template = FIELD, timeoutTicks = 100, skyAccess = true, batch = "cutter_and_a_log_that_throws")
+    public static void aTreeThatWasCutOffByAThrowIsRemembered(GameTestHelper helper) {
+        GearTests.grow(helper, GearTests.TREES.getFirst(), 1);
+        int logs = GearTests.standing(helper, true).size();
+        BlockPos hit = lowestLog(helper);
+        ServerPlayer player = holding(helper, cutter(NICKEL));
+        int[] asked = new int[1];
+        Consumer<BlockEvent.BreakEvent> broken = event -> {
+            if (event.getPlayer() == player && event.getState().is(BlockTags.LOGS) && ++asked[0] == logs) {
+                throw new GameTestAssertException("a mod that throws, as the test wants it");
+            }
+        };
+        boolean threw = false;
+        NeoForge.EVENT_BUS.addListener(broken);
+        try {
+            threw = Thrown.by(helper, () -> cut(helper, player, hit));
+        } finally {
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        int left = GearTests.standing(helper, true).size();
+        helper.assertTrue(threw && left == 2 && !GearTests.standing(helper, false).isEmpty(), "the rig: somebody throws with " + left + " logs left, and the leaves");
+        // What a swing that was cut off had gathered is laid at the end of its tick, and so is what the second one gathers.
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    helper.assertValueEqual(lying(helper, Items.OAK_LOG), logs - left, "logs on the ground once somebody threw");
+                    cut(helper, player, hit);
+                    helper.assertValueEqual(GearTests.standing(helper, true).size() + " logs and " + GearTests.standing(helper, false).size() + " leaves", "0 logs and 0 leaves",
+                            "what stands once the log was hit again");
+                })
+                .thenExecuteAfter(1, () -> {
+                    helper.assertValueEqual(lying(helper, Items.OAK_LOG), logs, "logs on the ground");
+                    clear(helper);
+                    sweep(helper);
+                })
+                .thenSucceed();
     }
 
     /** A claim throws as it is asked about the sapling: the tree is down by then, and its logs were nowhere. */
@@ -925,9 +993,7 @@ public final class GearModuleTests {
         ServerPlayer player = holding(helper, cutter(NICKEL, GearModule.SEEDER));
         boolean threw = false;
         try {
-            cut(helper, player, lowestLog(helper));
-        } catch (GameTestAssertException wanted) {
-            threw = true;
+            threw = Thrown.by(helper, () -> cut(helper, player, lowestLog(helper)));
         } finally {
             NeoForge.EVENT_BUS.unregister(leaves);
             NeoForge.EVENT_BUS.unregister(broken);

@@ -10,12 +10,14 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
+import net.minecraft.world.Nameable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -48,7 +50,7 @@ import java.util.function.UnaryOperator;
  * <p>On the client every loaded pad registers itself, so the overlay a held linking tool draws
  * can walk the pads in view without scanning chunks for them.
  */
-public class LogicPadBlockEntity extends BlockEntity implements Clearable {
+public class LogicPadBlockEntity extends BlockEntity implements Clearable, Nameable {
     private static final String KEY_FACES = "Faces";
 
     /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
@@ -157,6 +159,26 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable {
             invalidateCapabilities();
         }
         return true;
+    }
+
+    /**
+     * Refined Storage's Autocrafter is called after the block it stands at and asks that one for its name: it hears what
+     * the pad on it leads to, as AE2 does ({@link PatternTargets}). Everybody else hears the block's own name.
+     */
+    @Override
+    public Component getName() {
+        Component name = null;
+        for (PadFace face : level instanceof ServerLevel ? faces.values() : List.<PadFace>of()) {
+            if (WholePush.handsOverWhole(level, face.targetPos())) {
+                Component here = face.patternTargets(EnumSet.of(face.direction().getOpposite()), PatternTargets.Eye.PLAIN).name();
+                if (name != null && !name.equals(here)) {
+                    // Two of them at two pads of this block, and no telling which one asks.
+                    return getBlockState().getBlock().getName();
+                }
+                name = here;
+            }
+        }
+        return name == null ? getBlockState().getBlock().getName() : name;
     }
 
     /** The pad a block on {@code side} pushes into: the one on that face, or nothing. */

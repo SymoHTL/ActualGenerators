@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.CountedItems;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.stats.Book;
@@ -98,18 +99,23 @@ public class PadChannel {
     private Distribution spreadPush = Distribution.NEAREST_FIRST;
     /** What a redstone sender reads off the block behind the pad. Nothing to the other kinds. */
     private SignalSource source = SignalSource.SIGNAL;
+    /** Only ever set, by the one place that sets {@link #source} to anything but the redstone it starts with. */
+    private static volatile boolean anyReadsContents;
 
     /**
      * When this pad last sent, or {@link #NEVER}. The wait is worked out from it with the Delay as it is
-     * now, so one that is set shorter counts at once. Not worth saving.
+     * now, so one that is set shorter counts at once.
      */
+    @NotSaved("a pad that is loaded may send at once")
     private long lastSentAt = NEVER;
 
     /**
      * Until when this pad is left alone because its last try moved nothing, and which waking of
-     * its network that try had seen: a later one ends the quiet early. Not worth saving.
+     * its network that try had seen: a later one ends the quiet early.
      */
+    @NotSaved("a pad that is loaded is tried at once")
     private long quietUntil;
+    @NotSaved("goes with quietUntil")
     private long quietWake;
 
     /**
@@ -117,22 +123,29 @@ public class PadChannel {
      * {@link PadFace#changes} and the {@link ServerConfig#generation} they were worked out at: a network asks every sender of
      * its when it is due on every pass, and going to the upgrade in the pad's slot for that was a sixth of what a pass took.
      */
+    @NotSaved("worked out from the tier, the numbers and the config")
     private int waits;
+    @NotSaved("worked out from the tier, the numbers and the config")
     private int carries;
+    @NotSaved("-1 works both out again")
     private int workedOutAt = -1;
+    @NotSaved("-1 works both out again")
     private int workedOutUnder = -1;
 
     /**
      * The turn each of the link's two spreads is at: one on with every send for round robin and even split,
      * rolled for random. Every run of receivers of one priority reads its own start off it
-     * ({@link Receivers#turned}). Not worth saving.
+     * ({@link Receivers#turned}).
      */
+    @NotSaved("a round begins anew with the first receiver")
     private int turnOut;
+    @NotSaved("a round begins anew with the first receiver")
     private int turnPush;
 
     /** The receivers this link sends to, sorted; the network drops it when a pad changes. Not saved. */
     private @Nullable Receivers receivers;
-    /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
+    /** The slot of the block behind this pad that took the last item in, tried first for the next. */
+    @NotSaved("a hint: the slots are tried from the first one again")
     private int slotHint;
     /** What is known of the slots of that block, for a pad on the same block that sends here. Not saved. */
     private @Nullable Shelves shelves;
@@ -384,7 +397,7 @@ public class PadChannel {
     /**
      * Ticks this pad waits between sends. Zero is stored for the wait its tier starts with
      * ({@link PadFace#delayStart}); a player may set it shorter, down to {@link PadFace#delayFloor},
-     * which is one tick wherever the tier moves a unit a tick, and longer.
+     * where the tier has a shorter one, and longer.
      */
     public int delayTicks() {
         workOut();
@@ -484,13 +497,28 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ what a redstone sender reads
 
+    /**
+     * Whether any pad was ever set to read what its block holds since the game started. A chest tells the blocks around it of
+     * every item that goes in or out, four times a send, and until one such pad is there not one of them has to be looked up for it.
+     */
+    static boolean isAnyReadingContents() {
+        return anyReadsContents;
+    }
+
+    private void takeSource(SignalSource wanted) {
+        source = wanted;
+        if (wanted != SignalSource.SIGNAL) {
+            anyReadsContents = true;
+        }
+    }
+
     /** What this link reads off the block behind the pad when it sends redstone. */
     public SignalSource signalSource() {
         return source;
     }
 
     public void setSignalSource(SignalSource source) {
-        this.source = source;
+        takeSource(source);
         pad.changed();
     }
 
@@ -779,7 +807,7 @@ public class PadChannel {
         redstonePush = savedMode(tag, KEY_REDSTONE_PUSH, PadAction.PUSH);
         spread = tag.contains(KEY_SPREAD, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD)) : Distribution.NEAREST_FIRST;
         spreadPush = tag.contains(KEY_SPREAD_PUSH, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD_PUSH)) : spread;
-        source = SignalSource.byOrdinal(tag.getByte(KEY_SOURCE));
+        takeSource(SignalSource.byOrdinal(tag.getByte(KEY_SOURCE)));
         sanitize();
     }
 

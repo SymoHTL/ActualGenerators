@@ -79,13 +79,14 @@ public class LinkUpgradeItem extends Item {
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
-        int moved = held.getCount() - upgrades.insertItem(slot, held.copy(), false).getCount();
+        int moved = held.getCount() - upgrades.insertItem(slot, held.copy(), true).getCount();
         if (moved <= 0) {
             player.displayClientMessage(Component.translatable("item.actualgenerators.link_upgrade.full")
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
-        held.shrink(moved);
+        // Out of the hand first, as with every upgrade ({@link UpgradeItem}).
+        upgrades.insertItem(slot, held.split(moved), false);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.7F, 1.4F);
         player.displayClientMessage(Component.translatable("item.actualgenerators.upgrade.installed",
                 Numbers.sent(moved), Numbers.sent(upgrades.getStackInSlot(slot).getCount()), Numbers.sent(upgrades.getSlotLimit(slot))), true);

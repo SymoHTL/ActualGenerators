@@ -38,6 +38,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -958,6 +959,45 @@ public final class AnnihilationFurnaceTests {
                     } finally {
                         NeoForge.EVENT_BUS.unregister(places);
                         NeoForge.EVENT_BUS.unregister(breaks);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** A neighbour throws as it hears of the lava on the floor: the bucket went or came all the same, and one click after the other made lava for nothing. */
+    @GameTest(template = ARENA)
+    public static void aFloorsLavaAndTheBucketGoTogetherWhenANeighbourThrows(GameTestHelper helper) {
+        BlockPos controller = controllerPos(WIDTH);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        BlockPos floor = helper.absolutePos(FLOOR);
+        int[] threw = new int[1];
+        Consumer<BlockEvent.NeighborNotifyEvent> broken = event -> {
+            if (event.getPos().equals(floor)) {
+                threw[0]++;
+                throw new GameTestAssertException("a neighbour that throws, as the test wants it");
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box stands");
+                    for (boolean pouring : new boolean[] {true, false}) {
+                        String what = pouring ? "a bucket poured" : "a bucket taken";
+                        helper.setBlock(FLOOR, pouring ? Blocks.AIR : Blocks.LAVA);
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(pouring ? Items.LAVA_BUCKET : Items.BUCKET));
+                        threw[0] = 0;
+                        NeoForge.EVENT_BUS.addListener(broken);
+                        try {
+                            Thrown.by(helper, () -> clickFront(helper, player, controller));
+                        } finally {
+                            NeoForge.EVENT_BUS.unregister(broken);
+                        }
+                        helper.assertTrue(threw[0] > 0, "the rig: the neighbour throws, " + what);
+                        boolean lava = helper.getBlockState(FLOOR).is(Blocks.LAVA);
+                        helper.assertTrue(lava == pouring, "the rig: the floor has changed, " + what);
+                        helper.assertTrue(player.getMainHandItem().is(lava ? Items.BUCKET : Items.LAVA_BUCKET),
+                                "with " + (lava ? "lava" : "nothing") + " on the floor the hand has " + player.getMainHandItem() + ", " + what);
                     }
                 })
                 .thenSucceed();

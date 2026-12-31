@@ -497,10 +497,10 @@ public final class PerTickStoreTests {
     }
 
     /**
-     * Why a Flux Vault can show its +/- FE/t on every other tick only: its power comes from pads,
-     * and a pad sends once a Delay with that many ticks' worth: a diamond one starts at 2. The
-     * vault shows what came in on each tick, true to the tick: every other one at that Delay, every
-     * one at a Delay of 1, and the same FE either way.
+     * Why a Flux Vault can show its +/- FE/t on some ticks only: its power comes from pads, and a
+     * pad sends once a Delay with that many ticks' worth: a diamond one at most every fifth tick, a
+     * netherite one every tick. The vault shows what came in on each tick, true to the tick: every
+     * fifth one from the one, every one from the other, and the same FE either way.
      */
     @GameTest(template = ARENA, timeoutTicks = 4 * READ + 80)
     public static void aVaultShowsAPadsSendOnTheTickItComes(GameTestHelper helper) {
@@ -518,7 +518,7 @@ public final class PerTickStoreTests {
         from.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
         to.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
         PadChannel sends = from.link(0, TransferKind.ENERGY);
-        List<Long> atItsOwn = new ArrayList<>();
+        List<Long> everyFifth = new ArrayList<>();
         List<Long> everyTick = new ArrayList<>();
         List<List<Long>> reading = new ArrayList<>();
         FluxVaultBlockEntity[] vault = new FluxVaultBlockEntity[1];
@@ -537,23 +537,23 @@ public final class PerTickStoreTests {
                     NeoForge.EVENT_BUS.addListener(window);
                 })
                 .thenExecuteFor(20, full)
-                .thenExecute(() -> reading.add(atItsOwn))
+                .thenExecute(() -> reading.add(everyFifth))
                 .thenExecuteFor(READ + 2, full)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(sends.delayTicks(), 2, "ticks between two sends a diamond pad starts with");
-                    sends.setDelay(1);
-                    helper.assertValueEqual(sends.delayTicks(), 1, "and the fewest a player can set");
+                    helper.assertValueEqual(sends.delayTicks(), 5, "ticks between two sends a diamond pad starts with");
+                    from.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.NETHERITE_TIER_UPGRADE.get()));
+                    helper.assertValueEqual(sends.delayTicks(), 1, "and the same pad with a Netherite Upgrade");
                 })
                 .thenExecuteFor(20, full)
                 .thenExecute(() -> reading.add(everyTick))
                 .thenExecuteFor(READ + 2, full)
                 .thenExecute(() -> {
                     NeoForge.EVENT_BUS.unregister(window);
-                    LOG.info("[store] FE into a vault a tick, a pad at its own Delay of 2: {}", atItsOwn);
-                    LOG.info("[store] FE into a vault a tick, the same pad at a Delay of 1: {}", everyTick);
-                    helper.assertValueEqual(atItsOwn.stream().filter(fe -> fe > 0).count(), READ / 2L, "ticks of " + READ + " with FE in them at a Delay of 2");
-                    helper.assertValueEqual(everyTick.stream().filter(fe -> fe > 0).count(), (long) READ, "ticks of " + READ + " with FE in them at a Delay of 1");
-                    helper.assertValueEqual(sum(atItsOwn), sum(everyTick), "FE in " + READ + " ticks, at the one Delay and at the other");
+                    LOG.info("[store] FE into a vault a tick, a diamond pad, every fifth tick: {}", everyFifth);
+                    LOG.info("[store] FE into a vault a tick, the same pad with netherite, every tick: {}", everyTick);
+                    helper.assertValueEqual(everyFifth.stream().filter(fe -> fe > 0).count(), READ / 5L, "ticks of " + READ + " with FE in them from a diamond pad");
+                    helper.assertValueEqual(everyTick.stream().filter(fe -> fe > 0).count(), (long) READ, "ticks of " + READ + " with FE in them from a netherite one");
+                    helper.assertValueEqual(sum(everyFifth), sum(everyTick), "FE in " + READ + " ticks, from the one and from the other");
                 })
                 .thenSucceed();
     }

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.storage.KeepsContents;
@@ -210,18 +211,16 @@ public abstract class MachineBlock extends BaseEntityBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = super.getDrops(state, params);
-        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof MachineBlockEntity machine) {
-            List<FluidStack> leaving = machine.fluidsLeavingWithTheBlock();
-            if (!leaving.isEmpty()) {
-                for (ItemStack drop : drops) {
-                    if (drop.is(asItem())) {
-                        drop.set(ModDataComponents.FLUIDS.get(), leaving.stream().map(SimpleFluidContent::copyOf).toList());
-                        break;
-                    }
-                }
-            }
-        }
+        BlockEntity machine = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+        drops.stream().filter(drop -> drop.is(asItem())).findFirst().ifPresent(itself -> giveItsFluid(itself, machine));
         return drops;
+    }
+
+    private static void giveItsFluid(ItemStack itself, @Nullable BlockEntity entity) {
+        List<FluidStack> leaving = entity instanceof MachineBlockEntity machine ? machine.fluidsLeavingWithTheBlock() : List.of();
+        if (!leaving.isEmpty()) {
+            itself.set(ModDataComponents.FLUIDS.get(), leaving.stream().map(SimpleFluidContent::copyOf).toList());
+        }
     }
 
     /**
@@ -238,11 +237,18 @@ public abstract class MachineBlock extends BaseEntityBlock {
             player.displayClientMessage(Component.translatable(whyNot), true);
             return;
         }
-        if (!AsPlayer.place(level, player, pos, state.setValue(FACING, state.getValue(FACING).getClockWise()))) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
-            return;
+        BlockState round = state.setValue(FACING, state.getValue(FACING).getClockWise());
+        try {
+            if (!AsPlayer.place(level, player, pos, round)) {
+                player.displayClientMessage(Component.translatable("message.actualgenerators.wrench.refused"), true);
+                return;
+            }
+        } finally {
+            // Also where a neighbour of another mod throws as it hears of the turn: the pipes at its sides would go on by the old front.
+            if (level.getBlockState(pos).equals(round)) {
+                machine.turned();
+            }
         }
-        machine.turned();
         level.playSound(null, pos, state.getSoundType(level, pos, player).getPlaceSound(), SoundSource.BLOCKS, 0.5F, 1.2F);
     }
 
@@ -279,6 +285,14 @@ public abstract class MachineBlock extends BaseEntityBlock {
             } else {
                 KeepsContents.inCreative(state, machine).ifPresent(handed::add);
             }
+        } catch (RuntimeException | Error thrown) {
+            if (!player.isCreative()) {
+                ItemStack itself = MultiblockControllerBlockEntity.asItem(state, machine);
+                handed.add(itself);
+                // Last: this may be what threw.
+                giveItsFluid(itself, machine);
+            }
+            throw thrown;
         } finally {
             // Another mod has its say about the drops, and what the block held is out of the world by then.
             handed.addAll(held);

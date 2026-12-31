@@ -31,6 +31,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.Services;
@@ -3340,6 +3341,23 @@ public final class CompatTests {
         PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM);
         door.setRole(false, false);
         door.setPush(true);
+    }
+
+    /** In the Pattern Access Terminal a provider with a pad goes by the machine at the other end, as one beside that machine would. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM)
+    public static void aPatternProviderGoesByTheMachineBehindItsPad(GameTestHelper helper) {
+        aPatternProviderBehindADoor(helper);
+        Object group = call(AE2_PROVIDER_LOGIC, providerAt(helper, SOURCE), "getTerminalGroup");
+        String kind = "appeng.api.implementations.blockentities.PatternContainerGroup";
+        List<String> lines = new ArrayList<>();
+        ((List<?>) call(kind, group, "tooltip")).forEach(line -> lines.add(PatternTargetTests.said((Component) line)));
+        String says = "gui.actualgenerators.pattern_targets.";
+        helper.assertValueEqual(PatternTargetTests.said((Component) call(kind, group, "name")), says + "pad[block.minecraft.barrel]",
+                "a pattern provider with a pad that leads to a barrel goes by");
+        helper.assertValueEqual(lines.toString(), List.of(says + "through", says + "network[" + face(helper, SOURCE_PAD).networkName() + "]").toString(),
+                "and says below it");
+        helper.assertValueEqual(((ItemStack) call(AE2_ITEM_KEY, call(kind, group, "icon"), "toStack")).getItem(), Items.BARREL, "its picture");
+        helper.succeed();
     }
 
     /** The provider's logic, which is where AE2 keeps everything a provider does. */

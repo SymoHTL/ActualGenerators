@@ -70,9 +70,7 @@ public final class AsPlayerTests {
             throw new GameTestAssertException("a claim that throws, as the test wants it");
         });
         try {
-            AsPlayer.place(helper.getLevel(), player, helper.absolutePos(SPOT), Blocks.BRICKS.defaultBlockState());
-        } catch (GameTestAssertException wanted) {
-            threw = true;
+            threw = Thrown.by(helper, () -> AsPlayer.place(helper.getLevel(), player, helper.absolutePos(SPOT), Blocks.BRICKS.defaultBlockState()));
         } finally {
             over.run();
         }

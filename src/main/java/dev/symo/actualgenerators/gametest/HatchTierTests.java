@@ -331,9 +331,7 @@ public class HatchTierTests {
         NeoForge.EVENT_BUS.addListener(BlockEvent.NeighborNotifyEvent.class, neighbours);
         NeoForge.EVENT_BUS.addListener(when, broken);
         try {
-            LogicPadTests.rightClick(helper, player, spot, true);
-        } catch (GameTestAssertException wanted) {
-            threw = true;
+            threw = Thrown.by(helper, () -> LogicPadTests.rightClick(helper, player, spot, true));
         } finally {
             NeoForge.EVENT_BUS.unregister(neighbours);
             NeoForge.EVENT_BUS.unregister(broken);

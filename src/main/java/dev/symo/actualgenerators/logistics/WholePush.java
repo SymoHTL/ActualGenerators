@@ -382,6 +382,29 @@ public final class WholePush {
         return new Reached(new ArrayList<>(found.values()), spread);
     }
 
+    /**
+     * Where what the doors push could go, with a pad that feeds it, for whoever wants to know what stands there: also behind a Push
+     * that is paused or waits for redstone, which is still where it leads.
+     */
+    static Map<GlobalPos, PadFace> behind(LinkNetworkManager manager, List<PadFace> doors) {
+        Map<GlobalPos, PadFace> found = new LinkedHashMap<>();
+        for (PadFace door : doors) {
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+                for (TransferKind kind : PatternParts.KINDS) {
+                    if (door.link(channel, kind).pushEnabled()) {
+                        for (PadFace receiver : manager.receiversFor(door, channel, kind, true)) {
+                            GlobalPos at = machineOf(receiver);
+                            if (at != null) {
+                                found.putIfAbsent(at, receiver);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
     /** The machines behind the doors of a pusher as they were when it was asked, for one that wants to know every tick whether one is free. */
     public static final class Machines {
         static final Machines NONE = new Machines(List.of());

@@ -371,6 +371,10 @@ public final class SavedFieldTests {
                     markedHolders.add(name);
                     continue;
                 }
+                if (kind.isArray() && kind.getComponentType().isArray() && (!Modifier.isFinal(modifiers) || ours(firstOf(value)))) {
+                    // The walk goes one row deep: twelve fields of a pad's links were never looked at behind such an array.
+                    throw new GameTestAssertException(name + " is an array of arrays, and nobody can say what in it comes back from a save: make it one row");
+                }
                 if (value != null && kind.isArray() && kind.getComponentType().isPrimitive()) {
                     int length = Array.getLength(value);
                     if (length > 0 && othersThan(kind.getComponentType(), Array.get(value, 0)) != null) {
@@ -413,6 +417,15 @@ public final class SavedFieldTests {
                 }
             }
         }
+    }
+
+    /** The first thing in an array, however many arrays it lies in; null where there is none. */
+    private static Object firstOf(Object value) {
+        Object first = value;
+        while (first != null && first.getClass().isArray()) {
+            first = Array.getLength(first) == 0 ? null : Array.get(first, 0);
+        }
+        return first;
     }
 
     /** An object of ours worth walking into: not an enum or a record (nothing to set) and not a block entity. */

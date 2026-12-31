@@ -31,7 +31,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -969,7 +968,7 @@ public final class ForeignInventoryTests {
 
     static int onTheFloor(GameTestHelper helper, Item item) {
         int found = 0;
-        for (ItemEntity entity : helper.getEntities(EntityType.ITEM, SOURCE_PAD, 8)) {
+        for (ItemEntity entity : Plot.all(helper, ItemEntity.class)) {
             if (entity.getItem().is(item)) {
                 found += entity.getItem().getCount();
             }

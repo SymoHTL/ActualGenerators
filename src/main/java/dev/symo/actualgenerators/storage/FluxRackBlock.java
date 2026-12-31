@@ -60,11 +60,17 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock,
             return ItemInteractionResult.CONSUME;
         }
         if (!level.isClientSide) {
-            ItemStack old = rack.put(cellAt(hit), stack.copyWithCount(1));
-            countedAt(level, pos);
+            ItemStack old = rack.hasRoom() ? ItemStack.EMPTY : rack.crystal(cellAt(hit)).copy();
+            ItemStack one = stack.copyWithCount(1);
             stack.consume(1, player);
-            // Not Inventory.add: in creative that takes what has no room and it is gone.
-            player.getInventory().placeItemBackInInventory(old);
+            try {
+                rack.put(cellAt(hit), one);
+                countedAt(level, pos);
+            } finally {
+                // Whatever a neighbour does as it hears of the rack: the one is in and the other out by then.
+                // Not Inventory.add: in creative that takes what has no room and it is gone.
+                player.getInventory().placeItemBackInInventory(old);
+            }
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
@@ -81,9 +87,13 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock,
             return InteractionResult.CONSUME;
         }
         if (!level.isClientSide) {
-            ItemStack taken = rack.take(cellAt(hit));
-            countedAt(level, pos);
-            player.getInventory().placeItemBackInInventory(taken);
+            ItemStack taken = rack.crystal(cellAt(hit)).copy();
+            try {
+                rack.take(cellAt(hit));
+                countedAt(level, pos);
+            } finally {
+                player.getInventory().placeItemBackInInventory(taken);
+            }
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

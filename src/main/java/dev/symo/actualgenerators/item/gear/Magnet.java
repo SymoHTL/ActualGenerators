@@ -182,7 +182,12 @@ final class Magnet {
         victim = null;
         List<ItemEntity> plain = event.getDrops().stream().filter(item -> item.getClass() == ItemEntity.class).toList();
         List<ItemStack> stacks = new ArrayList<>(plain.stream().map(ItemEntity::getItem).toList());
-        use.pull.bring(use.player, use.tool, stacks);
+        try {
+            use.pull.bring(use.player, use.tool, stacks);
+        } catch (RuntimeException | LinkageError thrown) {
+            // Out of a drop event the game would throw away all of it, what is in the bag and what is not: what was left goes on to the ground.
+            ActualGenerators.LOGGER.error("Another mod threw while a Magnet brought what {} dropped", event.getEntity().getType(), thrown);
+        }
         for (int place = 0; place < plain.size(); place++) {
             if (stacks.get(place).isEmpty()) {
                 event.getDrops().remove(plain.get(place));

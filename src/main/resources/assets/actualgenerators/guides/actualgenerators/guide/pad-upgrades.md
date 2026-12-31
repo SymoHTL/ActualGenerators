@@ -22,21 +22,20 @@ taking it out of one takes it out of all of them.
 A [tier upgrade](tiers.md) in the slot raises how much the pad moves at its fastest, of
 every kind. A higher tier swaps in and hands the fitted one back.
 
-| Tier | Items | Fluids, chemicals | Energy |
-|------|-------|-------------------|--------|
-| none | 0.4 /t | 256 mB/t | 2,048 FE/t |
-| iron | 2 /t | 1,024 mB/t | 32,768 FE/t |
-| gold | 8 /t | 4,096 mB/t | 524,288 FE/t |
-| diamond | 32 /t | 16,384 mB/t | 8,388,608 FE/t |
-| netherite | 128 /t | 65,536 mB/t | 134,217,728 FE/t |
-| ultimate | 512 /t | 262,144 mB/t | 2,147,483,647 FE/t |
+| Tier | Items | Fluids, chemicals | Energy | Shortest Delay |
+|------|-------|-------------------|--------|----------------|
+| none | 0.4 /t | 256 mB/t | 2,048 FE/t | 20 ticks |
+| iron | 2 /t | 1,024 mB/t | 32,768 FE/t | 15 ticks |
+| gold | 8 /t | 4,096 mB/t | 524,288 FE/t | 10 ticks |
+| diamond | 32 /t | 16,384 mB/t | 8,388,608 FE/t | 5 ticks |
+| netherite | 128 /t | 65,536 mB/t | 134,217,728 FE/t | 1 tick |
+| ultimate | 512 /t | 262,144 mB/t | 2,147,483,647 FE/t | 1 tick |
 
-Left alone, items go in sends: one send every ten ticks on an untiered pad and every five from
-iron up, so four items a send untiered and 2,560 on ultimate. Fluids and energy go every ten,
-eight, five, two, one and one ticks. Those are the waits a pad starts with. Delay can be set
-shorter, down to one tick wherever the tier moves a whole item, bucket or 1,000 FE a tick: items
-from iron up, fluids from iron up, energy on every tier. A shorter wait carries less a send, so
-the rate stays the tier's.
+A pad sends once every so many ticks and carries the rate of all of them in that one send: an
+untiered pad eight items every 20 ticks, a gold one 80 every ten. Left alone, a pad waits its
+tier's shortest Delay, and only items on netherite and ultimate start at five ticks, which costs
+the server less; set Delay to one there for a send every tick. A shorter wait carries less a
+send, so the rate stays the tier's.
 
 A pad whose Amount and Delay were left alone follows its tier on its own; see
 [the four numbers](pad-numbers.md).

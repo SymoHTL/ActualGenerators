@@ -149,7 +149,8 @@ guide is in English.
   nobody placed is the first player's who links it.
 - A pad is also a door for whatever the block behind it pushes. A pattern of an AE2 pattern provider
   or of a Refined Storage Autocrafter goes whole to one machine through the pads on the provider, so a machine with one pad
-  per ingredient gets every part; AE2's blocking mode counts per machine, and so does the Autocrafter's lock until the machine is empty. Items, fluids and, with
+  per ingredient gets every part; AE2's blocking mode counts per machine, and so does the Autocrafter's lock until the machine is empty. In the
+  Pattern Access Terminal the provider goes by the machines behind the pads. Items, fluids and, with
   Applied Mekanistics, chemicals go together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
   Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
   round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for

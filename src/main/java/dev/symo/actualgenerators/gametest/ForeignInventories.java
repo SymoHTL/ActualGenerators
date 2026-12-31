@@ -164,6 +164,14 @@ public final class ForeignInventories {
         return handler;
     }
 
+    /** The other way round: the block says so to the capability system, and no neighbour gets a block update. */
+    static <T> T offer(GameTestHelper helper, BlockPos pos, T handler) {
+        BlockPos absolute = helper.absolutePos(pos);
+        INSTALLED.put(GlobalPos.of(helper.getLevel().dimension(), absolute), handler);
+        helper.getLevel().invalidateCapabilities(absolute);
+        return handler;
+    }
+
     /** A battery that stacks, as other mods have them: what one is given, every one of the stack has. */
     static final class Cell extends net.neoforged.neoforge.energy.EnergyStorage {
         private static final String CELL = "ActualGeneratorsCell";

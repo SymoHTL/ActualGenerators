@@ -1083,6 +1083,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.link_upgrade.on_pad", "Link Range Upgrades go into the network's Energy Injector");
 
         add("gui.actualgenerators.link.unlinked", "No network");
+        add("gui.actualgenerators.pattern_targets.pad", "%s (Pad)");
+        add("gui.actualgenerators.pattern_targets.through", "Through a Logic Pad");
+        add("gui.actualgenerators.pattern_targets.through.to", "Through a Logic Pad to:");
+        add("gui.actualgenerators.pattern_targets.network", "Network: %s");
+        add("gui.actualgenerators.pattern_targets.none", "No machine behind it right now");
         add("gui.actualgenerators.link.out_of_reach", "out of reach");
         add("gui.actualgenerators.link.network.hint", "Left: pick a network \u00b7 Right twice: leave it");
         add("gui.actualgenerators.link.network.afar.hint", "Left: back to the overview \u00b7 Right twice: leave it");

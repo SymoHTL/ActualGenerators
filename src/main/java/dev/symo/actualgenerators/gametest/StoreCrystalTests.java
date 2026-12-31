@@ -333,6 +333,51 @@ public final class StoreCrystalTests {
                 .thenSucceed();
     }
 
+    /**
+     * Another mod throws in the middle of a click that takes crystals out of two racks: as it is asked about the second, or as it
+     * hears of the first that is emptied. All of them are there after it, in the racks, on the cursor or in the bag.
+     */
+    @GameTest(template = ARENA)
+    public static void aModThatThrowsAtARackTakesNoCrystal(GameTestHelper helper) {
+        StoreRigs.Store rig = vault(helper, 2);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos first = helper.absolutePos(rig.inside(0, 0, 0));
+        BlockPos second = helper.absolutePos(rig.inside(1, 0, 0));
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> BesideOneThatThrowsTests.swap(helper, rig.inside(0, 0, 0), BesideOneThatThrowsTests.Rack::new))
+                .thenExecuteAfter(STANDS, () -> {
+                    for (Take how : List.of(Take.STACK, Take.INTO_INVENTORY)) {
+                        FluxVaultMenu window = open(helper, player, rig);
+                        window.setCarried(crystals(LEAD, 8 - inRacks(helper, rig, LEAD), 0));
+                        press(window, player, FluxVaultMenu.BUTTON_PUT);
+                        helper.assertValueEqual(inRacks(helper, rig, LEAD), 8, "the rig: crystals in two racks, " + how);
+                        Consumer<PlayerInteractEvent.RightClickBlock> asked = event -> {
+                            if (event.getEntity() == player && event.getPos().equals(second)) {
+                                throw new GameTestAssertException("a claim that throws, as the test wants it");
+                            }
+                        };
+                        boolean threw = false;
+                        NeoForge.EVENT_BUS.addListener(asked);
+                        try {
+                            threw = Thrown.by(helper, () -> press(window, player, FluxVaultMenu.takeButton(LEAD, how)));
+                        } finally {
+                            NeoForge.EVENT_BUS.unregister(asked);
+                        }
+                        helper.assertTrue(threw, "the rig: the claim is asked and throws, " + how);
+                        helper.assertValueEqual(inRacks(helper, rig, LEAD) + window.getCarried().getCount() + inBag(player, LEAD), 8,
+                                "crystals once a claim threw, " + how);
+                        helper.assertTrue(BesideOneThatThrowsTests.whileItsNeighbourThrows(helper, first, () -> press(window, player, FluxVaultMenu.takeButton(LEAD, how))),
+                                "the rig: the first rack's neighbour throws, " + how);
+                        int out = window.getCarried().getCount() + inBag(player, LEAD);
+                        helper.assertValueEqual(inRacks(helper, rig, LEAD) + out, 8, "crystals once a neighbour threw, " + how);
+                        helper.assertTrue(out > 0, "the rig: some came out, " + how);
+                        window.setCarried(ItemStack.EMPTY);
+                        player.getInventory().clearContent();
+                    }
+                })
+                .thenSucceed();
+    }
+
     /** Each click looks through the inside of the vault: so many a tick are answered and no more. */
     @GameTest(template = ARENA)
     public static void aVaultAnswersSoManyClicksATick(GameTestHelper helper) {

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
@@ -657,6 +658,10 @@ public final class RandomPadTests {
             String sum = network == null ? null : PadKindTests.wrongSum(level, network);
             if (sum != null) {
                 fail(when, sum);
+            }
+            String schedule = LinkNetworkManager.get(level.getServer()).wrongSchedule();
+            if (schedule != null) {
+                fail(when, schedule);
             }
         }
 
