@@ -211,6 +211,23 @@ public final class PatternTargetTests {
         String pad = ModItems.LOGIC_PAD.get().getDescriptionId();
         helper.assertValueEqual(said(door.patternTargets(south, round).name()), SAYS + "pad[" + pad + "]", "a pusher whose pad leads back to itself goes by");
         helper.assertValueEqual(asked[0], 1, "times it was looked at for that");
+        // Two pads that lead to each other: what the second one has kept goes into the first one's answer no more than its own does.
+        LogicPadTests.pad(helper, PUSHER.above(), Direction.DOWN);
+        PadFace second = LogicPadTests.face(helper, PUSHER.above(), Direction.DOWN);
+        LogicPadTests.manager(helper).join(second, door.networkId());
+        second.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
+        second.link(CHANNEL, TransferKind.ITEM).setPush(true);
+        EnumSet<Direction> up = EnumSet.of(Direction.UP);
+        helper.assertValueEqual(said(second.patternTargets(up, PatternTargets.Eye.PLAIN).name()), SAYS + "pad[block.minecraft.furnace]",
+                "the rig: the second pad has an answer of its own");
+        PatternTargets.Eye ring = new PatternTargets.Eye() {
+            @Override
+            public PatternTargets.Machine look(Level level, BlockPos pos, Direction side) {
+                PatternTargets back = second.patternTargets(up, PatternTargets.Eye.PLAIN);
+                return new PatternTargets.Machine(back.picture(), back.name());
+            }
+        };
+        helper.assertValueEqual(said(door.patternTargets(south, ring).name()), SAYS + "pad[" + pad + "]", "a pusher whose pad leads to another pad goes by");
         PatternTargets.Eye broken = new PatternTargets.Eye() {
             @Override
             public PatternTargets.Machine look(Level level, BlockPos pos, Direction side) {

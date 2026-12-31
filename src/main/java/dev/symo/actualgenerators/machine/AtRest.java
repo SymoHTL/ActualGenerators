@@ -5,9 +5,11 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import it.unimi.dsi.fastutil.longs.Long2ObjectRBTreeMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectSortedMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -53,7 +55,7 @@ final class AtRest {
      */
     static void end(MachineBlockEntity machine) {
         LevelChunk chunk = RESTING.remove(machine);
-        if (chunk != null && chunk.getBlockEntity(machine.getBlockPos(), LevelChunk.EntityCreationType.CHECK) == machine) {
+        if (chunk != null && !machine.isRemoved() && chunk.getBlockEntity(machine.getBlockPos(), LevelChunk.EntityCreationType.CHECK) == machine) {
             chunk.updateBlockEntityTicker(machine);
         }
     }
@@ -96,6 +98,15 @@ final class AtRest {
         if (configSeen != now) {
             configSeen = now;
             List.copyOf(RESTING.keySet()).forEach(MachineBlockEntity::wake);
+        }
+    }
+
+    /** A dimension that a mod takes away while the server runs takes its blocks with it, one by one or not. */
+    @SubscribeEvent
+    static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            RESTING.keySet().removeIf(machine -> machine.getLevel() == level);
+            LIT.values().forEach(lit -> lit.removeIf(machine -> machine.getLevel() == level));
         }
     }
 

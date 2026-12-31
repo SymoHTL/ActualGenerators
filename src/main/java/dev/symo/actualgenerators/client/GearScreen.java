@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.Glide;
+import dev.symo.actualgenerators.menu.JustSet;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -22,6 +23,7 @@ import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -37,6 +39,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
     /** The slider whose knob is held, and the step it is held at; none and -1 while nobody holds one. */
     private GearMenu.@Nullable Slider holds;
     private int held = -1;
+    private final JustSet<GearMenu.Slider> justSet = new JustSet<>();
     private final Glide charge = Glide.ofLevel();
 
     public GearScreen(GearMenu menu, Inventory playerInventory, Component title) {
@@ -280,14 +283,17 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     // ---- what the mouse does
 
-    /** Where a knob stands: under the pointer that holds it, else where the piece says. */
+    /** Where a knob stands: under the pointer that holds it, else where it was put just now, else where the piece says. */
     private int stepOf(ItemStack stack, GearMenu.Slider slider) {
-        return holds == slider ? held : slider.step(stack);
+        return holds == slider ? held : justSet.stepOf(slider, slider.step(stack), Util.getMillis());
     }
 
     private void set(GearMenu.Slider slider, int step) {
         int to = Math.clamp(step, 0, slider.steps());
-        if (minecraft != null && to != stepOf(menu.gear(), slider)) {
+        if (minecraft != null && minecraft.player != null && to != stepOf(menu.gear(), slider)) {
+            // Here at once as well, so that what is written beside the knob goes with it.
+            justSet.set(slider, to, Util.getMillis());
+            menu.clickMenuButton(minecraft.player, slider.button(to));
             Chrome.press(minecraft, menu.containerId, slider.button(to));
         }
     }

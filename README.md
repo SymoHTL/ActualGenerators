@@ -460,7 +460,8 @@ NuclearCraft or Advanced Rocketry count as one machine too, a pad on each input
 hatch. While the machines a pattern fits are busy, AE2 or Refined Storage keeps
 the ingredients; with AE2's blocking mode on, or with the Autocrafter locked until
 the machine is empty, a machine still holding a pattern's ingredients gets no
-second one.
+second one. AE2's Pattern Access Terminal lists such a provider under the machine
+its pads lead to, "Furnace (Pad)" for instance.
 
 Crafting laid out over many single blocks, a core with pedestals or injectors
 round it, works with any mod: a pad on every block, one channel for the whole of

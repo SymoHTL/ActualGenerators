@@ -32,8 +32,6 @@ import java.util.List;
  * calculator's picture is one draw call ({@link BoxPicture}).
  */
 public final class PageDrawing {
-    /** What a press with shift, or the right button, steps by. */
-
     private PageDrawing() {
     }
 

@@ -233,7 +233,7 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         }
         // A share of the operation at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         progress += tickOf(baseTicksFor(holder, known));
-        setChanged();
+        changedWithin();
         if (progress >= WHOLE_OPERATION) {
             finish(level, holder, batch, known);
         }

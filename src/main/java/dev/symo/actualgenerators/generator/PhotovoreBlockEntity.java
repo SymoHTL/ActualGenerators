@@ -148,7 +148,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         if (owed > 0 && !energy.isFull()) {
             owed -= make(owed);
-            setChanged();
+            changedWithin();
             if (owed > 0) {
                 // What it ate goes on paying as fast as somebody draws it, and that is work.
                 return true;
@@ -167,7 +167,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         // A share of the graze at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         progress += tickOf(baseGrazeTicks());
         if (progress < WHOLE_OPERATION) {
-            setChanged();
+            changedWithin();
             return true;
         }
 

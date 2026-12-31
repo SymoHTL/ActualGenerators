@@ -200,7 +200,13 @@ public class CrateBlockEntity extends BlockEntity {
     }
 
     private void changed() {
-        setChanged();
+        BlockState state = getBlockState();
+        if (level != null && !level.isClientSide && state.hasProperty(CrateBlock.FORMED) && state.getValue(CrateBlock.FORMED)) {
+            // Beside one in a standing Depot are Crates and the Depot's own walls, and none of them listens.
+            level.blockEntityChanged(worldPosition);
+        } else {
+            setChanged();
+        }
         showFill();
     }
 

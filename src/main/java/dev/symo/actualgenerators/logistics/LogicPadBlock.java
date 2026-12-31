@@ -81,8 +81,12 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
      */
     private static final int SETTLE_TICKS = 5;
 
+    /** Joined once for every state: everything that moves beside a pad asks for it, and the crosshair every frame. */
+    private final Map<BlockState, VoxelShape> shapes;
+
     public LogicPadBlock(Properties properties) {
         super(properties);
+        shapes = getShapeForEachState(LogicPadBlock::join);
         BlockState state = getStateDefinition().any().setValue(WATERLOGGED, false);
         for (BooleanProperty property : FACE_PROPERTIES.values()) {
             state = state.setValue(property, false);
@@ -142,6 +146,10 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return shapes.get(state);
+    }
+
+    private static VoxelShape join(BlockState state) {
         VoxelShape shape = Shapes.empty();
         for (Direction direction : Direction.values()) {
             if (hasFace(state, direction)) {

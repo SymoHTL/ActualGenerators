@@ -244,7 +244,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 return stop(whyNoRoom(items.owed(), List.of()));
             }
         }
-        setChanged();
+        changedWithin();
         return true;
     }
 

@@ -7,8 +7,7 @@ import java.util.Set;
 
 /**
  * Where every block of a Growth Chamber, a Drilling Rig and a Particle Collider goes, at each of
- * their three stops: an upright vessel, a tapered derrick, and arches over a tube. The script
- * {@code art/mockups/generate_new_machine_candidates.py} draws the same shapes on a sheet, and
+ * their three stops: an upright vessel, a tapered derrick, and arches over a tube.
  * {@code NewMachineTests.everyShapeHasTheBlocksOfItsSheet} holds this to its counts.
  *
  * <p>Coordinates are local to the box: {@code x} from the left of somebody looking at the

@@ -383,6 +383,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     private List<Long> amounts = List.of();
     private List<NetworkOverview.Injector> injectors = List.of();
     private int version;
+    private int padsVersion;
 
     /** Server side. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
@@ -568,6 +569,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
             pads.set(row.index(), row.pad().orElse(null));
         }
         version++;
+        padsVersion++;
     }
 
     public void accept(Live live) {
@@ -580,7 +582,11 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         things = live.things().orElse(things);
         amounts = live.amounts();
         injectors = live.injectors();
-        overview = live.overview().orElse(overview);
+        if (live.overview().isPresent()) {
+            overview = live.overview().get();
+            // A pad's place is written with its dimension where that is not the network's own.
+            padsVersion++;
+        }
         if (live.kept() > 0 && live.second() != lastSecond) {
             lastSecond = live.second();
             long[] column = new long[PadFace.CHANNELS * TransferKind.all().length];
@@ -650,6 +656,11 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     /** Goes up whenever something was told, so the screen writes its lines again only then. */
     public int version() {
         return version;
+    }
+
+    /** Moves with everything {@link #found} looks at, and not with the figures that come once a second. */
+    public int padsVersion() {
+        return padsVersion;
     }
 
     // ------------------------------------------------------------------ readouts

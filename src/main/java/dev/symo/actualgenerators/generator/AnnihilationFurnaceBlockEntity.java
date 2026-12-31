@@ -373,7 +373,7 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
             duration = 0;
             pending = 0;
         }
-        setChanged();
+        changedWithin();
         return true;
     }
 

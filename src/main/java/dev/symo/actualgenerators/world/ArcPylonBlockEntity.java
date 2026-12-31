@@ -239,7 +239,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             }
             paid = true;
             progress += tickOf(baseTicks());
-            setChanged();
+            changedWithin();
             if (progress < WHOLE_OPERATION) {
                 return true;
             }

@@ -297,10 +297,24 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
     /** The block behind a pad changed what it holds: only a pad reading that is worth waking for. */
     public void wakeIfSensing(BlockPos neighbour) {
         for (PadFace face : faces.values()) {
-            if (face.sensesContents() && face.targetPos().equals(neighbour)) {
+            if (reads(face, neighbour)) {
                 face.wakeNetwork();
             }
         }
+    }
+
+    /** Whether a pad here reads what the block at a place holds, and has to be told of a change there. */
+    public boolean isReading(BlockPos neighbour) {
+        for (PadFace face : faces.values()) {
+            if (reads(face, neighbour)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean reads(PadFace face, BlockPos neighbour) {
+        return face.sensesContents() && face.targetPos().equals(neighbour);
     }
 
     /** The level the pad on a face puts into the block in front of it, strongly; nothing while muted. */

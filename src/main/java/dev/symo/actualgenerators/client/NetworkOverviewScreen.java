@@ -63,6 +63,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
 
     // Worked out once per news from the server.
     private int seenVersion = -1;
+    private int seenPads = -1;
     private List<Integer> found = List.of();
     private List<NetworkOverview.Channel> channels = List.of();
     private final long[] columns = new long[NetworkOverviewMenu.CHART_SECONDS];
@@ -95,6 +96,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         searchField.setResponder(this::search);
         addRenderableWidget(searchField);
         seenVersion = -1;
+        seenPads = -1;
         catchUp();
     }
 
@@ -113,7 +115,10 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             return;
         }
         seenVersion = menu.version();
-        found = menu.found(searched);
+        if (seenPads != menu.padsVersion()) {
+            seenPads = menu.padsVersion();
+            found = menu.found(searched);
+        }
         channels = menu.channels();
         peak = 0;
         for (int ago = 0; ago < columns.length; ago++) {

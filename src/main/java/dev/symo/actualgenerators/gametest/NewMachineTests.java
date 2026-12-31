@@ -115,7 +115,7 @@ public final class NewMachineTests {
     private record Drawn(int across, int tall, int deep, int operations, Map<String, Integer> blocks) {
     }
 
-    /** The table of {@code art/mockups/generate_new_machine_candidates.py}, {@code NOTE}, at the shapes built. */
+    /** What the sheet of the three machines counts at the shapes that are built. */
     private static final Map<ChemicalRecipe.Kind, List<Drawn>> SHEET = Map.of(
             GROWING, List.of(
                     new Drawn(3, 4, 3, 2, Map.of("pressure_casing", 25, "reactor_glass", 8)),

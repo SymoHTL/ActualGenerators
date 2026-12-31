@@ -281,7 +281,7 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
             }
             endLot(level);
         }
-        setChanged();
+        changedWithin();
         return true;
     }
 

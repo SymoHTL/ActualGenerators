@@ -194,7 +194,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     /** Whether {@link AtRest} has it on the list of those whose lights go out one day; its alone to set. */
     @NotSaved("of a rest, and no machine is loaded at rest")
     boolean waitsForDark;
-    /** Whether a block beside it wants to hear of its FE ({@link WhoListens}), and until when that is taken as it was found. */
+    /** Whether a block beside it wants to hear of its FE and of its progress ({@link WhoListens}), and until when that is taken as it was found. */
     @NotSaved("looked up again")
     private boolean isListenedTo;
     @NotSaved("looked up again")
@@ -684,7 +684,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
         // The ramp only ever falls when there is no work or no power -- never between recipes.
         if (overclock.tick(didWork, tuning())) {
-            setChanged();
+            changedWithin();
         }
 
         if (didWork) {
@@ -915,7 +915,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     @Override
     public void setRemoved() {
         super.setRemoved();
-        AtRest.forget(this);
+        // Never one of the client's, whose thread has no business in the server's list.
+        if (restsSince >= 0) {
+            AtRest.forget(this);
+        }
         showLights();
     }
 
@@ -1623,13 +1626,20 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (!staysAtRest()) {
             endRest();
         }
+        changedWithin();
+        bufferChanged();
+    }
+
+    /**
+     * Something changed that no block beside this one can read: FE, or how far its work is. It is saved like any other change, and the
+     * neighbours are told only where one of them listens. What goes in and out of slots and tanks is {@link #setChanged}'s.
+     */
+    protected final void changedWithin() {
         if (level == null || level.isClientSide || doesAnybodyListen(level)) {
             setChanged();
         } else {
-            // Saved like any other change, and told to nobody, as nobody beside it listens.
             level.blockEntityChanged(worldPosition);
         }
-        bufferChanged();
     }
 
     private boolean doesAnybodyListen(Level level) {

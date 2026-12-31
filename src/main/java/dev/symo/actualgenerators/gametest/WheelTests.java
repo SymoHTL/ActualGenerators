@@ -15,6 +15,8 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.GearMenu;
+import dev.symo.actualgenerators.menu.JustSet;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
@@ -725,6 +727,19 @@ public final class WheelTests {
         }, count), found);
         player.closeContainer();
         report(helper, "networks and areas", found, OF_NETWORKS, Map.of("PadAreaMenu switch", 7, "NetworkPickerMenu cycle", 1));
+        helper.succeed();
+    }
+
+    /** With a slow connection the server's answers to the steps before come in while the knob already stands further on. */
+    @GameTest(template = EMPTY)
+    public static void aSliderStaysWhereItWasPutWhileOlderAnswersComeIn(GameTestHelper helper) {
+        JustSet<GearMenu.Slider> kept = new JustSet<>();
+        helper.assertValueEqual(kept.stepOf(GearMenu.Slider.WALK, 3, 0), 3, "a slider nobody touched stands where the piece says: it");
+        kept.set(GearMenu.Slider.WALK, 5, 1000);
+        kept.set(GearMenu.Slider.WALK, 6, 1200);
+        helper.assertValueEqual(kept.stepOf(GearMenu.Slider.WALK, 4, 1000 + JustSet.MILLIS), 6, "an older answer pulled the slider back: it");
+        helper.assertValueEqual(kept.stepOf(GearMenu.Slider.SPRINT, 3, 1300), 3, "the slider beside the one that was set went with it: it");
+        helper.assertValueEqual(kept.stepOf(GearMenu.Slider.WALK, 4, 1200 + JustSet.MILLIS), 4, "what the piece says does not count any more: the slider");
         helper.succeed();
     }
 

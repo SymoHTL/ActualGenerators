@@ -1,20 +1,25 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.extensions.IBlockExtension;
 
 /**
- * Whether a block beside a machine wants to hear that the machine's block entity has changed.
+ * Whether a block beside a machine wants to hear that the machine's block entity has changed. A pad does while it reads what that
+ * machine holds.
  *
  * <p>The game tells all six at every change, and the comparator behind each solid one. The FE in a machine changes with every tick
  * it works and with every send an Energy Injector pays for, no comparator reads it, and beside nearly every machine stands nobody
- * who would listen; the six lookups were a tenth of what a send costs. So for FE alone it is looked up who is there, and that is
- * kept until a block beside the machine changes, or for {@link #LOOK_EVERY} ticks, as a block can also be put down without a word.
- * What goes in and out of slots and tanks is told as the game does it. Gate: {@code WhoListensTests}.
+ * who would listen; the six lookups were a tenth of what a send costs. How far the work is and how far an overclock has run up
+ * change as often. So for these three it is looked up who is there, and that is kept until a block beside the machine changes, or
+ * for {@link #LOOK_EVERY} ticks, as a block can also be put down without a word. What goes in and out of slots and tanks is told as
+ * the game does it. Gate: {@code WhoListensTests}.
  */
 final class WhoListens {
     static final int LOOK_EVERY = 100;
@@ -42,7 +47,8 @@ final class WhoListens {
                 continue;
             }
             BlockState state = level.getBlockState(beside);
-            if (LISTENS.get(state.getBlock().getClass())) {
+            Block block = state.getBlock();
+            if (block instanceof LogicPadBlock ? isReadByAPad(level, beside, pos) : LISTENS.get(block.getClass())) {
                 return true;
             }
             BlockPos behind = beside.relative(side);
@@ -52,5 +58,10 @@ final class WhoListens {
             }
         }
         return false;
+    }
+
+    /** A pad listens for as long as one of its channels reads what this block holds, and most never do. */
+    private static boolean isReadByAPad(Level level, BlockPos pad, BlockPos read) {
+        return level.getBlockEntity(pad) instanceof LogicPadBlockEntity faces && faces.isReading(read);
     }
 }

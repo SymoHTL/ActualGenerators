@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.client;
 
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.profiling.ProfilerFiller;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -77,6 +79,12 @@ public final class LinkOverlayRenderer {
     private static final int UNLINKED = WindowColours.INK_UNLIT;
     private static final int PAD_LABEL = WindowColours.TEXT_NAME;
     private static final int SEGMENTS = 64;
+    /** How far the lines beside a pad or an injector stand out of its block at the most: half a name of wide letters, or three lines. */
+    private static final double LABEL_REACH = 4;
+    /** Of one line of {@link #GLOBE}: its two ends and the way it goes, three numbers each. */
+    private static final int LINE = 9;
+    /** The lines of a globe of radius one, worked out once. */
+    private static final double[] GLOBE = globe();
     /** How long a block found from the overview flashes, and how fast. */
     private static final long HIGHLIGHT_MILLIS = 7_500;
     private static final long FLASH_MILLIS = 250;
@@ -134,6 +142,7 @@ public final class LinkOverlayRenderer {
     /** A network as seen from here: its name, its colour, its centre, and where its pads in view are. */
     private static final class Seen {
         final String name;
+        final Component title;
         final int colour;
         /** The colour its name is written in: a dark one is taken towards white. */
         final int ink;
@@ -148,6 +157,7 @@ public final class LinkOverlayRenderer {
 
         Seen(PadFace face, Level level) {
             name = face.networkName();
+            title = Component.literal(name);
             colour = Chrome.networkColour(face.networkColour());
             ink = nameInk(colour);
             center = face.networkCenter();
@@ -215,7 +225,7 @@ public final class LinkOverlayRenderer {
         Font font = minecraft.font;
 
         if (overlay) {
-            drawOverlay(level, cam, camera, pose, solid, lines, text, mode, font, networks, labels, reachLabels,
+            drawOverlay(level, event.getFrustum(), cam, camera, pose, solid, lines, text, mode, font, networks, labels, reachLabels,
                     showPads, showLines, showReach);
         }
         // The overview's finds: a red box, through walls, on for a quarter second and off for the next.
@@ -240,7 +250,7 @@ public final class LinkOverlayRenderer {
     }
 
     /** The held tool's overlay: pads and injectors with names and labels, centres with lines, reach globes. */
-    private static void drawOverlay(Level level, Vec3 cam, Camera camera, PoseStack pose, VertexConsumer solid,
+    private static void drawOverlay(Level level, Frustum frustum, Vec3 cam, Camera camera, PoseStack pose, VertexConsumer solid,
                                     VertexConsumer lines, MultiBufferSource text, Font.DisplayMode mode, Font font,
                                     Map<UUID, Seen> networks, List<Tag> labels, List<Tag> reachLabels,
                                     boolean showPads, boolean showLines, boolean showReach) {
@@ -249,6 +259,8 @@ public final class LinkOverlayRenderer {
             if (padBlock.getLevel() != level || !padBlock.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
                 continue;
             }
+            // One behind the player counts for its network's lines and globe and is not drawn itself.
+            boolean drawn = showPads && inSight(frustum, padBlock.getBlockPos());
             for (PadFace face : padBlock.faces()) {
                 AABB plate = LogicPadBlock.shape(face.direction()).bounds().move(padBlock.getBlockPos()).inflate(0.01);
                 UUID id = face.networkId();
@@ -261,7 +273,7 @@ public final class LinkOverlayRenderer {
                         seen.ranges.add(face.range());
                     }
                 }
-                if (!showPads) {
+                if (!drawn) {
                     continue;
                 }
                 FromTheEye.edges(pose, lines, plate, cam, red(colour), green(colour), blue(colour), 1.0F);
@@ -274,7 +286,7 @@ public final class LinkOverlayRenderer {
                 int line = 0;
                 if (seen != null) {
                     Vec3 nameAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
-                    labels.add(plates -> label(pose, text, font, camera, cam, nameAt, Component.literal(seen.name), seen.ink, mode, plates));
+                    labels.add(words(pose, text, font, camera, cam, nameAt, seen.title, seen.ink, mode));
                 }
                 if (does) {
                     Vec3 arrowsAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
@@ -283,14 +295,15 @@ public final class LinkOverlayRenderer {
                 }
                 if (!padLabel.isEmpty()) {
                     Vec3 labelAt = PadOverlayLayout.line(plate, face.direction(), line, count);
-                    labels.add(plates -> label(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode, plates));
+                    labels.add(words(pose, text, font, camera, cam, labelAt, Component.literal(padLabel), PAD_LABEL, mode));
                 }
             }
         }
         // Injectors are drawn and named, but they are not pads: they take no part in the centre.
         if (showPads) {
             for (EnergyInjectorBlockEntity injector : EnergyInjectorBlockEntity.clientInjectors()) {
-                if (injector.getLevel() != level || !injector.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
+                if (injector.getLevel() != level || !injector.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)
+                        || !inSight(frustum, injector.getBlockPos())) {
                     continue;
                 }
                 boolean linked = injector.isLinked();
@@ -299,8 +312,7 @@ public final class LinkOverlayRenderer {
                 FromTheEye.edges(pose, lines, box, cam, red(colour), green(colour), blue(colour), 1.0F);
                 if (linked) {
                     Vec3 labelAt = box.getCenter().add(0, 0.8, 0);
-                    labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
-                            Component.literal(injector.networkName()), nameInk(colour), mode, plates));
+                    labels.add(words(pose, text, font, camera, cam, labelAt, Component.literal(injector.networkName()), nameInk(colour), mode));
                 }
             }
         }
@@ -317,21 +329,26 @@ public final class LinkOverlayRenderer {
                     line(pose, lines, center.subtract(cam), pad.subtract(cam), colour);
                 }
                 Vec3 labelAt = center.add(0, 0.4, 0);
-                labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
-                        Component.translatable("gui.actualgenerators.link.overlay.center", seen.name), seen.ink, mode, plates));
+                labels.add(words(pose, text, font, camera, cam, labelAt,
+                        Component.translatable("gui.actualgenerators.link.overlay.center", seen.name), seen.ink, mode));
             }
             if (showReach) {
                 for (int range : seen.ranges) {
                     sphere(pose, solid, center.subtract(cam), range, colour);
                     Vec3 reachAt = center.add(0, range, 0);
-                    reachLabels.add(plates -> label(pose, SOLID_TEXT, font, camera, cam, reachAt,
+                    reachLabels.add(words(pose, SOLID_TEXT, font, camera, cam, reachAt,
                             Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, Numbers.grouped(range)), seen.ink,
-                            Font.DisplayMode.NORMAL, plates));
+                            Font.DisplayMode.NORMAL));
                 }
             }
         }
         // After every name, so the words are one batch and the triangles another.
         labels.addAll(arrows);
+    }
+
+    /** Whether a pad or an injector here, or a line beside it, can be in the picture: by the frustum the game leaves out its own blocks by. */
+    private static boolean inSight(Frustum frustum, BlockPos pos) {
+        return frustum.isVisible(new AABB(pos).inflate(LABEL_REACH));
     }
 
     private static boolean holdingTool(LocalPlayer player) {
@@ -356,27 +373,52 @@ public final class LinkOverlayRenderer {
      * and sixty, so it reads as a sphere from inside as well as from outside. Its middle is counted from the eye.
      */
     private static void sphere(PoseStack pose, VertexConsumer buffer, Vec3 center, double radius, int colour) {
-        for (int step = 0; step < 6; step++) {
-            double yaw = step * Math.PI / 6;
-            double cos = Math.cos(yaw);
-            double sin = Math.sin(yaw);
-            ring(pose, buffer, colour, angle -> center.add(
-                    Math.cos(angle) * radius * cos, Math.sin(angle) * radius, Math.cos(angle) * radius * sin));
-        }
-        for (int step = -2; step <= 2; step++) {
-            double pitch = step * Math.PI / 6;
-            double around = Math.cos(pitch) * radius;
-            double up = Math.sin(pitch) * radius;
-            ring(pose, buffer, colour, angle -> center.add(Math.cos(angle) * around, up, Math.sin(angle) * around));
+        PoseStack.Pose last = pose.last();
+        float red = red(colour);
+        float green = green(colour);
+        float blue = blue(colour);
+        for (int line = 0; line < GLOBE.length; line += LINE) {
+            for (int end = line; end < line + 6; end += 3) {
+                buffer.addVertex(last, (float) (center.x + GLOBE[end] * radius), (float) (center.y + GLOBE[end + 1] * radius),
+                                (float) (center.z + GLOBE[end + 2] * radius))
+                        .setColor(red, green, blue, 1.0F)
+                        .setNormal(last, (float) GLOBE[line + 6], (float) GLOBE[line + 7], (float) GLOBE[line + 8]);
+            }
         }
     }
 
-    /** One closed ring of the globe, from a function of the angle round it. */
-    private static void ring(PoseStack pose, VertexConsumer buffer, int colour, DoubleFunction<Vec3> point) {
+    private static double[] globe() {
+        List<Vec3> ends = new ArrayList<>();
+        for (int step = 0; step < 6; step++) {
+            double yaw = step * Math.PI / 6;
+            ring(ends, angle -> new Vec3(Math.cos(angle) * Math.cos(yaw), Math.sin(angle), Math.cos(angle) * Math.sin(yaw)));
+        }
+        for (int step = -2; step <= 2; step++) {
+            double pitch = step * Math.PI / 6;
+            ring(ends, angle -> new Vec3(Math.cos(angle) * Math.cos(pitch), Math.sin(pitch), Math.sin(angle) * Math.cos(pitch)));
+        }
+        double[] lines = new double[ends.size() / 2 * LINE];
+        for (int line = 0; line < lines.length / LINE; line++) {
+            Vec3 from = ends.get(line * 2);
+            Vec3 to = ends.get(line * 2 + 1);
+            Vec3 along = to.subtract(from).normalize();
+            int at = line * LINE;
+            for (Vec3 three : List.of(from, to, along)) {
+                lines[at++] = three.x;
+                lines[at++] = three.y;
+                lines[at++] = three.z;
+            }
+        }
+        return lines;
+    }
+
+    /** One closed ring of the globe, both ends of every line of it, from a function of the angle round it. */
+    private static void ring(List<Vec3> ends, DoubleFunction<Vec3> point) {
         Vec3 previous = point.apply(0);
         for (int step = 1; step <= SEGMENTS; step++) {
             Vec3 next = point.apply(step * (Math.PI * 2 / SEGMENTS));
-            line(pose, buffer, previous, next, colour);
+            ends.add(previous);
+            ends.add(next);
             previous = next;
         }
     }
@@ -412,8 +454,16 @@ public final class LinkOverlayRenderer {
     /** One line on its own (the hologram's size): its plate, then its words, each its own render type. */
     static void label(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
                       Vec3 at, Component text, int colour, Font.DisplayMode mode) {
-        label(pose, buffers, font, camera, cam, at, text, colour, mode, true);
-        label(pose, buffers, font, camera, cam, at, text, colour, mode, false);
+        Tag words = words(pose, buffers, font, camera, cam, at, text, colour, mode);
+        words.draw(true);
+        words.draw(false);
+    }
+
+    /** A line of words for both passes, measured once. */
+    private static Tag words(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
+                             Vec3 at, Component text, int colour, Font.DisplayMode mode) {
+        float left = -font.width(text) / 2.0F;
+        return plates -> words(pose, buffers, font, camera, cam, at, text, left, colour, mode, plates);
     }
 
     /** Starts a drawing that faces the camera at a place in the world, 50 of its units to a block; the caller pops the pose. */
@@ -425,11 +475,10 @@ public final class LinkOverlayRenderer {
     }
 
     /** A name tag's way of putting text in the world: faces the camera; through walls or not as asked. */
-    static void label(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
-                              Vec3 at, Component text, int colour, Font.DisplayMode mode, boolean plates) {
+    private static void words(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
+                              Vec3 at, Component text, float x, int colour, Font.DisplayMode mode, boolean plates) {
         faceCamera(pose, camera, cam, at);
         Matrix4f matrix = pose.last().pose();
-        float x = -font.width(text) / 2.0F;
         if (plates) {
             // The box the font gives a background: a pixel round the line, behind it by as much.
             quad(matrix, buffers.getBuffer(plateType(mode)), x - 1, -1, -x + 1, 9, 0.01F, plateColour());

@@ -30,6 +30,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -179,12 +180,17 @@ public final class TeslaStormRenderer {
                 continue;
             }
             IN_SIGHT.add(array);
-            if (ClientConfig.get(ClientConfig.STORM_CLOUD)) {
+            if (ClientConfig.get(ClientConfig.STORM_CLOUD) && event.getFrustum().isVisible(slabBox(centre, array.stormRadius(), cloudFloor(array)))) {
                 Slab slab = SLABS.computeIfAbsent(array.getBlockPos(), Slab::new);
                 slab.refresh(centre, array.stormRadius(), cloudFloor(array), time(event, level), boltAge(array, level) >= 0, level.getGameTime());
                 SLABS_IN_SIGHT.add(slab);
             }
         }
+    }
+
+    /** Round everything {@link #cloud} lays, and a tile more: one out of the picture is neither drawn nor laid anew every few ticks. */
+    private static AABB slabBox(Vec3 centre, double radius, double floor) {
+        return new AABB(centre.x - radius, floor, centre.z - radius, centre.x + radius, floor + CLOUD_THICKNESS, centre.z + radius).inflate(2 * TILE);
     }
 
     private static float time(RenderLevelStageEvent event, ClientLevel level) {

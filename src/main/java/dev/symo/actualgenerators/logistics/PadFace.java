@@ -777,14 +777,15 @@ public class PadFace {
 
     /** What a pattern pushed in here goes to, for a list that names the pusher by it; the same from every pad on one pusher. */
     public PatternTargets patternTargets(Set<Direction> pusherSides, PatternTargets.Eye eye) {
+        // Before what this pad has kept: in a ring of two pads each would put the other's last answer into its own, longer each time.
+        if (naming) {
+            return PatternTargets.aPad();
+        }
         Level level = level();
         long now = level == null ? 0 : level.getGameTime();
         long turn = Math.floorDiv(now + Math.floorMod(targetPos().hashCode(), PatternTargets.KEPT), PatternTargets.KEPT);
         if (targets != null && targetsIn == turn && targetsAt == changes && targetsSeenBy == eye && Objects.equals(targetsOn, networkId)) {
             return targets;
-        }
-        if (naming) {
-            return PatternTargets.aPad();
         }
         naming = true;
         try {

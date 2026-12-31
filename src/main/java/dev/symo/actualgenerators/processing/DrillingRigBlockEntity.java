@@ -291,7 +291,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
             depth++;
             strike(ModSounds.RIG_CLANK, 0.7F, 1.0F);
         }
-        setChanged();
+        changedWithin();
         return true;
     }
 

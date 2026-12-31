@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.compat.ae2;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.NotSaved;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
@@ -49,8 +50,11 @@ final class MeSystems implements SystemStores.Source {
         private final ServerLevel level;
         private final BlockPos pos;
         private final Direction side;
+        @NotSaved("laid on the block again when it is first asked")
         private boolean listening;
+        @NotSaved("asked again")
         private boolean looked;
+        @NotSaved("asked again")
         private @Nullable Me found;
 
         private WayIn(ServerLevel level, BlockPos pos, Direction side) {

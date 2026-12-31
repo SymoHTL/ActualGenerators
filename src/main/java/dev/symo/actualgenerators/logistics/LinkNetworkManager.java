@@ -2345,8 +2345,8 @@ public class LinkNetworkManager extends SavedData {
      * <p>Senders are read on every pass rather than on their clocks: a button's pulse is ten ticks
      * long and a Delay would miss it. A change next to a pad wakes the network the same tick, so a
      * lever reaches the far lamp in one; and while any channel carries redstone the network looks
-     * again at least every idle interval, which is what catches a chest filled from above, where
-     * no comparator update reaches.
+     * again at least every idle interval, for a block of another mod that changes what it holds
+     * without telling anybody (a chest does tell).
      */
     private void runSignals(Network network, List<PadFace> pads, long time) {
         int signals = network.signals();

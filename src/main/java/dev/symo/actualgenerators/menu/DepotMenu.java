@@ -226,9 +226,13 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     public List<Cell> cells() {
         if (cells == null) {
             List<Cell> all = new ArrayList<>();
-            List<Row> byName = new ArrayList<>(rows.values());
-            byName.sort(Comparator.<Row, String>comparing(row -> name(row.forms.get(mainOf(row)))).thenComparing(Row::id));
-            for (Row row : byName) {
+            List<Named> byName = new ArrayList<>(rows.size());
+            for (Row row : rows.values()) {
+                byName.add(new Named(name(row.forms.get(mainOf(row))), row));
+            }
+            byName.sort(Comparator.comparing(Named::name).thenComparing(named -> named.row.id));
+            for (Named named : byName) {
+                Row row = named.row;
                 int main = mainOf(row);
                 addCell(all, row, main);
                 for (int form = row.forms.size() - 1; form >= 0; form--) {
@@ -240,6 +244,10 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
             cells = List.copyOf(all);
         }
         return cells;
+    }
+
+    /** A row with its name worked out: a sort asks for it some twenty times. */
+    private record Named(String name, Row row) {
     }
 
     private static int mainOf(Row row) {
