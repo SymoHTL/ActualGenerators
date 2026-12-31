@@ -244,14 +244,14 @@ public final class HatchIntake {
      * hatch has (and for the fuel while the hatch holds none).
      */
     private final class Pull {
-        final int recipe;
         final List<SizedIngredient> ingredients;
         final MachineItemHandler hatch;
         final IItemHandler store;
         final Consumer<ItemStack> floor;
         final List<Offer> offers;
-        /** Per offer: the ingredient of this recipe it is, or -1. */
+        /** Per offer: the ingredient of this recipe it is, or -1, and which of that one's kinds. */
         final int[] offerIngredient;
+        final int[] offerKind;
         /** Per ingredient: every kind of item the store holds of it, and how many over all its slots. */
         final List<List<ItemStack>> kinds;
         final List<List<long[]>> amounts;
@@ -267,7 +267,6 @@ public final class HatchIntake {
 
         Pull(int recipe, MachineItemHandler hatch, IItemHandler store, List<Offer> offers, Consumer<ItemStack> floor) {
             this.offers = offers;
-            this.recipe = recipe;
             this.ingredients = recipes.get(recipe);
             this.hatch = hatch;
             this.store = store;
@@ -276,6 +275,7 @@ public final class HatchIntake {
             offered = new long[count];
             held = new long[count];
             offerIngredient = new int[offers.size()];
+            offerKind = new int[offers.size()];
             kinds = new ArrayList<>(count);
             amounts = new ArrayList<>(count);
             for (int ingredient = 0; ingredient < count; ingredient++) {
@@ -288,7 +288,7 @@ public final class HatchIntake {
                 offerIngredient[offer] = ingredient;
                 if (ingredient >= 0) {
                     offered[ingredient] += stack.getCount();
-                    tally(ingredient, stack);
+                    offerKind[offer] = tally(ingredient, stack);
                 }
             }
             int free = 0;
@@ -326,16 +326,19 @@ public final class HatchIntake {
             return false;
         }
 
-        private void tally(int ingredient, ItemStack stack) {
+        /** Counts a stack to the kind it is of; says which of the ingredient's that is. */
+        private int tally(int ingredient, ItemStack stack) {
             List<ItemStack> seen = kinds.get(ingredient);
             for (int kind = 0; kind < seen.size(); kind++) {
                 if (ItemStack.isSameItemSameComponents(seen.get(kind), stack)) {
                     amounts.get(ingredient).get(kind)[0] += stack.getCount();
-                    return;
+                    return kind;
                 }
             }
-            seen.add(stack);
+            // A copy: the store may show the very stack it keeps, and that is nothing any more once it is pulled.
+            seen.add(stack.copyWithCount(1));
             amounts.get(ingredient).add(new long[] {stack.getCount()});
+            return seen.size() - 1;
         }
 
         /**
@@ -368,17 +371,24 @@ public final class HatchIntake {
             int[] budget = {Math.max(0, empty - keep)};
             boolean wants = false;
             for (int ingredient = 0; ingredient < ingredients.size(); ingredient++) {
-                int one = ingredient;
                 long want = wanted(ingredient, times);
                 wants |= want > 0;
-                for (int offer = 0; offer < offerIngredient.length && want > 0; offer++) {
-                    if (offerIngredient[offer] != ingredient) {
-                        continue;
+                // A kind at a time and no more of it than was laid in fits(): taken as they lie in the store, one each of four
+                // kinds had the slot of the other ingredient, and the machine never ran again. Gate
+                // HatchIntakeTests.theKindsOfOneIngredientLeaveTheOtherItsSlot.
+                for (int kind = 0; kind < kinds.get(ingredient).size() && want > 0; kind++) {
+                    ItemStack one = kinds.get(ingredient).get(kind);
+                    long left = Math.min(want, amounts.get(ingredient).get(kind)[0]);
+                    want -= left;
+                    for (int offer = 0; offer < offerIngredient.length && left > 0; offer++) {
+                        if (offerIngredient[offer] != ingredient || offerKind[offer] != kind) {
+                            continue;
+                        }
+                        long took = move(hatch, store, offers.get(offer).slot(), left,
+                                stack -> ItemStack.isSameItemSameComponents(stack, one), budget, floor);
+                        moved |= took > 0;
+                        left -= took;
                     }
-                    long took = move(hatch, store, offers.get(offer).slot(), want,
-                            stack -> ingredientOf(recipe, stack, row(stack)) == one, budget, floor);
-                    moved |= took > 0;
-                    want -= took;
                 }
             }
             return moved || !wants;

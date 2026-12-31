@@ -30,6 +30,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -43,6 +44,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -604,6 +606,42 @@ public final class HatchIntakeTests {
                 helper.assertValueEqual(held.entrySet().stream().map(one -> one.getKey() + " " + one.getValue()).collect(Collectors.joining(", ")),
                         gets.get(intake.getKey()), "in the hatch for " + what);
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * An ingredient that lies in the store in several kinds, one each of them before the stacks: the hatch opens its slots for
+     * the kinds its plan is made of and no others, and has one left for the other ingredient. One of each kind took them all,
+     * and with no stick the machine never got a plank out again. Mutation: {@code run} over the offers as they lie.
+     */
+    @GameTest(template = "empty")
+    public static void theKindsOfOneIngredientLeaveTheOtherItsSlot(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        HatchIntake intake = HatchIntake.recipes(List.of(List.of(SizedIngredient.of(ItemTags.PLANKS, 2), SizedIngredient.of(Items.STICK, 1))));
+        ItemStack[] lies = {new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.BIRCH_PLANKS), new ItemStack(Items.SPRUCE_PLANKS),
+                new ItemStack(Items.JUNGLE_PLANKS), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.STICK, 64)};
+        ItemStackHandler chest = new ItemStackHandler(lies.length);
+        for (int slot = 0; slot < lies.length; slot++) {
+            chest.setStackInSlot(slot, lies[slot].copy());
+        }
+        for (IItemHandler store : List.of(chest, OwnBlockTests.Listed.of(true, lies))) {
+            helper.setBlock(at, Blocks.AIR);
+            helper.setBlock(at, ModBlocks.ITEM_INPUT_HATCH.get());
+            MachineItemHandler hatch = EnergyBalanceTests.at(helper, at, HatchBlockEntity.class).items();
+            String what = store == chest ? "a chest" : "a list";
+            for (int pass = 0; pass < 8; pass++) {
+                intake.pull(hatch, store, left -> helper.fail(what + ": " + left + " on the floor"));
+                if (pass == 0) {
+                    // The first of the kind is one, out of a stack the list empties itself: it is known by a copy, and the next stack comes too.
+                    helper.assertValueEqual(hatch.getStackInSlot(0).getCount(), 64, "oak planks in the first slot after one pull beside " + what);
+                }
+            }
+            int sticks = 0;
+            for (int slot = 0; slot < hatch.getSlots(); slot++) {
+                sticks += hatch.getStackInSlot(slot).is(Items.STICK) ? hatch.getStackInSlot(slot).getCount() : 0;
+            }
+            helper.assertTrue(sticks > 0, "a hatch for two planks and a stick beside " + what + " with four kinds of planks has no stick: " + contents(hatch));
         }
         helper.succeed();
     }

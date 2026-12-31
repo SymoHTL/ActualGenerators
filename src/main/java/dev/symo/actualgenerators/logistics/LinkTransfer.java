@@ -303,6 +303,9 @@ public final class LinkTransfer {
                     }
                     if (targetStock != null && targetStock[index] != null) {
                         targetStock[index].add(probe, arrived);
+                        if (receivers.size() > 1) {
+                            targetStocks.filled(targetStock[index], handler);
+                        }
                     }
                 }
                 if (sourceStock != null) {
@@ -352,6 +355,14 @@ public final class LinkTransfer {
             here.add(stock);
             there.add(stock);
             return stock;
+        }
+
+        /** A chest goes by the first thing in it, and what has come may be that now: its other half is known by it. */
+        void filled(Stock stock, IItemHandler handler) {
+            List<Stock> there = byStore.computeIfAbsent(OneStore.nameByContents(handler), none -> new ArrayList<>(2));
+            if (!there.contains(stock)) {
+                there.add(stock);
+            }
         }
 
         private static @Nullable Stock sharedBy(List<Stock> counted, IItemHandler handler) {
@@ -566,6 +577,11 @@ public final class LinkTransfer {
                 ItemStack taken = from < source.getSlots() ? source.extractItem(from, fits, false) : ItemStack.EMPTY;
                 if (taken.isEmpty()) {
                     // The source will not give what it showed. Nothing is in hand, so nothing is owed.
+                    break walk;
+                }
+                if (!ItemStack.isSameItemSameComponents(taken, offer)) {
+                    // A store that is a list or sorts itself: another thing has moved into the place, and no filter was asked about it.
+                    giveBack(sender, source, from, taken);
                     break walk;
                 }
                 int inHand = taken.getCount();

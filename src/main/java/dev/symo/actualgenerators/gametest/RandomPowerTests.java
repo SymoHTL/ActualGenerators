@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
@@ -199,6 +200,8 @@ public final class RandomPowerTests {
             bag.add(ModItems.ENERGY_UPGRADE.toStack(24));
             bag.add(ModItems.DIAMOND_TIER_UPGRADE.toStack(4));
             all = total();
+            // It starts with full banks, and a config at its edge lets them leak in the first tick.
+            mostBefore = share();
             stood = lies();
         }
 
@@ -269,7 +272,7 @@ public final class RandomPowerTests {
             long whole = Math.max(most, mostBefore);
             mostBefore = most;
             // A config may let a bank leak a whole second's share the tick after it was used.
-            mayLeak = ConfigAtItsEdge.inUse() ? 3 * whole : Math.min(3 * whole, mayLeak + whole / 20 + 1);
+            mayLeak = ConfigAtItsEdge.inUse() ? LongMath.saturatedMultiply(3, whole) : Math.min(3 * whole, mayLeak + whole / 20 + 1);
             return mayLeak;
         }
 
@@ -283,7 +286,7 @@ public final class RandomPowerTests {
             for (BlockPos at : places) {
                 if (permille > 0 && level.getBlockEntity(at) instanceof MachineBlockEntity machine
                         && (machine instanceof SurgeBankBlockEntity || ConfigAtItsEdge.inUse())) {
-                    most += machine.energyStorage().stored() / 1000 * permille + permille;
+                    most = LongMath.saturatedAdd(most, LongMath.saturatedAdd(machine.energyStorage().stored() / 1000 * permille, permille));
                 }
             }
             return most;
@@ -352,10 +355,13 @@ public final class RandomPowerTests {
         /** Fails the rig when FE was made or lost; true when some of it lies elsewhere than at the last look. */
         private boolean check(String when, long mayFall) {
             long now = total();
-            if (now > all || now < all - mayFall) {
+            // By what is gone and not by the two sums: a config at its edge fills several machines with the most a long can say, and
+            // a sum that runs over is still right about the difference.
+            long gone = all - now;
+            if (gone < 0 || gone > mayFall) {
                 fail(when + ": there were " + all + " FE and there are " + now + ", with at most " + mayFall + " to leak");
             }
-            mayLeak -= all - now;
+            mayLeak -= gone;
             all = now;
             long there = lies();
             boolean went = there != stood;

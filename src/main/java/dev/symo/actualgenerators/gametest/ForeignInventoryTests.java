@@ -1046,6 +1046,32 @@ public final class ForeignInventoryTests {
         helper.succeed();
     }
 
+    /**
+     * The same where what the first half is given becomes the first thing the chest shows, in an empty one and in front of what lies
+     * in it: by that the halves are known for one chest, and each kept its own ten. Mutation: {@code moveItems} without {@code filled}.
+     */
+    @GameTest(template = PLATFORM)
+    public static void twoPadsOnADoubleChestThatFillsFromTheFrontKeepOneStock(GameTestHelper helper) {
+        BlockPos from = new BlockPos(4, 1, 1);
+        Container full = LogicPadTests.barrel(helper, from);
+        topTier(helper, from.south());
+        PadFace sender = face(helper, from.south());
+        for (boolean empty : new boolean[]{true, false}) {
+            helper.setBlock(SOURCE, Blocks.AIR);
+            helper.setBlock(NEAR, Blocks.AIR);
+            doubleChest(helper);
+            List<PadFace> receivers = List.of(face(helper, SOURCE_PAD), face(helper, NEAR_PAD));
+            if (!empty) {
+                receivers.getFirst().targetItems().insertItem(20, new ItemStack(Items.DIRT), false);
+            }
+            receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(PadAction.IN, 10));
+            full.setItem(0, new ItemStack(Items.TUFF, 64));
+            int moved = LinkTransfer.moveItems(sender.link(ITEMS, TransferKind.ITEM), Distribution.EVEN_SPLIT, sender.targetItems(), receivers, ITEMS, 12);
+            helper.assertValueEqual(moved, 10, "two pads that keep ten on the halves of a chest " + (empty ? "with nothing in it" : "with something further back") + ": items carried");
+        }
+        helper.succeed();
+    }
+
     /** One chest over {@link LogicPadTests#SOURCE} and {@link LogicPadTests#NEAR}, a pad on each half. */
     private static void doubleChest(GameTestHelper helper) {
         BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);

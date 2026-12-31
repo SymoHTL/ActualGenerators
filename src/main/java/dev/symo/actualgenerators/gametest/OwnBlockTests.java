@@ -40,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -350,6 +351,52 @@ public final class OwnBlockTests {
         public boolean isItemValid(int slot, ItemStack stack) {
             return true;
         }
+    }
+
+    /**
+     * What a pad asked its filters about can be gone from its place before the second receiver has its turn: out of a list, whose
+     * first receiver broke its word, and out of a store that sorts itself as something leaves. What lies there by then is sent to
+     * nobody. Mutation: {@code hand} without {@code isSameItemSameComponents}.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whatMovedIntoThePlaceIsNotSent(GameTestHelper helper) {
+        BlockPos second = new BlockPos(4, 1, 1);
+        behindAPad(helper, SOURCE, new ItemStackHandler(1));
+        topTier(helper, SOURCE_PAD);
+        PadFace pad = face(helper, SOURCE_PAD);
+        pad.filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), StoreRigs.only(Items.IRON_INGOT));
+        ItemStackHandler sorted = new ItemStackHandler(3) {
+            @Override
+            protected void onContentsChanged(int slot) {
+                stacks.sort(Comparator.comparingInt(ItemStack::getCount).reversed());
+            }
+        };
+        sorted.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 64));
+        sorted.setStackInSlot(1, new ItemStack(Items.DIRT, 40));
+        Listed list = Listed.of(true, new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.DIRT, 40));
+        ItemStackHandler breaksItsWord = new ItemStackHandler(9) {
+            @Override
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return simulate ? super.insertItem(slot, stack, true) : stack;
+            }
+        };
+        Map<String, String> wrong = new TreeMap<>();
+        for (IItemHandler store : List.of(list, sorted)) {
+            ItemStackHandler first = behindAPad(helper, NEAR, store == list ? breaksItsWord : new ItemStackHandler(9));
+            ItemStackHandler other = behindAPad(helper, second, new ItemStackHandler(9));
+            List<PadFace> receivers = List.of(face(helper, NEAR_PAD), face(helper, second.south()));
+            for (int send = 0; send < 8; send++) {
+                LinkTransfer.moveItems(items(helper, SOURCE_PAD), store == list ? Distribution.NEAREST_FIRST : Distribution.EVEN_SPLIT, store, receivers, ITEMS, 64);
+            }
+            int sent = total(first) + total(other);
+            boolean dirtSent = (contents(first) + contents(other)).contains("dirt");
+            // Out of the list nothing goes at all: whoever asks first says yes to it, never takes it, and has it put somewhere else.
+            if (dirtSent || total(store) + sent != 104 || store == sorted && sent != 64) {
+                wrong.put(store == list ? "a list" : "a store that sorts itself", "left " + contents(store) + ", sent " + contents(first) + " and " + contents(other));
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), "a pad that sends iron alone, out of a store whose things change places: " + wrong);
+        helper.succeed();
     }
 
     /**
