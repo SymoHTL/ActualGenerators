@@ -675,7 +675,7 @@
   "gui.actualgenerators.halt.not_endless": "Pool would run dry",
   "gui.actualgenerators.halt.not_endless.help": "It leaves pools alone that would run dry. Set it to Drain to empty this one.",
   "gui.actualgenerators.halt.not_formed": "Not formed",
-  "gui.actualgenerators.halt.not_formed.help": "Its structure is not finished. The eye shows what is missing, and the tab with the blocks and the plus builds it from your inventory.",
+  "gui.actualgenerators.halt.not_formed.help": "Its structure is not finished. The eye shows what is missing, and the tab with the blocks and the plus builds it.",
   "gui.actualgenerators.halt.nothing_ripe": "Nothing is ripe",
   "gui.actualgenerators.halt.nothing_ripe.help": "It goes on by itself when something in its area is ripe.",
   "gui.actualgenerators.halt.nothing_to_break": "Nothing to break",

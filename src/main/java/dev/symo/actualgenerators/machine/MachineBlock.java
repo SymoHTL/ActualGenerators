@@ -259,9 +259,19 @@ public abstract class MachineBlock extends BaseEntityBlock {
             return;
         }
         BlockEntity machine = level.getBlockEntity(pos);
-        List<ItemStack> held = MachineBlockEntity.takeOut(level, pos);
-        // The block's own item last: a plant's hatches take its fluids as it goes, and the item
-        // carries only what they had no room for.
+        List<ItemStack> held = new ArrayList<>();
+        try {
+            held.addAll(MachineBlockEntity.takeOut(level, pos));
+        } finally {
+            // A neighbour of another mod may throw as it hears of it: the block is gone by then, and a tank's fluid is on its item alone.
+            handOver(level, pos, state, machine, player, held);
+        }
+        level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, getId(state));
+        level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state));
+    }
+
+    /** The block's own item is made last: a plant's hatches take its fluids as it goes, and the item carries only what they had no room for. */
+    private void handOver(ServerLevel level, BlockPos pos, BlockState state, @Nullable BlockEntity machine, ServerPlayer player, List<ItemStack> held) {
         List<ItemStack> handed = new ArrayList<>();
         try {
             if (!player.isCreative()) {
@@ -278,8 +288,6 @@ public abstract class MachineBlock extends BaseEntityBlock {
                 MachineBlockEntity.spill(level, pos, ItemHandlerHelper.insertItemStacked(inventory, stack, false));
             }
         }
-        level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, getId(state));
-        level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state));
     }
 
     @Override

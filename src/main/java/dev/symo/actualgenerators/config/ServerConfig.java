@@ -346,16 +346,14 @@ public final class ServerConfig {
         ENERGY_EXPONENT = BUILDER.defineInRange("energyExponent", 2.0, 0.1, 8.0);
 
         BUILDER.comment(
-                "Extra buffer capacity per energy upgrade, as a fraction of base capacity.",
-                "Half what it was when four upgrades were the cap: sixteen of them now reach the",
-                "buffer eight used to, so the ladder is longer rather than taller.");
+                "Extra buffer capacity per energy upgrade, as a fraction of base capacity.");
         CAPACITY_PER_ENERGY_UPGRADE = BUILDER.defineInRange("capacityPerEnergyUpgrade", 0.5, 0.0, 64.0);
 
         BUILDER.comment(
                 "Extra FE/t throughput per energy upgrade, as a fraction of the base rate.",
                 "Higher than the capacity gain on purpose: a fitted machine's problem is getting the",
                 "power in and out of it, not holding it, so four energy upgrades are nine times the",
-                "throughput and five times the buffer.");
+                "throughput and three times the buffer.");
         TRANSFER_PER_ENERGY_UPGRADE = BUILDER.defineInRange("transferPerEnergyUpgrade", 2.0, 0.0, 64.0);
 
         BUILDER.comment(
@@ -391,8 +389,7 @@ public final class ServerConfig {
                 "Past that only batch raises throughput, which is the ceiling the whole design is",
                 "built around -- a fully fitted machine should stand exactly on it. Ultimate keeps",
                 "netherite's speed, since more would only be paid for past that one operation a tick;",
-                "its batch is what it buys (past that ceiling the only way to more throughput is",
-                "to increase the batch).");
+                "its batch is what it buys.");
         MACHINE_TIER_SPEED_MULTIPLIER = BUILDER.<Number>defineList("tierSpeedMultiplier",
                 List.of(1.0, 2.0, 4.0, 8.0, 12.0, 12.0), entry -> entry instanceof Number);
 
@@ -846,8 +843,8 @@ public final class ServerConfig {
         BUILDER.push("tesla_array");
 
         BUILDER.comment(
-                "FE/t for every block of Tesla Coil in a rod whose top can see the sky, at full",
-                "height in clear weather, before the warm-up ramp. The coil in a rod is its winding:",
+                "FE/t for every block of Tesla Coil in a rod whose top can see the sky, in clear",
+                "weather, before the warm-up ramp. The coil in a rod is its winding:",
                 "the outside of it, not the copper core, so a wider rod is worth its circumference",
                 "rather than its area. At the defaults the five sizes make 56k, 512k, 960k, 2.56M",
                 "and 3.4M FE/t, and twenty times that under a seeded storm.");
@@ -1258,8 +1255,7 @@ public final class ServerConfig {
         BUILDER.push("crystal_charger");
 
         BUILDER.comment(
-                "FE buffer, before energy upgrades. Fitted it holds more than two ticks of all it can",
-                "move, so a charger fed every tick never waits on its buffer.");
+                "FE buffer, before energy upgrades.");
         CRYSTAL_CHARGER_CAPACITY = BUILDER.defineInRange("capacity", 16_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment(

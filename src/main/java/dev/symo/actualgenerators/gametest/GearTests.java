@@ -311,8 +311,7 @@ public final class GearTests {
     }
 
     static List<ExperienceOrb> experience(GameTestHelper helper) {
-        return helper.getLevel().getEntitiesOfClass(ExperienceOrb.class, AABB.encapsulatingFullBlocks(helper.absolutePos(new BlockPos(-6, -1, -6)),
-                helper.absolutePos(new BlockPos(30, 60, 30))));
+        return Plot.all(helper, ExperienceOrb.class);
     }
 
     /** Full hits a second: the drill's a pickaxe's, the cutter's an axe's. */

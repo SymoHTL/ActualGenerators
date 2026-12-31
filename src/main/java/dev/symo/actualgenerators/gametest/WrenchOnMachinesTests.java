@@ -9,7 +9,9 @@ import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -26,11 +28,13 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -484,8 +488,31 @@ public final class WrenchOnMachinesTests {
     /** A neighbour of another mod throws as it hears that the machine is gone: what the machine held was in no hand then and in no world. */
     @GameTest(template = ARENA)
     public static void whatAMachineHeldIsThereWhenANeighbourThrows(GameTestHelper helper) {
-        ServerPlayer player = wrenchInHand(helper);
         List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        List<ItemStack> left = takenDownBesideOneThatThrows(helper);
+        List<ItemStack> itself = left.stream().filter(stack -> stack.is(ModBlocks.RESONANCE_CRUSHER.get().asItem())).toList();
+        helper.assertValueEqual(itself.stream().mapToInt(ItemStack::getCount).sum(), 1, "Resonance Crushers there after a neighbour threw");
+        left.removeAll(itself);
+        assertSame("the floor and the player after a neighbour threw", left, held);
+        helper.succeed();
+    }
+
+    /** The same for a block whose fluid is on its own item and nowhere else. */
+    @GameTest(template = ARENA)
+    public static void aTanksFluidIsThereWhenANeighbourThrows(GameTestHelper helper) {
+        ItemStack tank = new ItemStack(ModBlocks.STRATUM_TANK.get());
+        tank.set(ModDataComponents.FLUID_LAYERS.get(), List.of(new FluidLayer(new FluidStack(Fluids.LAVA, 1), 5_000)));
+        helper.setBlock(SPOT, ModBlocks.STRATUM_TANK.get());
+        helper.getBlockEntity(SPOT).applyComponentsFromItemStack(tank);
+        List<ItemStack> left = takenDownBesideOneThatThrows(helper);
+        helper.assertTrue(left.size() == 1 && ItemStack.matches(left.getFirst(), tank), "a tank with 5,000 mB of lava came to " + left + " after a neighbour threw");
+        helper.succeed();
+    }
+
+    /** What is on the floor and in the bag of a player whose wrench took the machine down while a neighbour threw. */
+    private static List<ItemStack> takenDownBesideOneThatThrows(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        player.setGameMode(GameType.SURVIVAL);
         BlockPos at = helper.absolutePos(SPOT);
         Consumer<BlockEvent.NeighborNotifyEvent> broken = event -> {
             if (event.getPos().equals(at) && event.getLevel().getBlockState(at).isAir()) {
@@ -504,7 +531,6 @@ public final class WrenchOnMachinesTests {
         helper.assertTrue(threw, "the rig: the neighbour throws");
         List<ItemStack> left = floor(helper);
         left.addAll(carried(player));
-        assertSame("the floor and the player after a neighbour threw", left, held);
-        helper.succeed();
+        return left;
     }
 }

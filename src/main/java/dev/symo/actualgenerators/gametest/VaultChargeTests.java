@@ -434,7 +434,7 @@ public final class VaultChargeTests {
                         for (BlockPos pos : BlockPos.betweenClosed(controller.offset(-4, 0, -1), controller.offset(4, 8, 8))) {
                             helper.setBlock(pos, Blocks.AIR);
                         }
-                        onTheGround(helper, controller).forEach(ItemEntity::discard);
+                        Plot.all(helper, ItemEntity.class).forEach(ItemEntity::discard);
                         player.getInventory().clearContent();
                         for (int spot = 0; spot < racks; spot++) {
                             StoreRigs.rack(helper, resize.from() == 7 ? rig.inside(spot % 5, 4, spot / 5) : rig.inside(spot % 3, spot / 9, spot / 3 % 3), LEAD);
@@ -464,7 +464,7 @@ public final class VaultChargeTests {
                         if (stops) {
                             FluxVaultBlockEntity vault = open(helper, rig);
                             helper.assertTrue(!vault.isBuilding(), "the rig: it stopped" + resize);
-                            long lies = onTheGround(helper, controller).stream().mapToLong(item -> chargeOf(item.getItem())).sum();
+                            long lies = Plot.all(helper, ItemEntity.class).stream().mapToLong(item -> chargeOf(item.getItem())).sum();
                             helper.assertTrue(!full || lies > 0, "the rig: racks lie on the ground" + resize);
                             helper.assertValueEqual(all(helper, rig, player) + lies, held[0], "FE in the controller, in the racks, in the bag and on the ground" + resize);
                             player.setGameMode(full ? GameType.SURVIVAL : GameType.CREATIVE);
@@ -842,10 +842,5 @@ public final class VaultChargeTests {
     /** The FE on a stack of crystals or of racks. */
     private static long chargeOf(ItemStack stack) {
         return stack.getCount() * (FluxCrystalItem.energyOf(stack) + chargesOn(stack).stream().mapToLong(Long::longValue).sum());
-    }
-
-    /** What lies round the controller of a rig in the field. */
-    private static List<ItemEntity> onTheGround(GameTestHelper helper, BlockPos controller) {
-        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(controller)).inflate(6));
     }
 }

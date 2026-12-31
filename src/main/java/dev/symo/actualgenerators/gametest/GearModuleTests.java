@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -47,6 +48,7 @@ import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
@@ -60,6 +62,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -835,6 +838,106 @@ public final class GearModuleTests {
         helper.assertValueEqual(lying(helper, null), 0, "lapis on the ground beside a backpack that took " + packed[0]);
         helper.assertTrue(packed[0] >= 20 * 4 && packed[1] >= 2, "the rig: more than one stack came, " + packed[0] + " in " + packed[1]);
         experience(helper).forEach(orb -> orb.discard());
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** Another mod throws as it is asked about the second stack: the first is in the bag by then, and was on the ground as well. */
+    @GameTest(template = ARENA)
+    public static void whatAMagnetBringsIsThereOnceWhenSomebodyThrowsBefore(GameTestHelper helper) {
+        int[] asked = new int[1];
+        broughtBesideOneThatThrows(helper, ItemEntityPickupEvent.Pre.class, () -> ++asked[0] == 2);
+    }
+
+    /** The same for one that throws as it is told what went into the bag. */
+    @GameTest(template = ARENA)
+    public static void whatAMagnetBringsIsThereOnceWhenSomebodyThrowsAfter(GameTestHelper helper) {
+        broughtBesideOneThatThrows(helper, ItemEntityPickupEvent.Post.class, () -> true);
+    }
+
+    private static <T extends ItemEntityPickupEvent> void broughtBesideOneThatThrows(GameTestHelper helper, Class<T> when, BooleanSupplier now) {
+        BlockPos hit = new BlockPos(3, 3, 4);
+        BlockPos.betweenClosed(hit, hit.offset(4, 1, 1)).forEach(at -> helper.setBlock(at, Blocks.LAPIS_ORE));
+        ServerPlayer player = holding(helper, with(drill(TuningDrillItem.Mode.VEIN, full(NICKEL)), GearModule.MAGNET));
+        stand(helper, player, new Vec3(4.5, 2, 8.5), hit);
+        int[] dropped = new int[1];
+        Consumer<BlockDropsEvent> counts = event -> {
+            if (event.getBreaker() == player) {
+                dropped[0] += event.getDrops().stream().mapToInt(drop -> drop.getItem().getCount()).sum();
+            }
+        };
+        Consumer<T> broken = event -> {
+            if (event.getPlayer() == player && now.getAsBoolean()) {
+                throw new GameTestAssertException("a mod that throws, as the test wants it");
+            }
+        };
+        boolean threw = false;
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, BlockDropsEvent.class, counts);
+        NeoForge.EVENT_BUS.addListener(when, broken);
+        try {
+            breakBlock(helper, player, hit);
+        } catch (GameTestAssertException wanted) {
+            threw = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(counts);
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        int bag = player.getInventory().countItem(Items.LAPIS_LAZULI);
+        helper.assertTrue(threw && bag > 0 && dropped[0] > 64, "the rig: somebody throws with " + bag + " of " + dropped[0] + " in the bag");
+        helper.assertValueEqual(bag + lying(helper, Items.LAPIS_LAZULI), dropped[0], "lapis in the bag and on the ground, " + bag + " in the bag");
+        experience(helper).forEach(orb -> orb.discard());
+        sweep(helper);
+        helper.succeed();
+    }
+
+    /** A claim throws as it is asked about the sapling: the tree is down by then, and its logs were nowhere. */
+    @GameTest(template = FIELD, timeoutTicks = 100, skyAccess = true, batch = "seeder_and_a_claim_that_throws")
+    public static void whatATreeGaveIsThereWhenAClaimThrows(GameTestHelper helper) {
+        replantsBesideOneThatThrows(helper, BlockEvent.EntityPlaceEvent.class, 0);
+    }
+
+    /** A neighbour throws as it hears of the sapling, which stands by then and is not on the ground as well. */
+    @GameTest(template = FIELD, timeoutTicks = 100, skyAccess = true, batch = "seeder_and_a_neighbour_that_throws")
+    public static void whatATreeGaveIsThereWhenANeighbourThrows(GameTestHelper helper) {
+        replantsBesideOneThatThrows(helper, BlockEvent.NeighborNotifyEvent.class, 1);
+    }
+
+    private static <T extends BlockEvent> void replantsBesideOneThatThrows(GameTestHelper helper, Class<T> when, int stands) {
+        GearTests.grow(helper, GearTests.TREES.getFirst(), 1);
+        int logs = GearTests.standing(helper, true).size();
+        BlockPos foot = helper.absolutePos(GearTests.FOOT);
+        int[] dropped = new int[1];
+        Consumer<BlockDropsEvent> leaves = event -> {
+            if (event.getLevel() == helper.getLevel()) {
+                if (event.getState().is(BlockTags.LEAVES)) {
+                    event.getDrops().add(new ItemEntity(event.getLevel(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ(), new ItemStack(Items.OAK_SAPLING)));
+                }
+                dropped[0] += event.getDrops().stream().filter(drop -> drop.getItem().is(Items.OAK_SAPLING)).mapToInt(drop -> drop.getItem().getCount()).sum();
+            }
+        };
+        Consumer<T> broken = event -> {
+            if (event.getLevel() == helper.getLevel() && event.getPos().equals(foot) && event.getState().is(Blocks.OAK_SAPLING)) {
+                throw new GameTestAssertException("a mod that throws, as the test wants it");
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockDropsEvent.class, leaves);
+        NeoForge.EVENT_BUS.addListener(when, broken);
+        ServerPlayer player = holding(helper, cutter(NICKEL, GearModule.SEEDER));
+        boolean threw = false;
+        try {
+            cut(helper, player, lowestLog(helper));
+        } catch (GameTestAssertException wanted) {
+            threw = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(leaves);
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        helper.assertTrue(threw && GearTests.standing(helper, true).isEmpty() && dropped[0] > 1, "the rig: somebody throws once the tree is down, with "
+                + dropped[0] + " saplings");
+        helper.assertValueEqual(helper.getBlockState(GearTests.FOOT).is(Blocks.OAK_SAPLING) ? 1 : 0, stands, "saplings that stand");
+        helper.assertValueEqual(lying(helper, Items.OAK_LOG), logs, "logs on the ground");
+        helper.assertValueEqual(lying(helper, Items.OAK_SAPLING) + stands, dropped[0], "saplings on the ground and in it");
+        clear(helper);
         sweep(helper);
         helper.succeed();
     }

@@ -1740,11 +1740,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return true;
         }
         ItemStack back = asItem(there, level.getBlockEntity(pos));
-        List<ItemStack> held = takeOut(level, pos);
-        if (!player.isCreative() || KeepsContents.holds(back)) {
-            handOver(level, build, back);
+        List<ItemStack> held = new ArrayList<>();
+        try {
+            held.addAll(takeOut(level, pos));
+        } finally {
+            // Also where a neighbour of another mod threw as it heard of it: the block is gone all the same.
+            if (!player.isCreative() || KeepsContents.holds(back)) {
+                handOver(level, build, back);
+            }
+            held.forEach(stack -> handOver(level, build, stack));
         }
-        held.forEach(stack -> handOver(level, build, stack));
         return true;
     }
 

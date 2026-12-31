@@ -45,7 +45,6 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -279,7 +278,7 @@ public final class DamagedItemTests {
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             player.getInventory().clearContent();
             helper.setBlock(FLOOR.above(), Blocks.AIR);
-            level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(FLOOR)).inflate(8)).forEach(ItemEntity::discard);
+            Plot.all(helper, ItemEntity.class).forEach(ItemEntity::discard);
         }
         return System.nanoTime() - began > SLOW_NANOS ? "it held the server up for more than half a second, " + when : null;
     }

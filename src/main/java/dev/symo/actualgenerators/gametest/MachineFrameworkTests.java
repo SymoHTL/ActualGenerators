@@ -3760,7 +3760,7 @@ public final class MachineFrameworkTests {
         List<String> windows = new ArrayList<>();
         int kept = everyWindow(helper, player, windows, entity -> {
         }, (entity, name) -> gatherWalk(player, name, things, wrong));
-        clearFloor(helper, player);
+        clearFloor(helper);
 
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " slots gave to a double click what nobody saw: "
                 + String.join("; ", wrong.subList(0, Math.min(6, wrong.size()))));
@@ -3840,7 +3840,7 @@ public final class MachineFrameworkTests {
             }
             return made;
         });
-        clearFloor(helper, player);
+        clearFloor(helper);
 
         ActualGenerators.LOGGER.info("[hand] {} clicks on {} slots past a stack in {} windows: {}", clicks, deep.size(),
                 windows.size(), String.join(", ", deep));
@@ -3997,7 +3997,7 @@ public final class MachineFrameworkTests {
             }
             return dragged;
         });
-        clearFloor(helper, player);
+        clearFloor(helper);
         helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("resonance_crusher "))
                 && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_input_hatch ")), "the rig: slots past a stack that were dragged over: " + deep);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " drags over one slot of " + deep.size() + " went wrong: " + wrong.subList(0, Math.min(3, wrong.size())));
@@ -4063,12 +4063,8 @@ public final class MachineFrameworkTests {
         return new ItemStack(kind.is(Items.COBBLESTONE) ? Items.COBBLED_DEEPSLATE : Items.COBBLESTONE);
     }
 
-    private static List<ItemEntity> onTheFloor(GameTestHelper helper, ServerPlayer player) {
-        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(player.blockPosition()).inflate(12));
-    }
-
-    private static void clearFloor(GameTestHelper helper, ServerPlayer player) {
-        onTheFloor(helper, player).forEach(net.minecraft.world.entity.Entity::discard);
+    private static void clearFloor(GameTestHelper helper) {
+        Plot.all(helper, ItemEntity.class).forEach(net.minecraft.world.entity.Entity::discard);
     }
 
     /** Nothing in the block's slots but what it was fitted with, nothing in the player's inventory, on the cursor or on the floor. */
@@ -4080,7 +4076,7 @@ public final class MachineFrameworkTests {
         }
         emptyInventory(player);
         window.setCarried(ItemStack.EMPTY);
-        clearFloor(helper, player);
+        clearFloor(helper);
     }
 
     private static int heldByTheBlock(AbstractContainerMenu window, ServerPlayer player, Set<Slot> fitted, ItemStack kind) {
@@ -4103,7 +4099,7 @@ public final class MachineFrameworkTests {
                 count += held.getCount();
             }
         }
-        for (ItemEntity dropped : onTheFloor(helper, player)) {
+        for (ItemEntity dropped : Plot.all(helper, ItemEntity.class)) {
             if (ItemStack.isSameItemSameComponents(dropped.getItem(), kind)) {
                 count += dropped.getItem().getCount();
             }
@@ -4123,7 +4119,7 @@ public final class MachineFrameworkTests {
                 return held.getCount() + " in one piece in inventory slot " + slot;
             }
         }
-        for (ItemEntity dropped : onTheFloor(helper, player)) {
+        for (ItemEntity dropped : Plot.all(helper, ItemEntity.class)) {
             if (dropped.getItem().getCount() > dropped.getItem().getMaxStackSize()) {
                 return dropped.getItem().getCount() + " in one piece on the floor";
             }

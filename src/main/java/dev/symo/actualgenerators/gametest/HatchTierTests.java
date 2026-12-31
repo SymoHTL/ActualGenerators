@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
@@ -296,6 +298,55 @@ public class HatchTierTests {
                 "the held hatch, which found no wall to go into");
         helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.break.gone"), "what the click said");
         helper.succeed();
+    }
+
+    /** Another mod throws over a swap: the old hatch is in no wall and in no hand by then. It comes back with its water, and the held one is in one place. */
+    @GameTest(template = ARENA)
+    public static void aHatchSwapSomebodyThrowsAtLosesNeither(GameTestHelper helper) {
+        swapBesideOneThatThrows(helper, "a claim", BlockEvent.EntityPlaceEvent.class, false);
+        swapBesideOneThatThrows(helper, "a neighbour", BlockEvent.NeighborNotifyEvent.class, true);
+        helper.succeed();
+    }
+
+    private static <T extends BlockEvent> void swapBesideOneThatThrows(GameTestHelper helper, String who, Class<T> when, boolean stands) {
+        BlockPos spot = new BlockPos(2, 2, 2);
+        BlockPos at = helper.absolutePos(spot);
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "hatch-thrown");
+        player.setGameMode(GameType.SURVIVAL);
+        helper.setBlock(spot, ModBlocks.FLUID_INPUT_HATCH.get());
+        hatch(helper, spot).tank().fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.ITEM_INPUT_HATCH.get(), 2));
+        List<BlockState> told = new ArrayList<>();
+        Consumer<BlockEvent.NeighborNotifyEvent> neighbours = event -> {
+            if (event.getPos().equals(at)) {
+                told.add(event.getState());
+            }
+        };
+        Consumer<T> broken = event -> {
+            if (event.getPos().equals(at) && event.getState().is(ModBlocks.ITEM_INPUT_HATCH.get())) {
+                throw new GameTestAssertException("a mod that throws, as the test wants it");
+            }
+        };
+        boolean threw = false;
+        NeoForge.EVENT_BUS.addListener(BlockEvent.NeighborNotifyEvent.class, neighbours);
+        NeoForge.EVENT_BUS.addListener(when, broken);
+        try {
+            LogicPadTests.rightClick(helper, player, spot, true);
+        } catch (GameTestAssertException wanted) {
+            threw = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(neighbours);
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        helper.assertTrue(threw, "the rig: " + who + " throws");
+        helper.assertBlockPresent(stands ? ModBlocks.ITEM_INPUT_HATCH.get() : Blocks.AIR, spot);
+        helper.assertValueEqual(told, List.of(helper.getBlockState(spot)), "what the neighbours heard with " + who + " that throws");
+        helper.assertValueEqual(player.getInventory().countItem(ModBlocks.ITEM_INPUT_HATCH.get().asItem()), stands ? 1 : 2, "held hatches left of two with " + who + " that throws");
+        List<ItemStack> back = player.getInventory().items.stream().filter(stack -> stack.is(ModBlocks.FLUID_INPUT_HATCH.get().asItem())).toList();
+        helper.assertTrue(back.size() == 1 && back.getFirst().getCount() == 1, "the old hatch came to " + back + " with " + who + " that throws");
+        List<SimpleFluidContent> carried = back.getFirst().getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
+        helper.assertTrue(carried.size() == 1 && carried.getFirst().is(Fluids.WATER) && carried.getFirst().getAmount() == 1_000, "and has its 1,000 mB of water with it");
+        helper.setBlock(spot, Blocks.AIR);
     }
 
     private static void swapInAClaim(GameTestHelper helper, boolean refuseTheBreak) {

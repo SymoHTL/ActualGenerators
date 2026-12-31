@@ -88,10 +88,8 @@ final class Magnet {
     /** Leaves in the list what the player has no room for. Whether there was room for anything. */
     private static boolean pickUp(ServerPlayer player, List<ItemStack> drops) {
         boolean any = false;
-        for (int place = 0; place < drops.size(); place++) {
-            ItemStack left = pickedUp(player, drops.get(place));
-            any |= left.getCount() < drops.get(place).getCount();
-            drops.set(place, left);
+        for (ItemStack drop : drops) {
+            any |= pickUp(player, drop);
         }
         if (any) {
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.2F,
@@ -100,18 +98,24 @@ final class Magnet {
         return any;
     }
 
-    private static ItemStack pickedUp(ServerPlayer player, ItemStack stack) {
-        ItemStack left = stack.copy();
-        while (!left.isEmpty()) {
-            ItemEntity item = new ItemEntity(player.serverLevel(), player.getX(), player.getY(), player.getZ(), left.split(left.getMaxStackSize()));
+    /** Each piece is off the stack before anybody is asked about it: where a mod throws then, what is in the bag already does not lie on the ground too. */
+    private static boolean pickUp(ServerPlayer player, ItemStack stack) {
+        int before = stack.getCount();
+        boolean room = true;
+        while (room && !stack.isEmpty()) {
+            ItemEntity item = new ItemEntity(player.serverLevel(), player.getX(), player.getY(), player.getZ(), stack.split(stack.getMaxStackSize()));
             item.setNoPickUpDelay();
-            item.playerTouch(player);
-            // A backpack of another mod takes what is in it and leaves the game to clear the empty one away.
-            if (!item.isRemoved() && !item.getItem().isEmpty()) {
-                return stack.copyWithCount(left.getCount() + item.getItem().getCount());
+            try {
+                item.playerTouch(player);
+            } finally {
+                // A backpack of another mod takes what is in it and leaves the game to clear the empty one away.
+                if (!item.isRemoved() && !item.getItem().isEmpty()) {
+                    stack.grow(item.getItem().getCount());
+                    room = false;
+                }
             }
         }
-        return ItemStack.EMPTY;
+        return stack.getCount() < before;
     }
 
     /** In one lump, or in as few as hold it: an orb is saved with no more than 32,767. */

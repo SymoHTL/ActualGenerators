@@ -107,6 +107,7 @@ public final class RandomGestureTests {
 
     private static final class Rig {
         private final ServerLevel level;
+        private final AABB plot;
         private final ServerPlayer player;
         private final long seed;
         private final RandomSource random;
@@ -123,6 +124,7 @@ public final class RandomGestureTests {
 
         Rig(GameTestHelper helper, int round, long[] did) {
             this.level = helper.getLevel();
+            this.plot = Plot.of(helper);
             this.did = did;
             this.seed = 7_919L * round + 13;
             this.random = RandomSource.create(seed);
@@ -411,7 +413,7 @@ public final class RandomGestureTests {
         }
 
         private List<ItemEntity> floor() {
-            return level.getEntitiesOfClass(ItemEntity.class, AABB.encapsulatingFullBlocks(corner, far).inflate(6));
+            return level.getEntitiesOfClass(ItemEntity.class, plot);
         }
 
         private Tally count() {

@@ -643,6 +643,36 @@ public final class PadNetworkTests {
         helper.succeed();
     }
 
+    /** The first press on a member's cross says what becomes of their pads; where somebody set the network to Private since, the second one did something else. */
+    @GameTest(template = PLATFORM)
+    public static void aMemberGoesOnlyByTheSharingTheirRowSpokeOf(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer operator = testPlayer(helper, "ag-operator", 4);
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        UUID network = network(helper, owner);
+        manager.invite(network, owner, guest.getUUID(), "ag-guest");
+        manager.share(network, owner, Sharing.PUBLIC);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        manager.join(face(helper, NEAR_PAD), network, guest);
+        NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+        int cross = NetworkPickerMenu.BUTTON_MEMBER_BASE;
+        helper.assertValueEqual(PadPressTests.key(picker.askedAgain(cross).getLast()), "gui.actualgenerators.picker.member.remove.armed.hint.public",
+                "the rig: what the first press says");
+        manager.share(network, operator, Sharing.PRIVATE);
+        helper.assertTrue(picker.sharing() == Sharing.PUBLIC, "the rig: the owner's window has not heard of it");
+        picker.clickMenuButton(owner, picker.pressOf(cross));
+        helper.assertTrue(face(helper, NEAR_PAD).isLinked(), "a press that said their pads stay took them off");
+        helper.assertTrue(picker.sharing() == Sharing.PRIVATE, "and the window has heard of the change now");
+        helper.assertValueEqual(PadPressTests.key(picker.askedAgain(cross).getLast()), "gui.actualgenerators.picker.member.remove.armed.hint",
+                "what the next press says");
+        picker.clickMenuButton(owner, picker.pressOf(cross));
+        helper.assertTrue(!face(helper, NEAR_PAD).isLinked(), "asked anew, the member goes and their pad with them");
+        helper.succeed();
+    }
+
     /** Two windows on one network: a press of the one that has not heard of the other's step would go on from there, to a setting nobody chose. */
     @GameTest(template = PLATFORM)
     public static void aPressGoesOnlyFromTheSharingItsWindowShows(GameTestHelper helper) {

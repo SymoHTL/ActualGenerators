@@ -81,7 +81,18 @@ public class HatchBlockItem extends BlockItem {
         ItemStack old = MultiblockControllerBlockEntity.asItem(there, was);
         BlockState placed = getBlock().defaultBlockState()
                 .setValue(HatchBlock.FACING, player.getDirection().getOpposite());
-        if (!AsPlayer.swap(server, taker, pos, placed)) {
+        boolean stands;
+        try {
+            stands = AsPlayer.swap(server, taker, pos, placed);
+        } catch (Throwable thrown) {
+            // A neighbour of another mod threw as it heard of it: the old hatch is out of the world by then, and the new one may stand.
+            if (level.getBlockState(pos).is(getBlock())) {
+                layDown(level, pos, player, stack);
+            }
+            giveBack(player, old);
+            throw thrown;
+        }
+        if (!stands) {
             // The break was allowed and the place is not: the old block came off the way a
             // pickaxe takes it (its slots on the floor, its tank on its item), the held hatch
             // stays in hand and the spot stays empty. Never the old block back: its slots are
@@ -90,19 +101,23 @@ public class HatchBlockItem extends BlockItem {
             player.displayClientMessage(Component.translatable("message.actualgenerators.build.refused"), true);
             return InteractionResult.FAIL;
         }
-        // What the hatch carried comes with it, as when it is placed.
+        layDown(level, pos, player, stack);
+        SoundType sound = placed.getSoundType(level, pos, player);
+        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
+        giveBack(player, old);
+        return InteractionResult.CONSUME;
+    }
+
+    /** What the hatch carried comes with it, as when it is placed, and it is out of the hand. */
+    private static void layDown(Level level, BlockPos pos, Player player, ItemStack stack) {
         BlockEntity now = level.getBlockEntity(pos);
         if (now != null) {
             now.applyComponentsFromItemStack(stack);
             now.setChanged();
         }
-        SoundType sound = placed.getSoundType(level, pos, player);
-        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
-        giveBack(player, old);
-        return InteractionResult.CONSUME;
     }
 
     private static void giveBack(Player player, ItemStack old) {

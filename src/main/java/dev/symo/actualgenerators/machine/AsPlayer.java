@@ -93,8 +93,16 @@ public final class AsPlayer {
             if (changed.isEmpty()) {
                 return false;
             }
-            if (!mayStand(level, player, changed)) {
-                undo(level, pos, changed);
+            boolean stands = false;
+            try {
+                stands = mayStand(level, player, changed);
+            } finally {
+                // One that throws instead of answering has allowed nothing.
+                if (!stands) {
+                    undo(level, pos, changed);
+                }
+            }
+            if (!stands) {
                 return false;
             }
             for (BlockSnapshot before : changed) {
@@ -174,11 +182,14 @@ public final class AsPlayer {
         BlockState was = level.getBlockState(pos);
         BlockState empty = Blocks.AIR.defaultBlockState();
         level.setBlock(pos, empty, QUIET);
-        if (place(level, player, pos, wanted, rest)) {
-            return true;
+        try {
+            return place(level, player, pos, wanted, rest);
+        } finally {
+            // Also where somebody threw instead of answering: nobody had heard yet that the old one went.
+            if (level.getBlockState(pos).isAir()) {
+                level.markAndNotifyBlock(pos, level.getChunkAt(pos), was, empty, Block.UPDATE_ALL, UPDATE_LIMIT);
+            }
         }
-        level.markAndNotifyBlock(pos, level.getChunkAt(pos), was, empty, Block.UPDATE_ALL, UPDATE_LIMIT);
-        return false;
     }
 
     /** Asked right before the block goes, never as a question without a break. */

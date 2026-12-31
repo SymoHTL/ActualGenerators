@@ -646,6 +646,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         List<LinkNetworkManager.Member> members = members();
         int member = row(id, BUTTON_MEMBER_BASE, members.size());
         if (member >= 0) {
+            if (current != null && manager.sharing(current) != sharing()) {
+                // What becomes of their pads hangs on it, and the first press said so by what the window knew then.
+                resend(player, level);
+                return true;
+            }
             if (current == null || !manager.removeMember(current, player, members.get(member).id())) {
                 return false;
             }

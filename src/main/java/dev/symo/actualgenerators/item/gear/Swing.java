@@ -101,8 +101,11 @@ final class Swing {
     static void after(ServerLevel level, ServerPlayer player, BlockPos hit, Magnet.Pull pull, @Nullable Replanting replanting, Runnable others) {
         Swing swing = new Swing(level, player, hit, pull);
         swing.replanting = replanting;
-        swing.gather(others);
-        swing.lay();
+        try {
+            swing.gather(others);
+        } finally {
+            swing.lay();
+        }
     }
 
     private void gather(Runnable others) {
@@ -185,13 +188,17 @@ final class Swing {
 
     private void lay() {
         ItemStack tool = player.getMainHandItem();
-        if (replanting != null) {
-            keep(replanting.plant(level, player, tool));
-        }
-        if (drops.isEmpty() && experience <= 0) {
-            return;
-        }
         try {
+            if (replanting != null) {
+                try {
+                    replanting.plant(level, player, tool);
+                } finally {
+                    keep(replanting.leftOver());
+                }
+            }
+            if (drops.isEmpty() && experience <= 0) {
+                return;
+            }
             if (GearModules.isOn(tool, GearModule.INDUCTION)) {
                 smelt(tool);
             }
@@ -202,7 +209,7 @@ final class Swing {
                 pull.bring(player, tool, drops);
             }
         } finally {
-            // Other mods' recipes and backpacks are asked above, and the blocks are gone: whatever one of them throws, this lies there.
+            // Other mods' claims, recipes and backpacks are asked above, and the blocks are gone: whatever one of them throws, this lies there.
             // The tree falls on when the block that was hit is in a chunk that went: its last pieces go to whoever cuts it.
             BlockPos at = LiveChunks.isThere(level, hit) || player.serverLevel() != level ? hit : player.blockPosition();
             drops.forEach(stack -> MachineBlockEntity.spill(level, at, stack));

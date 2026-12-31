@@ -66,22 +66,38 @@ final class Replanting {
         }
     }
 
-    /** Sets what it has where the tree stood, and gives back what is left of it: nothing while the tree still falls. */
-    ItemStack plant(ServerLevel level, ServerPlayer player, ItemStack cutter) {
-        if (tree == Tree.FALLING) {
-            return ItemStack.EMPTY;
-        }
+    /** Sets what it has where the tree stood, once it is gone. */
+    void plant(ServerLevel level, ServerPlayer player, ItemStack cutter) {
         // Switched off, taken out or out of its crystal's reach since the first log fell: then it lets go of what it had kept.
         if (tree == Tree.FELLED && grows != null && GearModules.isOn(cutter, GearModule.SEEDER)) {
             for (BlockPos at : places) {
                 if (kept.isEmpty() || !GearPower.canPay(player, cutter, GearPower.cost(cutter, GearCost.SAPLING))) {
                     break;
                 }
-                if (LiveChunks.isThereAround(level, at) && TreeFeller.plant(level, player, at, grows)) {
+                if (LiveChunks.isThereAround(level, at) && stands(level, player, at, grows)) {
                     kept.shrink(1);
                     GearPower.pay(player, cutter, GearPower.cost(cutter, GearCost.SAPLING));
                 }
             }
+        }
+    }
+
+    private boolean stands(ServerLevel level, ServerPlayer player, BlockPos at, Block sapling) {
+        try {
+            return TreeFeller.plant(level, player, at, sapling);
+        } catch (Throwable thrown) {
+            // By a neighbour of another mod that heard of it: the sapling is in the ground then and not to lie beside it too.
+            if (level.getBlockState(at).is(sapling)) {
+                kept.shrink(1);
+            }
+            throw thrown;
+        }
+    }
+
+    /** What it kept and did not set: nothing while the tree still falls. */
+    ItemStack leftOver() {
+        if (tree == Tree.FALLING) {
+            return ItemStack.EMPTY;
         }
         ItemStack left = kept;
         kept = ItemStack.EMPTY;

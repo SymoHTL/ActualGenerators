@@ -50,9 +50,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -66,6 +69,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * The Stratum Tank and the Depot hold more a block the bigger they are, and a large one holds more than
@@ -480,6 +484,52 @@ public final class DenseStoreTests {
                     helper.assertValueEqual(tank.tank().stored(), full - 1_000, "and what is left");
                 })
                 .thenSucceed();
+    }
+
+    /** A neighbour of another mod throws as a Resize takes a block down: the block is gone then, and it is in the bag or on the floor all the same. */
+    @GameTest(template = ARENA)
+    public static void aBlockAResizeTookDownIsThereWhenANeighbourThrows(GameTestHelper helper) {
+        BlockPos corner = CORNER.above();
+        StoreRigs.Store rig = StoreRigs.tank(helper, corner, 5).lay(HatchKind.FLUID);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        AABB box = AABB.encapsulatingFullBlocks(helper.absolutePos(corner), helper.absolutePos(corner.offset(4, 4, 4)));
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    StratumTankBlockEntity tank = rig.tank();
+                    BlockPos at = tank.getBlockPos();
+                    player.setGameMode(GameType.SURVIVAL);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
+                    tank.setPreviewSize(Extent.WIDTH, 3);
+                    tank.startRebuild(player);
+                    long before = blocksIn(helper, corner);
+                    int[] heard = new int[1];
+                    Consumer<BlockEvent.NeighborNotifyEvent> broken = event -> {
+                        if (event.getLevel() == helper.getLevel() && box.contains(event.getPos().getCenter()) && event.getState().isAir() && ++heard[0] == 3) {
+                            throw new GameTestAssertException("a neighbour that throws, as the test wants it");
+                        }
+                    };
+                    boolean threw = false;
+                    NeoForge.EVENT_BUS.addListener(BlockEvent.NeighborNotifyEvent.class, broken);
+                    try {
+                        tank.serverTick(helper.getLevel(), at, tank.getBlockState());
+                    } catch (GameTestAssertException wanted) {
+                        threw = true;
+                    } finally {
+                        NeoForge.EVENT_BUS.unregister(broken);
+                    }
+                    long down = before - blocksIn(helper, corner);
+                    helper.assertTrue(threw && down == 3, "the rig: the neighbour throws at the third block, and " + down + " are down");
+                    int bag = player.getInventory().items.stream().mapToInt(ItemStack::getCount).sum();
+                    helper.assertValueEqual(bag + (long) GearRigs.lying(helper, null), down, "blocks in the bag and on the floor after a neighbour threw");
+                    tank.startRebuild(player);
+                    helper.assertTrue(!tank.isBuilding(), "the rig: the Resize is stopped");
+                    GearRigs.sweep(helper);
+                })
+                .thenSucceed();
+    }
+
+    private static long blocksIn(GameTestHelper helper, BlockPos corner) {
+        return BlockPos.betweenClosedStream(corner, corner.offset(4, 4, 4)).filter(pos -> !helper.getBlockState(pos).isAir()).count();
     }
 
     private static List<String> english(List<Component> lines) {

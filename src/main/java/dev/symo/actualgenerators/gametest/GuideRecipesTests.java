@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 /** What the guide lists as recipes is what the recipes are: a new one is missing from its page until somebody writes it there. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -90,7 +91,7 @@ public class GuideRecipesTests {
         wanted.add("| " + ticks / TICKS_PER_SECOND + " s |");
         List<String> rows = pages.computeIfAbsent(page, GuideRecipesTests::rows);
         for (String row : rows) {
-            if (wanted.stream().allMatch(row::contains) && in.stream().allMatch(ingredient -> names(row, ingredient))) {
+            if (wanted.stream().allMatch(text -> says(row, text)) && in.stream().allMatch(ingredient -> names(row, ingredient))) {
                 read.computeIfAbsent(page, ignored -> new HashSet<>()).add(row);
                 return;
             }
@@ -100,7 +101,11 @@ public class GuideRecipesTests {
 
     private static boolean names(String row, SizedIngredient ingredient) {
         return Arrays.stream(ingredient.getItems()).map(stack -> stack.getHoverName().getString())
-                .anyMatch(name -> row.contains(ingredient.count() + " " + name) || ingredient.count() == 1 && row.contains("or " + name));
+                .anyMatch(name -> says(row, ingredient.count() + " " + name) || ingredient.count() == 1 && row.contains("or " + name));
+    }
+
+    private static boolean says(String row, String text) {
+        return Pattern.compile("(?<![0-9.,])" + Pattern.quote(text)).matcher(row).find();
     }
 
     /** The rows of the page's tables that say what goes in and what comes out. */

@@ -983,6 +983,39 @@ def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
 }
 tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
 
+// Five blocks lie between two tests that run side by side. A rig that swept the ground further round took away what a
+// neighbour's machine had just handed back, and that one was red one run in many (2026-12-31).
+def checkTestsStayOnTheirPlot = tasks.register('checkTestsStayOnTheirPlot') {
+    def sources = fileTree('src/main/java') { include '**/gametest/*Tests.java', '**/gametest/*Rigs.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def searches = ~/getEntitiesOfClass\(\s*(?:ItemEntity|ExperienceOrb|ArmorStand)\.class\s*,[^;]*/
+        def far = ~/inflate\(\s*(?:[5-9]|\d{2,})|new BlockPos\(\s*-/
+        def offenders = []
+        def looked = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def search = searches.matcher(code)
+            while (search.find()) {
+                looked++
+                if (far.matcher(search.group()).find()) {
+                    offenders << "${root.relativize(file.toPath())}: ${search.group().replaceAll(~/\s+/, ' ').take(160)}"
+                }
+            }
+        }
+        if (looked == 0) {
+            throw new GradleException("checkTestsStayOnTheirPlot: no search for what lies about found under gametest/; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkTestsStayOnTheirPlot: this reaches into the plot of the test beside it; ask Plot.all(helper, ...):\n  "
+                    + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkTestsStayOnTheirPlot: ${looked} searches for what lies about, none reaches the next test")
+    }
+}
+tasks.named('check') { dependsOn checkTestsStayOnTheirPlot }
+
 // The server plays only the tests of our own namespace and passes over every other one without a word. A test's namespace
 // comes from its class's @GameTestHolder; in a class registered by hand (CompatTests.register) the test names it itself.
 // CuriosSlotTests did neither, and a run among the pack's mods was green without its two tests (2026-12-30). The three
@@ -1815,6 +1848,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
                 [~/(?i)molten slag/, 'Corium'],
                 [~/(?i)field projector/, 'the Field Projector was never built'],
                 [~/\bMatch goes on\b|\b(Match|Ignore) NBT\b/, 'the switch of a filter entry is called NBT'],
+                [~/\([A-Z]\w+, 20\d\d-\d\d-\d\d/, 'a name and a date stand in no text for players or server owners'],
         ]
         def retiredInGerman = [
                 [~/\b(Rein|Raus)\b/, 'In and Out, as the buttons say in both languages'],

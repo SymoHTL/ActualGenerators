@@ -429,7 +429,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
         add("gui.actualgenerators.halt.redstone.help.with_signal", "Sie läuft nur mit einem Redstone-Signal. Gib ihr eins oder klick auf den Knopf mit dem Hebel.");
         add("gui.actualgenerators.halt.redstone.help.without_signal", "Sie steht still, solange sie ein Redstone-Signal bekommt. Nimm es weg oder klick auf den Knopf mit dem Hebel.");
-        add("gui.actualgenerators.halt.not_formed.help", "Ihre Struktur ist nicht fertig. Das Auge zeigt, was fehlt, und der Reiter mit den Blöcken und dem Plus baut es aus deinem Inventar.");
+        add("gui.actualgenerators.halt.not_formed.help", "Ihre Struktur ist nicht fertig. Das Auge zeigt, was fehlt, und der Reiter mit den Blöcken und dem Plus baut es.");
         add("gui.actualgenerators.halt.no_input.help", "Gib ihr etwas, das sie verarbeiten kann.");
         add("gui.actualgenerators.halt.no_input.help.hatch", "Leg etwas in ihre Eingabeluken, das sie verarbeiten kann.");
         add("gui.actualgenerators.halt.no_input.help.full", "Dieser Kristall ist schon voll. Leg einen anderen hinein.");
@@ -1513,7 +1513,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.uplink.full", "Voll geladen");
         add("gui.actualgenerators.gear.uplink.full.help", "Der Uplink lädt weiter, sobald etwas Ladung verbraucht ist.");
         add("gui.actualgenerators.gear.uplink.out_of_range", "Außer Reichweite");
-        add("gui.actualgenerators.gear.uplink.out_of_range.help", "Geh näher an die Pads eines Netzwerks, das dir gehört oder in dem du Mitglied bist. Es braucht einen Energieinjektor in dieser Dimension.");
+        add("gui.actualgenerators.gear.uplink.out_of_range.help", "Geh näher an die Pads eines Netzwerks, in dem du Mitglied bist. Es braucht einen Energieinjektor in dieser Dimension.");
         add("gui.actualgenerators.gear.uplink.low", "Injektor fast leer");
         add("gui.actualgenerators.gear.uplink.low.help", "Versorge den Energieinjektor deines Netzwerks mit mehr Strom. Er behält %s%% für seine Pads.");
         add("gui.actualgenerators.gear.uplink.no_crystal", "Kein Kristall");

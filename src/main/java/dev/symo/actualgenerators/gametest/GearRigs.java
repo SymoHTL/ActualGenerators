@@ -20,7 +20,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -85,8 +84,7 @@ final class GearRigs {
     }
 
     static List<ItemEntity> drops(GameTestHelper helper) {
-        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, AABB.encapsulatingFullBlocks(helper.absolutePos(new BlockPos(-6, -1, -6)),
-                helper.absolutePos(new BlockPos(30, 60, 30))));
+        return Plot.all(helper, ItemEntity.class);
     }
 
     static void sweep(GameTestHelper helper) {

@@ -136,8 +136,9 @@ give back is counted in.
 
 Two things it will not do: it never breaks a block to make room, so dig the footprint out
 (pressing the tab switches the hologram on, what is in the way is red on it, and the tooltip
-counts it), and it never places what you are not carrying. Stay near the controller while it
-works: walk off, change dimension, die or log out and it stops, and says why. Press the tab
+counts it), and it never places what you are not carrying. A block that would go through a
+player or a mob is counted as well, though nothing is red there: step aside and press the tab
+again. Stay near the controller while it works: walk off, change dimension, die or log out and it stops, and says why. Press the tab
 again and it goes on where it was; a resize that stopped part-way takes the rest of its old
 walls down first, for whoever presses.
 

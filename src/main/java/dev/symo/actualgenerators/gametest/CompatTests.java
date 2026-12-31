@@ -3128,7 +3128,7 @@ public final class CompatTests {
     }
 
     private static List<ArmorStand> armorStandList(GameTestHelper helper) {
-        return helper.getLevel().getEntitiesOfClass(ArmorStand.class, helper.getBounds().inflate(8));
+        return Plot.all(helper, ArmorStand.class);
     }
 
     private static int armorStands(GameTestHelper helper) {

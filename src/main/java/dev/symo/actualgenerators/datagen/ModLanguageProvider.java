@@ -519,7 +519,7 @@ public class ModLanguageProvider extends LanguageProvider {
         // What to do about it: the status line's tooltip.
         add("gui.actualgenerators.halt.redstone.help.with_signal", "It runs only with a redstone signal. Give it one, or click the button with the lever.");
         add("gui.actualgenerators.halt.redstone.help.without_signal", "It stands still while it gets a redstone signal. Take the signal away, or click the button with the lever.");
-        add("gui.actualgenerators.halt.not_formed.help", "Its structure is not finished. The eye shows what is missing, and the tab with the blocks and the plus builds it from your inventory.");
+        add("gui.actualgenerators.halt.not_formed.help", "Its structure is not finished. The eye shows what is missing, and the tab with the blocks and the plus builds it.");
         add("gui.actualgenerators.halt.no_input.help", "Put in something it can work on.");
         add("gui.actualgenerators.halt.no_input.help.hatch", "Put something it can work on into its input hatches.");
         add("gui.actualgenerators.halt.no_input.help.full", "This crystal is full already. Put in another one.");

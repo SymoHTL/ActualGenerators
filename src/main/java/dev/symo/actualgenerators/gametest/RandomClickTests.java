@@ -21,7 +21,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -450,8 +449,7 @@ public final class RandomClickTests {
         }
 
         private void sweep() {
-            AABB around = new AABB(players.getFirst().blockPosition()).inflate(8);
-            for (ItemEntity dropped : helper.getLevel().getEntitiesOfClass(ItemEntity.class, around)) {
+            for (ItemEntity dropped : Plot.all(helper, ItemEntity.class)) {
                 swept.addPiece(dropped.getItem(), "on the floor");
                 dropped.discard();
             }

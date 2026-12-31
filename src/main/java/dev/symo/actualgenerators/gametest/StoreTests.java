@@ -946,8 +946,7 @@ public class StoreTests {
                             stone += holding.family().formOf(new ItemStack(Items.COBBLESTONE)) >= 0 ? holding.count() : 0;
                         }
                         List<ItemStack> handedBack = new ArrayList<>(player.getInventory().items);
-                        for (ItemEntity lying : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
-                                new AABB(helper.absolutePos(rig.controllerPos())).inflate(6))) {
+                        for (ItemEntity lying : Plot.all(helper, ItemEntity.class)) {
                             handedBack.add(lying.getItem());
                             lying.discard();
                         }

@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,6 +58,26 @@ public final class AsPlayerTests {
         }
         helper.assertTrue(AsPlayer.place(level, player, at, Blocks.SPONGE.defaultBlockState()), "without the claim the sponge stands");
         helper.assertTrue(helper.getBlockState(SPOT).is(Blocks.WET_SPONGE), "and it drinks, not " + helper.getBlockState(SPOT));
+        helper.succeed();
+    }
+
+    /** A claim that throws instead of answering has allowed nothing: the block stood there, asked about by nobody else and told to nobody. */
+    @GameTest(template = ARENA)
+    public static void aBlockAClaimThrewOverDoesNotStand(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "as-player-thrown");
+        boolean threw = false;
+        Runnable over = WorldMachineRigs.onPlace(helper, player, SPOT, event -> {
+            throw new GameTestAssertException("a claim that throws, as the test wants it");
+        });
+        try {
+            AsPlayer.place(helper.getLevel(), player, helper.absolutePos(SPOT), Blocks.BRICKS.defaultBlockState());
+        } catch (GameTestAssertException wanted) {
+            threw = true;
+        } finally {
+            over.run();
+        }
+        helper.assertTrue(threw, "the rig: the claim throws");
+        helper.assertTrue(helper.getBlockState(SPOT).isAir(), "after a claim threw there stands " + helper.getBlockState(SPOT));
         helper.succeed();
     }
 

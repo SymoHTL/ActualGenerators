@@ -1,0 +1,30 @@
+package dev.symo.actualgenerators.gametest;
+
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+
+import java.util.List;
+
+/**
+ * What lies and stands about in one test. Five blocks lie between two that run side by side: whoever looks or sweeps further finds, and
+ * takes away, what is the next one's. Gate: {@code checkTestsStayOnTheirPlot}.
+ */
+final class Plot {
+    /** Less than half of the way to the next test. */
+    private static final double MARGIN = 2;
+    /** Nothing runs above a test: trees grow out of it. */
+    private static final double ABOVE = 64;
+
+    private Plot() {
+    }
+
+    static AABB of(GameTestHelper helper) {
+        AABB own = helper.getBounds().inflate(MARGIN);
+        return own.setMaxY(own.maxY + ABOVE);
+    }
+
+    static <T extends Entity> List<T> all(GameTestHelper helper, Class<T> kind) {
+        return helper.getLevel().getEntitiesOfClass(kind, of(helper));
+    }
+}
