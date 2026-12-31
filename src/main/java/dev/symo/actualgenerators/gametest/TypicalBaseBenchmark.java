@@ -111,7 +111,7 @@ public final class TypicalBaseBenchmark {
     /** Five rounds of the longest wait of ours and of Logistics Network, which is forty ticks. */
     private static final int RESTING_TICKS = 200;
     /** Rounds that lie further apart than twice this share of the baseline say nothing, unless the mover stands out of them anyway. */
-    private static final double RESTLESS = 0.15;
+    static final double RESTLESS = 0.15;
     /** What the run with nobody in the mover's place may read, and any mover's row at or under it is no number. */
     private static final double MADE_UP = 0.05;
     private static final double TICK_US = 50_000;
@@ -323,7 +323,7 @@ public final class TypicalBaseBenchmark {
         }
     }
 
-    private static final class Base {
+    static final class Base {
         final GameTestHelper helper;
         final List<Machine> machines = new ArrayList<>();
         /** Ores, food and fuel. */
@@ -378,7 +378,7 @@ public final class TypicalBaseBenchmark {
         }
 
         /** The list itself, as in {@link PipeBenchmark.Hall}: the harness changes a store without telling anyone. */
-        private static Field reach(Class<?> type) {
+        static Field reach(Class<?> type) {
             try {
                 Field items = type.getDeclaredField("items");
                 items.setAccessible(true);
@@ -397,7 +397,7 @@ public final class TypicalBaseBenchmark {
         }
 
         @SuppressWarnings("unchecked")
-        private static NonNullList<ItemStack> list(Field items, BlockEntity of) {
+        static NonNullList<ItemStack> list(Field items, BlockEntity of) {
             try {
                 return (NonNullList<ItemStack>) items.get(of);
             } catch (IllegalAccessException thrown) {
@@ -629,7 +629,7 @@ public final class TypicalBaseBenchmark {
      * it and the one after it. The rounds are as many readings of one thing, so half of how far they lie
      * apart is how well it is known.
      */
-    private record Added(List<Double> rounds) {
+    record Added(List<Double> rounds) {
         double middle() {
             return rounds.stream().mapToDouble(Double::doubleValue).average().orElse(0);
         }

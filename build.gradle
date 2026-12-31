@@ -63,13 +63,19 @@ def bare = providers.gradleProperty('bare').isPresent()
 // room and gametest/PipeBenchmark alone on the server (its tests are the only ones in the
 // namespace the run enables), so nothing else ticks beside what is being timed.
 // `-Pbench=typical` runs gametest/TypicalBaseBenchmark instead, `-Pbench=typical:pads` or `movers:pads` one
-// mover of either on a server of its own, `-Pbench=all` both benchmarks.
+// mover of either on a server of its own, `-Pbench=all` those two benchmarks.
+// `-Pbench=pairs` runs gametest/PairsBenchmark: a thousand times two chests with a mover between them, all
+// five movers in turn (`pairs:backwards` in the other order), `-Pbench=pairs:pads` one of them on a server of its own.
 def bench = providers.gradleProperty('bench').isPresent()
 def benchScenario = providers.gradleProperty('bench').getOrElse('') ?: 'movers'
 def benchMovers = ['pads', 'pipez', 'logisticsnetwork']
-if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody'] + benchMovers.collect { 'typical:' + it } + benchMovers.collect { 'movers:' + it })) {
-    throw new GradleException("-Pbench=${benchScenario}: there is -Pbench (or -Pbench=movers), -Pbench=typical, -Pbench=all, "
-            + "and one mover alone: -Pbench=movers:pads or typical:pads (or pipez, logisticsnetwork), and typical:nobody")
+def benchPairs = ['pads', 'padsShared', 'pipez', 'enderio', 'translocators', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards']
+def benchOfPairs = benchScenario == 'pairs' || benchScenario.startsWith('pairs:')
+if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody', 'pairs'] + benchMovers.collect { 'typical:' + it }
+        + benchMovers.collect { 'movers:' + it } + benchPairs.collect { 'pairs:' + it })) {
+    throw new GradleException("-Pbench=${benchScenario}: there is -Pbench (or -Pbench=movers), -Pbench=typical, -Pbench=all, -Pbench=pairs, "
+            + "and one mover alone: -Pbench=movers:pads or typical:pads (or pipez, logisticsnetwork), typical:nobody, and pairs: with one of "
+            + benchPairs.join(', '))
 }
 // -Pwriteids: the gametest run writes frozen-ids.txt from what is registered instead of checking
 // it, and fails for it (gametest/FrozenIdTests).
@@ -136,7 +142,7 @@ neoForge {
             gameDirectory = file(gametestDirectory)
             systemProperty 'neoforge.enabledGameTestNamespaces', bench ? "${project.mod_id}_bench" : project.mod_id
             if (bench) {
-                // Registers gametest/PipeBenchmark or TypicalBaseBenchmark; no other test is in their namespace.
+                // Registers gametest/PipeBenchmark, TypicalBaseBenchmark or PairsBenchmark; no other test is in their namespace.
                 systemProperty 'actualgenerators.bench', 'true'
                 systemProperty 'actualgenerators.benchScenario', benchScenario
             }
@@ -979,7 +985,7 @@ tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
 
 // The server plays only the tests of our own namespace and passes over every other one without a word. A test's namespace
 // comes from its class's @GameTestHolder; in a class registered by hand (CompatTests.register) the test names it itself.
-// CuriosSlotTests did neither, and a run among the pack's mods was green without its two tests (2026-12-30). The two
+// CuriosSlotTests did neither, and a run among the pack's mods was green without its two tests (2026-12-30). The three
 // benchmarks register themselves, in a namespace of their own.
 def checkEveryTestIsPlayed = tasks.register('checkEveryTestIsPlayed') {
     def sources = fileTree('src/main/java') { include '**/gametest/*.java' }
@@ -2103,9 +2109,18 @@ dependencies {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
     }
     // The pack's CurseForge-only mods: the compat run and its client, never the bench, whose
-    // rows are compared run to run with the room as it was.
+    // rows are compared run to run with the room as it was. Only the scenario of the pairs brings
+    // Translocators with it, and the two mods it stands on.
     if (compat && !bench) {
         project.compat_curse_mods.split(',').each { localRuntime "curse.maven:${it.trim()}" }
+    }
+    if (bench && benchOfPairs) {
+        def wanted = ['translocators-', 'cb-multipart-', 'codechicken-lib-']
+        def found = project.compat_curse_mods.split(',')*.trim().findAll { mod -> wanted.any { mod.startsWith(it) } }
+        if (found.size() != wanted.size()) {
+            throw new GradleException("-Pbench=pairs: compat_curse_mods in gradle.properties has ${found} of ${wanted}")
+        }
+        found.each { localRuntime "curse.maven:${it}" }
     }
 }
 

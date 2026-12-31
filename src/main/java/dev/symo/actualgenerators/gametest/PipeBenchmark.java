@@ -84,14 +84,18 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
  * cost does not stand out of the baseline's wander, pads that lost or made an item.
  *
  * <p>This is a load no base has: one kind of item, no filters, everything at once. What a base
- * looks like is {@link TypicalBaseBenchmark}, timed by the same {@link Clock}.
+ * looks like is {@link TypicalBaseBenchmark}, and a thousand small builds of two chests are
+ * {@link PairsBenchmark}, both timed by the same {@link Clock}.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class PipeBenchmark {
     /** Set by the {@code -Pbench} run in build.gradle. */
     static final String SWITCH = "actualgenerators.bench";
-    /** Which of the two scenarios that run is for: {@link #MOVERS}, {@link TypicalBaseBenchmark#TYPICAL} or {@link #ALL}. */
+    /**
+     * Which scenario that run is for: {@link #MOVERS}, {@link TypicalBaseBenchmark#TYPICAL}, {@link #ALL} for both of these,
+     * or {@link PairsBenchmark#PAIRS}, which has mods beside it that they do not.
+     */
     private static final String SCENARIO = "actualgenerators.benchScenario";
     private static final String MOVERS = "movers";
     private static final String ALL = "all";
@@ -150,6 +154,11 @@ public final class PipeBenchmark {
                 event.register(test);
             }
         }
+    }
+
+    /** The scenario this run was asked for as it was written behind {@code -Pbench=}, and nothing where this is no benchmark run. */
+    static String wanted() {
+        return Boolean.getBoolean(SWITCH) ? System.getProperty(SCENARIO, MOVERS) : "";
     }
 
     /** Whether this is a benchmark run and that scenario is in it. */
