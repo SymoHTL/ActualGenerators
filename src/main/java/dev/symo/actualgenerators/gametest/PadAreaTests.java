@@ -508,8 +508,8 @@ public final class PadAreaTests {
         BlockPos far = new BlockPos(21, 1, 21);
         int before = ServerConfig.LINK_BASE_RANGE.get();
         int[] sent = {0, 0, 0};
-        baseRange(8);
         cornerToCorner(helper, corner, far);
+        baseRange(8);
         helper.startSequence()
                 .thenIdle(60)
                 .thenExecute(() -> {

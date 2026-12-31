@@ -616,16 +616,19 @@ public final class LinkTransfer {
         FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
+        // How many places are left: a store may close one as another is filled.
+        int open = slots;
         for (int pass = firstPass(stack); pass < 2 && !stack.isEmpty(); pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                if (slot >= open || !rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
                     continue;
                 }
                 int before = stack.getCount();
                 stack = handler.insertItem(slot, stack, simulate);
                 if (stack.getCount() < before) {
                     receiver.setSlotHint(slot);
+                    open = handler.getSlots();
                 }
                 if (stack.isEmpty()) {
                     break;

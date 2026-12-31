@@ -244,6 +244,7 @@ public final class HatchIntake {
      * hatch has (and for the fuel while the hatch holds none).
      */
     private final class Pull {
+        final int recipe;
         final List<SizedIngredient> ingredients;
         final MachineItemHandler hatch;
         final IItemHandler store;
@@ -266,6 +267,7 @@ public final class HatchIntake {
 
         Pull(int recipe, MachineItemHandler hatch, IItemHandler store, List<Offer> offers, Consumer<ItemStack> floor) {
             this.offers = offers;
+            this.recipe = recipe;
             this.ingredients = recipes.get(recipe);
             this.hatch = hatch;
             this.store = store;
@@ -366,13 +368,15 @@ public final class HatchIntake {
             int[] budget = {Math.max(0, empty - keep)};
             boolean wants = false;
             for (int ingredient = 0; ingredient < ingredients.size(); ingredient++) {
+                int one = ingredient;
                 long want = wanted(ingredient, times);
                 wants |= want > 0;
                 for (int offer = 0; offer < offerIngredient.length && want > 0; offer++) {
                     if (offerIngredient[offer] != ingredient) {
                         continue;
                     }
-                    long took = move(hatch, store, offers.get(offer).slot(), want, budget, floor);
+                    long took = move(hatch, store, offers.get(offer).slot(), want,
+                            stack -> ingredientOf(recipe, stack, row(stack)) == one, budget, floor);
                     moved |= took > 0;
                     want -= took;
                 }
@@ -467,12 +471,15 @@ public final class HatchIntake {
         boolean moved = false;
         for (int slot = 0; slot < store.getSlots(); slot++) {
             ItemStack stack = store.getStackInSlot(slot);
-            if (stack.isEmpty() || !loose.test(stack) || isIngredient(stack)) {
-                continue;
+            if (!stack.isEmpty() && isLoose(stack)) {
+                moved |= move(hatch, store, slot, Long.MAX_VALUE, this::isLoose, budget, floor) > 0;
             }
-            moved |= move(hatch, store, slot, Long.MAX_VALUE, budget, floor) > 0;
         }
         return moved;
+    }
+
+    private boolean isLoose(ItemStack stack) {
+        return loose.test(stack) && !isIngredient(stack);
     }
 
     private boolean isIngredient(ItemStack stack) {
@@ -490,12 +497,13 @@ public final class HatchIntake {
     /**
      * Up to {@code want} items out of one store slot into the hatch, the slot asked again while
      * the hatch took all it gave ({@link Movers#ASKS_PER_SLOT}), the hatch's empty slots spent
-     * out of {@code budget}. What it moved.
+     * out of {@code budget}. What it moved. The store may be a list that closes up as a place in it empties: whatever
+     * is not {@code asked} for has moved up into this one and stays.
      */
-    private static long move(MachineItemHandler hatch, IItemHandler store, int slot, long want, int[] budget,
-                             Consumer<ItemStack> floor) {
-        return Movers.pullSlot(store, slot, want,
-                (stack, simulate) -> place(hatch, stack, budget[0], simulate, simulate ? null : budget), floor);
+    private static long move(MachineItemHandler hatch, IItemHandler store, int slot, long want, Predicate<ItemStack> asked,
+                             int[] budget, Consumer<ItemStack> floor) {
+        return Movers.pullSlot(store, slot, want, (stack, simulate) -> asked.test(stack)
+                ? place(hatch, stack, budget[0], simulate, simulate ? null : budget) : stack, floor);
     }
 
     /**

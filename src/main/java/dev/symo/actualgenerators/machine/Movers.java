@@ -140,6 +140,12 @@ public final class Movers {
     }
 
     /**
+     * Up to {@code want} items out of one slot of another inventory, the room for them asked first and the
+     * slot asked again while all it gave went in ({@link #ASKS_PER_SLOT}). Another mod's slot may
+     * give more than the amount requested: what did not go in after all goes back, and what that block
+     * does not take back lies on the {@code floor}. And its places may be a list, the last of them gone with what
+     * lay in it: none is asked for twice without a look at how many there are. What moved up into the place is
+     * offered to {@code into} like the first, which has to know what it may take. How many it moved.
      */
     public static long pullSlot(IItemHandler from, int slot, long want, Into into, Consumer<ItemStack> floor) {
         long moved = 0;

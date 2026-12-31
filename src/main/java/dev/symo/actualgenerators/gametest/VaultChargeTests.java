@@ -627,6 +627,74 @@ public final class VaultChargeTests {
     }
 
     /**
+     * A rack goes, and before the vault has looked a crystal is put into another one: the vault is left with no more than the
+     * crystals in it have room for. The count for the crystal had the look find nothing fewer. Mutation: {@code crystalsMoved}
+     * passes over what {@code countAgain} says.
+     */
+    @GameTest(template = ARENA)
+    public static void aCrystalPutInAsARackGoesHidesNothing(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
+        StoreRigs.rack(helper, rig.inside(0, 0, 0), LEAD);
+        StoreRigs.rack(helper, rig.inside(1, 0, 0), LEAD);
+        helper.setBlock(rig.inside(2, 0, 0), ModBlocks.FLUX_RACK.get());
+        rig.lay(HatchKind.ENERGY);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.vault().energyStorage().setEnergy(rig.vault().energyStorage().capacity());
+                    broken(helper, player, rig.inside(1, 0, 0));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, crystal(LEAD));
+                    LogicPadTests.rightClick(helper, player, rig.inside(2, 0, 0), false);
+                    helper.assertValueEqual(rig.vault().crystalCount(), CELLS + 1, "the rig: crystals the vault counts at once");
+                })
+                .thenExecuteAfter(STANDS, () -> helper.assertValueEqual(rig.vault().energyStorage().stored(),
+                        FluxVaultBlockEntity.capacityOf(new int[]{CELLS + 1, 0, 0, 0, 0}), "FE in a full vault that lost a rack as a crystal came in"))
+                .thenSucceed();
+    }
+
+    /**
+     * A crystal is put into a full vault whose other half is not loaded: the racks there have not gone, and nothing of the charge
+     * they have room for has either. Mutation: {@code crystalsMoved} without {@code isThere}.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 1200)
+    public static void aCrystalPutInBesideRacksThatAreAwayCostsNothing(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -74_500, -71_900);
+        StoreRigs.Store rig = StoreRigs.vault(helper, chunk.of(13, 100, 4), 5);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        long full = FluxVaultBlockEntity.capacityOf(new int[]{2 * CELLS, 0, 0, 0, 0});
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    StoreRigs.rack(helper, rig.inside(0, 0, 0), LEAD);
+                    helper.setBlock(rig.inside(1, 0, 0), ModBlocks.FLUX_RACK.get());
+                    StoreRigs.rack(helper, rig.inside(2, 0, 0), LEAD);
+                    rig.lay(HatchKind.ENERGY);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(rig.vault().energyStorage().capacity(), full, "the rig: FE two racks have room for"))
+                .thenExecute(() -> {
+                    rig.vault().energyStorage().setEnergy(full);
+                    chunk.hold(HeldChunks.ALONE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the second rack's chunk is only in memory"))
+                .thenExecute(() -> {
+                    player.setItemInHand(InteractionHand.MAIN_HAND, crystal(LEAD));
+                    LogicPadTests.rightClick(helper, player, rig.inside(1, 0, 0), false);
+                    boolean putIn = player.getMainHandItem().isEmpty();
+                    long left = rig.vault().energyStorage().stored();
+                    chunk.hold(HeldChunks.TICKED);
+                    helper.assertTrue(putIn, "the rig: the crystal goes in");
+                    helper.assertValueEqual(left, full, "FE in a vault with a rack in a chunk that is not there, once a crystal is put in");
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(rig.vault().crystalCount(), 2 * CELLS + 1, "crystals it counts with the chunk back"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(rig.vault().energyStorage().stored(), full, "FE in it with the chunk back");
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Racks in and out, walls open and shut, the controller broken and set again, crystals over the window,
      * in any order: the FE in the vault, its crystals and the bag never get more. Mutation: {@code fillFrom}
      * without the {@code consume}.

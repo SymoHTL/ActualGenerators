@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -32,6 +33,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -41,9 +43,12 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * What an item input hatch pulls by itself: only items that a recipe of its controller uses, and
@@ -507,6 +512,46 @@ public final class HatchIntakeTests {
                 held.insertItem(slot, new ItemStack(item("tungsten_dust"), 64), false);
             }
         });
+    }
+
+    /**
+     * A store of another mod may be a list, whose things move up a place when one before them is gone: a hatch goes on pulling
+     * what it came for and takes nothing that has moved into its place.
+     */
+    @GameTest(template = "empty")
+    public static void aHatchTakesNothingThatMovedUpInAList(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        List<List<SizedIngredient>> recipe = List.of(List.of(SizedIngredient.of(ModItems.IRON_DUST.get(), 2), SizedIngredient.of(item("coal_dust"), 1)));
+        Map<String, HatchIntake> intakes = Map.of(
+                "a recipe", HatchIntake.recipes(recipe),
+                "a recipe and fuel", HatchIntake.recipesAndFuel(recipe, stack -> stack.is(Items.COAL)),
+                "fuel alone", HatchIntake.anyOf(stack -> stack.is(Items.COAL)));
+        Map<String, String> gets = Map.of("a recipe", "coal_dust 6, iron_dust 12", "a recipe and fuel", "coal 12, coal_dust 6, iron_dust 12", "fuel alone", "coal 12");
+        for (boolean free : new boolean[] {true, false}) {
+            for (Map.Entry<String, HatchIntake> intake : intakes.entrySet()) {
+                helper.setBlock(at, Blocks.AIR);
+                helper.setBlock(at, ModBlocks.ITEM_INPUT_HATCH.get());
+                MachineItemHandler hatch = EnergyBalanceTests.at(helper, at, HatchBlockEntity.class).items();
+                OwnBlockTests.Listed store = OwnBlockTests.Listed.of(free, new ItemStack(Items.COAL, 5), new ItemStack(ModItems.IRON_DUST.get(), 3),
+                        new ItemStack(Items.DIRT, 64), new ItemStack(ModItems.IRON_DUST.get(), 9), new ItemStack(item("coal_dust"), 4),
+                        new ItemStack(Items.GRAVEL, 10), new ItemStack(item("coal_dust"), 2), new ItemStack(Items.COAL, 7));
+                String what = intake.getKey() + " beside a list " + (free ? "with" : "without") + " a free place";
+                // What a pass leaves because it moved up a place comes with the next: at least one of the eight stacks in each.
+                for (int pass = 0; pass < 8; pass++) {
+                    intake.getValue().pull(hatch, store, left -> helper.fail(what + ": " + left + " on the floor"));
+                }
+                Map<String, Integer> held = new TreeMap<>();
+                for (int slot = 0; slot < hatch.getSlots(); slot++) {
+                    ItemStack stack = hatch.getStackInSlot(slot);
+                    if (!stack.isEmpty()) {
+                        held.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(), stack.getCount(), Integer::sum);
+                    }
+                }
+                helper.assertValueEqual(held.entrySet().stream().map(one -> one.getKey() + " " + one.getValue()).collect(Collectors.joining(", ")),
+                        gets.get(intake.getKey()), "in the hatch for " + what);
+            }
+        }
+        helper.succeed();
     }
 
     /** The smallest furnace that makes tungsten: its hatch takes the two dusts of it and, until it has both, nothing else; and it works. */

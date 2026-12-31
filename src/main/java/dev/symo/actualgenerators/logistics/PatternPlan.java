@@ -687,7 +687,9 @@ final class PatternPlan {
         } else {
             for (int slot = 0; slot < slots.length; slot++) {
                 if (slots[slot] > 0) {
-                    ItemStack refused = handler.insertItem(slot, part.copyWithCount(slots[slot]), false);
+                    // A machine that began with the part before this one may have closed the place.
+                    ItemStack going = part.copyWithCount(slots[slot]);
+                    ItemStack refused = slot < handler.getSlots() ? handler.insertItem(slot, going, false) : going;
                     if (!refused.isEmpty()) {
                         left = left.isEmpty() ? refused.copy() : left.copyWithCount(left.getCount() + refused.getCount());
                     } else {

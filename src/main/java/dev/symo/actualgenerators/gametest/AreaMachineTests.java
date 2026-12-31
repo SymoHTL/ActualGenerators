@@ -191,7 +191,7 @@ public final class AreaMachineTests {
 
     /**
      * The outline in the world is drawn from the machine as the client has it: an area set in another
-     * player's window or off a card, a tier in or out and a turn with the Wrench reach whoever watches it.
+     * player's window or off a card and a tier in or out reach whoever watches it.
      */
     @GameTest(template = ARENA)
     public static void whoWatchesAMachineHearsOfItsNewArea(GameTestHelper helper) {

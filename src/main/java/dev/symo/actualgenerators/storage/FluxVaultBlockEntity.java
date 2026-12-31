@@ -227,11 +227,16 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
 
     /**
      * A player has moved crystals: the buffer has the size of those that are in it now and not of the last
-     * look's, or FE that came in before the next one would be cut there.
+     * look's, or FE that came in before the next one would be cut there. That one finds nothing fewer after this,
+     * so what a rack that has gone since the last had room for is lost here. Racks whose chunk is not there have not gone:
+     * then it is left to the look.
      */
     void crystalsMoved() {
-        if (isFormed() && !isBeingFilled()) {
-            countAgain();
+        if (isFormed() && !isBeingFilled() && level instanceof ServerLevel server
+                && isThere(server, structure().min(), structure().max()) && countAgain()) {
+            takingOver = true;
+            energy.consume(energy.stored() - energy.capacity());
+            takingOver = false;
         }
     }
 

@@ -41,6 +41,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -513,6 +514,70 @@ public final class PatternPushTests {
             hatch.items().setStackInSlot(slot, ItemStack.EMPTY);
         } else {
             container(helper, pos).setItem(slot, ItemStack.EMPTY);
+        }
+    }
+
+    /**
+     * A machine that begins as soon as something lies in it may close its other places: the part planned into one of those goes back
+     * to where the pattern came from, and the place is not asked for again. A list asked past its end throws, which ends the server.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aMachineThatClosesAPlaceAsAPartGoesInIsNotAskedForIt(GameTestHelper helper) {
+        BlockPos machine = new BlockPos(5, 2, 5);
+        Closing closing = ForeignInventories.install(helper, machine, new Closing());
+        PadFace door = mixedRig(helper, List.of(machine), TransferKind.ITEM);
+        boolean went = door.pushWhole(new PatternParts(List.of(new ItemStack(Items.COAL), new ItemStack(Items.RAW_IRON)), List.of(), List.of()),
+                EnumSet.of(Direction.SOUTH), null);
+        helper.assertTrue(went, "the rig: the two places take the two parts");
+        helper.assertValueEqual(closing.getStackInSlot(0).getItem(), Items.COAL, "the first part is in");
+        helper.assertValueEqual(stockOf(helper, Items.RAW_IRON), 1, "raw iron back in the block the pattern came from");
+        // The same for a push of one thing that fills the first place and has some left for the second.
+        closing.held[0] = new ItemStack(Items.COAL, 60);
+        closing.closed = false;
+        ItemStack left = door.pushItems(new ItemStack(Items.COAL, 10), false);
+        helper.assertValueEqual(left.getCount(), 6, "coal handed back by a store that closed its second place");
+        helper.succeed();
+    }
+
+    /** Two places, the second gone once something lies in the first: a machine that begins with what it has. Asked for it all the same, it throws. */
+    private static final class Closing implements IItemHandler {
+        private final ItemStack[] held = {ItemStack.EMPTY, ItemStack.EMPTY};
+        private boolean closed;
+
+        @Override
+        public int getSlots() {
+            return closed ? 1 : 2;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return held[Objects.checkIndex(slot, getSlots())];
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            ItemStack there = getStackInSlot(slot);
+            int taken = there.isEmpty() || ItemStack.isSameItemSameComponents(there, stack) ? Math.min(stack.getCount(), 64 - there.getCount()) : 0;
+            if (!simulate && taken > 0) {
+                held[slot] = stack.copyWithCount(there.getCount() + taken);
+                closed = true;
+            }
+            return stack.copyWithCount(stack.getCount() - taken);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 64;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return true;
         }
     }
 

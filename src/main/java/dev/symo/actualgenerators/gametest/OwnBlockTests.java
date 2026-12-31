@@ -275,7 +275,7 @@ public final class OwnBlockTests {
     }
 
     /** A store that is a list: a place for each stack it holds, with a free one behind them or without, and an error for any other. */
-    private record Listed(List<ItemStack> held, boolean free) implements IItemHandler {
+    record Listed(List<ItemStack> held, boolean free) implements IItemHandler {
         static Listed of(boolean free, ItemStack... stacks) {
             return new Listed(new ArrayList<>(List.of(stacks)), free);
         }
