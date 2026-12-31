@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SlotList;
+import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.LayeredTank;
@@ -23,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -37,7 +39,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.onTheFloor;
@@ -266,6 +271,114 @@ public final class OwnBlockTests {
             sendItems(helper, liar, itself);
             helper.assertValueEqual(total(liar) + onTheFloor(helper, Items.TUFF), 64, "tuff in the block and on the floor after send " + send);
         }
+        helper.succeed();
+    }
+
+    /** A store that is a list: a place for each stack it holds, with a free one behind them or without, and an error for any other. */
+    private record Listed(List<ItemStack> held, boolean free) implements IItemHandler {
+        static Listed of(boolean free, ItemStack... stacks) {
+            return new Listed(new ArrayList<>(List.of(stacks)), free);
+        }
+
+        @Override
+        public int getSlots() {
+            return held.size() + (free ? 1 : 0);
+        }
+
+        private boolean isFree(int slot) {
+            return free && slot == held.size();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return isFree(slot) ? ItemStack.EMPTY : held.get(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            ItemStack there = getStackInSlot(slot);
+            if (stack.isEmpty() || !there.isEmpty() && !ItemStack.isSameItemSameComponents(there, stack)) {
+                return stack;
+            }
+            int taken = Math.min(stack.getCount(), stack.getMaxStackSize() - there.getCount());
+            if (!simulate && taken > 0) {
+                if (there.isEmpty()) {
+                    held.add(stack.copyWithCount(taken));
+                } else {
+                    there.grow(taken);
+                }
+            }
+            return stack.copyWithCount(stack.getCount() - taken);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            ItemStack there = getStackInSlot(slot);
+            ItemStack out = there.copyWithCount(Math.min(amount, there.getCount()));
+            if (!simulate) {
+                there.shrink(out.getCount());
+                held.removeIf(ItemStack::isEmpty);
+            }
+            return out;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 64;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return true;
+        }
+    }
+
+    /**
+     * A store of another mod may be a list, whose last place goes with what lay in it and which throws where it is asked for
+     * one it has not: an error there ends the server. Every way a send and a machine go through such a store, its own pads included.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aListForAStoreIsNotAskedPastItsEnd(GameTestHelper helper) {
+        PadFace own = eastPad(helper);
+        behindAPad(helper, SOURCE, new ItemStackHandler(1));
+        behindAPad(helper, NEAR, new ItemStackHandler(1));
+        PadFace other = face(helper, NEAR_PAD);
+        topTier(helper, SOURCE_PAD);
+        Map<String, String> wrong = new TreeMap<>();
+        for (int rig = 0; rig < 2 * 2 * 2 * 2 * Distribution.values().length * 5; rig++) {
+            boolean free = rig % 2 == 0;
+            boolean copies = rig / 2 % 2 == 0;
+            boolean seenAsCopies = rig / 4 % 2 == 0;
+            boolean listToo = rig / 8 % 2 == 0;
+            Distribution spread = Distribution.values()[rig / 16 % Distribution.values().length];
+            int way = rig / 16 / Distribution.values().length;
+            Listed list = Listed.of(free, new ItemStack(Items.TUFF, 40), new ItemStack(Items.TUFF, 1), new ItemStack(Items.DIRT, 20), new ItemStack(Items.TUFF, 10));
+            IItemHandler from = copies ? new SideOfSlots(list) : list;
+            ForeignInventories.install(helper, SOURCE, seenAsCopies ? new SideOfSlots(list) : from);
+            IItemHandler to = ForeignInventories.install(helper, NEAR, listToo ? Listed.of(true) : new ItemStackHandler(9));
+            String what = (free ? "with" : "without") + " a free place, way " + way;
+            try {
+                for (int send = 0; send < 8; send++) {
+                    switch (way) {
+                        case 0 -> LinkTransfer.moveItems(items(helper, SOURCE_PAD), spread, from, List.of(own), ITEMS, 64);
+                        case 1 -> LinkTransfer.moveItems(items(helper, SOURCE_PAD), spread, from, List.of(own, other), ITEMS, 64);
+                        case 2 -> LinkTransfer.moveItems(items(helper, SOURCE_PAD), spread, from, List.of(other, own), ITEMS, 64);
+                        case 3 -> Movers.pushItems(from, to);
+                        default -> Movers.pullItems(to, from, left -> helper.fail("a pull lays " + left + " on the floor"));
+                    }
+                    int there = total(list) + total(to) + onTheFloor(helper, Items.TUFF) + onTheFloor(helper, Items.DIRT);
+                    if (there != 71) {
+                        wrong.putIfAbsent("count", there + " of 71 things " + what);
+                    }
+                }
+            } catch (IndexOutOfBoundsException asked) {
+                StackTraceElement at = Arrays.stream(asked.getStackTrace()).filter(frame -> frame.getClassName().contains(".actualgenerators.")
+                        && !frame.getClassName().contains(".gametest.")).findFirst().orElseThrow();
+                wrong.putIfAbsent(at.getMethodName(), at.getMethodName() + ":" + at.getLineNumber() + " " + asked.getMessage() + " " + what);
+            }
+            helper.killAllEntitiesOfClass(ItemEntity.class);
+        }
+        helper.assertTrue(wrong.isEmpty(), "a list for a store: " + wrong.values());
         helper.succeed();
     }
 

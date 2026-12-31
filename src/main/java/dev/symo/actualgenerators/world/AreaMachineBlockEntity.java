@@ -173,7 +173,8 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         box = null;
         startOver();
         wake();
-        setChanged();
+        // The outline in the world is drawn from it, and whoever watches need not have the window open.
+        syncToClients();
     }
 
     /** The blocks it works on, in the world. */

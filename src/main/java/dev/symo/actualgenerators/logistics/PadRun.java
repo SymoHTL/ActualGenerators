@@ -197,6 +197,10 @@ public final class PadRun {
                 next++;
             }
         });
+        if (tally.end() != End.RUNNING) {
+            // It ended in there, where the network is not told yet.
+            manager.settle(card.network().orElse(null));
+        }
         if (tally.done() > before) {
             SoundType sound = ModBlocks.LOGIC_PAD.get().defaultBlockState().getSoundType(level, at[0], player);
             level.playSound(null, at[0], job == Job.PLACE ? sound.getPlaceSound() : sound.getBreakSound(),

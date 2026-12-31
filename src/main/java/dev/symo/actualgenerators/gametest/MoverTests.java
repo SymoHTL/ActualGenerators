@@ -82,8 +82,8 @@ public final class MoverTests {
             for (int slot = 0; slot < items.getSlots(); slot++) {
                 items.insertItem(slot, thing(), false);
             }
-            for (int slot = 0; slot < theirs.getSlots(); slot++) {
-                theirs.insertItem(slot, thing(), false);
+            for (int things = random.nextInt(6); things > 0; things--) {
+                theirs.begin(thing());
             }
             tank.fill(fluid(), IFluidHandler.FluidAction.EXECUTE);
             theirs.fill(fluid(), IFluidHandler.FluidAction.EXECUTE);

@@ -5,6 +5,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -39,7 +40,7 @@ final class OwnBlock {
         }
 
         boolean takesOne(ItemStack thing) {
-            return slot >= 0 && taking.passes() && taking.slot(slot) && store.insertItem(slot, thing.copyWithCount(1), true).isEmpty();
+            return slot >= 0 && slot < store.getSlots() && taking.passes() && taking.slot(slot) && store.insertItem(slot, thing.copyWithCount(1), true).isEmpty();
         }
     }
 
@@ -78,7 +79,7 @@ final class OwnBlock {
     /** Whether the thing in this slot is not to go to this receiver, since it lies in the place one of the block's pads has for it. */
     boolean keeps(int slot, ItemStack thing, PadChannel into, IItemHandler store) {
         door(into, store);
-        ItemStack held = source.getStackInSlot(slot);
+        ItemStack held = slot < source.getSlots() ? source.getStackInSlot(slot) : ItemStack.EMPTY;
         boolean keeps = false;
         for (Door door : doors) {
             door.taking = LinkTransfer.at(door.store, door.link.itemRule(thing, PadAction.IN));
@@ -133,13 +134,13 @@ final class OwnBlock {
     /** Fetches the one that went out from where it landed, through either pad; false when neither gets it out of there. */
     private boolean putBack(Door shelf, int slot, ItemStack thing, IItemHandler landedIn, int landed) {
         ItemStack back = takeOne(landedIn, landed, thing);
-        if (back.isEmpty()) {
+        if (back.isEmpty() && landed < landedIn.getSlots()) {
             back = takeOne(source, slotOf(source, landedIn.getStackInSlot(landed), landed), thing);
         }
         if (back.isEmpty()) {
             return false;
         }
-        ItemStack refused = shelf.store.insertItem(shelf.slot, back, false);
+        ItemStack refused = shelf.slot < shelf.store.getSlots() ? shelf.store.insertItem(shelf.slot, back, false) : back;
         if (!refused.isEmpty()) {
             LinkTransfer.giveBack(sender, source, slot, refused);
         }
@@ -147,12 +148,13 @@ final class OwnBlock {
     }
 
     private static ItemStack takeOne(IItemHandler store, int slot, ItemStack thing) {
-        return slot >= 0 && ItemStack.isSameItemSameComponents(store.extractItem(slot, 1, true), thing) ? store.extractItem(slot, 1, false) : ItemStack.EMPTY;
+        return slot >= 0 && slot < store.getSlots() && ItemStack.isSameItemSameComponents(store.extractItem(slot, 1, true), thing) ? store.extractItem(slot, 1, false) : ItemStack.EMPTY;
     }
 
     /** What the sending pad sees more of the thing in now is the thing's place from here on. */
     private int settle(int[] before, int slot, ItemStack thing, int arrived, Door into) {
-        int[] now = counts(thing);
+        // The store may show more places than before the send, or fewer.
+        int[] now = Arrays.copyOf(counts(thing), before.length);
         int gone = Math.min(arrived, before[slot] - now[slot]);
         for (int at = 0; at < now.length; at++) {
             if (now[at] > before[at] || at == slot && gone < arrived) {

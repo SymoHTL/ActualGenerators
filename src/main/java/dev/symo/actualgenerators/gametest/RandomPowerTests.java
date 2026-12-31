@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -78,6 +79,7 @@ public final class RandomPowerTests {
         int[] tick = {0};
         int[] moved = {0};
         int[] rested = {0};
+        int[] over = {0};
         helper.startSequence().thenExecuteFor(ROUND * ROUNDS, () -> {
             int now = tick[0] % ROUND;
             Reload.once(helper.getLevel(), tick[0], ROUND * ROUNDS);
@@ -97,6 +99,7 @@ public final class RandomPowerTests {
                 if (now == ROUND - 1) {
                     moved[0] += rig.moved;
                     rested[0] += rig.atRest ? 1 : 0;
+                    over[0] += rig.over;
                 }
             }
         }).thenExecute(() -> {
@@ -109,6 +112,7 @@ public final class RandomPowerTests {
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
             helper.assertTrue(ConfigAtItsEdge.inUse() || moved[0] > 20 * played, "FE moves: " + moved[0] + " ticks in " + played);
             helper.assertTrue(ConfigAtItsEdge.inUse() || rested[0] * 3 > played, "rigs come to rest: " + rested[0] + " of " + played);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || over[0] * 4 > played, "upgrades come out of full machines: " + over[0] + " times in " + played);
         }).thenSucceed();
     }
 
@@ -140,6 +144,8 @@ public final class RandomPowerTests {
         private long mayLeak;
         private long mostBefore;
         private int moved;
+        /** How often an upgrade that came out left more FE in a machine than it holds without. */
+        private int over;
         private boolean atRest;
         private String wrong;
 
@@ -166,6 +172,7 @@ public final class RandomPowerTests {
             last.clear();
             wrong = null;
             moved = 0;
+            over = 0;
             atRest = false;
             purse = 0;
             mayLeak = 0;
@@ -403,7 +410,9 @@ public final class RandomPowerTests {
             if (chance < 87) {
                 ItemStackHandler slots = random.nextInt(4) == 0 ? machine.tierSlot() : machine.upgradeInventory();
                 if (random.nextBoolean()) {
-                    give(slots.extractItem(0, 1 + random.nextInt(8), false));
+                    ItemStack out = slots.extractItem(0, 1 + random.nextInt(8), false);
+                    give(out);
+                    over += machine.energyStorage().stored() > machine.energyStorage().capacity() ? 1 : 0;
                 } else {
                     put(slots, 0, 1 + random.nextInt(8));
                 }
@@ -436,6 +445,11 @@ public final class RandomPowerTests {
                 default -> ModBlocks.RESONANCE_CRUSHER.get();
             };
             level.setBlock(at, block.defaultBlockState().setValue(MachineBlock.FACING, Direction.Plane.HORIZONTAL.getRandomDirection(random)), Block.UPDATE_ALL);
+            if (random.nextInt(3) == 0 && level.getBlockEntity(at) instanceof MachineBlockEntity machine) {
+                // Full, and with upgrades somebody can take out of it: two full ones side by side hardly ever came about by play.
+                machine.upgradeInventory().insertItem(UpgradeType.ENERGY.ordinal(), ModItems.ENERGY_UPGRADE.toStack(1 + random.nextInt(8)), false);
+                all += machine.energyStorage().generate(machine.energyStorage().room());
+            }
         }
 
         /** Crystals between the bag and a charger's slots. */

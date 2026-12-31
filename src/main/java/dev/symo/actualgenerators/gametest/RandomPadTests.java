@@ -493,7 +493,12 @@ public final class RandomPadTests {
         private void hold(BlockPos at) {
             liars.remove(at);
             if (mayLie && random.nextBoolean()) {
-                liars.put(at, ForeignInventories.install(helper, at.subtract(helper.absolutePos(BlockPos.ZERO)), new Liar(random)));
+                Liar liar = new Liar(random);
+                for (int things = random.nextInt(5); things > 0; things--) {
+                    liar.begin(new ItemStack(THINGS.get(random.nextInt(THINGS.size())), 1 + random.nextInt(64)));
+                }
+                liar.items().forEach(expected::add);
+                liars.put(at, ForeignInventories.install(helper, at.subtract(helper.absolutePos(BlockPos.ZERO)), liar));
                 return;
             }
             BlockState state = HOLDERS.get(random.nextInt(HOLDERS.size())).get();

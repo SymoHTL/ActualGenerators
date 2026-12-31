@@ -543,6 +543,15 @@ public final class HarvesterTests {
         halfFelled(helper, () -> harvester(helper, BESIDE_THE_TREE).setArea(new WorkArea(5, 3, 5, 0, 0, 0)));
     }
 
+    /** The same when the area no longer has a log of it, and a load comes before the next operation begins. */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aTreeBegunIsFinishedOutsideItsAreaAfterALoad(GameTestHelper helper) {
+        halfFelled(helper, () -> {
+            harvester(helper, BESIDE_THE_TREE).setArea(new WorkArea(1, 1, 1, 2, 0, 2));
+            Saves.reload(helper, BESIDE_THE_TREE);
+        });
+    }
+
     private static final BlockPos BESIDE_THE_TREE = new BlockPos(12, 2, 11);
 
     private static void halfFelled(GameTestHelper helper, Runnable meanwhile) {

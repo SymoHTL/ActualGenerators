@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -226,7 +227,7 @@ public final class RandomLotTests {
             bag.add(ModItems.IRON_TIER_UPGRADE.toStack());
             if (random.nextInt(4) != 0) {
                 standing.tierSlot().setStackInSlot(0, take(ModItems.NETHERITE_TIER_UPGRADE.get(), 1));
-                bag.add(standing.upgradeInventory().insertItem(0, take(ModItems.SPEED_UPGRADE.get(), 1 + random.nextInt(16)), false));
+                bag.add(standing.upgradeInventory().insertItem(UpgradeType.SPEED.ordinal(), take(ModItems.SPEED_UPGRADE.get(), 1 + random.nextInt(16)), false));
                 upgrade();
             }
             power();

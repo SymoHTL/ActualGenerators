@@ -45,7 +45,7 @@ public final class Movers {
     public static boolean pushItems(IItemHandler from, IItemHandler to) {
         boolean moved = false;
         for (int slot = 0; slot < from.getSlots(); slot++) {
-            for (int ask = 0; ask < ASKS_PER_SLOT; ask++) {
+            for (int ask = 0; ask < ASKS_PER_SLOT && slot < from.getSlots(); ask++) {
                 ItemStack extractable = from.extractItem(slot, Integer.MAX_VALUE, true);
                 if (extractable.isEmpty()) {
                     break;
@@ -140,14 +140,10 @@ public final class Movers {
     }
 
     /**
-     * Up to {@code want} items out of one slot of another inventory, the room for them asked first and the
-     * slot asked again while all it gave went in ({@link #ASKS_PER_SLOT}). Another mod's slot may
-     * give more than the amount requested: what did not go in after all goes back, and what that block
-     * does not take back lies on the {@code floor}. How many it moved.
      */
     public static long pullSlot(IItemHandler from, int slot, long want, Into into, Consumer<ItemStack> floor) {
         long moved = 0;
-        for (int ask = 0; ask < ASKS_PER_SLOT && moved < want; ask++) {
+        for (int ask = 0; ask < ASKS_PER_SLOT && moved < want && slot < from.getSlots(); ask++) {
             ItemStack offered = from.extractItem(slot, offerable(want - moved), true);
             int room = offered.isEmpty() ? 0 : offered.getCount() - into.lay(offered, true).getCount();
             ItemStack taken = room <= 0 ? ItemStack.EMPTY : from.extractItem(slot, room, false);
@@ -245,7 +241,7 @@ public final class Movers {
             return true;
         }
         int tanks = from.getTanks();
-        for (int tank = 0; tanks > 1 && tank < tanks; tank++) {
+        for (int tank = 0; tanks > 1 && tank < Math.min(tanks, from.getTanks()); tank++) {
             FluidStack held = from.getFluidInTank(tank);
             if (!held.isEmpty() && moveFluid(from, to, from.drain(held.copy(), IFluidHandler.FluidAction.SIMULATE), push)) {
                 return true;

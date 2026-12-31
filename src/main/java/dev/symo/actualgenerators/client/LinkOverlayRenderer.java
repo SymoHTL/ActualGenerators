@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.item.LinkingToolItem;
@@ -28,6 +29,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
@@ -65,6 +70,7 @@ import java.util.stream.IntStream;
  * does nothing in setup (only the other depth shards touch the GL state). The depth test has to
  * be switched off here, by hand, round the see-through text, and switched back on after.
  */
+@EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class LinkOverlayRenderer {
     /** How far out pads are drawn. Past this a label is unreadable anyway. */
     private static final double DRAW_DISTANCE = 64;
@@ -101,6 +107,12 @@ public final class LinkOverlayRenderer {
     public static void highlight(GlobalPos at) {
         HIGHLIGHTS.removeIf(highlight -> highlight.at.equals(at));
         HIGHLIGHTS.add(new Highlight(at, Util.getMillis() + HIGHLIGHT_MILLIS));
+    }
+
+    /** What flashed in the world that is left does not flash in the next one. */
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        HIGHLIGHTS.clear();
     }
 
     /** Whether the block is still being flashed. */

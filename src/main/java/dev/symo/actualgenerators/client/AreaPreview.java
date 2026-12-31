@@ -1,11 +1,8 @@
 package dev.symo.actualgenerators.client;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -15,26 +12,26 @@ import java.util.Set;
  * out ({@link AreaPreviewRenderer}).
  */
 final class AreaPreview {
-    private static final ByDimension<Map<BlockPos, BoundingBox>> SHOWN = new ByDimension<>(HashMap::new);
+    private static final ByDimension<Set<BlockPos>> SHOWN = new ByDimension<>(HashSet::new);
     private static final ByDimension<Set<BlockPos>> OPEN = new ByDimension<>(HashSet::new);
 
     private AreaPreview() {
     }
 
     static boolean isShown(BlockPos machine) {
-        return SHOWN.here().containsKey(machine);
+        return SHOWN.here().contains(machine);
     }
 
-    static void show(BlockPos machine, BoundingBox box) {
-        SHOWN.here().put(machine.immutable(), box);
+    static void show(BlockPos machine) {
+        SHOWN.here().add(machine.immutable());
     }
 
     static void hide(BlockPos machine) {
         SHOWN.here().remove(machine);
     }
 
-    /** The ones in the dimension the player is in. */
-    static Map<BlockPos, BoundingBox> all() {
+    /** The ones in the dimension the player is in. Which box each has is asked of the machine as it is drawn. */
+    static Set<BlockPos> all() {
         return SHOWN.here();
     }
 

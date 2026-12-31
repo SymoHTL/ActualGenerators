@@ -600,11 +600,22 @@ public final class VaultChargeTests {
                 })
                 .thenExecuteAfter(STANDS, () -> {
                     FluxVaultBlockEntity vault = rig.vault();
+                    // FE that comes in the same tick finds the room of the crystals that are left: the next look would cut the rest.
+                    vault.energyStorage().setEnergy(FluxVaultBlockEntity.capacityOf(new int[]{0, 6, 1, 0, 0}));
+                    LogicPadTests.rightClick(helper, player, rig.inside(1, 0, 0), false);
+                    helper.assertTrue(player.getInventory().countItem(crystal(NICKEL).getItem()) == 1 && vault.energyStorage().isFull(),
+                            "a hand that takes the one crystal the vault can spare leaves it full at once");
+                    player.getInventory().clearContent();
+                    player.setItemInHand(InteractionHand.MAIN_HAND, crystal(NICKEL));
+                    LogicPadTests.rightClick(helper, player, rig.inside(1, 0, 0), false);
+                    helper.assertValueEqual(vault.energyStorage().capacity(), FluxVaultBlockEntity.capacityOf(new int[]{0, 7, 1, 0, 0}),
+                            "FE it has room for as soon as the crystal is back in");
                     // Room for four nickel crystals and the silver one: three of the seven can go.
                     vault.energyStorage().setEnergy(FluxVaultBlockEntity.capacityOf(new int[]{0, 4, 1, 0, 0}));
                     FluxVaultMenu window = StoreCrystalTests.open(helper, player, rig);
                     StoreCrystalTests.press(window, player, FluxVaultMenu.takeButton(NICKEL, Take.STACK));
                     helper.assertValueEqual(window.getCarried().getCount(), 3, "nickel crystals of seven that a vault with room to spare gives");
+                    helper.assertTrue(vault.energyStorage().isFull(), "crystals taken over the window leave it full at once");
                     window.setCarried(ItemStack.EMPTY);
                     helper.assertTrue(!StoreCrystalTests.press(window, player, FluxVaultMenu.takeButton(NICKEL, Take.STACK)),
                             "and none a moment later, before the vault has looked again");

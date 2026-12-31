@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
@@ -33,7 +34,10 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /** What the four machines that work an area have in common; each has a class of its own for what it does there. */
@@ -183,6 +187,41 @@ public final class AreaMachineTests {
             helper.setBlock(next, Blocks.AIR);
         }
         helper.succeed();
+    }
+
+    /**
+     * The outline in the world is drawn from the machine as the client has it: an area set in another
+     * player's window or off a card, a tier in or out and a turn with the Wrench reach whoever watches it.
+     */
+    @GameTest(template = ARENA)
+    public static void whoWatchesAMachineHearsOfItsNewArea(GameTestHelper helper) {
+        List<AreaMachineBlockEntity> all = new ArrayList<>();
+        Map<String, Consumer<AreaMachineBlockEntity>> ways = new LinkedHashMap<>();
+        ways.put("a number of its area", machine -> machine.setAreaNumber(0, machine.area().number(0) == 1 ? 2 : 1));
+        ways.put("a tier", machine -> machine.tierSlot().setStackInSlot(0, upgradeTo(MachineTier.IRON)));
+        ways.put("an area off a card", machine -> machine.setArea(new WorkArea(3, 2, 1, -1, 2, 1)));
+        ways.put("the area it began with off a card", machine -> machine.setArea(null));
+        List<String> wrong = new ArrayList<>();
+        var sequence = helper.startSequence().thenExecute(() -> {
+            for (Block block : machines(helper)) {
+                BlockPos at = new BlockPos(1 + 3 * (all.size() % 3), 2, 1 + 4 * (all.size() / 3));
+                helper.setBlock(at, block);
+                all.add(EnergyBalanceTests.at(helper, at, AreaMachineBlockEntity.class));
+            }
+        });
+        ways.forEach((what, way) -> sequence.thenIdle(3).thenExecute(() -> {
+            for (AreaMachineBlockEntity machine : all) {
+                helper.assertTrue(!Told.queued(helper, machine.getBlockPos()), "the rig: " + nameOf(machine) + " is quiet before " + what);
+                way.accept(machine);
+                AreaMachineBlockEntity theirs = (AreaMachineBlockEntity) ((EntityBlock) machine.getBlockState().getBlock())
+                        .newBlockEntity(machine.getBlockPos(), machine.getBlockState());
+                theirs.handleUpdateTag(machine.getUpdateTag(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+                if (!Told.queued(helper, machine.getBlockPos()) || !theirs.area().equals(machine.area())) {
+                    wrong.add(nameOf(machine) + ", " + what);
+                }
+            }
+        }));
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), "a client is told nothing of: " + wrong)).thenSucceed();
     }
 
     /**

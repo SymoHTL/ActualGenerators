@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.StandInSystem.WayIn;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
@@ -16,6 +17,7 @@ import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadSurvey;
 import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -38,6 +40,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -79,6 +82,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.heard;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -436,6 +440,103 @@ public final class PadAreaTests {
         helper.succeed();
     }
 
+    /** Two barrels in two corners of the field, the far one full and sending to the other; their network. */
+    private static UUID cornerToCorner(GameTestHelper helper, BlockPos corner, BlockPos far) {
+        barrel(helper, corner.north());
+        Container full = barrel(helper, far.north());
+        for (int slot = 0; slot < full.getContainerSize(); slot++) {
+            full.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        linkAll(helper, corner, far);
+        items(helper, corner).setRole(true, false);
+        items(helper, far).setRole(false, true);
+        items(helper, far).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        return face(helper, corner).networkId();
+    }
+
+    /**
+     * Where pads come and go many at a time the network's middle follows a moment later
+     * ({@code LinkNetworkManager.quietly}), and the lists of who sends and who receives were made before
+     * it did: a pad the new middle reaches stood still for good, and one it does not reach went on.
+     * Mutation: {@code recenter} tells the pads alone.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void whoIsInReachFollowsAMiddleThatMovesLater(GameTestHelper helper) {
+        BlockPos corner = new BlockPos(1, 1, 2);
+        BlockPos beside = new BlockPos(3, 1, 2);
+        BlockPos far = new BlockPos(21, 1, 21);
+        barrel(helper, beside.north());
+        UUID network = cornerToCorner(helper, corner, far);
+        LinkNetworkManager manager = manager(helper);
+        int[] sent = {0};
+        List<String> wrong = new ArrayList<>();
+        helper.startSequence()
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(count(helper, corner.north(), Items.COBBLESTONE) > 0, "the rig: from corner to corner it moves");
+                    manager.quietly(() -> manager.join(face(helper, beside), network));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(!face(helper, far).inReach(), "the rig: with one more in the corner the far pad is out of reach");
+                    sent[0] = count(helper, corner.north(), Items.COBBLESTONE);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    int now = count(helper, corner.north(), Items.COBBLESTONE);
+                    if (now != sent[0]) {
+                        wrong.add("a pad the new middle does not reach sent " + (now - sent[0]));
+                    }
+                    sent[0] = now;
+                    manager.quietly(() -> manager.leave(face(helper, beside)));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertTrue(face(helper, far).inReach(), "the rig: without it the far pad is in reach again");
+                    if (count(helper, corner.north(), Items.COBBLESTONE) == sent[0]) {
+                        wrong.add("a pad the new middle reaches sends nothing");
+                    }
+                    helper.assertTrue(wrong.isEmpty(), "after the middle moved: " + wrong);
+                })
+                .thenSucceed();
+    }
+
+    /** The same after the config's own range changed with the world running. Mutation: {@code followTheConfig} does nothing. */
+    @GameTest(template = FIELD, batch = "link_base_range", timeoutTicks = 400)
+    public static void whoIsInReachFollowsTheConfig(GameTestHelper helper) {
+        BlockPos corner = new BlockPos(1, 1, 2);
+        BlockPos far = new BlockPos(21, 1, 21);
+        int before = ServerConfig.LINK_BASE_RANGE.get();
+        int[] sent = {0, 0, 0};
+        baseRange(8);
+        cornerToCorner(helper, corner, far);
+        helper.startSequence()
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    sent[0] = count(helper, corner.north(), Items.COBBLESTONE);
+                    baseRange(16);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    sent[1] = count(helper, corner.north(), Items.COBBLESTONE);
+                    baseRange(8);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    sent[2] = count(helper, corner.north(), Items.COBBLESTONE);
+                    baseRange(before);
+                    helper.assertValueEqual(sent[0], 0, "sent with a range of 8, 13.8 blocks from the middle");
+                    helper.assertTrue(sent[1] > 0, "with a range of 16 the pads send without another touch");
+                    helper.assertTrue(sent[2] <= sent[1] + 8, "and with 8 again they stop: " + sent[1] + ", then " + sent[2]);
+                })
+                .thenSucceed();
+    }
+
+    private static void baseRange(int blocks) {
+        ServerConfig.LINK_BASE_RANGE.set(blocks);
+        ServerConfig.invalidate();
+    }
+
     // ------------------------------------------------------------------ placing
 
     /** Every machine gets a pad set up as the card holds it, and each is paid: a pad, a blank Filter. */
@@ -497,6 +598,11 @@ public final class PadAreaTests {
                     helper.assertTrue(ended(player).end() == PadRun.End.SHORT && ended(player).lacked().is(ModItems.FILTER.get()),
                             "it says what ran out: " + ended(player));
                     helper.assertTrue(!window(player).canPlace(), "with nothing to pay with there is no Place");
+                    List<BlockPos> all = new ArrayList<>(padsOf(helper));
+                    all.add(SOURCE_PAD);
+                    Vec3 middle = all.stream().map(at -> helper.absolutePos(at).getCenter()).reduce(Vec3.ZERO, Vec3::add).scale(1.0 / all.size());
+                    helper.assertTrue(middle.distanceTo(face(helper, SOURCE_PAD).networkCenter()) < 0.01,
+                            "a run that ends short leaves the network's middle where its pads are");
                 })
                 .thenSucceed();
     }
@@ -601,6 +707,39 @@ public final class PadAreaTests {
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 0, "pads left with the player");
                     helper.assertValueEqual(system.holds(ModItems.LOGIC_PAD.toStack()), 0L, "pads left in the system");
                     helper.assertValueEqual(system.holds(ModItems.FILTER.toStack()), 4L, "filters left in the system of nine");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A system pays for a run as long as its pad is on the card's network: its owner takes the pad away while the run
+     * goes, and nothing more comes out of it.
+     */
+    @GameTest(template = ARENA)
+    public static void aSystemTakenOffTheNetworkPaysNoMore(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        StandInSystem system = new StandInSystem(10_000).with(ModItems.LOGIC_PAD.toStack(), 9).with(ModItems.FILTER.toStack(), 9);
+        behindAPad(helper, NEAR, new WayIn(system));
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        manager(helper).join(face(helper, NEAR_PAD), network);
+        manager(helper).claim(network, player);
+        give(player, ModItems.LOGIC_PAD.get(), 2);
+        give(player, ModItems.FILTER.get(), 5);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    overTheRow(helper, player);
+                    helper.assertValueEqual(window(player).state().found().payable(), 5, "the rig: pads there is enough for with the system");
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                    manager(helper).leave(face(helper, NEAR_PAD));
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(system.holds(ModItems.LOGIC_PAD.toStack()), 9L, "pads in a system that is on the network no more");
+                    helper.assertValueEqual(ended(player).end() + " after " + padsOf(helper).size(), PadRun.End.SHORT + " after 2",
+                            "how the run ends once the player's own two pads are placed");
                 })
                 .thenSucceed();
     }

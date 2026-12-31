@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -231,6 +232,35 @@ public final class SurgeBankTests {
                     helper.assertTrue(Math.abs(mine - theirs) <= 1,
                             "and the two should have evened out, got " + mine + " and " + theirs);
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * Upgrades taken out leave a bank with more than it holds now, and that stays in it: what a full one
+     * beside it had no room for came back to a bank that had none either, and was gone.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aBankOverItsCapacityLosesNothingToAFullOne(GameTestHelper helper) {
+        int slot = UpgradeType.ENERGY.ordinal();
+        long[] all = new long[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(BANK, ModBlocks.SURGE_BANK.get());
+                    helper.setBlock(NEIGHBOUR, ModBlocks.SURGE_BANK.get());
+                    MachineEnergyStorage over = bank(helper).energyStorage();
+                    MachineEnergyStorage full = neighbour(helper).energyStorage();
+                    long plain = over.capacity();
+                    bank(helper).upgradeInventory().insertItem(slot, new ItemStack(ModItems.ENERGY_UPGRADE.get(), 16), false);
+                    over.setEnergy(over.capacity());
+                    full.setEnergy(full.capacity());
+                    all[0] = over.stored() + full.stored();
+                    bank(helper).upgradeInventory().extractItem(slot, 64, false);
+                    helper.assertTrue(over.capacity() == plain && over.stored() > 2 * plain && full.isFull(),
+                            "the rig: " + over.stored() + " FE in a bank for " + over.capacity() + ", beside a full one");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> helper.assertValueEqual(bank(helper).energyStorage().stored() + neighbour(helper).energyStorage().stored(),
+                        all[0], "the FE in a bank that holds more than its capacity and a full one beside it"))
                 .thenSucceed();
     }
 

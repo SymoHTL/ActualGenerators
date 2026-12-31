@@ -219,7 +219,20 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
                 taken += rack.take(one, most - taken);
             }
         }
+        if (taken > 0) {
+            crystalsMoved();
+        }
         return taken;
+    }
+
+    /**
+     * A player has moved crystals: the buffer has the size of those that are in it now and not of the last
+     * look's, or FE that came in before the next one would be cut there.
+     */
+    void crystalsMoved() {
+        if (isFormed() && !isBeingFilled()) {
+            countAgain();
+        }
     }
 
     /**

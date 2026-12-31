@@ -549,7 +549,10 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         if (seedMode == SeedMode.WHEN_READY || (seedMode == SeedMode.WITH_SIGNAL && signal && !lastSignal)) {
             seed(level);
         }
-        lastSignal = signal;
+        if (lastSignal != signal) {
+            lastSignal = signal;
+            setChanged();
+        }
     }
 
     // ------------------------------------------------------------------ cloud seeding

@@ -97,10 +97,14 @@ public final class AreaPreviewRenderer {
     }
 
     private static void render(RenderLevelStageEvent event, ClientLevel level, @Nullable Shown card, RenderType type, float alpha) {
-        // A chunk out of sight keeps its box for when the player comes back; a machine that is gone does not.
-        AreaPreview.all().keySet().removeIf(pos -> level.isLoaded(pos) && !stands(level, pos));
+        // A machine out of sight is drawn again when the player comes back; one that is gone is not.
+        AreaPreview.all().removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof AreaMachineBlockEntity));
         List<Shown> shown = new ArrayList<>();
-        AreaPreview.all().values().forEach(box -> shown.add(new Shown(box, BLUE)));
+        for (BlockPos pos : AreaPreview.all()) {
+            if (level.getBlockEntity(pos) instanceof AreaMachineBlockEntity machine) {
+                shown.add(new Shown(machine.area().around(pos), BLUE));
+            }
+        }
         if (card != null) {
             shown.add(card);
         }
@@ -116,9 +120,5 @@ public final class AreaPreviewRenderer {
                     FastColor.ARGB32.blue(each.colour()) / 255.0F, alpha);
         }
         buffers.endBatch(type);
-    }
-
-    private static boolean stands(ClientLevel level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof AreaMachineBlockEntity;
     }
 }

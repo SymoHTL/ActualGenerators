@@ -60,10 +60,6 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
 
     @Override
     protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (AreaPreview.isShown(machine())) {
-            // The box in the world follows the numbers while the window is open.
-            AreaPreview.show(machine(), menu.area().around(machine()));
-        }
         Chrome.bayTab(graphics, leftPos, topPos, MachineLayout.AREA_TAB, Icons.AREA, isAreaOpen(), menu.accent(),
                 Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB));
     }
@@ -229,7 +225,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         if (AreaPreview.isShown(machine())) {
             AreaPreview.hide(machine());
         } else {
-            AreaPreview.show(machine(), menu.area().around(machine()));
+            AreaPreview.show(machine());
         }
         playClick();
     }

@@ -238,11 +238,8 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         sharing = true;
         neighbour.sharing = true;
         try {
-            long moved = energy.consume(gap / 2);
-            long refused = moved - neighbour.energyStorage().generate(moved);
-            if (refused > 0) {
-                energy.generate(refused);
-            }
+            // Never more than the other has room for: a bank that holds more than its size, its upgrades taken out, can take nothing back.
+            neighbour.energyStorage().generate(energy.consume(Math.min(gap / 2, neighbour.energyStorage().room())));
         } finally {
             sharing = false;
             neighbour.sharing = false;

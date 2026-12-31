@@ -303,11 +303,19 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         }
     }
 
-    /** Somebody else took the foot of the tree it was at. */
+    /**
+     * Somebody else took the foot of the tree it was at; or it stands, and is looked at first. That the foot comes next is
+     * not in a save, and with another area since then no log of the tree need be in it.
+     */
     @Override
     protected void passBegins(ServerLevel level) {
-        if (fellingFrom != null && LiveChunks.isThere(level, fellingFrom) && !level.getBlockState(fellingFrom).is(BlockTags.LOGS)) {
+        if (fellingFrom == null || !LiveChunks.isThere(level, fellingFrom)) {
+            return;
+        }
+        if (!level.getBlockState(fellingFrom).is(BlockTags.LOGS)) {
             stopFelling();
+        } else if (!felling.isEmpty()) {
+            again(fellingFrom);
         }
     }
 

@@ -146,6 +146,8 @@ public class LinkNetworkManager extends SavedData {
     private long wakings;
     /** What the settings of labels say that were read in this tick, by the very same settings ({@link #partsOf}). Never saved. */
     private final Map<CompoundTag, PadSnapshot.Parts> labelsRead = new IdentityHashMap<>();
+    /** The {@link ServerConfig#generation()} the kept lists were sorted by. Never saved. */
+    private int sortedBy = -1;
     /** Whether pads are coming and going in {@link #quietly}. Never saved, and never left on. */
     private boolean quiet;
     /** How often the pads of a network hear of its middle while a run puts pads on it or takes them off. */
@@ -1447,7 +1449,11 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
-    /** Recomputes the centre and tells every loaded pad and injector on the network about it. */
+    /**
+     * Recomputes the centre and tells every loaded pad and injector on the network about it. Who is in reach
+     * of it is sorted into the kept lists: they go with the old one, for {@link #quietly} a pass may have come
+     * between the pads and this.
+     */
     private void recenter(Network network) {
         if (quiet && server != null) {
             if (network.settleAt == 0) {
@@ -1456,7 +1462,13 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         network.settleAt = 0;
+        ResourceKey<Level> home = network.home;
+        Vec3 center = network.center;
         computeCenter(network);
+        if (!network.home.equals(home) || !network.center.equals(center)) {
+            network.touch();
+            wakeNow(network);
+        }
         broadcast(network);
     }
 
@@ -1560,8 +1572,9 @@ public class LinkNetworkManager extends SavedData {
 
     /**
      * The ME or Refined Storage system one of this network's pads stands on a way into, for a run over many
-     * machines to be paid out of: looked for once, and asked for anew every time. One that is off is passed over
-     * for the next. Never one of a Public network: anybody may hold a card of that one.
+     * machines to be paid out of: looked for once, and asked for anew every time, whether its pad is still on this
+     * network too. One that is off is passed over for the next. Never one of a Public network: anybody may hold a
+     * card of that one.
      */
     Supplier<@Nullable SystemStore> systemOf(@Nullable UUID id) {
         Network network = of(id);
@@ -1571,7 +1584,7 @@ public class LinkNetworkManager extends SavedData {
         for (PadFace face : loadedPads(network)) {
             SystemStore system = face.targetSystem();
             if (system != null && system.on()) {
-                return () -> network.sharing != Sharing.PUBLIC && face.stands() ? face.targetSystem() : null;
+                return () -> network.sharing != Sharing.PUBLIC && face.stands() && network.id.equals(face.networkId()) ? face.targetSystem() : null;
             }
         }
         return () -> null;
@@ -2079,7 +2092,20 @@ public class LinkNetworkManager extends SavedData {
         return Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40));
     }
 
+    /** The range a network has without upgrades is the config's: after a change of it everybody is sorted anew. */
+    private void followTheConfig() {
+        int now = ServerConfig.generation();
+        if (sortedBy != now) {
+            sortedBy = now;
+            for (Network network : networks.values()) {
+                network.touch();
+                wakeNow(network);
+            }
+        }
+    }
+
     private void tick(long time) {
+        followTheConfig();
         for (Network network : networks.values()) {
             if (network.settleAt != 0 && time >= network.settleAt) {
                 recenter(network);

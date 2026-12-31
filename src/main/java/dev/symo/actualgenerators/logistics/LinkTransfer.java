@@ -188,8 +188,9 @@ public final class LinkTransfer {
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
-            // call, so the slot is asked again for as long as the receivers took all it gave.
-            while (budget > 0) {
+            // call, so the slot is asked again for as long as the receivers took all it gave, and as long as it is
+            // there: a store may be a list whose last place goes with what lay in it.
+            while (budget > 0 && slot < source.getSlots()) {
                 ItemStack probe = source.extractItem(slot, budget, true);
                 FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, PadAction.OUT));
                 if (!rule.passes() || !rule.slot(slot)) {
@@ -562,13 +563,14 @@ public final class LinkTransfer {
                     continue;
                 }
                 room = true;
-                ItemStack taken = source.extractItem(from, fits, false);
+                ItemStack taken = from < source.getSlots() ? source.extractItem(from, fits, false) : ItemStack.EMPTY;
                 if (taken.isEmpty()) {
                     // The source will not give what it showed. Nothing is in hand, so nothing is owed.
                     break walk;
                 }
                 int inHand = taken.getCount();
-                ItemStack refused = handler.insertItem(slot, taken, false);
+                // On the sender's own block the place may have gone with what was just taken.
+                ItemStack refused = slot < handler.getSlots() ? handler.insertItem(slot, taken, false) : taken;
                 arrived += inHand - refused.getCount();
                 if (!refused.isEmpty()) {
                     // It promised and then would not take it.
@@ -576,7 +578,7 @@ public final class LinkTransfer {
                     break walk;
                 }
                 receiver.setSlotHint(slot);
-                if (inHand < fits) {
+                if (inHand < fits || handler.getSlots() < slots) {
                     break walk;
                 }
             }
@@ -590,7 +592,7 @@ public final class LinkTransfer {
      * face), on the floor at the sending pad. Never nowhere.
      */
     static void giveBack(PadChannel sender, IItemHandler source, int slot, ItemStack refused) {
-        ItemStack left = source.insertItem(slot, refused, false);
+        ItemStack left = slot < source.getSlots() ? source.insertItem(slot, refused, false) : refused;
         if (!left.isEmpty()) {
             left = ItemHandlerHelper.insertItem(source, left, false);
         }

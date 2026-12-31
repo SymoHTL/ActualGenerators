@@ -9,6 +9,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -32,7 +33,9 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
         /** Takes whole dozens, or half buckets. */
         IN_BATCHES,
         /** Takes no items at all, not even its own back. */
-        GIVES_ONLY
+        GIVES_ONLY,
+        /** Shows a place for each thing it holds, some of them a free one behind those, and throws where it is asked for another: a list, which any handler may be. */
+        COMES_AND_GOES
     }
 
     private final RandomSource random;
@@ -41,6 +44,8 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
     private final FluidStack[] tanks;
     private final int slotLimit;
     private final int tankLimit;
+    /** Whether one that comes and goes shows a free place: a machine's list of what it made has none. */
+    private final boolean freePlace;
     private int stored;
     /** What it gave last and has not had back: that it takes again, so that no fluid and no FE has to go nowhere. */
     private FluidStack gave = FluidStack.EMPTY;
@@ -59,6 +64,18 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
         Arrays.fill(tanks, FluidStack.EMPTY);
         slotLimit = List.of(1, 16, 64, 1_000, 100_000).get(random.nextInt(5));
         tankLimit = List.of(1_000, 4_000, 100_000).get(random.nextInt(3));
+        freePlace = random.nextBoolean();
+    }
+
+    /** Holds this from the start, whatever it takes from anybody. */
+    boolean begin(ItemStack stack) {
+        for (int slot = 0; slot < slots.length && !stack.isEmpty(); slot++) {
+            if (slots[slot].isEmpty()) {
+                slots[slot] = stack.copyWithCount(Math.min(stack.getCount(), slotLimit));
+                return true;
+            }
+        }
+        return false;
     }
 
     List<ItemStack> items() {
@@ -77,6 +94,25 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
         return faults.contains(fault);
     }
 
+    /** How many places it shows: of a list, those that hold something and a free one behind them. */
+    private int shown(int held, int places) {
+        return is(Fault.COMES_AND_GOES) ? Math.min(held + (freePlace ? 1 : 0), places) : places;
+    }
+
+    private void asked(int place, int shown) {
+        if (place < 0 || place >= shown) {
+            throw new IndexOutOfBoundsException("a store with " + shown + " places is asked for place " + place);
+        }
+    }
+
+    /** What stood behind a place that is empty now moves up. */
+    private void closeUp() {
+        if (is(Fault.COMES_AND_GOES)) {
+            Arrays.sort(slots, Comparator.comparing(ItemStack::isEmpty));
+            Arrays.sort(tanks, Comparator.comparing(FluidStack::isEmpty));
+        }
+    }
+
     /** What it really moves of so much, when it is not only asked. */
     private int really(int much, Fault less) {
         return is(less) && random.nextInt(3) == 0 ? random.nextInt(much + 1) : much;
@@ -86,16 +122,18 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
 
     @Override
     public int getSlots() {
-        return slots.length;
+        return shown((int) Arrays.stream(slots).filter(held -> !held.isEmpty()).count(), slots.length);
     }
 
     @Override
     public ItemStack getStackInSlot(int slot) {
+        asked(slot, getSlots());
         return is(Fault.SHOWS_ITS_OWN) ? slots[slot] : slots[slot].copy();
     }
 
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+        asked(slot, getSlots());
         ItemStack there = slots[slot];
         if (stack.isEmpty() || is(Fault.GIVES_ONLY) || !there.isEmpty() && !ItemStack.isSameItemSameComponents(there, stack)) {
             return stack;
@@ -121,6 +159,7 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
 
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
+        asked(slot, getSlots());
         ItemStack there = slots[slot];
         int given = Math.min(amount, there.getCount());
         if (given <= 0) {
@@ -135,11 +174,13 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
         }
         ItemStack out = there.copyWithCount(given);
         slots[slot] = there.copyWithCount(there.getCount() - given);
+        closeUp();
         return out;
     }
 
     @Override
     public int getSlotLimit(int slot) {
+        asked(slot, getSlots());
         return slotLimit;
     }
 
@@ -152,16 +193,18 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
 
     @Override
     public int getTanks() {
-        return tanks.length;
+        return shown((int) Arrays.stream(tanks).filter(held -> !held.isEmpty()).count(), tanks.length);
     }
 
     @Override
     public FluidStack getFluidInTank(int tank) {
+        asked(tank, getTanks());
         return is(Fault.SHOWS_ITS_OWN) ? tanks[tank] : tanks[tank].copy();
     }
 
     @Override
     public int getTankCapacity(int tank) {
+        asked(tank, getTanks());
         return tankLimit;
     }
 
@@ -237,6 +280,7 @@ final class Liar implements IItemHandler, IFluidHandler, IEnergyStorage {
         }
         FluidStack out = there.copyWithAmount(given);
         tanks[tank] = there.copyWithAmount(there.getAmount() - given);
+        closeUp();
         gave = out.copy();
         return out;
     }
