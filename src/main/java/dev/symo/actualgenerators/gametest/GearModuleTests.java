@@ -204,6 +204,30 @@ public final class GearModuleTests {
         helper.succeed();
     }
 
+    /** A pile larger than a stack comes a stack at a time: with room for one of them, the rest lies where the monster fell. */
+    @GameTest(template = RING, timeoutTicks = 100, batch = "a_pile_for_a_magnet")
+    public static void ofAPileTheMagnetLeavesWhatHasNoRoom(GameTestHelper helper) {
+        // One that drops nothing of its own, which would lie in the free slot first.
+        Mob mob = target(helper, EntityType.VEX, new BlockPos(14, 2, 14));
+        mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.COBBLESTONE, 130));
+        mob.setDropChance(EquipmentSlot.MAINHAND, 2);
+        mob.setHealth(1);
+        ServerPlayer shooter = holding(helper, caster(NICKEL, GearModule.MAGNET));
+        for (int slot = 0; slot < shooter.getInventory().items.size() - 1; slot++) {
+            if (slot != shooter.getInventory().selected) {
+                shooter.getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+            }
+        }
+        stand(helper, shooter, new Vec3(6.5, 2, 14.5), mob.blockPosition().subtract(helper.absolutePos(BlockPos.ZERO)));
+        GearRigs.useInTheAir(helper, shooter, false);
+        helper.assertTrue(!mob.isAlive(), "the rig: the shot kills");
+        helper.assertValueEqual(shooter.getInventory().countItem(Items.COBBLESTONE), 64, "cobblestone in the one free slot of the bag");
+        helper.assertValueEqual(lying(helper, Items.COBBLESTONE), 66, "cobblestone that lies there, of 130 the monster had");
+        experience(helper).forEach(orb -> orb.discard());
+        sweep(helper);
+        helper.succeed();
+    }
+
     /** A swing, a whole tree or a blow is one pull, however many pieces and ticks it comes in; one that brings nothing is none. */
     @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true, batch = "one_pull")
     public static void aPullIsPaidOnceAndOnlyForWhatComes(GameTestHelper helper) {

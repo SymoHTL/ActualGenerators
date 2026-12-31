@@ -404,6 +404,38 @@ public final class ArcPylonTests {
                 .thenSucceed();
     }
 
+    /** Of a drop there is room for a part of, only the rest lies there: what went into the slots is not on the ground too. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void ofADropWithLittleRoomOnlyTheRestLiesThere(GameTestHelper helper) {
+        Mob[] prey = new Mob[1];
+        Consumer<LivingDropsEvent> listener = event -> {
+            if (event.getEntity() == prey[0]) {
+                event.getDrops().clear();
+                event.getDrops().add(new ItemEntity(helper.getLevel(), prey[0].getX(), prey[0].getY(), prey[0].getZ(), new ItemStack(Items.DIAMOND, 64)));
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(LivingDropsEvent.class, listener);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    prey[0] = WorldMachineRigs.creeper(helper, FOOT.offset(1, 0, 0), false);
+                    prey[0].setHealth(1);
+                    var slots = (net.neoforged.neoforge.items.IItemHandlerModifiable) stand(helper, "hostile").outputHandler();
+                    slots.setStackInSlot(0, new ItemStack(Items.DIAMOND, slots.getSlotLimit(0) - 10));
+                    for (int slot = 1; slot < slots.getSlots(); slot++) {
+                        slots.setStackInSlot(slot, new ItemStack(Items.GUNPOWDER, slots.getSlotLimit(slot)));
+                    }
+                })
+                .thenIdle(ONE_ARC)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(listener);
+                    var slots = pylon(helper).outputHandler();
+                    helper.assertTrue(!prey[0].isAlive(), "the rig: the creeper died");
+                    helper.assertValueEqual(slots.getStackInSlot(0).getCount(), slots.getSlotLimit(0), "the diamonds in the slot that had room for 10");
+                    helper.assertValueEqual(lying(helper, Items.DIAMOND), 54, "the diamonds that lie there, of 64 of which 10 went in");
+                })
+                .thenSucceed();
+    }
+
     /** One arc: ten to the nearest, and a fifth less with every jump, on to the nearest it has not struck. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void anArcJumpsFromMobToMobAndWeakens(GameTestHelper helper) {
@@ -598,6 +630,25 @@ public final class ArcPylonTests {
         helper.succeed();
     }
 
+    /** The same click with a bucket on the cursor fills the bucket, as on every tank, and is no drink. */
+    @GameTest(template = ARENA)
+    public static void aClickOnItsTankWithABucketFillsTheBucket(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        stand(helper, "hostile").tank().fill(experience(1_010), IFluidHandler.FluidAction.EXECUTE);
+        LogicPadTests.rightClick(helper, player, BALL, false);
+        if (!(player.containerMenu instanceof ArcPylonMenu window)) {
+            helper.fail("a click on the ball opened " + player.containerMenu);
+            return;
+        }
+        window.setCarried(new ItemStack(Items.BUCKET));
+        window.clickMenuButton(player, MachineMenu.BUTTON_TANK);
+        helper.assertValueEqual(player.totalExperience, 0, "the points the player got with a bucket on the cursor");
+        helper.assertTrue(!window.getCarried().isEmpty() && !window.getCarried().is(Items.BUCKET), "the bucket on the cursor is full, and it is "
+                + window.getCarried());
+        helper.assertValueEqual(pylon(helper).tank().getFluidAmount(), 10, "the mB left in the tank");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ whom it asks
 
     /** A mob its placer may not hit is not struck; the claim is asked once and not every second. */
@@ -734,6 +785,25 @@ public final class ArcPylonTests {
                 helper.assertValueEqual(lying(helper, Items.GUNPOWDER), 5, "the gunpowder that lies there, " + how);
                 helper.getEntities(EntityType.ITEM, FOOT, 4).forEach(ItemEntity::discard);
             }
+        }
+        helper.succeed();
+    }
+
+    /** The same with a bare hand, which gets no pylon: neither half stays, and what was in it lies there. */
+    @GameTest(template = ARENA)
+    public static void brokenByABareHandNeitherHalfStays(GameTestHelper helper) {
+        for (BlockPos half : List.of(FOOT, BALL)) {
+            String how = ", broken at " + (half.equals(FOOT) ? "the foot" : "the ball") + " by a bare hand";
+            ServerPlayer player = LogicPadTests.testPlayer(helper);
+            player.setGameMode(GameType.SURVIVAL);
+            stand(helper, "hostile");
+            putInto(helper, new ItemStack(Items.GUNPOWDER, 5));
+            player.gameMode.destroyBlock(helper.absolutePos(half));
+            helper.assertValueEqual(helper.getBlockState(FOOT).getBlock(), Blocks.AIR, "what stands at the foot" + how);
+            helper.assertValueEqual(helper.getBlockState(BALL).getBlock(), Blocks.AIR, "what stands at the ball" + how);
+            helper.assertValueEqual(lying(helper, ModBlocks.ARC_PYLON.asItem()), 0, "the pylons that lie there" + how);
+            helper.assertValueEqual(lying(helper, Items.GUNPOWDER), 5, "the gunpowder that lies there" + how);
+            helper.getEntities(EntityType.ITEM, FOOT, 4).forEach(ItemEntity::discard);
         }
         helper.succeed();
     }

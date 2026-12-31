@@ -684,6 +684,30 @@ public final class StatisticsTests {
                 .thenSucceed();
     }
 
+    /** A pad whose block pushes into it sends whenever that block does: who receives there waits, and is not told that nobody sends to it. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void aReceiverOfABlockThatPushesWaitsForIt(GameTestHelper helper) {
+        UUID network = network(helper);
+        LinkNetworkManager manager = manager(helper);
+        sender(helper, network, new BlockPos(1, 1, 1), 0);
+        PadChannel pushed = pad(helper, new BlockPos(1, 1, 1)).link(0, TransferKind.ITEM);
+        pushed.setRole(false, false);
+        pushed.setPush(true);
+        receiver(helper, network, new BlockPos(3, 1, 1), 0);
+        receiver(helper, network, new BlockPos(5, 1, 1), 1);
+        Map<BlockPos, StandingPads.Why> wanted = Map.of(new BlockPos(1, 1, 1), StandingPads.Why.WAITING, new BlockPos(3, 1, 1), StandingPads.Why.WAITING,
+                new BlockPos(5, 1, 1), StandingPads.Why.NO_SENDER);
+        StandingPads standing = new StandingPads(manager, network);
+        helper.startSequence()
+                .thenExecuteFor(270, () -> standing.look(manager.watch(network)))
+                .thenExecute(() -> {
+                    Map<BlockPos, StandingPads.Why> found = new HashMap<>();
+                    found(standing).forEach(pad -> found.put(inRig(helper, pad.pad().at().pos()).north(), pad.why()));
+                    helper.assertValueEqual(text(found), text(wanted), "which pads stand still and why, where a block pushes on the first channel");
+                })
+                .thenSucceed();
+    }
+
     /** An empty injector holds up every pad but those that send FE, and a storage system that is off its own. */
     @GameTest(template = ARENA, timeoutTicks = 500)
     public static void anEmptyInjectorAndASystemThatIsOffAreReasonsToo(GameTestHelper helper) {

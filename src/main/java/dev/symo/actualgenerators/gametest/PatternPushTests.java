@@ -200,6 +200,26 @@ public final class PatternPushTests {
         helper.succeed();
     }
 
+    /** A pusher goes round its own sides as it likes: whichever pad a pattern comes in through, the next machine is the one after the last. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void thePadsOfAPusherTakeTheirTurnsTogether(GameTestHelper helper) {
+        PadFace south = oneNetwork(helper);
+        PadFace top = LogicPadTests.face(helper, TOP_DOOR, Direction.DOWN);
+        LogicPadTests.manager(helper).join(top, south.networkId());
+        for (PadFace door : List.of(south, top)) {
+            door.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
+            door.link(CHANNEL, TransferKind.ITEM).setPush(true);
+            door.link(CHANNEL, TransferKind.ITEM).setDistribution(PadAction.PUSH, Distribution.ROUND_ROBIN);
+        }
+        for (PadFace door : List.of(south, top, south)) {
+            helper.assertTrue(push(door, null), "a pattern goes in through the " + (door == top ? "top" : "south") + " pad: " + furnaces(helper));
+        }
+        for (BlockPos furnace : FURNACES) {
+            assertHolds(helper, furnace, 1, 1);
+        }
+        helper.succeed();
+    }
+
     /**
      * Priority comes before the spread: with the far furnace's pads one priority up, a round robin
      * door sends every pattern there and never takes a turn below it.

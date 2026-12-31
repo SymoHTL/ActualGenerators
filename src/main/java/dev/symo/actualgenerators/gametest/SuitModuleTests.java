@@ -799,6 +799,38 @@ public final class SuitModuleTests {
                 .thenSucceed();
     }
 
+    /**
+     * A small fire first and lava in the same half second: the lava costs what it is worse by, and the half second is still the
+     * small fire's. Lava paid for in the first moment of it would else come free for a second.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void aWorseFireDoesNotBeginTheHalfSecondAnew(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(LEAD), GearModule.HEAT_GUARD);
+        long[] before = {charge(player)};
+        long[] at = {helper.getTick()};
+        float[] small = new float[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    at[0] = helper.getTick();
+                    before[0] = charge(player);
+                    small[0] = burns(player, player.damageSources().hotFloor(), 1);
+                    helper.assertValueEqual(before[0] - charge(player), heat(small[0]), "FE for the small fire");
+                })
+                .thenExecuteAfter(5, () -> {
+                    before[0] = charge(player);
+                    float lava = burns(player, player.damageSources().lava(), 4);
+                    helper.assertValueEqual(before[0] - charge(player), heat(lava - small[0]), "FE for what the lava is worse, " + (helper.getTick() - at[0]) + " ticks later");
+                })
+                .thenExecuteAfter(6, () -> {
+                    helper.assertTrue(helper.getTick() - at[0] >= 10 && helper.getTick() - at[0] < 15, "the rig: ticks since the small fire, " + (helper.getTick() - at[0]));
+                    before[0] = charge(player);
+                    float lava = burns(player, player.damageSources().lava(), 4);
+                    helper.assertValueEqual(before[0] - charge(player), heat(lava), "FE for lava in the next half second");
+                    helper.assertValueEqual(player.getHealth(), 20.0F, "health after it all");
+                })
+                .thenSucceed();
+    }
+
     // ---- the Spring
 
     /** Jumps where it stands, and how high it got; it lands again and falls as the server lets a player fall. */

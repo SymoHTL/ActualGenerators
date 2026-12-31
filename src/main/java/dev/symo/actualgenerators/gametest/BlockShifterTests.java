@@ -7,6 +7,8 @@ import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.LaidByAMachine;
 import dev.symo.actualgenerators.world.WorkArea;
@@ -20,6 +22,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -35,6 +38,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -47,6 +51,8 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** The Block Shifter: what it takes, sets and swaps, what it knows, and whom it asks. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -265,6 +271,29 @@ public final class BlockShifterTests {
                 .thenSucceed();
     }
 
+    /** One that sleeps is still told of its area after another one, whose area shares its chunks, was taken away. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aBlockWakesItAfterTheMachineBesideItIsGone(GameTestHelper helper) {
+        BlockPos other = MACHINE.offset(0, 0, 1);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    stand(helper, "break", 5, Blocks.STONE);
+                    BlockShifterBlockEntity beside = WorldMachineRigs.stand(helper, other, ModBlocks.BLOCK_SHIFTER.get(), BlockShifterBlockEntity.class);
+                    set(beside, "break", 1, Blocks.STONE);
+                    beside.setArea(new WorkArea(5, 1, 3, 0, 2, 0));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NOTHING_TO_BREAK, "with nothing there");
+                    helper.setBlock(other, Blocks.AIR);
+                    helper.setBlock(row(5).getLast(), Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> helper.assertTrue(helper.getBlockState(row(5).getLast()).isAir(),
+                        "a block set into its area was not heard of once the machine beside it was gone"))
+                .thenSucceed();
+    }
+
     /**
      * A spot its block cannot stand in yet is taken as soon as it can: a floor laid under it, a wall set beside it, the block below
      * it that the machine set itself, and whoever stood in the way gone. Until 2026-12-30 it waited for its next look, half a minute.
@@ -354,6 +383,26 @@ public final class BlockShifterTests {
                     chunk.letGo();
                     helper.assertTrue(set, "a wall in the chunk beside its area's was not heard of");
                 })
+                .thenSucceed();
+    }
+
+    /** With slots that hold more than a stack, a stack in every one of them is no full machine. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aStackInEverySlotIsNotFullWhereASlotHoldsMore(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    BlockShifterBlockEntity shifter = stand(helper, "break", 1, Blocks.STONE);
+                    ShowroomStations.upgrade(helper, MACHINE, UpgradeType.STACK, 4);
+                    IItemHandlerModifiable slots = (IItemHandlerModifiable) shifter.outputHandler();
+                    for (int slot = 0; slot < slots.getSlots(); slot++) {
+                        helper.assertTrue(slots.getSlotLimit(slot) > 64, "the rig: a slot that holds more than a stack");
+                        slots.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
+                    }
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()),
+                        64 * shifter(helper).outputHandler().getSlots() + 1, "the cobblestone in its slots, which had room for more than a stack each"))
                 .thenSucceed();
     }
 
@@ -667,6 +716,35 @@ public final class BlockShifterTests {
                     ItemStack chest = shifter(helper).inputHandler().getStackInSlot(0);
                     helper.assertValueEqual(chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyOne().getItem(),
                             Items.DIAMOND, "what the chest in its slot holds");
+                })
+                .thenSucceed();
+    }
+
+    /** What a box holds that it sets is in the box that stands there, as when a hand sets it. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aFullBoxItSetsIsStillFull(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    IItemHandler slots = stand(helper, "place", 3, Blocks.CHEST, Blocks.SHULKER_BOX, ModBlocks.CRATE.get()).inputHandler();
+                    for (Item box : List.of(Items.CHEST, Items.SHULKER_BOX)) {
+                        ItemStack full = new ItemStack(box);
+                        full.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 5))));
+                        slots.insertItem(box == Items.CHEST ? 0 : 1, full, false);
+                    }
+                    ItemStack crate = ModBlocks.CRATE.toStack();
+                    crate.set(ModDataComponents.CRATE.get(), new CrateContents(new ItemStack(Items.DIRT), 500, new ItemStack(Items.DIRT), 1));
+                    slots.insertItem(2, crate, false);
+                })
+                .thenIdle(3 * ONCE)
+                .thenExecute(() -> {
+                    Map<String, Long> held = new TreeMap<>();
+                    for (BlockPos pos : row(3)) {
+                        BlockEntity box = helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+                        held.put(helper.getBlockState(pos).getBlock().getDescriptionId(), box instanceof CrateBlockEntity crate ? crate.count()
+                                : box instanceof Container container ? (long) container.countItem(Items.DIAMOND) : -1L);
+                    }
+                    helper.assertValueEqual(held, new TreeMap<>(Map.of(Blocks.CHEST.getDescriptionId(), 5L, Blocks.SHULKER_BOX.getDescriptionId(), 5L,
+                            ModBlocks.CRATE.get().getDescriptionId(), 500L)), "what the boxes hold that it set");
                 })
                 .thenSucceed();
     }

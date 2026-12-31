@@ -960,6 +960,30 @@ public final class HarvesterTests {
         helper.succeed();
     }
 
+    /** A tree with one branch that reaches the edge of what is loaded is not cut, wherever the branch is in it: half of it may be behind. */
+    @GameTest(template = "platform", batch = "branch_at_the_edge")
+    public static void aTreeWithABranchAtTheEdgeOfTheLoadedWorldIsNotWhole(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -71_500, -71_400);
+        chunk.hold(HeldChunks.ALONE);
+        helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the rig: a chunk that is there, and none to the east of it");
+        BlockPos foot = chunk.of(13, 120, 8);
+        smallTree(helper, foot.above(4), Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+        plant(helper, foot, Blocks.DIRT, Blocks.OAK_LOG.defaultBlockState());
+        for (int up = 1; up <= 4; up++) {
+            helper.setBlock(foot.above(up), Blocks.OAK_LOG);
+        }
+        TreeFeller.Tree whole = TreeFeller.treeAt(helper.getLevel(), chunk.at(13, 120, 8), 1024);
+        for (int east = 14; east <= 15; east++) {
+            helper.getLevel().setBlock(chunk.at(east, 122, 8), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        TreeFeller.Tree reaching = TreeFeller.treeAt(helper.getLevel(), chunk.at(13, 120, 8), 1024);
+        chunk.letGo();
+        helper.assertTrue(whole.isGrown() && whole.logs().size() == 7, "the rig: a grown tree of 7 logs without the branch, and it is " + whole);
+        helper.assertValueEqual(reaching.logs().size(), 9, "the rig: the logs with the branch");
+        helper.assertTrue(!reaching.isGrown(), "a tree with a branch at the edge of what is loaded is a whole one");
+        helper.succeed();
+    }
+
     /** Where the roots of two trees touch, the one in this tree's sapling place can be the other tree's. It goes, or nothing is ever planted there. */
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aNeighboursRootInTheSaplingsPlaceMakesRoom(GameTestHelper helper) {

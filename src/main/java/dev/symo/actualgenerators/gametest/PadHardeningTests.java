@@ -455,6 +455,37 @@ public final class PadHardeningTests {
                 .thenSucceed();
     }
 
+    /** What a window still owes is the old pad's: where data loaded into the block made another of it meanwhile, that one's settings go to nobody. */
+    @GameTest(template = PLATFORM)
+    public static void anOldWindowHandsOnNothingOfTheNewPad(GameTestHelper helper) {
+        List<PadFace> pads = labelled(helper);
+        BlockPos first = new BlockPos(0, 2, 2);
+        ServerPlayer player = testPlayer(helper, "ag-old-window");
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(first));
+                    LogicPadMenu window = new LogicPadMenu(1, player.getInventory(), block, Direction.NORTH);
+                    player.containerMenu = window;
+                    while (Costly.allows(player)) {
+                    }
+                    window.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_PRIORITY, 0, true));
+                    helper.assertTrue(pads.getFirst().link(0, TransferKind.ITEM).priority() > 0, "the rig: the press changed the pad");
+                    int others = pads.getLast().link(0, TransferKind.ITEM).priority();
+                    HolderLookup.Provider registries = helper.getLevel().registryAccess();
+                    block.loadWithComponents(block.saveWithoutMetadata(registries), registries);
+                    PadFace anew = face(helper, first);
+                    helper.assertTrue(anew != pads.getFirst() && anew.label().equals("storm") && pads.getLast().networkId().equals(anew.networkId()),
+                            "the rig: another pad stands there, of the same label and network");
+                    anew.link(0, TransferKind.ITEM).setPriority(-7);
+                    window.removed(player);
+                    player.containerMenu = player.inventoryMenu;
+                    helper.assertValueEqual(pads.getLast().link(0, TransferKind.ITEM).priority(), others,
+                            "the priority of the label's other pad after the window of the pad there was is closed");
+                })
+                .thenSucceed();
+    }
+
     /** A label given writes to every pad wearing it, so a tick answers as many as it does other presses that reach far, and no more. */
     @GameTest(template = PLATFORM)
     public static void aStormOfLabelsIsAnsweredNoFasterThanClicks(GameTestHelper helper) {

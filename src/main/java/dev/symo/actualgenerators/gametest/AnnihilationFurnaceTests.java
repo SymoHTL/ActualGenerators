@@ -382,6 +382,34 @@ public final class AnnihilationFurnaceTests {
                 .thenSucceed();
     }
 
+    /** With room for a part of what a tick pays the furnace waits with the rest, and pays it once there is room: nothing of a block is lost. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void whatDoesNotFitIsPaidLater(GameTestHelper helper) {
+        BlockPos controller = controllerPos(WIDTH);
+        long room = 1_000;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    buildBox(helper, WIDTH, HEIGHT, DEPTH, pos -> true);
+                    heatFloor(helper, WIDTH, DEPTH, ModBlocks.CORIUM.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    furnace.energyStorage().setEnergy(furnace.energyStorage().capacity() - room);
+                    ItemHandlerHelper.insertItem(furnace.inputItems(), new ItemStack(Items.COBBLESTONE), false);
+                })
+                .thenExecuteAfter(30, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    helper.assertValueEqual(furnace.held(), 0, "the rig: cobblestone still in the hatch");
+                    helper.assertValueEqual(furnace.energyStorage().stored(), furnace.energyStorage().capacity(), "the rig: FE in the full buffer");
+                    furnace.energyStorage().setEnergy(0);
+                })
+                .thenExecuteAfter(60, () -> {
+                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    helper.assertValueEqual(room + furnace.energyStorage().stored(), COBBLE, "FE a cobblestone paid, the first 1,000 of it into the last of the room");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ hatches
 
     @GameTest(template = ARENA, timeoutTicks = 400)

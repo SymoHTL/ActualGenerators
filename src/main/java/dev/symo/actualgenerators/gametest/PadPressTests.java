@@ -33,6 +33,7 @@ import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -397,6 +398,30 @@ public final class PadPressTests {
         helper.assertTrue(face(helper, SOURCE_PAD).filterHandler().getStackInSlot(slot).getCount() == 1
                 && player.getInventory().countItem(ModItems.FILTER.get()) == 0 && back.getCarried().isEmpty(), "two Filters went in and two are there");
         helper.succeed();
+    }
+
+    /** Closed in the very tick of the last change, after more of them than a tick answers: that change reaches the label's other pads too. */
+    @GameTest(template = PLATFORM)
+    public static void aFilterClosedAtOnceStillReachesItsLabel(GameTestHelper helper) {
+        ServerPlayer player = byThePad(helper);
+        barrel(helper, NEAR);
+        manager(helper).join(face(helper, NEAR_PAD), face(helper, SOURCE_PAD).networkId());
+        LogicPadMenu pad = withAFilter(helper, player);
+        player.getInventory().add(ModItems.FILTER.toStack());
+        pad.setLabel("in a hurry", true);
+        window(helper, player, NEAR_PAD).setLabel("in a hurry", false);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    FilterMenu filter = open(player, pad);
+                    while (Costly.allows(player)) {
+                    }
+                    FilterContents.Entry entry = FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT));
+                    helper.assertTrue(filter.setEntry(0, entry), "the rig: an entry is written");
+                    helper.assertValueEqual(inThe(helper, NEAR_PAD), List.of(), "the rig: entries that went out at once, past what a tick answers");
+                    player.closeContainer();
+                    helper.assertValueEqual(inThe(helper, NEAR_PAD), List.of(entry), "entries on the label's other pad once the window is closed");
+                })
+                .thenSucceed();
     }
 
     /** The glass beside the player's slots shows what the open slot's Filter holds: all that fits, how many more there are, and nothing without one. */

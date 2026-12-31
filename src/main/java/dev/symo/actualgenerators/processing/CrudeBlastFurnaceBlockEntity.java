@@ -333,6 +333,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 break;
             }
             fuelPool = bank(burn);
+            // Whether a lot starts or not: the hatch it came out of, in the next chunk maybe, is written without it.
+            setChanged();
             ItemStack left = Remainders.of(fuel);
             if (!left.isEmpty() && level != null) {
                 spill(level, worldPosition, bringOut(left));

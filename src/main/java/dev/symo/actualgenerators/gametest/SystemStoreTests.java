@@ -33,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
@@ -370,6 +371,25 @@ public final class SystemStoreTests {
         helper.succeed();
     }
 
+    /** A kind the system had none of when it was first asked counts as well once it has some. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aStockReadingHearsOfAKindThatCameLater(GameTestHelper helper) {
+        StandInSystem system = new StandInSystem(100_000).with(IRON, 500);
+        behindAPad(helper, NEAR, new WayIn(system));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        send(helper, TransferKind.ITEM);
+        PadChannel link = link(helper, NEAR_PAD, TransferKind.REDSTONE);
+        link.setSignalSource(SignalSource.STOCK);
+        link.setKeep(1_000);
+        filter(helper, NEAR_PAD, TransferKind.REDSTONE, FilterContents.Entry.ofItem(IRON), FilterContents.Entry.ofItem(GOLD));
+        helper.assertValueEqual(face(helper, NEAR_PAD).readSignal(ITEMS), 8, "500 iron and no gold of 1.000");
+        system.with(GOLD, 9_000);
+        helper.startSequence()
+                .thenIdle(SystemStores.LISTED_FOR + 1)
+                .thenExecute(() -> helper.assertValueEqual(face(helper, NEAR_PAD).readSignal(ITEMS), 15, "500 iron and 9.000 gold of 1.000"))
+                .thenSucceed();
+    }
+
     /**
      * A filter that names more kinds than one send looks at reads the same level every time, and the right one: all of them
      * count, and not the next few hundred at each look.
@@ -453,6 +473,33 @@ public final class SystemStoreTests {
                             "80 ticks and two pads made the list of 5.000 things " + system.listed + " times");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A pipe or a pusher that asks what would fit has put nothing in yet: a system asked for a thing of each kind
+     * holds none of it, and holds it once when it is given.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aSystemThatIsOnlyAskedTakesNothing(GameTestHelper helper) {
+        StandInSystem system = new StandInSystem(100_000).with(GAS, 5);
+        behindAPad(helper, NEAR, new WayIn(system));
+        PadFace pad = face(helper, NEAR_PAD);
+        FluidStack water = new FluidStack(Fluids.WATER, 1_000);
+        helper.assertValueEqual(pad.targetFluids().fill(water, IFluidHandler.FluidAction.SIMULATE), 1_000, "the water it says it would take");
+        helper.assertValueEqual(system.holds(Fluids.WATER.getFluidType()), 0, "the water in a system that was only asked, in mB");
+        helper.assertValueEqual(pad.targetFluids().fill(water, IFluidHandler.FluidAction.EXECUTE), 1_000, "the water it took");
+        helper.assertValueEqual(system.holds(Fluids.WATER.getFluidType()), 1_000, "the water in it then, in mB");
+
+        helper.assertTrue(pad.targetItems().insertItem(0, IRON.copyWithCount(20), true).isEmpty(), "it says it would take the iron");
+        helper.assertValueEqual(system.holds(IRON), 0L, "the iron in a system that was only asked");
+        helper.assertTrue(pad.targetItems().insertItem(0, IRON.copyWithCount(20), false).isEmpty(), "it takes the iron");
+        helper.assertValueEqual(system.holds(IRON), 20L, "the iron in it then");
+
+        helper.assertValueEqual(pad.targetChemicals().insert(GAS, 300, true), 300L, "the gas it says it would take");
+        helper.assertValueEqual(system.holds(GAS), 5L, "the gas in a system that was only asked, in mB");
+        helper.assertValueEqual(pad.targetChemicals().insert(GAS, 300, false), 300L, "the gas it took");
+        helper.assertValueEqual(system.holds(GAS), 305L, "the gas in it then, in mB");
+        helper.succeed();
     }
 
     // ------------------------------------------------------------------ the rig

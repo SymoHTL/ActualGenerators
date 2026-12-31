@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameRules;
@@ -43,6 +44,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -279,6 +281,9 @@ public final class NothingIsLostTests {
         helper.assertTrue(ItemStack.matches(Remainders.of(new ItemStack(Items.HONEY_BOTTLE, 3)), new ItemStack(Items.GLASS_BOTTLE, 3)),
                 "of three Honey Bottles three Glass Bottles");
         helper.assertTrue(Remainders.of(new ItemStack(Items.STONE, 64)).isEmpty() && Remainders.of(ItemStack.EMPTY).isEmpty(), "of a stone nothing");
+        List<ItemStack> room = Remainders.with(List.of(new ItemStack(Items.SUGAR)), List.of(new SizedIngredient(Ingredient.of(Items.HONEY_BOTTLE), 3)));
+        helper.assertValueEqual(room.stream().map(ItemStack::toString).toList(), List.of("1 minecraft:sugar", "3 minecraft:glass_bottle"),
+                "what a lot has to find room for that makes sugar of three Honey Bottles");
         helper.succeed();
     }
 }

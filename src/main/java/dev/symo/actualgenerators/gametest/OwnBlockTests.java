@@ -189,6 +189,25 @@ public final class OwnBlockTests {
         helper.succeed();
     }
 
+    /** What lies in the place a pad has for it goes on when its Filter names another place. */
+    @GameTest(template = PLATFORM)
+    public static void aFilterThatNamesOtherSlotsMovesWhatLiesInTheOld(GameTestHelper helper) {
+        helper.setBlock(SOURCE, Blocks.BARREL);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        topTier(helper, SOURCE_PAD);
+        PadFace own = topPad(helper);
+        onlySlots(own, "1");
+        Container barrel = helper.getBlockEntity(SOURCE);
+        barrel.setItem(10, new ItemStack(Items.TUFF, 32));
+        IItemHandler source = face(helper, SOURCE_PAD).targetItems();
+        helper.assertValueEqual(sendItems(helper, source, List.of(own)), 32, "the rig: tuff sent into the first slot");
+        helper.assertValueEqual(sendItems(helper, source, List.of(own)), 0, "the rig: and it stays there");
+        onlySlots(own, "4");
+        helper.assertValueEqual(sendItems(helper, source, List.of(own)), 32, "tuff sent into the fourth slot once the Filter names that one");
+        helper.assertValueEqual(contents(source), "3: 32 minecraft:tuff", "what lies in the barrel");
+        helper.succeed();
+    }
+
     /** A block that shows copies of what it holds gives no sign of which slot is which: each stack moves once at the most, whichever pads send. */
     @GameTest(template = PLATFORM)
     public static void aBlockThatShowsCopiesComesToRest(GameTestHelper helper) {

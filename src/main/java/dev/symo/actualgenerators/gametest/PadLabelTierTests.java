@@ -15,8 +15,10 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.network.Costly;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -48,6 +50,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -107,6 +110,34 @@ public final class PadLabelTierTests {
     private static final String NETWORKS_FILE = ActualGenerators.MODID + "_link_networks";
 
     private PadLabelTierTests() {
+    }
+
+    /** The tier that was in a machine or a pad comes back when a higher one goes in, at the player's feet where the inventory is full. */
+    @GameTest(template = PLATFORM)
+    public static void theTierThatWasThereComesBackToAFullInventoryToo(GameTestHelper helper) {
+        BlockPos machine = new BlockPos(2, 1, 4);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        WorldMachineRigs.put(helper, machine, ModBlocks.BLOCK_SHIFTER.get());
+        ItemStackHandler ofAPad = face(helper, SOURCE_PAD).upgradeHandler();
+        ofAPad.setStackInSlot(PadFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack());
+        BlockShifterBlockEntity shifter = EnergyBalanceTests.at(helper, machine, BlockShifterBlockEntity.class);
+        shifter.tierSlot().setStackInSlot(0, ModItems.IRON_TIER_UPGRADE.toStack());
+        for (BlockPos at : List.of(SOURCE_PAD, machine)) {
+            ServerPlayer player = testPlayer(helper);
+            for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+                player.getInventory().setItem(slot, new ItemStack(Items.DIRT, 64));
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.GOLD_TIER_UPGRADE.get(), 2));
+            rightClick(helper, player, at, true);
+            ItemStack now = at.equals(machine) ? shifter.tierSlot().getStackInSlot(0) : ofAPad.getStackInSlot(PadFace.SLOT_TIER);
+            helper.assertTrue(now.is(ModItems.GOLD_TIER_UPGRADE.get()) && player.getMainHandItem().getCount() == 1, "the rig: the gold tier goes in at " + at);
+            List<ItemEntity> back = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3),
+                    lies -> lies.getItem().is(ModItems.IRON_TIER_UPGRADE.get()));
+            helper.assertValueEqual(back.stream().mapToInt(lies -> lies.getItem().getCount()).sum(), 1,
+                    "iron tiers at the feet of a player with a full inventory who put gold in at " + at);
+            back.forEach(ItemEntity::discard);
+        }
+        helper.succeed();
     }
 
     // ------------------------------------------------------------------ every way in and out

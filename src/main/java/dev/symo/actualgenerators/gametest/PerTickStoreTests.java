@@ -235,6 +235,49 @@ public final class PerTickStoreTests {
                 .thenSucceed();
     }
 
+    /** What a machine draws out of a battery is what its buffer gets: with room for a few FE it draws those and leaves the rest where it is. */
+    @GameTest(template = FIELD, timeoutTicks = SETTLE + 40)
+    public static void aMachineDrawsNoMoreThanItHasRoomFor(GameTestHelper helper) {
+        int few = 7;
+        long stock = 1_000_000_000L;
+        Map<String, ForeignInventories.Battery> batteries = new LinkedHashMap<>();
+        Map<String, BlockPos> places = new LinkedHashMap<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (var entry : ModBlocks.BLOCKS.getEntries()) {
+                        if (!(entry.get() instanceof MachineBlock)) {
+                            continue;
+                        }
+                        BlockPos at = new BlockPos(1 + 3 * (places.size() % PER_ROW), 2, 2 + 3 * (places.size() / PER_ROW));
+                        helper.setBlock(at, entry.get());
+                        if (!(helper.getBlockEntity(at) instanceof MachineBlockEntity machine) || machine instanceof MultiblockControllerBlockEntity
+                                || machine instanceof HatchBlockEntity || !machine.energyStorage().canReceive()) {
+                            helper.setBlock(at, Blocks.AIR);
+                            continue;
+                        }
+                        String name = entry.getId().getPath();
+                        places.put(name, at);
+                        batteries.put(name, ForeignInventories.install(helper, at.below(), new ForeignInventories.Battery(2 * stock, stock, Integer.MAX_VALUE)));
+                        machine.energyStorage().setEnergy(machine.energyStorage().capacity() - few);
+                        machine.sideConfig().set(TransferKind.ENERGY, RelativeSide.BOTTOM, IoMode.INPUT);
+                        machine.sideConfig().setAuto(TransferKind.ENERGY, false, true);
+                    }
+                })
+                .thenExecuteAfter(SETTLE, () -> {
+                    List<String> wrong = new ArrayList<>();
+                    batteries.forEach((name, battery) -> {
+                        MachineEnergyStorage buffer = EnergyBalanceTests.at(helper, places.get(name), MachineBlockEntity.class).energyStorage();
+                        long got = few - (buffer.capacity() - buffer.stored());
+                        if (stock - battery.stored() != got || got <= 0) {
+                            wrong.add(name + ": " + (stock - battery.stored()) + " out of the battery and " + got + " in the machine");
+                        }
+                    });
+                    helper.assertTrue(places.size() >= MOST_PULLERS, "the walk found " + places.size() + " machines that pull power, where there are " + MOST_PULLERS);
+                    helper.assertTrue(wrong.isEmpty(), "FE drawn by machines with room for " + few + ": " + wrong);
+                })
+                .thenSucceed();
+    }
+
     /** Machines with faces that push and that pull power, as the registry held them on 2026-12-12. */
     private static final int MOST_PUSHERS = 10;
     private static final int MOST_PULLERS = 10;

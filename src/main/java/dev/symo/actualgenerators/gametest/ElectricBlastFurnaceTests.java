@@ -206,6 +206,38 @@ public final class ElectricBlastFurnaceTests {
      * without again it stops. The controller broken in the middle gives back the charge it took,
      * and no steel: the work was not paid for.
      */
+    /** A lot begun on copper is worked off in copper's ticks at copper's price, also when the coils are hotter ones before it is through. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aLotKeepsThePriceOfTheCoilsItBeganOn(GameTestHelper helper) {
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, MIN_STOP);
+        int copper = ModBlocks.COPPER_HEATING_COIL.get().heat();
+        int[] rate = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clear(helper);
+                    MultiblockRigs.buildElectricFurnace(helper, CORNER, MIN_STOP, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(MultiblockRigs.furnaceOutlet(CORNER, MIN_STOP), ModBlocks.ITEM_OUTPUT_HATCH.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    fill(furnace(helper, MIN_STOP));
+                    steelCharge(helper, inlet);
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(furnace(helper, MIN_STOP).lot(), 1, "the rig: a lot is under way");
+                    rate[0] = furnace(helper, MIN_STOP).currentEnergyPerTick();
+                    for (BlockPos pos : coils(MIN_STOP)) {
+                        helper.setBlock(pos, ModBlocks.CONSTANTAN_HEATING_COIL.get());
+                    }
+                })
+                .thenExecuteAfter(4, () -> {
+                    ElectricBlastFurnaceBlockEntity furnace = furnace(helper, MIN_STOP);
+                    helper.assertTrue(furnace.isFormed() && furnace.heat() > copper && furnace.lot() == 1, "the rig: the same lot on hotter coils");
+                    helper.assertValueEqual(furnace.currentEnergyPerTick(), rate[0], "FE a tick of a lot that began on copper");
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aLotWaitsWithoutPowerAndABreakGivesTheChargeBack(GameTestHelper helper) {
         BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, MIN_STOP);

@@ -103,6 +103,20 @@ public final class GeothermalTapTests {
         helper.succeed();
     }
 
+    /** A pocket that lay full for a day has not grown meanwhile: what is taken out of it first comes back at the trickle as well. */
+    @GameTest(template = ARENA)
+    public static void aFullPocketSavesUpNoRegrowth(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeatPockets pockets = HeatPockets.get(level);
+        ChunkPos chunk = new ChunkPos(100_020, 100_000);
+        long now = level.getGameTime();
+        pockets.set(chunk, 1_000_000, 1_000_000, now - 24_000);
+        helper.assertValueEqual(pockets.draw(level, chunk, 900_000, now), 900_000L, "a draw takes what it asked for");
+        helper.assertValueEqual(pockets.remaining(level, chunk, now + 1), 100_000L + ServerConfig.valueOr(ServerConfig.GEOTHERMAL_POCKET_REGEN, 50),
+                "FE in a pocket that lay full for a day, a tick after nine tenths were taken");
+        helper.succeed();
+    }
+
     @GameTest(template = ARENA)
     public static void theProbeReadsTheChunkBeforeAnythingIsBuilt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

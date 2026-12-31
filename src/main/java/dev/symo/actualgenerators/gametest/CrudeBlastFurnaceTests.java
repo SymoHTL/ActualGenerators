@@ -27,6 +27,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
@@ -198,6 +199,78 @@ public final class CrudeBlastFurnaceTests {
                     helper.assertValueEqual(WorldMachineRigs.count(products, Items.ICE) + dropped(helper, Items.ICE), 1, "the rig: ice out of the water");
                     helper.assertValueEqual(WorldMachineRigs.count(products, Items.BUCKET) + dropped(helper, Items.BUCKET), 2,
                             "empty buckets, one of the fuel and one of what it smelted");
+                })
+                .thenSucceed();
+    }
+
+    /** The game's recipes and one of a pack that wants coal itself, in a furnace that burns coal; what comes back puts the game's own in again. */
+    private static Runnable withCoalSmelted(GameTestHelper helper, int coal) {
+        ServerLevel level = helper.getLevel();
+        RecipeManager real = level.getRecipeManager();
+        RecipeManager with = new RecipeManager(level.registryAccess());
+        List<RecipeHolder<?>> recipes = new ArrayList<>(real.getRecipes());
+        recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "a_packs_coal"),
+                new BlastSmeltingRecipe(List.of(new SizedIngredient(Ingredient.of(Items.COAL), coal)), List.of(),
+                        List.of(new ItemStack(Items.DIAMOND)), List.of(), 400, 0)));
+        with.replaceRecipes(recipes);
+        Reload.swap(level.getServer(), with);
+        return () -> Reload.swap(level.getServer(), real);
+    }
+
+    /** One of two coal is burnt, so one is left to smelt and not two: the fire that was meant for the second goes back into the pool. */
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "smelts_coal")
+    public static void theFireOfALotThatBurntItsOwnChargeIsKept(GameTestHelper helper) {
+        Runnable back = withCoalSmelted(helper, 1);
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(2, () -> put(helper, new ItemStack(Items.COAL, 2)))
+                .thenExecuteAfter(WAIT, () -> {
+                    back.run();
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    helper.assertValueEqual(furnace.maxBatch(), 2, "the rig: what the box makes at once");
+                    helper.assertTrue(furnace.duration() > 0 && furnace.inputItems().count() == 0, "the rig: a lot is under way, and it says " + furnace.halt());
+                    helper.assertValueEqual(furnace.fuelPool(), new ItemStack(Items.COAL).getBurnTime(null) - CrudeBlastFurnaceBlockEntity.fuelTicksPerItem(),
+                            "ticks left of a coal's fire under a lot of one");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Two coal are what the recipe wants, and one of them goes into the fire: no lot starts, and the fire is the furnace's all the
+     * same. The hatch that gave the coal stands in the next chunk, which is written without it: the furnace's own is written too.
+     */
+    @GameTest(template = "empty", timeoutTicks = 1200, batch = "smelts_coal_over_an_edge")
+    public static void aFireThatStartsNoLotIsWrittenWithTheFurnace(GameTestHelper helper) {
+        Runnable back = withCoalSmelted(helper, 2);
+        HeldChunks chunk = new HeldChunks(helper, -74_700, -71_300);
+        BlockPos corner = chunk.of(14, 100, 4);
+        BlockPos controller = MultiblockRigs.controllerPos(corner, 3);
+        BlockPos inlet = corner.offset(2, 1, 1);
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, corner, ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.REFRACTORY_BRICKS.get(), 3, 3, 3, pos -> true);
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(corner.offset(0, 1, 1), ModBlocks.ITEM_OUTPUT_HATCH.get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = EnergyBalanceTests.at(helper, controller, CrudeBlastFurnaceBlockEntity.class);
+                    helper.assertTrue(furnace.isFormed() && !new ChunkPos(furnace.getBlockPos()).equals(
+                            new ChunkPos(helper.absolutePos(inlet))), "the rig: a furnace over the edge of its chunk");
+                    helper.getLevel().getChunkAt(furnace.getBlockPos()).setUnsaved(false);
+                    ItemHandlerHelper.insertItem(EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items(), new ItemStack(Items.COAL, 2), false);
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = EnergyBalanceTests.at(helper, controller, CrudeBlastFurnaceBlockEntity.class);
+                    boolean written = helper.getLevel().getChunkAt(furnace.getBlockPos()).isUnsaved();
+                    int fire = furnace.fuelPool();
+                    int left = furnace.inputItems().count();
+                    int lot = furnace.duration();
+                    back.run();
+                    chunk.letGo();
+                    helper.assertTrue(fire > 0 && left == 1 && lot == 0, "the rig: a coal is burnt and no lot is under way: " + fire + ", " + left + ", " + lot);
+                    helper.assertTrue(written, "the furnace's chunk is written with the coal it burnt");
                 })
                 .thenSucceed();
     }

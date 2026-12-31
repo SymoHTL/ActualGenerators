@@ -309,6 +309,29 @@ public final class ForeignInventoryTests {
         helper.succeed();
     }
 
+    /**
+     * Two pads on one empty Decorated Pot, which hands each of them a view of its own and shows nothing the two could be known by: a
+     * pipe that pushes 128 is promised the one stack the pot takes, and what it was promised is what goes in.
+     */
+    @GameTest(template = PLATFORM)
+    public static void anEmptyBlockBehindTwoPadsIsPromisedOnce(GameTestHelper helper) {
+        helper.setBlock(NEAR, Blocks.DECORATED_POT);
+        LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+        LogicPadTests.pad(helper, NEAR.above(), Direction.DOWN);
+        PadFace door = doorFor(helper, TransferKind.ITEM);
+        PadFace second = face(helper, NEAR.above(), Direction.DOWN);
+        manager(helper).join(second, door.networkId());
+        second.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+        helper.assertTrue(second.targetItems() != null && second.targetItems() != face(helper, NEAR_PAD).targetItems(),
+                "the rig: the pot is another object to each of its pads");
+        ItemStack offered = new ItemStack(Items.COBBLESTONE, 128);
+        int promised = 128 - door.pushItems(offered, true).getCount();
+        int taken = 128 - door.pushItems(offered.copy(), false).getCount();
+        helper.assertValueEqual(taken, 64, "the rig: cobblestone the pot took");
+        helper.assertValueEqual(promised, taken, "cobblestone a pipe was promised, of which the pot took " + taken);
+        helper.succeed();
+    }
+
     /** The same for a fluid. */
     @GameTest(template = PLATFORM)
     public static void aPushIsHeldToNoPadsAmountOfAFluid(GameTestHelper helper) {

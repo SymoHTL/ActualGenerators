@@ -69,6 +69,32 @@ public final class NetworkAccessTests {
         clicked(helper, owner, LogicPadTests.INJECTOR, Set.of(), Set.of(ModItems.WRENCH.get()), 6);
     }
 
+    /** Whoever is put off a network while their Energy Injector's chunk is away has it off the network when the chunk is back, as their pads. */
+    @GameTest(template = PLATFORM)
+    public static void anInjectorOfSomebodyPutOffWhileItWasAwayGoesToo(GameTestHelper helper) {
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
+        ServerPlayer owner = LogicPadTests.testPlayer(helper, "access_owner");
+        ServerPlayer guest = LogicPadTests.testPlayer(helper, "access_guest");
+        UUID network = manager.create("With a guest", helper.getLevel().dimension(), owner);
+        manager.invite(network, owner, guest.getUUID(), "access_guest");
+        helper.setBlock(LogicPadTests.INJECTOR, ModBlocks.ENERGY_INJECTOR.get());
+        LogicPadTests.injector(helper).setPlacer(guest.getUUID());
+        manager.joinInjector(LogicPadTests.injector(helper), network, guest);
+        Saves.reload(helper, LogicPadTests.INJECTOR);
+        // A block entity hears that it is in the world a tick after it is.
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(LogicPadTests.injector(helper).networkId(), network, "the rig: the network of a guest's injector that was away");
+                    Saves.reload(helper, LogicPadTests.INJECTOR, saved -> helper.assertTrue(manager.removeMember(network, owner, guest.getUUID()),
+                            "the rig: the owner puts the guest off"));
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(LogicPadTests.injector(helper).networkId() == null, "the injector of somebody who was put off still feeds the network");
+                    manager.delete(network, owner);
+                })
+                .thenSucceed();
+    }
+
     /** Every item of ours and the game's that is no block, fluid or egg, and the bare hand; crouched and not. */
     private static void clicked(GameTestHelper helper, ServerPlayer owner, BlockPos at, Set<Item> takesDown, Set<Item> takesDownCrouched, int least) {
         ServerPlayer stranger = LogicPadTests.testPlayer(helper, "access_stranger");

@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -26,7 +27,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -71,6 +76,27 @@ public final class HatchIntakeTests {
     private static final int TANK = 2_000_000_000;
 
     private HatchIntakeTests() {
+    }
+
+    /** What lies in a slot the hatch has no more of, because the config was changed since, is still in it and falls out with it. */
+    @GameTest(template = PLATFORM)
+    public static void whatLiesInASlotTheConfigTookAwayIsKept(GameTestHelper helper) {
+        helper.setBlock(MACHINE, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.IRON).get());
+        BlockEntity back = Saves.reload(helper, MACHINE, saved -> {
+            CompoundTag last = OversizedStacks.write(new ItemStack(Items.DIAMOND, 7), helper.getLevel().registryAccess());
+            last.putInt("Slot", 39);
+            ListTag slots = new ListTag();
+            slots.add(last);
+            CompoundTag items = new CompoundTag();
+            items.put("Items", slots);
+            items.putInt("Size", 40);
+            saved.put("Items", items);
+        });
+        helper.assertTrue(back instanceof HatchBlockEntity hatch && hatch.items().getSlots() >= 1, "the rig: an item hatch, and it is " + back);
+        helper.getLevel().destroyBlock(helper.absolutePos(MACHINE), false);
+        int lying = helper.getEntities(EntityType.ITEM, MACHINE, 3).stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.DIAMOND)).mapToInt(ItemStack::getCount).sum();
+        helper.assertValueEqual(lying, 7, "diamonds out of the 40th slot of a hatch that has fewer now");
+        helper.succeed();
     }
 
     /**
@@ -188,6 +214,34 @@ public final class HatchIntakeTests {
                             : ratio(held, ModItems.IRON_DUST.get(), 2, ModItems.CALCITE_BLEND.get(), 1, "electric_blast_furnace");
                 },
                 300);
+    }
+
+    /**
+     * Three of four slots hold iron dust and the drawer has no calcite blend, only more dust and coal: the last slot waits for the
+     * blend, and what a pipe brings of it goes in. Mutation: {@code pullLoose} gives the fuel the slots kept for ingredients too.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void theFuelTakesNoSlotAMissingIngredientWaitsFor(GameTestHelper helper) {
+        BlockPos inlet = CORNER.offset(0, 1, 1);
+        ItemStack dust = new ItemStack(ModItems.IRON_DUST.get());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, inlet.west(), drawer(dust, new ItemStack(Items.COAL)));
+                    crudeBox(helper, inlet, CORNER.offset(2, 1, 1));
+                    HatchBlockEntity hatch = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class);
+                    for (int slot = 0; slot < hatch.items().getSlots() - 1; slot++) {
+                        hatch.items().insertItem(slot, dust.copyWithCount(64), false);
+                    }
+                    helper.assertValueEqual(empty(hatch.items()), 1, "the rig: the slots with nothing in them");
+                    hatch.setAuto(true);
+                })
+                .thenExecuteAfter(60, () -> {
+                    IItemHandler held = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items();
+                    helper.assertValueEqual(count(held, Items.COAL), 0, "coal in the one slot the calcite blend has: " + contents(held));
+                    ItemStack left = held.insertItem(held.getSlots() - 1, new ItemStack(ModItems.CALCITE_BLEND.get(), 32), false);
+                    helper.assertTrue(left.isEmpty(), "the blend a pipe brings goes in: " + contents(held));
+                })
+                .thenSucceed();
     }
 
     /**

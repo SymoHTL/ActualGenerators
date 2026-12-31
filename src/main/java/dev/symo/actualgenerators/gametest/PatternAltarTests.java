@@ -498,6 +498,16 @@ public final class PatternAltarTests {
         helper.assertValueEqual(found, laid, "altars that hold a pattern");
     }
 
+    /** Two stacks of one item are a pattern of one item too: over blocks that keep a stack each it goes a stack a block. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPatternOfTwoStacksOfOneItemIsSpreadToo(GameTestHelper helper) {
+        PadFace door = altar(helper, 64, 0);
+        helper.assertTrue(push(door, List.of(new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64))),
+                "two stacks of cobblestone go over blocks that keep a stack each: " + blocks(helper));
+        helper.assertValueEqual(stacks(helper), List.of(64, 64), "the cobblestone on the blocks: " + blocks(helper));
+        helper.succeed();
+    }
+
     /**
      * A part that no one door of a machine takes whole is shared out over several of them: a
      * hundred and twenty cobblestone over the two hatches of one structure, sixty-four at most in

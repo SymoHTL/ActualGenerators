@@ -49,6 +49,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -349,6 +351,38 @@ public final class PadStateTests {
         PadFace back = face(helper, at.south());
         helper.assertTrue(back != pad, "the rig: the pad is a new one");
         helper.assertTrue(!back.link(ITEMS, TransferKind.ITEM).canRun(PadAction.OUT), "held by a signal it was saved with, the pad runs right after it loads");
+        helper.succeed();
+    }
+
+    /** What changed beside a pad while its chunk was away told it nothing: it looks once itself when it is back. */
+    @GameTest(template = PLATFORM)
+    public static void aPadHearsOfTheSignalThatCameWhileItWasAway(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        helper.assertTrue(!face(helper, at.south()).isPowered(), "the rig: no signal at first");
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> Saves.reload(helper, at.south(), saved -> helper.getLevel().setBlock(helper.absolutePos(at.south().west()),
+                        Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)))
+                .thenExecuteAfter(3, () -> helper.assertTrue(face(helper, at.south()).isPowered(), "a pad that was away has not heard of the signal beside it"))
+                .thenSucceed();
+    }
+
+    /** A block that pushes asks its pad once and again only when it is told to: one of two pads in a block is taken off, and it has lost the way in there. */
+    @GameTest(template = PLATFORM)
+    public static void aPusherLetsGoOfOneOfTwoPadsThatWasTakenOff(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        BlockPos pads = at.south();
+        barrel(helper, at);
+        barrel(helper, pads.above());
+        pad(helper, pads, Direction.NORTH);
+        pad(helper, pads, Direction.UP);
+        var pusher = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(), helper.absolutePos(pads), Direction.UP);
+        helper.assertTrue(pusher.getCapability() != null, "the rig: a pad is a way in at its face");
+        helper.setBlock(pads, helper.getBlockState(pads).setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.UP), false));
+        helper.assertTrue(face(helper, pads) != null && helper.getLevel().getBlockEntity(helper.absolutePos(pads)) instanceof LogicPadBlockEntity block
+                && block.face(Direction.UP) == null, "the rig: one pad is off and the other one is there");
+        helper.assertTrue(pusher.getCapability() == null, "a block still pushes into the pad that was taken off it");
         helper.succeed();
     }
 
@@ -696,6 +730,32 @@ public final class PadStateTests {
     private static boolean isLit(ServerLevel level, BlockPos lamp) {
         BlockState state = level.getBlockState(lamp);
         return state.is(Blocks.REDSTONE_LAMP) && state.getValue(RedstoneLampBlock.LIT);
+    }
+
+    /** A number typed into the window of a pad nothing else was ever set on is there after a save, whichever number it is. */
+    @GameTest(template = PLATFORM)
+    public static void aNumberThatIsAllThatWasSetIsKept(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        barrel(helper, at.north());
+        List<String> lost = new ArrayList<>();
+        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+            helper.setBlock(at, Blocks.AIR);
+            pad(helper, at, Direction.NORTH);
+            ServerPlayer player = testPlayer(helper);
+            String before = face(helper, at).link(ITEMS, TransferKind.ITEM).save().toString();
+            // More than an iron pad sends at once stands for "as much as it can", which is how it began.
+            PadLabelFilterTests.window(helper, player, at).setNumber(field, field == LogicPadMenu.FIELD_AMOUNT ? 3 : 57);
+            player.closeContainer();
+            String set = face(helper, at).link(ITEMS, TransferKind.ITEM).save().toString();
+            helper.assertTrue(!set.equals(before), "the rig: number " + field + " is one the window sets");
+            Saves.reload(helper, at);
+            String kept = face(helper, at).link(ITEMS, TransferKind.ITEM).save().toString();
+            if (!kept.equals(set)) {
+                lost.add("number " + field + ": " + set + " came back as " + kept);
+            }
+        }
+        helper.assertTrue(lost.isEmpty(), "numbers that a save forgets when nothing else is set: " + lost);
+        helper.succeed();
     }
 
     /** How many pads of a network are there right now. */

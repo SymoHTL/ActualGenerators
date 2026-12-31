@@ -173,6 +173,25 @@ public final class PadOverviewTests {
                 .thenSucceed();
     }
 
+    /** A pipe's own stack goes on changing after the push: what was counted keeps the name it came with. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void whatAPipePushedKeepsItsNameInTheCount(GameTestHelper helper) {
+        ForeignInventoryTests.behindAPad(helper, NEAR, new ForeignInventories.DeepSlots(4, 1_000, false));
+        PadFace door = ForeignInventoryTests.doorFor(helper, TransferKind.ITEM);
+        ItemStack pipes = IRON.copyWithCount(20);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    watched(helper);
+                    helper.assertTrue(door.pushItems(pipes, false).isEmpty(), "the rig: twenty iron go through the door");
+                    // As a pipe does with the stack it holds once all of it went.
+                    pipes.setCount(0);
+                })
+                .thenExecuteFor(30, () -> watched(helper))
+                .thenExecute(() -> helper.assertValueEqual(counted(watched(helper), NetworkLedger.EVERY_CHANNEL, TransferKind.ITEM), "20 iron_ingot",
+                        "what the count says went through the door"))
+                .thenSucceed();
+    }
+
     /** The busiest things are those of the last ten seconds: what moved before that is let go. */
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void whatMovedLongerAgoThanTenSecondsIsLetGo(GameTestHelper helper) {

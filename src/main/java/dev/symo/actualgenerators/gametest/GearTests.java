@@ -1675,6 +1675,10 @@ public final class GearTests {
             helper.assertTrue(player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODULE), "the switch of the drill's module");
             helper.assertValueEqual(GearModules.isOn(drill, GearModule.MAGNET), on, "the drill's Magnet is on");
             helper.assertValueEqual(TuningDrillItem.mode(drill), TuningDrillItem.Mode.SINGLE, "how the drill digs after a press on its module's switch");
+            for (TuningDrillItem.Mode mode : List.of(TuningDrillItem.Mode.VEIN, TuningDrillItem.Mode.SINGLE)) {
+                player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODE + mode.ordinal());
+                helper.assertValueEqual(GearModules.isOn(drill, GearModule.MAGNET), on, "the drill's Magnet is on after a press on " + mode);
+            }
         }
         player.closeContainer();
 
@@ -1975,6 +1979,49 @@ public final class GearTests {
                     chunk.letGo();
                     helper.assertValueEqual(left, List.of(), "the columns it stands in after another cut");
                     helper.assertValueEqual(leaves, 0L, "leaves that hang over it after another cut");
+                })
+                .thenSucceed();
+    }
+
+    /** The chunk of the block that was hit goes while the tree falls: what falls from then on lies at the feet of whoever cuts it, and is not gone with that chunk. */
+    @GameTest(template = "platform", timeoutTicks = 400, batch = "cutter_over_the_edge")
+    public static void whatFallsOnceTheHitIsGoneLiesAtThePlayersFeet(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -72_000, -71_400);
+        BlockPos foot = chunk.of(4, 120, 4);
+        BlockPos branch = chunk.of(12, 120, 8);
+        IntSupplier logs = () -> (int) BlockPos.betweenClosedStream(foot, foot.offset(7, 13, 7)).filter(at -> helper.getBlockState(at).is(Blocks.OAK_LOG)).count();
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
+        player.setPos(helper.absoluteVec(new Vec3(2.5, 1, 2.5)));
+        int[] still = new int[1];
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "the rig: both chunks are there"))
+                .thenExecute(() -> {
+                    BlockPos.betweenClosed(foot.below(), foot.offset(7, -1, 7)).forEach(at -> helper.setBlock(at, Blocks.DIRT));
+                    BlockPos.betweenClosed(foot, foot.offset(7, 13, 7)).forEach(at -> helper.setBlock(at, Blocks.OAK_LOG));
+                    BlockPos.betweenClosed(branch, branch.east(8)).forEach(at -> helper.setBlock(at, Blocks.OAK_LOG));
+                    BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+                    BlockPos.betweenClosed(foot.above(14), foot.offset(7, 14, 7)).forEach(at -> helper.setBlock(at, leaf));
+                    BlockPos.betweenClosed(branch.above(), branch.offset(8, 1, 0)).forEach(at -> helper.setBlock(at, leaf));
+                    breakBlock(helper, player, branch.east(6));
+                    chunk.hold(HeldChunks.ALONE);
+                })
+                // Somebody asked for that chunk a moment ago: it stays for a tick or two more.
+                .thenWaitUntil(() -> helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk of the hit goes"))
+                .thenExecute(() -> {
+                    still[0] = logs.getAsInt();
+                    helper.assertTrue(still[0] > 0 && FallingTrees.isAnyFalling(), "the rig: the tree still falls once that chunk is gone, and " + still[0] + " logs stand");
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    boolean gone = chunk.isThere() && !chunk.isNextThere();
+                    int left = logs.getAsInt();
+                    chunk.letGo();
+                    helper.assertTrue(gone && !FallingTrees.isAnyFalling(), "the rig: the chunk of the hit is gone and nothing falls any more");
+                    helper.assertValueEqual(left, 0, "logs of the trunk that stand");
+                    int lying = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(4), lies -> lies.getItem().is(Items.OAK_LOG))
+                            .stream().mapToInt(lies -> lies.getItem().getCount()).sum();
+                    helper.assertTrue(lying >= still[0], "of " + still[0] + " logs that fell after the chunk of the hit went, " + lying + " lie at the player's feet");
                 })
                 .thenSucceed();
     }
