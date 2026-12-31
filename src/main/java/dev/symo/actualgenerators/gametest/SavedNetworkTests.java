@@ -7,9 +7,12 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSummary;
+import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,6 +39,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -187,6 +191,33 @@ public final class SavedNetworkTests {
                 helper.assertTrue(!pad.isLinked(), "a pad its placer's card set up is still on the network that is gone");
             }
         }
+        helper.succeed();
+    }
+
+    /** Whatever is used on an injector without its window does something to it as well: a card, an upgrade. */
+    @GameTest(template = PLATFORM)
+    public static void whatIsUsedOnAnInjectorThatWaitsForALostNetworkTakesItOff(GameTestHelper helper) {
+        ServerPlayer owner = near(helper, "ag-placer");
+        ServerPlayer stranger = near(helper, "ag-stranger");
+        barrel(helper, SOURCE);
+        linkAll(helper, SOURCE_PAD);
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.MACHINE_CONFIG.get(), MachineConfigSnapshot.copyOf(injector(helper)));
+        List<String> wrong = new ArrayList<>();
+        for (ItemStack used : List.of(card, ModItems.ENERGY_UPGRADE.toStack())) {
+            lost(helper, INJECTOR, owner);
+            UUID gone = injector(helper).networkId();
+            for (ServerPlayer player : List.of(stranger, owner)) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, used.copy());
+                rightClick(helper, player, INJECTOR, used != card);
+                boolean waits = gone != null && gone.equals(injector(helper).networkId());
+                if (waits != (player == stranger)) {
+                    wrong.add(used.getItem() + " used by " + player.getGameProfile().getName() + " leaves it " + (waits ? "on the network that is gone" : "on none"));
+                }
+            }
+            helper.assertTrue(used == card || injector(helper).upgradeInventory().count(UpgradeType.ENERGY) == 1, "the rig: the placer's upgrade went in, and no stranger's");
+        }
+        helper.assertTrue(wrong.isEmpty(), "an injector that waits for its network is its placer's alone: " + wrong);
         helper.succeed();
     }
 

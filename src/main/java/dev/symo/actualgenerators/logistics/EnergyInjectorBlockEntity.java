@@ -23,6 +23,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -248,6 +249,12 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     public boolean mayBeSetBy(Player player) {
         return !isLinked() || !(level instanceof ServerLevel server)
                 || LinkNetworkManager.get(server.getServer()).lets(this, player);
+    }
+
+    /** What is used on it does something to it: one that waits for a network that is gone is its placer's again, as a pad is. */
+    @Override
+    public boolean letsIn(Player player) {
+        return player instanceof ServerPlayer server ? LinkNetworkManager.admits(server, this) : super.letsIn(player);
     }
 
     /** What the network is called, as of the last time the manager told this injector. */

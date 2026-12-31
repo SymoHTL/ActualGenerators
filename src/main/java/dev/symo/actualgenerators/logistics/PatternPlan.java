@@ -395,7 +395,10 @@ final class PatternPlan {
         return 0;
     }
 
-    private static boolean eachHasATank(TankPlan here, TanksFor tanksFor) {
+    private boolean eachHasATank(TankPlan here, TanksFor tanksFor) {
+        if (fit == Fit.SOME) {
+            return eachHasATankForSome(here, tanksFor);
+        }
         List<boolean[]> seated = new ArrayList<>();
         boolean[] overrun = new boolean[here.places];
         boolean oneIsSpread = here.parts.entrySet().stream().anyMatch(part -> !isAny(tanksFor.that(part.getKey(), part.getValue())));
@@ -431,6 +434,23 @@ final class PatternPlan {
             }
         }
         return eachHasASeat(seated.toArray(boolean[][]::new), here.places);
+    }
+
+    /**
+     * The same with the amounts aside: a tank each is enough, and a part no tank is named for may lie in any of them. Such a block
+     * is a machine the pattern waits for; as none it was one block of a setup, and two of them got half the pattern each.
+     */
+    private static boolean eachHasATankForSome(TankPlan here, TanksFor tanksFor) {
+        boolean[][] takes = new boolean[here.parts.size()][];
+        int seat = 0;
+        for (int part : here.parts.keySet()) {
+            boolean[] some = tanksFor.that(part, 1);
+            if (!isAny(some)) {
+                Arrays.fill(some, true);
+            }
+            takes[seat++] = some;
+        }
+        return eachHasASeat(takes, here.places);
     }
 
     private static boolean isAny(boolean[] takes) {
@@ -541,8 +561,30 @@ final class PatternPlan {
 
     // ------------------------------------------------------------------ carrying it out
 
-    /** A piece on its way, and how many tanks of its block take it whole; what none does goes last. */
-    private record Step(int part, Piece piece, int tanks) {
+    /** A piece on its way, and the tanks of its block that take it whole and that no piece before it went into; none for an item. */
+    private record Step(int part, Piece piece, boolean[] takes) {
+        /** How many those are; what goes into no single one goes last. */
+        private int tanks() {
+            int tanks = 0;
+            for (boolean takesIt : takes) {
+                tanks += takesIt ? 1 : 0;
+            }
+            return tanks == 0 && takes.length > 0 ? takes.length + 1 : tanks;
+        }
+
+        /** The one a block fills, or -1. */
+        private int firstTank() {
+            for (int tank = 0; tank < takes.length; tank++) {
+                if (takes[tank]) {
+                    return tank;
+                }
+            }
+            return -1;
+        }
+
+        private boolean isBeside(Step other) {
+            return piece.inTanks != null && piece.inTanks == other.piece.inTanks;
+        }
     }
 
     /**
@@ -557,7 +599,13 @@ final class PatternPlan {
             }
         }
         steps.sort(Comparator.comparingInt(Step::tanks));
-        for (Step step : steps) {
+        while (!steps.isEmpty()) {
+            Step step = next(steps);
+            steps.remove(step);
+            int tank = step.firstTank();
+            if (tank >= 0) {
+                steps.stream().filter(step::isBeside).forEach(other -> other.takes[tank] = false);
+            }
             Piece piece = step.piece;
             switch (piece.route.kind) {
                 case ITEM -> carryOut(parts.item(step.part), piece.route, piece.slots, piece.amount);
@@ -567,8 +615,33 @@ final class PatternPlan {
         }
     }
 
-    /** How many tanks a fluid or a chemical may go to; none to choose from for an item, and in a store whose tanks share one room. */
-    private int tanksFor(int part, Route route, int amount) {
+    /**
+     * The first whose tank leaves one for each of the others. Of three fluids with two tanks each, all have as many: water and lava
+     * took both that were for the third, and there always is an order in which nobody does.
+     */
+    private static Step next(List<Step> steps) {
+        for (Step step : steps) {
+            int tank = step.firstTank();
+            if (tank < 0) {
+                return step;
+            }
+            List<boolean[]> others = new ArrayList<>();
+            for (Step other : steps) {
+                if (other != step && other.isBeside(step) && other.firstTank() >= 0) {
+                    boolean[] left = other.takes.clone();
+                    left[tank] = false;
+                    others.add(left);
+                }
+            }
+            if (eachHasASeat(others.toArray(boolean[][]::new), step.takes.length)) {
+                return step;
+            }
+        }
+        return steps.getFirst();
+    }
+
+    /** The tanks a fluid or a chemical may go to; none to choose from for an item, and in a store whose tanks share one room. */
+    private boolean[] tanksFor(int part, Route route, int amount) {
         boolean[] takes = {};
         if (route.kind == TransferKind.FLUID) {
             IFluidHandler store = route.receiver.targetFluidsForAPattern();
@@ -577,11 +650,7 @@ final class PatternPlan {
             ChemicalStore store = route.receiver.targetChemicalsForAPattern();
             takes = store == null ? takes : tanksThatTake(store, parts.chemical(part).chemical(), amount);
         }
-        int tanks = 0;
-        for (boolean takesIt : takes) {
-            tanks += takesIt ? 1 : 0;
-        }
-        return tanks == 0 && takes.length > 0 ? takes.length + 1 : tanks;
+        return takes;
     }
 
     private static void carryOut(FluidStack part, Route route, int amount) {

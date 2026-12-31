@@ -596,7 +596,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /** The same for something used on it without its window: whoever may not is told so. */
-    public final boolean letsIn(Player player) {
+    public boolean letsIn(Player player) {
         if (!mayBeSetBy(player)) {
             player.displayClientMessage(Component.translatable("gui.actualgenerators.link.no_access"), true);
             return false;

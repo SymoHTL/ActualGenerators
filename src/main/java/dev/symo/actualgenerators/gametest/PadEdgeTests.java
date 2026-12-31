@@ -317,6 +317,37 @@ public final class PadEdgeTests {
         helper.succeed();
     }
 
+    /** Three fluids with two tanks each: water and lava, which came first, took both that were for the third, and that one came back. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void eachOfThreeFluidsWithTwoTanksFindsItsOwn(GameTestHelper helper) {
+        Fluid ethanol = ModFluids.ETHANOL.source().get();
+        FluidStack third = new FluidStack(ethanol, 1_000);
+        ForeignInventories.install(helper, MACHINE, new Spreading(4_000));
+        PadFace door = PatternPushTests.mixedRig(helper, List.of(MACHINE), TransferKind.FLUID);
+        List<String> wrong = new ArrayList<>();
+        // Lava goes into two of the three tanks, the other two fluids into another two.
+        for (int notForLava = 0; notForLava < 3; notForLava++) {
+            for (int notForTheRest = 0; notForTheRest < 3; notForTheRest++) {
+                int lava = notForLava;
+                int rest = notForTheRest;
+                BiPredicate<Integer, FluidStack> named = (tank, fluid) -> tank != (fluid.is(Fluids.LAVA) ? lava : rest);
+                for (List<FluidStack> order : List.of(List.of(WATER, LAVA, third), List.of(WATER, third, LAVA), List.of(LAVA, WATER, third),
+                        List.of(LAVA, third, WATER), List.of(third, WATER, LAVA), List.of(third, LAVA, WATER))) {
+                    // Two tanks for all three of them are one too few.
+                    boolean fits = lava != rest;
+                    Spreading block = ForeignInventories.install(helper, MACHINE, new Spreading(4_000, named, named, FluidStack.EMPTY, FluidStack.EMPTY, FluidStack.EMPTY));
+                    boolean went = push(door, order, List.of());
+                    String holds = block.waterAndLava() + "/" + block.amountOf(ethanol);
+                    if (went != fits || !holds.equals(fits ? "1000/1000/1000" : "0/0/0")) {
+                        wrong.add(order + " with no lava in tank " + lava + " and nothing else in " + rest + ": water/lava/ethanol " + holds);
+                    }
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " patterns of three fluids did not go whole or not at all: " + wrong.stream().limit(3).toList());
+        helper.succeed();
+    }
+
     /** A block that takes a fluid and says of none of its tanks that they do: whose place it would take nobody knows, so it does not come with others. */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aFluidNoTankIsNamedForComesWithNoOther(GameTestHelper helper) {
@@ -327,6 +358,51 @@ public final class PadEdgeTests {
                 "of 1000 water and 1000 lava a block with one tank, which says it is for water, has now (water/lava) " + oneTank.waterAndLava());
         helper.assertTrue(push(door, List.of(LAVA), List.of()), "lava alone it takes, whatever it says");
         helper.assertValueEqual(oneTank.waterAndLava(), "0/1000", "water/lava in it then");
+        helper.succeed();
+    }
+
+    /**
+     * Two machines on one channel, and each could hold the whole pattern if it said which tank is for what, or if its tanks were
+     * larger: the pattern waits. It was taken for one of an altar's and half of it went into each.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPatternIsNotHalvedOverTwoMachines(GameTestHelper helper) {
+        List<BlockPos> machines = List.of(MACHINE, new BlockPos(7, 2, 2));
+        machines.forEach(at -> ForeignInventories.install(helper, at, new Spreading(1_000)));
+        PadFace door = PatternPushTests.mixedRig(helper, machines, TransferKind.FLUID);
+        BiPredicate<Integer, FluidStack> every = (tank, fluid) -> true;
+        BiPredicate<Integer, FluidStack> none = (tank, fluid) -> false;
+        FluidStack much = WATER.copyWithAmount(1_500);
+        FluidStack little = LAVA.copyWithAmount(500);
+        List<String> wrong = new ArrayList<>();
+        for (List<FluidStack> order : List.of(List.of(WATER, LAVA), List.of(LAVA, WATER), List.of(much, little), List.of(little, much))) {
+            boolean fits = order.contains(WATER);
+            List<Spreading> two = machines.stream().map(at -> ForeignInventories.install(helper, at,
+                    new Spreading(fits ? 4_000 : 1_000, every, fits ? none : every, FluidStack.EMPTY, FluidStack.EMPTY))).toList();
+            boolean went = push(door, order, List.of());
+            if (went || two.stream().anyMatch(machine -> !machine.waterAndLava().equals("0/0"))) {
+                wrong.add(order + (fits ? " before tanks named for nothing" : " before tanks too small for it") + ": water/lava "
+                        + two.stream().map(Spreading::waterAndLava).toList());
+            }
+        }
+        // Two blocks of one tank each are no machine for two fluids, whatever they say: that is a setup.
+        List<Spreading> basins = machines.stream().map(at -> ForeignInventories.install(helper, at, new Spreading(4_000, every, none, FluidStack.EMPTY))).toList();
+        boolean spread = push(door, List.of(WATER, LAVA), List.of());
+        helper.assertTrue(wrong.isEmpty(), "two machines of two tanks were given half a pattern each: " + wrong);
+        helper.assertTrue(spread && basins.stream().map(Spreading::waterAndLava).sorted().toList().equals(List.of("0/1000", "1000/0")),
+                "two blocks of one tank each take the pattern together, and hold (water/lava) " + basins.stream().map(Spreading::waterAndLava).toList());
+        helper.succeed();
+    }
+
+    /** The same for two chemicals, one of them more than any flask holds. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPatternOfChemicalsIsNotHalvedOverTwoMachines(GameTestHelper helper) {
+        List<BlockPos> machines = List.of(MACHINE, new BlockPos(7, 2, 2));
+        List<SpreadingFlasks> two = machines.stream().map(at -> ForeignInventories.install(helper, at, new SpreadingFlasks(2, 1_000))).toList();
+        PadFace door = PatternPushTests.mixedRig(helper, machines, TransferKind.CHEMICAL);
+        boolean went = push(door, List.of(), List.of(new Dose(GAS, 1_500), new Dose(ACID, 500)));
+        helper.assertTrue(!went && two.stream().allMatch(machine -> machine.gasAndAcid().equals("0/0")),
+                "of 1500 gas and 500 acid two machines of two flasks of 1000 were given half a pattern each (gas/acid): " + two.stream().map(SpreadingFlasks::gasAndAcid).toList());
         helper.succeed();
     }
 

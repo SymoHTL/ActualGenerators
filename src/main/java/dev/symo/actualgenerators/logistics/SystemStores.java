@@ -120,7 +120,10 @@ public final class SystemStores {
         }
     }
 
-    /** Every call into that mod a send ends up at, once a kind of system and changing nothing: better here than half way through a send. */
+    /**
+     * Every call into that mod a send of items or fluids ends up at, once a kind of system and changing nothing: better here than half way
+     * through a send. A chemical goes the same way under another key; what an add-on for them lacks is still found out by the first one sent.
+     */
     private static void everything(SystemStore system) {
         ItemStack item = new ItemStack(Items.COBBLESTONE);
         FluidStack fluid = new FluidStack(Fluids.WATER, 1);
