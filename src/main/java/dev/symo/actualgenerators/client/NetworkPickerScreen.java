@@ -563,7 +563,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
             if (over(mouseX, mouseY, NetworkPickerMenu.memberRemove(index))) {
                 lines.add(Component.translatable("gui.actualgenerators.picker.member.remove", name));
-                lines.add(hint("gui.actualgenerators.picker.member.remove.hint"));
+                lines.add(hint(menu.removing("gui.actualgenerators.picker.member.remove.hint")));
                 return lines;
             }
             if (over(mouseX, mouseY, NetworkPickerMenu.memberTransfer(index))) {

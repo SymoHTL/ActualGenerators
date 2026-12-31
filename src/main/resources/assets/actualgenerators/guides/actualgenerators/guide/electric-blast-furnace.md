@@ -67,7 +67,7 @@ furnace is faster, not cheaper.
 | In | Out | Heat | Time at that heat | FE an operation |
 |---|---|---|---|---|
 | 2 Iron Dust + 1 Calcite Blend | 1 Steel Ingot | 1 | 20 s | 100,000 |
-| 1 Quartz + 2 Coal Dust | 1 Silicon | 2 | 20 s | 200,000 |
+| 1 Nether Quartz + 2 Coal Dust | 1 Silicon | 2 | 20 s | 200,000 |
 | 1 Copper Ingot + 1 Nickel Ingot | 2 Constantan Ingot | 2 | 20 s | 200,000 |
 | 1 Raw Bauxite or Aluminum Dust + 1 Coal Dust | 1 Aluminum Ingot | 2 | 40 s | 400,000 |
 | 1 Raw Wolframite or Tungsten Dust + 1 Coal Dust | 1 Tungsten Ingot | 3 | 60 s | 900,000 |

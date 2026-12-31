@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -39,6 +40,13 @@ public class TuningDrillItem extends ArcToolItem {
             int wide = GearStats.faceReach(GearModules.on(drill)) * 2 + 1;
             return this == FACE ? Component.translatable("gui.actualgenerators.gear.mode.face", Numbers.grouped(wide))
                     : Component.translatable("gui.actualgenerators.gear.mode." + id());
+        }
+
+        /** The same in a sentence; how far a vein goes is a number of the server's, and more with an Area Module. */
+        public Component tip(ItemStack drill) {
+            String key = "gui.actualgenerators.gear.mode." + id() + ".tip";
+            int most = GearStats.veinBlocks(GearModules.on(drill));
+            return this == VEIN ? Component.translatable(Counted.key(key, most), Numbers.grouped(most)) : Component.translatable(key);
         }
     }
 

@@ -4,10 +4,12 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Requirement;
@@ -1574,6 +1576,27 @@ public final class NewMachineTests {
             left = slots.insertItem(slot, left, false);
         }
         helper.assertTrue(left.isEmpty(), "the hatch takes " + count + " " + item);
+    }
+
+    /** A rig has no items going in: a Redstone Hatch set to Items stood at nothing on it, however full it was of ore. */
+    @GameTest(template = FIELD)
+    public static void aRedstoneHatchOnARigReadsWhatItBroughtUp(GameTestHelper helper) {
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, DRILLING, MIN_STOP);
+        helper.startSequence()
+                .thenExecute(() -> build(helper, CORNER, DRILLING, MIN_STOP, false))
+                .thenExecuteAfter(2, () -> {
+                    DrillingRigBlockEntity rig = rig(helper, MultiblockRigs.plantController(CORNER, DRILLING, MIN_STOP));
+                    helper.assertTrue(rig.isFormed(), "the rig: it stands");
+                    helper.assertValueEqual(rig.report(HatchSignal.ITEMS), 0, "the signal with nothing brought up");
+                    MachineItemHandler slots = hatch(helper, hatches.itemOut()).items();
+                    slots.setStackInSlot(0, new ItemStack(Items.RAW_IRON));
+                    helper.assertValueEqual(rig.report(HatchSignal.ITEMS), 1, "the signal with one item brought up");
+                    for (int slot = 0; slot < slots.getSlots(); slot++) {
+                        slots.setStackInSlot(slot, new ItemStack(Items.RAW_IRON, slots.getSlotLimit(slot)));
+                    }
+                    helper.assertValueEqual(rig.report(HatchSignal.ITEMS), 15, "the signal with every slot of its hatch full");
+                })
+                .thenSucceed();
     }
 
     private static Map<Item, Integer> contents(GameTestHelper helper, BlockPos pos) {

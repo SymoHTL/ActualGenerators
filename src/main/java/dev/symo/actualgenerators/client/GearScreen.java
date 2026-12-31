@@ -202,7 +202,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
                 if (over(mouseX, mouseY, GearMenu.modeButton(mode))) {
-                    return two(mode.label(stack), "gui.actualgenerators.gear.mode." + mode.id() + ".tip");
+                    return grey(List.of(mode.label(stack), mode.tip(stack)));
                 }
             }
         }

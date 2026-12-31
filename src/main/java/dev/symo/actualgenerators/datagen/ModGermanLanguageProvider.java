@@ -242,8 +242,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
     private void part2() {
         add("gui.actualgenerators.fell.hint", "Tiefere Stürze bringen mehr, bis zum Maximum");
         add("gui.actualgenerators.filter.add", "Eintrag hinzufügen");
-        add("gui.actualgenerators.filter.add.hint", "Links: das Item · Rechts: sein Fluid · Oder aus JEI ziehen");
-        add("gui.actualgenerators.filter.add.hint.chemicals", "Links: das Item · Rechts: sein Fluid oder seine Chemikalie · Oder aus JEI ziehen");
+        add("gui.actualgenerators.filter.add.hint", "Links: das Item · Rechts: sein Fluid");
+        add("gui.actualgenerators.filter.add.hint.jei", "Oder aus JEI ziehen");
+        add("gui.actualgenerators.filter.add.hint.chemicals", "Links: das Item · Rechts: sein Fluid oder seine Chemikalie");
         add("gui.actualgenerators.filter.add.item", "Item");
         add("gui.actualgenerators.filter.add.item.tip", "Ein Item oder das Fluid in einem Eimer oder Tank-Item");
         add("gui.actualgenerators.filter.add.tag", "Tag");
@@ -285,6 +286,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.new.item", "Klick den Slot mit");
         add("gui.actualgenerators.filter.entry.new.item.two", "einem Item an, oder");
         add("gui.actualgenerators.filter.entry.new.item.three", "zieh es aus JEI");
+        add("gui.actualgenerators.filter.entry.new.item.two.alone", "einem Item an");
         add("gui.actualgenerators.filter.entry.new.tag", "Wähl links ein Tag,");
         add("gui.actualgenerators.filter.entry.new.tag.two", "oder klick den Slot");
         add("gui.actualgenerators.filter.entry.new.tag.three", "mit einem Item an");
@@ -365,7 +367,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.term.keep.tip", "In füllt bis so viel davon auf, Out lässt so viel davon übrig");
         add("gui.actualgenerators.filter.term.keep.tip.more", "Leer: wie das Pad eingestellt ist · Gezählt im ganzen Block");
         add("gui.actualgenerators.filter.term.amount", "Menge");
-        add("gui.actualgenerators.filter.term.amount.tip", "Out: höchstens so viel davon je Sendung, bis zur Grenze der Pad-Stufe");
+        add("gui.actualgenerators.filter.term.amount.tip", "Out: höchstens so viel davon je Sendung, nie mehr als die Menge des Pads");
         add("gui.actualgenerators.filter.term.slots", "Slots");
         add("gui.actualgenerators.filter.term.slots.tip", "Der Eintrag gilt nur für diese Slots des Blocks");
         add("gui.actualgenerators.filter.term.slots.tip.more", "1-9, 12 · Der erste Slot ist 1 · Leer: jeder Slot");
@@ -405,7 +407,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.furnace.efficiency.hint", "Wie viel seines Werts jedes Item einbringt");
         add("gui.actualgenerators.furnace.efficiency.parts", "Hitze %s%% × Last %s%%");
         add("gui.actualgenerators.furnace.heat", "Hitze: %s%%");
-        add("gui.actualgenerators.furnace.heat.hint", "Corium am Boden: volle Hitze. Lava: wenig. Ein Eimer je Bodenblock");
+        add("gui.actualgenerators.furnace.heat.hint", "Corium am Boden: volle Hitze. Lava: weniger. Ein Eimer je Bodenblock");
         add("gui.actualgenerators.furnace.load", "Last: %s / %s");
         add("gui.actualgenerators.furnace.load.hint", "Items im Ofen und Chargengröße. Darüber bringt jedes Item weniger");
         add("gui.actualgenerators.halt.buffer_full", "Energiepuffer voll");
@@ -425,9 +427,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.hatch_taken", "Luke schon belegt");
         add("gui.actualgenerators.halt.cannot_stand", "Block hält dort nicht");
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
-        add("gui.actualgenerators.halt.redstone.help.with_signal", "Sie läuft nur mit einem Redstone-Signal. Gib ihr eins oder klick auf den Knopf mit der Fackel.");
-        add("gui.actualgenerators.halt.redstone.help.without_signal", "Sie steht still, solange sie ein Redstone-Signal bekommt. Nimm es weg oder klick auf den Knopf mit der Fackel.");
-        add("gui.actualgenerators.halt.not_formed.help", "Ihre Struktur ist nicht fertig. Das Auge zeigt, was fehlt, und der Reiter mit dem Hammer baut es aus deinem Inventar.");
+        add("gui.actualgenerators.halt.redstone.help.with_signal", "Sie läuft nur mit einem Redstone-Signal. Gib ihr eins oder klick auf den Knopf mit dem Hebel.");
+        add("gui.actualgenerators.halt.redstone.help.without_signal", "Sie steht still, solange sie ein Redstone-Signal bekommt. Nimm es weg oder klick auf den Knopf mit dem Hebel.");
+        add("gui.actualgenerators.halt.not_formed.help", "Ihre Struktur ist nicht fertig. Das Auge zeigt, was fehlt, und der Reiter mit den Blöcken und dem Plus baut es aus deinem Inventar.");
         add("gui.actualgenerators.halt.no_input.help", "Gib ihr etwas, das sie verarbeiten kann.");
         add("gui.actualgenerators.halt.no_input.help.hatch", "Leg etwas in ihre Eingabeluken, das sie verarbeiten kann.");
         add("gui.actualgenerators.halt.no_input.help.full", "Dieser Kristall ist schon voll. Leg einen anderen hinein.");
@@ -959,7 +961,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.pad.paused", "Pausiert");
         add("gui.actualgenerators.overview.pad.system.off", "System aus");
         add("gui.actualgenerators.overview.pad.system.off.tip", "Das Lagersystem dahinter hat keinen Strom oder keinen Kanal");
-        add("gui.actualgenerators.overview.injectors.flat", "Ohne Strom geht nur FE");
+        add("gui.actualgenerators.overview.injectors.flat", "Kein Strom: sendet nur FE");
         add("gui.actualgenerators.overview.injector.pays", "zahlt %s FE/t");
         add("gui.actualgenerators.overview.injector.pays.tip", "Was das Senden ihn kostet, im Schnitt der letzten Sekunde");
         add("gui.actualgenerators.overview.open", "Fenster dieses Pads öffnen");
@@ -967,7 +969,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.channel.counts.tip", "Von den geladenen Pads senden %s und empfangen %s");
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s von %s FE");
-        add("gui.actualgenerators.overview.injectors.none", "Ohne Injektor geht nur FE");
+        add("gui.actualgenerators.overview.injectors.none", "Kein Injektor: sendet nur FE");
         add("gui.actualgenerators.overview.injectors.none.list", "Kein Injektor: Pads senden nur FE und Redstone");
         add("gui.actualgenerators.overview.link.door", "Tür");
         add("gui.actualgenerators.overview.link.receives", "empfängt");
@@ -1048,8 +1050,12 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.leave.armed.hint", "Ohne Netzwerk tut dieser Block nichts · Seine Einstellungen bleiben");
         add("gui.actualgenerators.picker.member.remove", "%s entfernen");
         add("gui.actualgenerators.picker.member.remove.hint", "Zweimal klicken: aus dem Netzwerk · Pads gehen mit");
+        add("gui.actualgenerators.picker.member.remove.hint.team", "Zweimal klicken: aus dem Netzwerk · Pads gehen mit, außer das Team darf hinein");
+        add("gui.actualgenerators.picker.member.remove.hint.public", "Zweimal klicken: aus dem Netzwerk · Offen: Pads bleiben");
         add("gui.actualgenerators.picker.member.remove.armed", "Nochmal klicken: %s entfernen");
         add("gui.actualgenerators.picker.member.remove.armed.hint", "Pads und Injektoren des Spielers gehen mit");
+        add("gui.actualgenerators.picker.member.remove.armed.hint.team", "Pads gehen mit, außer das Team darf hinein");
+        add("gui.actualgenerators.picker.member.remove.armed.hint.public", "Das Netzwerk ist offen: Pads des Spielers bleiben");
         add("gui.actualgenerators.picker.member.transfer", "%s zum Besitzer machen");
         add("gui.actualgenerators.picker.member.transfer.hint", "Zweimal klicken: Netzwerk übergeben · Du bleibst eingeladen");
         add("gui.actualgenerators.picker.member.transfer.armed", "Nochmal klicken: übergeben an %s");
@@ -1134,7 +1140,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.coils", "Spulen: %s");
         add("gui.actualgenerators.tesla.coils.roofed", "Überdacht: %s von %s");
         add("gui.actualgenerators.tesla.field", "Feld %s%%");
-        add("gui.actualgenerators.tesla.field.hint", "Spulen unter freiem Himmel, ihre Höhe, das Wetter");
+        add("gui.actualgenerators.tesla.field.hint", "Wie viele der Spulen unter freiem Himmel stehen");
         add("gui.actualgenerators.tesla.preview.label", "Größe %s · %s breit · %s hoch");
         add("gui.actualgenerators.tesla.seed.cooldown", "Wolken verbraucht, noch %s");
         add("gui.actualgenerators.tesla.seed.energy", "Braucht %s FE im Puffer");
@@ -1205,7 +1211,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card", "Konfigurationskarte");
         add("item.actualgenerators.config_card.cleared", "Karte geleert");
         add("item.actualgenerators.config_card.copied", "Setup kopiert");
-        add("item.actualgenerators.config_card.empty", "Leere Karte. Schleichen und Rechtsklick auf eine Maschine kopiert deren Setup");
+        add("item.actualgenerators.config_card.empty", "Leere Karte. Schleichen und Rechtsklick kopiert eine Maschine oder ein Pad");
         add("item.actualgenerators.config_card.corner", "Erste Ecke gesetzt. Benutze die Karte jetzt an der letzten Maschine.");
         add("item.actualgenerators.config_card.corner.too_big", "Zu groß: %s von %s Blöcken");
         add("item.actualgenerators.config_card.corners.cleared", "Ecken gelöscht");
@@ -1267,7 +1273,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card.pad.refused", "%s in fremden Netzwerken");
         add("item.actualgenerators.config_card.pasted", "Setup angewendet");
         add("item.actualgenerators.config_card.tooltip.clear", "In der Luft benutzen: leert die Karte");
-        add("item.actualgenerators.config_card.tooltip.empty", "Leer. Schleichen und Rechtsklick auf eine Maschine, um ihre Einstellungen zu kopieren.");
+        add("item.actualgenerators.config_card.tooltip.empty", "Leer. Schleichen und Rechtsklick auf eine Maschine oder ein Pad, um die Einstellungen zu kopieren.");
         add("item.actualgenerators.config_card.tooltip.pad", "Enthält ein Pad-Setup, %s Verbindungen. An einem Pad benutzen, um es anzuwenden.");
         add("item.actualgenerators.config_card.tooltip.pad.label", "Enthält das Pad-Setup \"%s\". An einem Pad benutzen, um es anzuwenden.");
         add("item.actualgenerators.config_card.tooltip.pad.one", "Enthält ein Pad-Setup, %s Verbindung. An einem Pad benutzen, um es anzuwenden.");
@@ -1349,7 +1355,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.mode.vein", "Ader");
         add("gui.actualgenerators.gear.mode.single.tip", "Nur der Block, den du abbaust");
         add("gui.actualgenerators.gear.mode.face.tip", "Die Fläche um den Block, den du abbaust");
-        add("gui.actualgenerators.gear.mode.vein.tip", "Die ganze Erzader");
+        add("gui.actualgenerators.gear.mode.vein.tip", "Die Erzader, bis zu %s Blöcke");
+        add("gui.actualgenerators.gear.mode.vein.tip.one", "Die Erzader, bis zu %s Block");
         add("gui.actualgenerators.gear.digs", "Baut ab: %s");
         add("gui.actualgenerators.gear.untuned", "Noch nicht abgestimmt");
         add("gui.actualgenerators.gear.tuned", "%1$s: +%2$s%%");
@@ -1506,7 +1513,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.uplink.full", "Voll geladen");
         add("gui.actualgenerators.gear.uplink.full.help", "Der Uplink lädt weiter, sobald etwas Ladung verbraucht ist.");
         add("gui.actualgenerators.gear.uplink.out_of_range", "Außer Reichweite");
-        add("gui.actualgenerators.gear.uplink.out_of_range.help", "Geh näher an die Pads eines Netzwerks, in dem du Mitglied bist. Es braucht einen Energieinjektor.");
+        add("gui.actualgenerators.gear.uplink.out_of_range.help", "Geh näher an die Pads eines Netzwerks, das dir gehört oder in dem du Mitglied bist. Es braucht einen Energieinjektor in dieser Dimension.");
         add("gui.actualgenerators.gear.uplink.low", "Injektor fast leer");
         add("gui.actualgenerators.gear.uplink.low.help", "Versorge den Energieinjektor deines Netzwerks mit mehr Strom. Er behält %s%% für seine Pads.");
         add("gui.actualgenerators.gear.uplink.no_crystal", "Kein Kristall");
@@ -1765,6 +1772,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.outOfReach", "Zum Bauen zu weit weg");
         add("message.actualgenerators.build.stopped", "Bau gestoppt");
         add("message.actualgenerators.build.tooFar", "Bau gestoppt: du bist zu weit weg");
+        add("message.actualgenerators.build.notLoaded", "Nicht gebaut: ein Teil des Bereichs ist nicht geladen");
         add("message.actualgenerators.wrench.off", "Auto-%s aus");
         add("message.actualgenerators.wrench.on", "Auto-%s an");
         add("message.actualgenerators.wrench.standing", "Nicht gedreht: der Multiblock steht");

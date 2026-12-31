@@ -52,6 +52,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -1264,5 +1265,67 @@ public class StoreTests {
         List<Item> forms = block == null ? List.of() : block.forms().stream().map(ItemStack::getItem).toList();
         helper.assertValueEqual(forms, List.of(Items.IRON_INGOT, Items.IRON_BLOCK), "the forms of the block's kind");
         helper.succeed();
+    }
+
+    /** A Crate copied out of a Depot said for good that it was in one, and never opened. One in a Depot that stands stays shut. */
+    @GameTest(template = ARENA)
+    public static void aCrateWithNoDepotRoundItOpens(GameTestHelper helper) {
+        BlockPos alone = new BlockPos(8, 2, 8);
+        helper.setBlock(alone, ModBlocks.CRATE.get().defaultBlockState().setValue(CrateBlock.FORMED, true));
+        ServerPlayer player = LogicPadTests.withAConnection(helper, LogicPadTests.testPlayer(helper));
+        CrateBlockEntity crate = EnergyBalanceTests.at(helper, alone, CrateBlockEntity.class);
+        helper.assertValueEqual(crate.insert(new ItemStack(Items.COBBLESTONE), 64, false), 64, "the rig: cobblestone the Crate takes");
+        LogicPadTests.rightClick(helper, player, alone, false);
+        helper.assertValueEqual(player.getInventory().countItem(Items.COBBLESTONE), 64,
+                "cobblestone a click takes out of a Crate that says it is in a Depot, with none round it");
+        helper.assertTrue(!helper.getBlockState(alone).getValue(CrateBlock.FORMED), "and says so still");
+
+        // An empty hand again: what lies in it would be laid on the next Crate.
+        player.getInventory().clearContent();
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        BlockPos within = rig.inside(0, 0, 0);
+        StoreRigs.crate(helper, within, new ItemStack(Items.DIRT), 64);
+        rig.lay(HatchKind.ITEM);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.depot();
+                    helper.assertTrue(helper.getBlockState(within).getValue(CrateBlock.FORMED), "the rig: the Crate says that it is in a Depot");
+                    LogicPadTests.rightClick(helper, player, within, false);
+                    helper.assertValueEqual(player.getInventory().countItem(Items.DIRT), 0, "dirt a click takes out of a Crate in a Depot that stands");
+                    helper.assertTrue(helper.getBlockState(within).getValue(CrateBlock.FORMED), "a click takes a Crate out of its Depot");
+                })
+                .thenSucceed();
+    }
+
+    /** What goes inside is laid where nobody stands, as a wall is, and the window says how many spots stayed open. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void buildLaysNoCrateThroughWhoeverStandsInside(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER.above(), 5);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.setBlock(rig.controllerPos(), ModBlocks.DEPOT.get().defaultBlockState()
+                .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+        // The cube's skin without its controller, and three by three by three inside.
+        int skin = 97;
+        int inside = 27;
+        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(64));
+        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(skin - 64));
+        player.getInventory().add(ModBlocks.CRATE.toStack(inside));
+        player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
+        BlockPos taken = rig.inside(1, 1, 1);
+        Chicken there = helper.spawnWithNoFreeWill(EntityType.CHICKEN, taken);
+        there.setNoGravity(true);
+        DepotBlockEntity controller = EnergyBalanceTests.at(helper, rig.controllerPos(), DepotBlockEntity.class);
+        controller.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 5);
+        controller.startBuild(player);
+        helper.startSequence()
+                .thenExecuteAfter(100, () -> {
+                    helper.assertTrue(!controller.isBuilding(), "the rig: the build has ended");
+                    helper.assertBlockPresent(Blocks.AIR, taken);
+                    helper.assertValueEqual(rig.depot().stock().crateCount(), inside - 1, "Crates inside");
+                    helper.assertValueEqual(player.getInventory().countItem(ModBlocks.CRATE.get().asItem()), 1, "Crates left in the bag");
+                    helper.assertValueEqual(controller.buildBlocked(), 1, "spots the window says something is in the way of");
+                    there.discard();
+                })
+                .thenSucceed();
     }
 }

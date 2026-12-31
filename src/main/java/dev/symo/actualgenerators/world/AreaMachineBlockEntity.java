@@ -317,7 +317,8 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
             List<ItemStack> gave = List.copyOf(made);
             made.clear();
             for (ItemStack stack : gave) {
-                ItemStack left = needsStill(stack) ? stack : handOn(stack);
+                // Whoever took the last one may have taken this machine down with it: its slots are nobody's then.
+                ItemStack left = needsStill(stack) && !isRemoved() ? stack : handOn(stack);
                 spill(level, worldPosition, ItemHandlerHelper.insertItemStacked(outputs, left, false));
             }
         }

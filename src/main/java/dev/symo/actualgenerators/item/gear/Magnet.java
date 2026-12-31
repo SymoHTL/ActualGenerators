@@ -106,7 +106,8 @@ final class Magnet {
             ItemEntity item = new ItemEntity(player.serverLevel(), player.getX(), player.getY(), player.getZ(), left.split(left.getMaxStackSize()));
             item.setNoPickUpDelay();
             item.playerTouch(player);
-            if (!item.isRemoved()) {
+            // A backpack of another mod takes what is in it and leaves the game to clear the empty one away.
+            if (!item.isRemoved() && !item.getItem().isEmpty()) {
                 return stack.copyWithCount(left.getCount() + item.getItem().getCount());
             }
         }

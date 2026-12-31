@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -84,6 +85,12 @@ public class ArcPylonBlock extends AreaMachineBlock {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return isUpper(state) ? UPPER_SHAPE : LOWER_SHAPE;
+    }
+
+    /** No full block and still in the way: a mob goes round it, as round a lantern. */
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType how) {
+        return false;
     }
 
     private static boolean isUpper(BlockState state) {

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.machine.EnergyMeter;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -11,6 +12,9 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -63,6 +67,11 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     private boolean ownLeak;
     @NotSaved("true only while two banks share out what they hold")
     private boolean sharing;
+    /** What every bank of its pool answers alike, and since when ({@link #pool}). */
+    @NotSaved("found out anew by the first pad that asks")
+    private @Nullable Object pool;
+    @NotSaved("found out anew by the first pad that asks")
+    private long poolSince;
 
     public SurgeBankBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SURGE_BANK.get(),
@@ -71,6 +80,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
                 () -> ServerConfig.valueOr(ServerConfig.SURGE_BANK_CAPACITY, 4_000_000L),
                 () -> ServerConfig.valueOr(ServerConfig.SURGE_BANK_TRANSFER, 20_000),
                 defaultSides());
+        energy.isSharedThrough(this::pool);
     }
 
     /**
@@ -161,6 +171,16 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     /**
+     * It loses a second's worth at a time, so it looks once a second, on the tick that is due, and not as seldom as the config
+     * has a machine without work look: at the 200 ticks that allows it lost a tenth of what its window says.
+     */
+    @Override
+    protected int idleTicks() {
+        long wait = level == null ? SECOND : nextLeakTick - level.getGameTime() - 1;
+        return wait >= 0 && wait < SECOND ? (int) wait : SECOND - 1;
+    }
+
+    /**
      * No: the work above IS the idle interval's, the leak. A full bank with power running through it loses its fullness
      * every tick, and woken on that it would look at its leak every tick instead of once an interval.
      */
@@ -211,6 +231,42 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     @Override
     protected boolean isOnePoolWith(ServerLevel level, BlockPos pos, Direction side) {
         return pooledAt(level, pos, side) != null;
+    }
+
+    /**
+     * So that a pad knows every bank of a pool for one store: with one on a bank and one on the next, the pool sent all of itself round
+     * to itself and nothing to a machine farther off. Found out for the whole pool at once, at most once a transfer pass, and only
+     * where a pad asks. Gate: {@code SurgeBankTests.aPoolSendsNothingToItself}.
+     */
+    private Object pool() {
+        if (!(level instanceof ServerLevel server)) {
+            return this;
+        }
+        long now = server.getGameTime();
+        if (pool == null || now < poolSince || now - poolSince >= ServerConfig.autoIoIntervalTicks()) {
+            Object name = new Object();
+            Deque<SurgeBankBlockEntity> left = new ArrayDeque<>(List.of(this));
+            pool = name;
+            while (!left.isEmpty()) {
+                SurgeBankBlockEntity bank = left.remove();
+                bank.poolSince = now;
+                for (Direction side : Direction.values()) {
+                    SurgeBankBlockEntity next = bank.sharingAt(server, side);
+                    if (next != null && next.pool != name) {
+                        next.pool = name;
+                        left.add(next);
+                    }
+                }
+            }
+        }
+        return pool;
+    }
+
+    /** The bank at a side that has what this one has after a while, whichever of the two hands it over. */
+    private @Nullable SurgeBankBlockEntity sharingAt(ServerLevel level, Direction side) {
+        BlockPos at = worldPosition.relative(side);
+        return LiveChunks.isThere(level, at) && level.getBlockEntity(at) instanceof SurgeBankBlockEntity neighbour
+                && (pooledAt(level, worldPosition, side) != null || neighbour.pooledAt(level, at, side.getOpposite()) != null) ? neighbour : null;
     }
 
     /** Use of one of them is use of all: the later one counts for both, heard over as few banks as there are between. */

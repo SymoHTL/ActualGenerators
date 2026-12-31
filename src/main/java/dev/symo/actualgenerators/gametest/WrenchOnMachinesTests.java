@@ -480,4 +480,31 @@ public final class WrenchOnMachinesTests {
             }
         }
     }
+
+    /** A neighbour of another mod throws as it hears that the machine is gone: what the machine held was in no hand then and in no world. */
+    @GameTest(template = ARENA)
+    public static void whatAMachineHeldIsThereWhenANeighbourThrows(GameTestHelper helper) {
+        ServerPlayer player = wrenchInHand(helper);
+        List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        BlockPos at = helper.absolutePos(SPOT);
+        Consumer<BlockEvent.NeighborNotifyEvent> broken = event -> {
+            if (event.getPos().equals(at) && event.getLevel().getBlockState(at).isAir()) {
+                throw new GameTestAssertException("a neighbour that throws, as the test wants it");
+            }
+        };
+        boolean threw = false;
+        NeoForge.EVENT_BUS.addListener(broken);
+        try {
+            LogicPadTests.rightClick(helper, player, SPOT, true);
+        } catch (GameTestAssertException wanted) {
+            threw = true;
+        } finally {
+            NeoForge.EVENT_BUS.unregister(broken);
+        }
+        helper.assertTrue(threw, "the rig: the neighbour throws");
+        List<ItemStack> left = floor(helper);
+        left.addAll(carried(player));
+        assertSame("the floor and the player after a neighbour threw", left, held);
+        helper.succeed();
+    }
 }

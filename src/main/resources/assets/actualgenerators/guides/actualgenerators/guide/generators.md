@@ -32,7 +32,7 @@ take energy upgrades only, the two structures none.
 
 Takes copper blocks, cut copper and whatever else weathers, and gives FE while they corrode through
 their stages; ingots and waxed copper are refused. A fuel-burning generator:
-speed upgrades make it burn faster, at a yield penalty per ingot.
+speed upgrades make it burn faster, at a yield penalty per block.
 
 <RecipeFor id="actualgenerators:corrosion_cell" />
 
@@ -71,8 +71,10 @@ block, stack upgrades eat several lights at once.
 <BlockImage id="actualgenerators:impact_dynamo" scale="4" />
 
 Paid by falling blocks landing on it: sand, gravel, anvils. A mob or a player who falls on it pays
-nothing. Each impact holds the ramp open for a window of ticks; keep them coming and it stays warm. Salvage from
-what shatters comes out of the side slots.
+nothing. Each impact holds the ramp open for a window of ticks; keep them coming and it stays warm.
+The block itself is not lost: it goes into the three slots of the window, and pipes take it out at the
+bottom. With no room for the block or for the FE it catches nothing and the block lands on top. A
+broken anvil and suspicious sand or gravel leave nothing.
 
 <RecipeFor id="actualgenerators:impact_dynamo" />
 
@@ -96,8 +98,9 @@ rate. What they buy is the buffer and the face throughput, which a cranked-up sp
 
 <BlockImage id="actualgenerators:enchantment_combustor" scale="4" />
 
-Burns enchanted items for their enchantment levels. Anything you would otherwise grind down is
-fuel, and the more levels on it the longer it burns: a level is worth 250,000 FE by default, so a
+Burns the enchantments off an item and gives the item back; an Enchanted Book comes back as a Book.
+Anything you would otherwise grind down is fuel, and the more levels on it, the more FE a tick it
+makes: a level is worth 250,000 FE by default, so a
 Sharpness V book is a million and a quarter and a fully kitted tool is several million. It burns
 slowly — a thousand ticks an item at base speed — so the rate stays modest and the value is in
 what you feed it. A fuel-burning generator, so speed upgrades apply, at the usual yield penalty.
@@ -156,7 +159,7 @@ buckets of brine to one of Corium: the heat the [Annihilation Furnace](multibloc
 
 Before a single casing: use the probe anywhere and it reads the chunk you stand in on the action
 bar. How much heat is down there and how full the pocket is, or that there is no pocket at all,
-and the height the box's floor has to be at or below for the full rating. A second line, in the
+and the height the plate has to lie at or below for the full rating. A second line, in the
 chat, says which ores a [Drilling Rig](drilling-rig.md) would bring up there, or that it would
 bring up none. Walk, use, walk.
 

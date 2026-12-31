@@ -759,7 +759,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             case FORMED -> isFormed() ? 15 : 0;
             case WORKING -> isFormed() && isWorking() ? 15 : 0;
             case ENERGY -> level(energy.stored(), energy.capacity());
-            case ITEMS -> level(inputItems.count(), inputItems.capacity());
+            case ITEMS -> {
+                // What it works off; a rig, which works nothing off, by what it has brought up.
+                HatchItemView slots = worksThingsOff() ? inputItems : outputItems;
+                yield level(slots.count(), slots.capacity());
+            }
             case EFFICIENCY -> isFormed() ? level(efficiencyPermille(), 1000) : 0;
         };
     }
@@ -1018,7 +1022,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (isAllThere(server, corners[0], corners[1], oldBox())) {
             return false;
         }
-        tell(player, "message.actualgenerators.build.tooFar");
+        tell(player, "message.actualgenerators.build.notLoaded");
         return true;
     }
 
@@ -1613,6 +1617,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return null;
         }
         build.left().remove(build.left().size() - 1);
+        if (!AsPlayer.hasRoom(level, pos, wanted.defaultBlockState())) {
+            // Whoever stands there is in the way as a block is: walled in, it would choke.
+            blockedByBuild++;
+            return null;
+        }
         if (!placeFor(level, player, pos, new ItemStack(wanted), wanted)) {
             return null;
         }
@@ -1632,7 +1641,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         BlockPos pos = build.inside().remove(build.inside().size() - 1);
         Block block = Block.byItem(part.getItem());
-        if (!level.getBlockState(pos).isAir() || !placeFor(level, player, pos, part, block)) {
+        if (!level.getBlockState(pos).isAir()) {
+            return null;
+        }
+        if (!AsPlayer.hasRoom(level, pos, block.defaultBlockState())) {
+            blockedByBuild++;
+            return null;
+        }
+        if (!placeFor(level, player, pos, part, block)) {
             return null;
         }
         // There is one of a full one, in creative too: laid and kept, what is in it would be there twice.

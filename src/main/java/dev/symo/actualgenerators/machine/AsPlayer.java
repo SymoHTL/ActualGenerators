@@ -9,6 +9,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
@@ -56,6 +57,11 @@ public final class AsPlayer {
     }
 
     private AsPlayer() {
+    }
+
+    /** Whether nobody stands in the way of this block there, which the game asks a hand and nobody else. */
+    public static boolean hasRoom(ServerLevel level, BlockPos pos, BlockState wanted) {
+        return level.isUnobstructed(wanted, pos, CollisionContext.empty());
     }
 
     /**

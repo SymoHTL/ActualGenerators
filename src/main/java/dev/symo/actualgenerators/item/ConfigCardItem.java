@@ -208,14 +208,19 @@ public class ConfigCardItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** Ticks after a click into the air in which the card hears no other: a button held down is a click every four. */
+    public static final int REST_TICKS = 10;
+
     /**
      * Used at nothing, a card gives up its corners, and one without any is blank again. Anything else it is
-     * pointed at is a paste or a corner.
+     * pointed at is a paste or a corner. In the off hand it waits for a pad to be placed, and comes along on
+     * every click into the air that the other hand has no use for.
      */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack card = player.getItemInHand(hand);
-        if (getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() != HitResult.Type.MISS
+        if (hand != InteractionHand.MAIN_HAND
+                || getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() != HitResult.Type.MISS
                 || (!card.has(ModDataComponents.MACHINE_CONFIG.get()) && !card.has(ModDataComponents.PAD_CONFIG.get()))) {
             return InteractionResultHolder.pass(card);
         }
@@ -227,6 +232,7 @@ public class ConfigCardItem extends Item {
                 feedback(player, "item.actualgenerators.config_card.cleared");
             }
         }
+        player.getCooldowns().addCooldown(this, REST_TICKS);
         return InteractionResultHolder.sidedSuccess(card, level.isClientSide);
     }
 

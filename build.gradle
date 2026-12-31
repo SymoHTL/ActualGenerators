@@ -247,6 +247,9 @@ def compatDoors = [
                                                                      // Asks for the mod and names no class of it (checkOtherModsAreAskedLast).
                                                                      'dev/symo/actualgenerators/compat/Doors'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
+        // It asks for the mod and names no class of it.
+        'dev/symo/actualgenerators/client/FilterScreen.class'     : ['dev/symo/actualgenerators/compat/RecipeViewer'],
+        'dev/symo/actualgenerators/client/MachineScreen.class'    : ['dev/symo/actualgenerators/compat/RecipeViewer'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
 def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators/saves_of_before/', 'data/actualgenerators_bench/']

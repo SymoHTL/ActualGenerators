@@ -1461,4 +1461,43 @@ public final class PadAreaTests {
                 })
                 .thenSucceed();
     }
+
+    /**
+     * A click into the air that the pads in one hand have no use for goes on to the other hand, and the card there was wiped by it.
+     * In its own hand it is cleared one step a press: a button held down is a click every four ticks.
+     */
+    @GameTest(template = ARENA)
+    public static void aCardIsClearedOnlyByAPressOfItsOwn(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        click(helper, player, FIRST, Direction.NORTH);
+        ItemStack card = card(player);
+        helper.assertTrue(card.has(ModDataComponents.PAD_AREA.get()) && card.has(ModDataComponents.PAD_CONFIG.get()), "the rig: a pad and a corner on the card");
+        player.setPos(helper.absoluteVec(new Vec3(5.5, 8.0, 3.5)));
+        player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE).setBaseValue(0.5);
+        ItemStack before = card.copy();
+        player.setItemInHand(InteractionHand.OFF_HAND, card);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.LOGIC_PAD.get(), 8));
+        for (int press = 0; press < 3; press++) {
+            for (InteractionHand hand : InteractionHand.values()) {
+                player.gameMode.useItem(player, helper.getLevel(), player.getItemInHand(hand), hand);
+            }
+        }
+        helper.assertTrue(ItemStack.isSameItemSameComponents(player.getOffhandItem(), before),
+                "the card in the off hand after clicks into the air with pads in the other: " + player.getOffhandItem().getComponentsPatch());
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, player.getOffhandItem());
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        for (int tick = 0; tick < 2 * ConfigCardItem.REST_TICKS - 1; tick++) {
+            if (tick % 4 == 0) {
+                player.gameMode.useItem(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            }
+            player.getCooldowns().tick();
+            boolean rested = tick + 1 >= ConfigCardItem.REST_TICKS;
+            helper.assertTrue(!card(player).has(ModDataComponents.PAD_AREA.get()), "the first click forgets the corner");
+            helper.assertTrue(rested || card(player).has(ModDataComponents.PAD_CONFIG.get()), "the pad went off the card " + tick + " ticks into the same press");
+        }
+        helper.assertTrue(!card(player).has(ModDataComponents.PAD_CONFIG.get()), "and one after the rest clears it");
+        helper.succeed();
+    }
 }

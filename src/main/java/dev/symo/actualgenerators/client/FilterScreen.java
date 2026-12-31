@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.compat.RecipeViewer;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
@@ -603,7 +604,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         FilterContents.Kind kind = kindOf(page);
         draw(graphics, FilterWindowText.entryTitle(kind));
         if (entry.isEmpty()) {
-            FilterWindowText.newEntry(kind).forEach(line -> draw(graphics, line));
+            FilterWindowText.newEntry(kind, RecipeViewer.isThere()).forEach(line -> draw(graphics, line));
             return;
         }
         draw(graphics, matchesNothing(entry) ? FilterWindowText.entryNothing() : FilterWindowText.entryName(Chrome.entryLabel(entry)));
@@ -943,12 +944,20 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
                 : tip(Component.literal("#" + tagRows(entry).get(at)), "entry.row.hint");
     }
 
+    private static List<Component> howToAdd(Component what) {
+        List<Component> lines = new ArrayList<>(List.of(what, Component.translatable(ADD_HINT).withStyle(ChatFormatting.GRAY)));
+        if (RecipeViewer.isThere()) {
+            lines.add(Component.translatable("gui.actualgenerators.filter.add.hint.jei").withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
     private List<Component> entryTooltip(FilterContents.Entry entry, int mouseX, int mouseY) {
         if (!menu.isFull() && over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
-            return List.of(tr("add.tip"), Component.translatable(ADD_HINT).withStyle(ChatFormatting.GRAY));
+            return howToAdd(tr("add.tip"));
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_SLOT)) {
-            return List.of(tr("entry.slot"), Component.translatable(ADD_HINT).withStyle(ChatFormatting.GRAY));
+            return howToAdd(tr("entry.slot"));
         }
         if (entry.isEmpty()) {
             return List.of();

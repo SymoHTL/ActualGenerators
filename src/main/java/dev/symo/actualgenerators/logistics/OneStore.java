@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -179,8 +180,11 @@ final class OneStore {
         return nameOf(from) == nameOf(to);
     }
 
+    /** Surge Banks that touch are one store as well, each with a buffer of its own: out of one and into the next nothing is anywhere else. */
     static boolean areOne(IEnergyStorage from, IEnergyStorage to) {
-        return nameOf(from) == nameOf(to);
+        Object store = nameOf(from);
+        Object other = nameOf(to);
+        return store == other || store instanceof MachineEnergyStorage one && other instanceof MachineEnergyStorage another && one.isOnePoolWith(another);
     }
 
     /**

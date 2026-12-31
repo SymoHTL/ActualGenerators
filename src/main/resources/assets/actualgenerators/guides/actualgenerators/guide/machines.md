@@ -50,7 +50,8 @@ slot. Only what the neighbor has no room for lies in the slot or the tank, until
 A multiblock does the same past its output hatches: first into whatever stands past the ones that push,
 then into the slots of any of them.
 
-Both are **off** on a freshly placed machine. A machine moves nothing on its own until told to,
+Both are **off** on a freshly placed machine. Two blocks come with energy switched on: the Energy
+Injector pulls it in, the Surge Bank does both. Any other machine moves nothing on its own until told to,
 but its faces still let anything else move things through them. The two questions are kept apart
 on purpose: "leave this face open for a pipe" and "go and fill the chest next door" are different
 wishes, and a mod that merges them makes one of them impossible.
@@ -61,13 +62,19 @@ brought forward whenever a slot can no longer cover one more batch.
 
 ## Redstone
 
-The redstone button, a small square that is gray, red or green by its mode, cycles through the
-redstone modes: Ignored, Needs a signal and Needs no signal.
+The redstone button, the one with the lever, cycles through the redstone modes: Ignored, where it shows the sign
+for endless, Needs a signal with the lever on, and Needs no signal with the lever off.
 Left click next, right click previous. A machine that is not allowed to run makes
 nothing and uses nothing up; what its IN and OUT toggles move goes on.
 
 The mouse wheel turns every such button too, in every window of the mod: down is the left click, up the right one.
 Over a switch, up turns it on and down turns it off. Over a number with arrows, up is more and down is less, with Shift and Ctrl in bigger steps.
+
+## What you see
+
+A machine's lights go on with its first tick of work and go out two seconds after the last. A multiblock lights up all over,
+its hatches and heating coils too. A store, an Energy Injector and a Surge Bank have no work of their own: they shine while
+something goes in or out.
 
 ## What you hear
 

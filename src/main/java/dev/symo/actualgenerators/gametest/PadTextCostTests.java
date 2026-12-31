@@ -108,7 +108,8 @@ public final class PadTextCostTests {
 
     /**
      * Whether a pad has its label's settings already is asked of every pad a paste brings on, and its Filters are not written down
-     * for that: with the dearest there are, 256 pads took a second. Held against what writing them down takes, here and now.
+     * for that: with the dearest there are, 256 pads took a second. Held against what writing them down takes, here and now, each
+     * the best of three, so that a pause of the machine this runs on is nobody's fault.
      * Mutation: {@code adoptLabel} compares with {@code labelOf}.
      */
     @GameTest(template = "field")
@@ -137,18 +138,23 @@ public final class PadTextCostTests {
             }
             pads.add(pad);
         }
-        long before = System.nanoTime();
-        paste(helper, player, PadSnapshot.of(source), middle);
-        long pasted = System.nanoTime() - before;
-        helper.assertTrue(pads.stream().allMatch(pad -> network.equals(pad.networkId()) && FilterItem.contents(pad.filterHandler().getStackInSlot(7)).equals(dear)),
-                "the rig: the paste reached all " + pads.size());
-        before = System.nanoTime();
-        for (PadFace pad : pads) {
-            PadSnapshot.labelOf(pad);
-        }
-        long written = System.nanoTime() - before;
-        for (PadFace pad : pads) {
-            manager.leave(pad);
+        long pasted = Long.MAX_VALUE;
+        long written = Long.MAX_VALUE;
+        for (int round = 0; round < 3; round++) {
+            long before = System.nanoTime();
+            paste(helper, player, PadSnapshot.of(source), middle);
+            pasted = Math.min(pasted, System.nanoTime() - before);
+            helper.assertTrue(pads.stream().allMatch(pad -> network.equals(pad.networkId()) && FilterItem.contents(pad.filterHandler().getStackInSlot(7)).equals(dear)),
+                    "the rig: the paste reached all " + pads.size());
+            before = System.nanoTime();
+            for (PadFace pad : pads) {
+                PadSnapshot.labelOf(pad);
+            }
+            written = Math.min(written, System.nanoTime() - before);
+            // Off the network again, so that the next paste asks all of it anew.
+            for (PadFace pad : pads) {
+                manager.leave(pad);
+            }
         }
         manager.leave(source);
         manager.delete(network, player);

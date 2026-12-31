@@ -13,16 +13,29 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.AreaMachineBlock;
+import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
+import dev.symo.actualgenerators.world.SearchingMachineBlockEntity;
+import dev.symo.actualgenerators.world.WorkArea;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -65,6 +78,103 @@ public final class WorldsEdgeTests {
             border.setSize(size);
             border.setCenter(x, z);
         }
+    }
+
+    private static final String MACHINES = "worlds_edge_machines";
+    /** Longer than the slowest of them takes for one more. */
+    private static final int ONE_MORE = 300;
+    /** Where the world ended before: its middle and how wide it is. */
+    private static double[] ended;
+
+    /** A machine with one thing on the last row of the world and the same on the first one past it, and what stands there untouched. */
+    private record AtWork(String name, BlockPos near, BlockState untouched) {
+        BlockPos past() {
+            return near.south(2);
+        }
+    }
+
+    /**
+     * What works the world by itself asks as a hand does, for every block. They work by the world's own clock, so its edge is there
+     * for as long as they take, and no other test beside it.
+     */
+    @GameTest(template = "field", batch = MACHINES, timeoutTicks = 1_600)
+    public static void everyMachineStopsAtTheWorldsEdge(GameTestHelper helper) {
+        List<AtWork> rigs = new ArrayList<>();
+        List<AreaMachineBlockEntity> powered = new ArrayList<>();
+        for (String mode : List.of("break", "swap", "place")) {
+            BlockPos at = new BlockPos(2 + 4 * rigs.size(), 3, 11);
+            BlockShifterBlockEntity shifter = WorldMachineRigs.stand(helper, at, ModBlocks.BLOCK_SHIFTER.get(), BlockShifterBlockEntity.class);
+            if (mode.equals("place")) {
+                WorldMachineRigs.setMode(shifter, mode);
+            } else {
+                shifter.applyLearned(List.of("mode=" + mode, "kind=minecraft:stone", "kind=minecraft:bricks"));
+            }
+            shifter.setArea(new WorkArea(1, 1, 3, 0, 2, 0));
+            BlockState there = (mode.equals("place") ? Blocks.AIR : Blocks.STONE).defaultBlockState();
+            if (!mode.equals("break")) {
+                EnergyBalanceTests.fill(shifter.inputHandler(), Items.BRICKS);
+            }
+            rigs.add(both(helper, "a Block Shifter that is to " + mode, at.above(2).north(), there));
+            powered.add(shifter);
+        }
+        BlockPos field = new BlockPos(14, 3, 11);
+        helper.setBlock(field.below().north(), Blocks.FARMLAND);
+        helper.setBlock(field.below().south(), Blocks.FARMLAND);
+        rigs.add(both(helper, "a Harvester", field.north(), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE)));
+        powered.add(WorldMachineRigs.stand(helper, field, ModBlocks.HARVESTER.get(), HarvesterBlockEntity.class));
+        BlockPos pools = new BlockPos(18, 3, 11);
+        WorldMachineRigs.pool(helper, pools, List.of(pools.north()), Blocks.LAVA);
+        WorldMachineRigs.pool(helper, pools, List.of(pools.south()), Blocks.LAVA);
+        rigs.add(new AtWork("a Pump", pools.north(), Blocks.LAVA.defaultBlockState()));
+        PumpBlockEntity pump = WorldMachineRigs.stand(helper, pools, ModBlocks.PUMP.get(), PumpBlockEntity.class);
+        WorldMachineRigs.setMode(pump, "drain");
+        powered.add(pump);
+        powered.subList(3, 5).forEach(machine -> machine.setArea(new WorkArea(1, 1, 3, 0, 0, 0)));
+        BlockPos lamps = new BlockPos(22, 3, 11);
+        rigs.add(both(helper, "a Photovore", lamps.north(), Blocks.GLOWSTONE.defaultBlockState()));
+        helper.setBlock(lamps, ModBlocks.PHOTOVORE.get());
+        List<Block> without = ModBlocks.BLOCKS.getEntries().stream().<Block>map(entry -> entry.get())
+                .filter(block -> block instanceof AreaMachineBlock area && area.newBlockEntity(BlockPos.ZERO, block.defaultBlockState()) instanceof SearchingMachineBlockEntity
+                        && powered.stream().noneMatch(machine -> machine.getBlockState().is(block))).toList();
+        helper.assertTrue(without.isEmpty(), "the rig: machines that work the world and are not tried here, " + without);
+
+        WorldBorder border = helper.getLevel().getWorldBorder();
+        ended = new double[]{border.getCenterX(), border.getCenterZ(), border.getSize()};
+        BlockPos last = helper.absolutePos(new BlockPos(12, 3, 11));
+        border.setCenter(last.getX(), last.getZ() + 1 - HALF);
+        border.setSize(2 * HALF);
+        for (AtWork rig : rigs) {
+            helper.assertTrue(border.isWithinBounds(helper.absolutePos(rig.near())) && !border.isWithinBounds(helper.absolutePos(rig.past())),
+                    "the rig: the world ends between the two of " + rig.name());
+        }
+        helper.onEachTick(() -> powered.forEach(WorldMachineRigs::power));
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    List<String> idle = rigs.stream().filter(rig -> helper.getBlockState(rig.near()).equals(rig.untouched())).map(AtWork::name).toList();
+                    helper.assertTrue(idle.isEmpty(), "the rig: these do nothing up to the edge, " + idle);
+                })
+                .thenExecuteAfter(ONE_MORE, () -> {
+                    List<String> over = rigs.stream().filter(rig -> !helper.getBlockState(rig.past()).equals(rig.untouched())).map(AtWork::name).toList();
+                    helper.assertTrue(over.isEmpty(), "these worked past the edge of the world: " + over);
+                })
+                .thenSucceed();
+    }
+
+    /** However the test over it ended, the world is as wide again as it was. */
+    @AfterBatch(batch = MACHINES)
+    public static void theWorldIsWideAgain(ServerLevel level) {
+        if (ended != null) {
+            level.getWorldBorder().setCenter(ended[0], ended[1]);
+            level.getWorldBorder().setSize(ended[2]);
+            ended = null;
+        }
+    }
+
+    private static AtWork both(GameTestHelper helper, String name, BlockPos near, BlockState block) {
+        AtWork rig = new AtWork(name, near, block);
+        helper.setBlock(rig.near(), block);
+        helper.setBlock(rig.past(), block);
+        return rig;
     }
 
     @GameTest(template = ARENA)

@@ -1,9 +1,9 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.compat.RecipeViewer;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import org.jetbrains.annotations.Nullable;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -337,7 +337,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /** That a click on the bar opens the recipes, where one does. */
     protected final void addRecipesHint(List<Component> lines) {
-        if (menu.arrowOpensRecipes() && ModList.get().isLoaded("jei")) {
+        if (menu.arrowOpensRecipes() && RecipeViewer.isThere()) {
             lines.add(Component.translatable("gui.actualgenerators.progress.recipes")
                     .withStyle(ChatFormatting.GRAY));
         }

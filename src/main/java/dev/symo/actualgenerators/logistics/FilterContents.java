@@ -106,6 +106,18 @@ public final class FilterContents {
                 .filter(tag -> tag.sizeInBytes() <= MOST_BYTES).isPresent();
     }
 
+    /**
+     * The same list with nothing in it that goes deeper than a client may send ({@link FromClient#isShallow}): such a sample stands
+     * there without its data. A Filter is a sample as well, with all it holds, and two of them taking each other in out of a chest went
+     * five levels deeper each time. The game reads a save no deeper than 512, and what was past it took the chunk, the player or every
+     * network of the server with it. Gate {@code FilterTests.aFilterTakesNoSampleTooDeepForASave}.
+     */
+    public FilterContents keptShallow(HolderLookup.Provider registries) {
+        RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        return new FilterContents(entries.stream().map(entry -> Entry.CODEC.encodeStart(ops, entry).result()
+                .filter(tag -> !FromClient.isShallow(tag)).isPresent() ? entry.withoutData() : entry).toList());
+    }
+
     /** A whole list a client sent: every entry through {@link Entry#asSentByAClient}, what comes to nothing left out. */
     public FilterContents asSentByAClient(HolderLookup.Provider registries) {
         FilterContents sound = new FilterContents(entries.stream().map(entry -> entry.asSentByAClient(registries))

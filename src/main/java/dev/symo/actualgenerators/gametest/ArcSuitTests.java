@@ -40,6 +40,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -762,5 +763,22 @@ public final class ArcSuitTests {
             player.doTick();
             helper.assertValueEqual(value(player, Attributes.ARMOR), 7.0, "armour with the crystal on the cursor");
         }).thenSucceed();
+    }
+
+    /** The game tells of a fall before it asks whether falls hurt in this world: the module was paid for damage nobody would have taken. */
+    @GameTest(template = EMPTY)
+    public static void aFallThatHurtsNobodyInThisWorldCostsNothing(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(LEAD), GearModule.DAMPER);
+        long before = GearPower.energy(chest(player));
+        GameRules.BooleanValue rule = helper.getLevel().getGameRules().getRule(GameRules.RULE_FALL_DAMAGE);
+        rule.set(false, helper.getLevel().getServer());
+        try {
+            player.causeFallDamage(23, 1, player.damageSources().fall());
+        } finally {
+            rule.set(true, helper.getLevel().getServer());
+        }
+        helper.assertValueEqual(before - GearPower.energy(chest(player)), 0L, "FE for a fall where falls hurt nobody");
+        helper.assertValueEqual(player.getHealth(), 20.0F, "health after it");
+        helper.succeed();
     }
 }

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.machine;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -34,6 +35,8 @@ public class MachineEnergyStorage implements IEnergyStorage {
     /** Whether the block this belongs to is gone: what it held went with its item, so nobody who still holds this gets any of it. */
     @NotSaved("the machine hands it over in its constructor")
     private BooleanSupplier over = () -> false;
+    @NotSaved("the machine hands it over in its constructor")
+    private Supplier<Object> pool = () -> this;
 
     private long energy;
     /**
@@ -88,6 +91,16 @@ public class MachineEnergyStorage implements IEnergyStorage {
         this.onChanged = onChanged;
         this.onRoomMade = onRoomMade;
         this.onEnough = onEnough;
+    }
+
+    /** For a block that shares all it holds with others: what each of them answers alike, asked anew every time. */
+    public void isSharedThrough(Supplier<Object> name) {
+        pool = name;
+    }
+
+    /** Whether FE put into the other is in this one as well: it is this one, or their blocks share what they hold. */
+    public boolean isOnePoolWith(MachineEnergyStorage other) {
+        return other == this || pool.get() == other.pool.get();
     }
 
     /** From when on this is a dead block's, for everybody but the block itself. */

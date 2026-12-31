@@ -127,6 +127,9 @@ Every machine in the mod ships with the same chassis:
   holds more than a bare one. An AE2 pattern
   provider pushes until the slot says no; a slot stuck at sixty-four would have
   capped a netherite machine at sixty-four a tick whatever its batch said.
+- **You see what works** — a machine's lights go on with its first tick of work and
+  out two seconds after the last, in a multiblock on its hatches and heating coils
+  too. A store or an Energy Injector shines while something goes in or out.
 - **You hear what works** — every machine has a sound while it works: the crusher
   rings at the frequency of its material, the collider races with its particle, a
   larger Tesla Array is deeper. Of each kind only the two nearest are played, so a
@@ -144,8 +147,8 @@ a shell of its own blocks, facing out, in a shape of the machine's own. The Anni
 is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in one side of the cap; the Tesla Array a hexagon of
 Polymer Decking with one huge coil rod standing on it. Place the last block and it forms on the
-next tick, every casing and hatch lighting its seams; break one and it all goes dark the same
-tick.
+next tick, casings and hatches joining up into one surface; break one and each block wears its
+own frame again the same tick.
 
 - **It builds itself.** The tab on the controller's window lays the whole structure out of
   your inventory, sixteen blocks a tick from the ground up, skipping anything already right and
@@ -161,8 +164,8 @@ tick.
 - **The size is the grade.** No tier, and no upgrades either, except on the Electric Blast
   Furnace, the Refinery, the Chemical Reactor, the Growth Chamber, the Drilling Rig and the
   Particle Collider, which take the four upgrades once they stand: every block of air inside the
-  Annihilation Furnace is one more item per operation, every block in the tap's plate one more share of the rating,
-  every Tesla Coil of the array under open sky another share again, and the buffer and the hatch rate grow with
+  Annihilation Furnace is one more item per operation, the tap's rating grows with the square of its plate,
+  every Tesla Coil of the array under open sky is one more share of its rating, and the buffer and the hatch rate grow with
   it. Want more, build bigger.
 - **The shape is the controller's.** The framework walks a hollow box by default; a controller
   that is another shape says where it stands and what goes where, and the finder, the
@@ -597,8 +600,8 @@ them, so they are not being built.
 
 One **Linking Tool** does the linking: use it on a pad or an Energy Injector
 to put it on a network (or, once it is on one, to open its window), hold it to
-see every network in view. It does nothing else — the wrench and pickup modes it
-once had were not worth the mode switch.
+see every network in view. Used in the air it opens the network's Statistics, and while sneaking the
+choice of what it draws. The wrench and pickup modes it once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
 card**: sneak to copy, use to paste, use in the air to clear it (a card with machines marked forgets those first). The **Wrench**
 used on a machine turns it; used while sneaking it takes the machine down into your inventory with
@@ -726,8 +729,10 @@ src/main/java/dev/symo/actualgenerators/
   machine/multiblock/       casing, hatches, and the controller a box of casing forms round
   generator/                the generators
   processing/               the crusher, the furnaces and the plants
-  storage/                  energy storage
+  storage/                  the Surge Bank, the crystals and the three stores
+  world/                    Block Shifter, Pump, Harvester and Arc Pylon
   logistics/                Logic Pads: pads, networks, reach, the movers
+  stats/                    the counts behind the Statistics windows
   network/                  the payloads a client sends and receives
   recipe/                   the datapack recipe types
   worldgen/                 the ores' veins, written by runData

@@ -582,7 +582,7 @@ public final class BoxHardeningTests {
                         asked[0]++;
                         controller.startBuild(player);
                         List<String> heard = LogicPadTests.heard(player);
-                        if (heard.isEmpty() || !heard.getLast().equals("message.actualgenerators.build.tooFar")) {
+                        if (heard.isEmpty() || !heard.getLast().equals("message.actualgenerators.build.notLoaded")) {
                             silent.add(name + " says " + (heard.isEmpty() ? "nothing" : heard.getLast()));
                         }
                         if (chunk.isNextThere()) {
@@ -664,7 +664,7 @@ public final class BoxHardeningTests {
                 })
                 .thenExecute(() -> helper.assertTrue(loading.isEmpty(), "this loaded the chunk next to its own: " + loading))
                 .thenExecuteAfter(1, () -> {
-                    helper.assertTrue(LogicPadTests.heard(player).getLast().equals("message.actualgenerators.build.tooFar"), "a Resize over the edge says " + LogicPadTests.heard(player).getLast());
+                    helper.assertTrue(LogicPadTests.heard(player).getLast().equals("message.actualgenerators.build.notLoaded"), "a Resize over the edge says " + LogicPadTests.heard(player).getLast());
                     helper.assertTrue(box[0].isFormed() && !box[0].isBuilding(), "a Resize that was refused took something down");
                     helper.assertValueEqual(left[1], left[0], "blocks left to lay while a part of the box is not loaded");
                     chunk.hold(HeldChunks.TICKED);

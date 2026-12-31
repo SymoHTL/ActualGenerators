@@ -58,8 +58,8 @@ import java.util.stream.Stream;
  * <p>It is a flat multiblock, not a box: a square plate of {@link ModBlocks#GEOTHERMAL_CASING
  * Geothermal Casing}, five to a configured size on a side and always odd, with a 3×3 cap of
  * Machine Casing centred on top of it and this controller in the middle of one of the cap's
- * sides, facing out. The plate is the bore: every plate block is one more share of the
- * configured FE/t, and the buffer and the hatch rate grow with it. A bigger
+ * sides, facing out. The plate is the bore: the rating grows with the square of its
+ * blocks ({@link #ratingAtFullDepth}), and the buffer and the hatch rate grow with it. A bigger
  * plate drains the pocket that much faster, which is the trade. No upgrades, no tier; a warm-up
  * ramp, like every generator paid by the world. Hatches go in the cap: energy leaves through
  * energy hatches, brine through fluid hatches, and a bucket on the controller takes a bucket's

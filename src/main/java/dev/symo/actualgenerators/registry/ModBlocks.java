@@ -406,10 +406,7 @@ public final class ModBlocks {
     public static final DeferredBlock<LatticeBlock> REACTOR_GLASS = BLOCKS.registerBlock(
             "reactor_glass",
             properties -> new LatticeBlock(properties, "reactor_glass"),
-            shell().sound(SoundType.GLASS)
-                    .noOcclusion()
-                    .isViewBlocking((state, level, pos) -> false)
-                    .isSuffocating((state, level, pos) -> false));
+            seenThrough(shell()).sound(SoundType.GLASS));
 
     /** Sugar to ethanol to ethylene, brine to salt and lithium: the controller of a column of casing and trays. */
     public static final DeferredBlock<RefineryBlock> REFINERY = BLOCKS.registerBlock(
@@ -442,18 +439,14 @@ public final class ModBlocks {
     public static final DeferredBlock<LatticeBlock> DERRICK_FRAME = BLOCKS.registerBlock(
             "derrick_frame",
             LatticeBlock::new,
-            shell().noOcclusion()
-                    .isViewBlocking((state, level, pos) -> false)
-                    .isSuffocating((state, level, pos) -> false));
+            seenThrough(shell()));
 
     /** The string of pipe down the middle of the derrick, and a pipe wherever else it is laid. */
     public static final DeferredBlock<DrillPipeBlock> DRILL_PIPE = BLOCKS.registerBlock(
             "drill_pipe",
             DrillPipeBlock::new,
             // Too thin for the game to call it solid by itself, and what is not solid goes with the first water that runs over it.
-            shell().forceSolidOn().noOcclusion()
-                    .isViewBlocking((state, level, pos) -> false)
-                    .isSuffocating((state, level, pos) -> false));
+            seenThrough(shell().forceSolidOn()));
 
     /** Raw ore from under the bedrock: the controller of a derrick. */
     public static final DeferredBlock<DrillingRigBlock> DRILLING_RIG = BLOCKS.registerBlock(
@@ -465,10 +458,7 @@ public final class ModBlocks {
     public static final DeferredBlock<FluxGlassBlock> FLUX_GLASS = BLOCKS.registerBlock(
             FluxGlassBlock.SURFACE,
             FluxGlassBlock::new,
-            shell().noOcclusion()
-                    .isViewBlocking((state, level, pos) -> false)
-                    .isSuffocating((state, level, pos) -> false)
-                    .sound(SoundType.GLASS));
+            seenThrough(shell()).sound(SoundType.GLASS));
 
     /** Eight fluids in layers behind glass: the controller of a cube of Machine Casing. */
     public static final DeferredBlock<StratumTankBlock> STRATUM_TANK = BLOCKS.registerBlock(
@@ -590,6 +580,15 @@ public final class ModBlocks {
                 .requiresCorrectToolForDrops()
                 .sound(SoundType.METAL)
                 .pushReaction(PushReaction.BLOCK);
+    }
+
+    /** What the game's own glass has besides being see-through: nothing hatches on it, and it cuts no redstone and shuts no chest under it. */
+    private static BlockBehaviour.Properties seenThrough(BlockBehaviour.Properties of) {
+        return of.noOcclusion()
+                .isViewBlocking((state, level, pos) -> false)
+                .isSuffocating((state, level, pos) -> false)
+                .isRedstoneConductor((state, level, pos) -> false)
+                .isValidSpawn((state, level, pos, mob) -> false);
     }
 
     private ModBlocks() {

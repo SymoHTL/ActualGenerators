@@ -107,13 +107,17 @@ Block of Salt.
 
 ## What they are for
 
-- **Lead**: two blocks of it in the [Surge Bank](energy-storage.md).
+The large uses; JEI shows every recipe.
+
+- **Lead**: the [Surge Bank](energy-storage.md), the Flux Vault, the Lead Flux Crystal, and gold and
+  Darmstadtium in the [Particle Collider](particle-collider.md).
 - **Nickel**: with copper into constantan, the hotter heating coil of the
-  [Electric Blast Furnace](electric-blast-furnace.md).
-- **Silver**: the Link Range Upgrade, the reach of a pad network.
-- **Tungsten**: the netherite [tier](tiers.md) upgrade, and a block of it in the Tesla Array's
-  controller.
-- **Aluminum**: the Tesla Array's Capacitance Cages.
+  [Electric Blast Furnace](electric-blast-furnace.md); the Nickel Flux Crystal, and Darmstadtium.
+- **Silver**: the Link Range Upgrade, the reach of a pad network; Pressure Casing and the Silver Flux
+  Crystal.
+- **Tungsten**: Extreme Temperature Casing, the [Drilling Rig](drilling-rig.md), the netherite
+  [tier](tiers.md) upgrade, and a block of it in the Tesla Array's controller.
+- **Aluminum**: the Tesla Array's Capacitance Cages and Polymer Decking.
 - **Salt**: the Corrosion Cell.
 
 ## Other mods' metals

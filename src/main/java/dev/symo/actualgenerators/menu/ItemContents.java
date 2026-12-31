@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  * handed to someone else, what is on the item is what was on the screen.
  *
  * <p>The item goes on working while its window is open and changes the component under this. Its
- * menu calls {@link #refreshFromItem} on every tick, before every click and before the close.
+ * menu calls {@link #refreshFromItem} on every tick and before every click.
  */
 class ItemContents extends SimpleContainer {
     /** The item, fetched each time; empty once it is not where the window was opened on it. */

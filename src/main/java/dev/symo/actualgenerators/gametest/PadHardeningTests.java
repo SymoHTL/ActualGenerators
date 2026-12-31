@@ -5,6 +5,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -954,5 +955,45 @@ public final class PadHardeningTests {
         }
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join(", ", wrong));
         helper.succeed();
+    }
+
+    /**
+     * Many pads go in one tick, blown up or cleared by a command: each that went had every other one looked up and told of the new
+     * middle, a stall of a second and more with a thousand. The tellings of a tick are counted now, and the last one comes later.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void manyPadsThatGoInOneTickAreToldOfOnce(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        LinkNetworkManager manager = manager(helper);
+        UUID network = manager.create("Many", helper.getLevel().dimension(), owner);
+        List<BlockPos> pads = new ArrayList<>();
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (int count = 0; count < 80; count++) {
+                        BlockPos at = new BlockPos(count % 10, 2 + count / 10 % 4, count < 40 ? 1 : 5);
+                        barrel(helper, at);
+                        manager.join(face(helper, at.south()), network, owner);
+                        pads.add(at.south());
+                    }
+                })
+                .thenIdle(LinkNetworkManager.SETTLE_TICKS + 2)
+                .thenExecute(() -> {
+                    before[0] = face(helper, pads.getFirst()).host().syncs();
+                    pads.subList(40, 80).forEach(at -> helper.setBlock(at, Blocks.AIR));
+                    int told = face(helper, pads.getFirst()).host().syncs() - before[0];
+                    helper.assertTrue(told <= LinkNetworkManager.TOLD_A_TICK / 40 + 2, "a pad that stays was told " + told + " times while 40 of 80 went in one tick");
+                })
+                .thenIdle(LinkNetworkManager.SETTLE_TICKS + 2)
+                .thenExecute(() -> {
+                    Vec3 middle = Vec3.ZERO;
+                    for (BlockPos at : pads.subList(0, 40)) {
+                        middle = middle.add(Vec3.atCenterOf(helper.absolutePos(at)).scale(1.0 / 40));
+                    }
+                    Vec3 known = face(helper, pads.getFirst()).networkCenter();
+                    helper.assertTrue(known.distanceTo(middle) < 0.01, "a pad takes " + known + " for the middle of the forty left, which is " + middle);
+                    manager.delete(network, owner);
+                })
+                .thenSucceed();
     }
 }

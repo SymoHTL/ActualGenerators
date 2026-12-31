@@ -82,7 +82,7 @@ alone has no Keep, no Amount and no slots.
   behind, a pattern pushed in stops at it too. It stands in for the pad's own Keep, for this entry alone, and
   counts the whole block. So one pad can hold 64 coal, 16 redstone and one blaze rod in a machine, each
   with an entry of its own.
-- **Amount**: the most of it one send carries. For Out only, and never more than the pad's tier carries.
+- **Amount**: the most of it one send carries. For Out only, and never more than the pad's own Amount.
 - **Slots**: `1-9, 12`. The entry applies only to these slots of the block, whether the pad takes out of it or
   puts in. The first slot is 1. A **Block** entry with slots keeps the thing out of those slots and lets it into the rest.
 - **Mod** and **Name**: a tag, a mod or a name can ask for these as well, and every condition has to hold: the

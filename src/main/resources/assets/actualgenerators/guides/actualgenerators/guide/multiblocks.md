@@ -94,8 +94,8 @@ the machine's own casing drawn as themselves; orange where a floor wants a fluid
 walls, where something is in the way. Hold a hatch and every place one may go wears a green
 frame, built or not: a hatch used on a casing takes its place and hands the casing back. The
 steppers beside the eye set the sizes the controller lets you set — width, height and depth for
-a box; one Size stepper for the Tesla Array, whose whole shape follows from it — and they stick
-until you change them. The label over the hologram says the size and what it buys. Build what
+the Annihilation Furnace; one Size stepper where the whole shape follows from it, as on the Tesla
+Array, the stores and the machines with three stops — and they stick until you change them. The label over the hologram says the size and what it buys. Build what
 the hologram shows and the structure forms on the last block; what is already right is not
 drawn, so the picture empties as you build.
 
@@ -126,8 +126,8 @@ or, in red, how many foreign blocks stand in the new footprint, and Rebuild stay
 have cleared them. With the eye on, the hologram shows the new shape over the standing one: amber
 on what comes down, red on what is in the way. Press Rebuild and the controller takes down every
 block of its own that the new shape does not want, hands them back to you, and lays the rest.
-Nothing that is not the structure's own is ever broken. What the buffer held stays through it —
-and stops when you run out, saying what it ran out of. Anything already in the right place is
+Nothing that is not the structure's own is ever broken. What the buffer held stays through it. A
+build stops when you run out, and says what it ran out of. Anything already in the right place is
 left alone, so you can build half of it by hand and press the tab for the rest.
 
 Hover the tab for the shopping list: every block the size still takes, how many you carry of how
@@ -152,7 +152,7 @@ Place the last casing and the structure forms on the next tick. The casings, the
 the controller join up into one surface, rimmed only where the structure ends, the controller
 keeping its front, and its window reads the size. The tap's plate becomes rings of fins round
 its center, every second block from the outside in.
-Break any casing and it all goes dark the same tick. Nothing is scanned while nobody touches
+Break any casing and each block wears its own frame again the same tick. Nothing is scanned while nobody touches
 the shell: the controller looks again only when a casing, hatch or controller is placed or
 broken within its reach, when something inside a box changes, or when a chunk it reaches into
 loads. What stands goes on standing while you lay blocks beside it, and a tap whose plate you
@@ -242,7 +242,8 @@ it has been spent down.
   - **Formed**: full signal while the box stands.
   - **Working**: full signal while the controller is working.
   - **Energy**: how full the buffer is, nought to fifteen.
-  - **Items**: how full the slots are, nought to fifteen; on a tank or a Depot, how full the store is.
+  - **Items**: how full the input slots are, nought to fifteen; on a Drilling Rig, which has none, the output
+    slots; on a tank or a Depot, how full the store is.
   - **Efficiency**: the controller's efficiency, nought to fifteen.
 
   A reporting hatch powers what touches it, a lamp or dust beside it, and nothing through a
@@ -344,8 +345,8 @@ works for one tap; two taps can lie edge to edge. See
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-Neither a box nor a plate, and the only structure with **one size slider**: everything about it
-follows from a single number, 1 to 5. The floor is a hexagon of **Polymer Decking**, wall to
+Neither a box nor a plate. **One size slider** sets the whole array: everything about it follows from
+a single number, 1 to 5. The floor is a hexagon of **Polymer Decking**, wall to
 wall, with the controller set into its near flat side facing out. Standing on it is one **rod**:
 a square-cut tower whose corners are cut off, **Tesla Coil** round the outside, any **copper
 block** up the middle, and a ring of **Capacitance Cage** at the top. Size 1 is that rod alone,
@@ -368,8 +369,8 @@ The space between the rods has to be open: air, snow and grass are fine, anythin
 and a rod with anything over its middle stops counting altogether. The copper core takes copper at any
 stage of its weathering, waxed or not, so an array left out in the rain never comes apart.
 Energy hatches take the FE out and a fluid hatch fills the water tank; item hatches have nothing
-to do here. See [Generators](generators.md) for what it makes, how height and weather pay, and
-what cloud seeding costs.
+to do here. See [Generators](generators.md) for what it makes, how the coils and the weather
+pay, and what cloud seeding costs.
 
 <RecipeFor id="actualgenerators:tesla_coil" />
 <RecipeFor id="actualgenerators:capacitance_cage" />

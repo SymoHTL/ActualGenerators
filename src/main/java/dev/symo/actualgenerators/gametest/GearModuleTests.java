@@ -39,10 +39,18 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -758,5 +766,76 @@ public final class GearModuleTests {
 
     private static boolean is(Component line, String key) {
         return line.getContents() instanceof TranslatableContents says && says.getKey().equals("gui.actualgenerators." + key);
+    }
+
+    /**
+     * A plant of two halves drops before the tool hears that it goes, and of a plant, a door and a bed only one half has the drop,
+     * which falls when the other is hit: the Magnet of a drill and a cutter left them on the ground.
+     */
+    @GameTest(template = ARENA)
+    public static void aFlowerOfTwoHalvesComesAlongToo(GameTestHelper helper) {
+        BlockPos hit = new BlockPos(4, 3, 4);
+        for (ItemStack tool : List.of(with(drill(TuningDrillItem.Mode.SINGLE, full(NICKEL)), GearModule.MAGNET),
+                fitted(new ItemStack(ModItems.ARC_CUTTER.get()), full(NICKEL), module(GearModule.MAGNET)))) {
+            helper.setBlock(hit.below(), Blocks.GRASS_BLOCK);
+            ServerPlayer player = holding(helper, tool);
+            stand(helper, player, new Vec3(4.5, 2, 6.5), hit);
+            for (BlockPos half : List.of(hit, hit.above())) {
+                DoublePlantBlock.placeAt(helper.getLevel(), Blocks.PEONY.defaultBlockState(), helper.absolutePos(hit), Block.UPDATE_ALL);
+                helper.assertBlockPresent(Blocks.PEONY, hit.above());
+                broughtAlong(helper, player, half, Items.PEONY, "the " + (half.equals(hit) ? "lower" : "upper") + " half of a peony");
+
+                helper.setBlock(hit, Blocks.OAK_DOOR.defaultBlockState());
+                helper.setBlock(hit.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+                broughtAlong(helper, player, half, Items.OAK_DOOR, "the " + (half.equals(hit) ? "lower" : "upper") + " half of a door");
+            }
+            for (BlockPos half : List.of(hit, hit.north())) {
+                helper.setBlock(hit.north().below(), Blocks.STONE);
+                helper.setBlock(hit, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.FOOT));
+                helper.setBlock(hit.north(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.HEAD));
+                broughtAlong(helper, player, half, Items.RED_BED, "the " + (half.equals(hit) ? "foot" : "head") + " of a bed");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Breaks a block with what is in the hand, and has one of an item in the bag for it and nothing on the ground. */
+    private static void broughtAlong(GameTestHelper helper, ServerPlayer player, BlockPos hit, Item drop, String what) {
+        helper.assertTrue(breakBlock(helper, player, hit), "the rig: " + what + " breaks");
+        int brought = player.getInventory().countItem(drop);
+        int left = lying(helper, null);
+        sweep(helper);
+        player.getInventory().clearOrCountMatchingItems(stack -> stack.is(drop), -1, player.inventoryMenu.getCraftSlots());
+        helper.assertTrue(brought == 1 && left == 0, player.getMainHandItem().getHoverName().getString() + " with a Magnet on " + what + ": "
+                + brought + " in the bag and " + left + " on the ground");
+    }
+
+    /** A backpack takes the items out of what is picked up and leaves the empty one to the game: what a swing brings past the first stack lay on the ground. */
+    @GameTest(template = ARENA)
+    public static void aBackpackThatTakesAStackTakesTheRestToo(GameTestHelper helper) {
+        BlockPos hit = new BlockPos(3, 3, 4);
+        BlockPos.betweenClosed(hit, hit.offset(4, 1, 1)).forEach(at -> helper.setBlock(at, Blocks.LAPIS_ORE));
+        ServerPlayer player = holding(helper, with(drill(TuningDrillItem.Mode.VEIN, full(NICKEL)), GearModule.MAGNET));
+        stand(helper, player, new Vec3(4.5, 2, 8.5), hit);
+        int[] packed = new int[2];
+        Consumer<ItemEntityPickupEvent.Pre> backpack = event -> {
+            if (event.getPlayer() == player) {
+                packed[0] += event.getItemEntity().getItem().getCount();
+                packed[1]++;
+                event.getItemEntity().getItem().setCount(0);
+                event.setCanPickup(TriState.FALSE);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(backpack);
+        try {
+            breakBlock(helper, player, hit);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(backpack);
+        }
+        helper.assertValueEqual(lying(helper, null), 0, "lapis on the ground beside a backpack that took " + packed[0]);
+        helper.assertTrue(packed[0] >= 20 * 4 && packed[1] >= 2, "the rig: more than one stack came, " + packed[0] + " in " + packed[1]);
+        experience(helper).forEach(orb -> orb.discard());
+        sweep(helper);
+        helper.succeed();
     }
 }

@@ -90,6 +90,7 @@ guide is in English.
 - Every multiblock has its controller in the middle of the front of its lowest course, but for the
   Geothermal Fissure Tap, which has it in a side of its cap. Each is one connected surface once it
   stands, drawn with as few quads as its picture needs. Reactor Glass is see-through.
+- Machines shine while they work, a multiblock on its hatches and heating coils too, and go dark two seconds after.
 - Machines are heard while they work: the crusher at the frequency of its material, the collider
   at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.

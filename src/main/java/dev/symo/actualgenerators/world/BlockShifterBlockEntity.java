@@ -256,7 +256,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             cannotStandYet(pos);
             return null;
         }
-        if (!LaidByAMachine.isFree(level, pos, laid)) {
+        if (!AsPlayer.hasRoom(level, pos, laid)) {
             isStoodIn(pos);
             return null;
         }

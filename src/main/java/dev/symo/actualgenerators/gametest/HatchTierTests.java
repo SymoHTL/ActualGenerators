@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -13,6 +14,7 @@ import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -51,6 +53,34 @@ public class HatchTierTests {
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     /** The middle of the east wall of a 3x7x3 box. */
     private static final BlockPos WALL = CORNER.offset(2, 3, 1);
+
+    /**
+     * A tier upgrade used while sneaking goes in, or the block says that it takes none. On a machine without tiers the click did
+     * nothing at all, and nothing told whether it had missed.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aTierUpgradeGoesInOrIsRefusedAloud(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] seen = new int[2];
+        BlocksOthersMoveTests.forEachOfOurs(helper, (block, name) -> {
+            if (!(helper.getBlockEntity(BlocksOthersMoveTests.FROM) instanceof MachineBlockEntity machine)) {
+                return;
+            }
+            // A player of its own each time, who has been told nothing yet.
+            ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-tier-" + seen[0]);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack());
+            LogicPadTests.rightClick(helper, player, BlocksOthersMoveTests.FROM, true);
+            String key = "item.actualgenerators.tier_upgrade." + (machine.acceptsTier() ? "installed" : "refused");
+            if (!LogicPadTests.saidLast(player).contains(key) || player.getMainHandItem().isEmpty() != machine.acceptsTier()) {
+                wrong.add(name + " said " + LogicPadTests.saidLast(player) + " and left " + player.getMainHandItem());
+            }
+            seen[0]++;
+            seen[1] += machine.acceptsTier() ? 1 : 0;
+        }, () -> {
+            helper.assertTrue(seen[1] > 0 && seen[0] - seen[1] > 10, "the rig: " + seen[1] + " machines of " + seen[0] + " take a tier");
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " machines do not answer a tier upgrade: " + wrong.subList(0, Math.min(6, wrong.size())));
+        });
+    }
 
     /**
      * An item hatch's window with every number of slots the config allows: no slot under another, under a button of the

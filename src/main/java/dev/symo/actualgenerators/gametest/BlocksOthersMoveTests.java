@@ -78,6 +78,42 @@ public final class BlocksOthersMoveTests {
     }
 
     /**
+     * A mod that lets a player carry a block takes its data off first and then the block, and where it is set down puts a block entity
+     * read from that data over the one that came with the block. What was in it is there once, and none of it on the floor.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void whatABlockHoldsIsThereOnceAfterAPlayerCarriedIt(GameTestHelper helper) {
+        int[] held = new int[1];
+        forEachOfOurs(helper, (block, name) -> {
+            BlockState state = helper.getBlockState(FROM);
+            if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+                // Two blocks high, and what is carried is one.
+                return;
+            }
+            fill(helper, FROM);
+            int full = stones(helper, FROM);
+            ServerLevel level = helper.getLevel();
+            BlockPos from = helper.absolutePos(FROM);
+            BlockPos to = helper.absolutePos(TO);
+            CompoundTag saved = helper.getBlockEntity(FROM).saveWithId(level.registryAccess());
+            level.removeBlockEntity(from);
+            level.removeBlock(from, false);
+            helper.assertValueEqual(lying(helper), List.of(), name + ": on the floor after it was picked up");
+            helper.setBlock(TO.below(), Blocks.STONE);
+            level.setBlockAndUpdate(to, state);
+            BlockEntity carried = BlockEntity.loadStatic(to, state, saved, level.registryAccess());
+            helper.assertTrue(carried != null, "the rig: " + name + " comes back out of its data");
+            level.setBlockEntity(carried);
+            level.updateNeighborsAt(to.below(), block);
+            helper.assertBlockPresent(block, TO);
+            helper.assertTrue(helper.getBlockEntity(TO) == carried && !carried.isRemoved(), name + ": what was carried is not what stands there");
+            helper.assertValueEqual(stones(helper, TO), full, name + ": stones in it after it was set down");
+            helper.assertValueEqual(lying(helper), List.of(), name + ": on the floor after it was set down");
+            held[0] += full > 0 ? 1 : 0;
+        }, () -> helper.assertTrue(held[0] >= KEPT_AT_LEAST, "the rig: " + held[0] + " blocks held something"));
+    }
+
+    /**
      * The other two ways past a hand: {@code /fill}, and a building with a block that has data of its own in that place.
      * Neither spills what it takes away. Where a building has a plain block the game empties nobody, and a chest spills as well.
      */

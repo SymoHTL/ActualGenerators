@@ -692,7 +692,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
 
         if (didWork != working) {
-            // Saved, and a comparator on a controller reads it. No client is told: a machine short of
+            // Saved, and a redstone hatch set to Working reads it. No client is told: a machine short of
             // power or on a full buffer starts and stops every other tick, and its lights are told
             // on their own, with a wait before they go out (light). Until 2026-12-17 each of those sent
             // the block and its whole save to every client near it (EnergyBalanceTests, the fifth reading of every row).
@@ -1810,15 +1810,21 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * Takes a machine's block out of the world and returns what it held, a stack's worth apiece,
      * that would otherwise lie on the floor: the same {@link #dropContents} a pickaxe sets off,
      * caught at {@link #spill}. Only what the block at that spot spills is caught; a pad that
-     * comes off its side drops as it always does.
+     * comes off its side drops as it always does. Where a neighbour of another mod throws as it hears of
+     * it, the block is gone and nobody gets the list: then it lies on the floor after all.
      */
     public static List<ItemStack> takeOut(ServerLevel level, BlockPos pos) {
         List<ItemStack> held = new ArrayList<>();
+        boolean handed = false;
         taken = new Taken(level, pos.immutable(), held);
         try {
             level.removeBlock(pos, false);
+            handed = true;
         } finally {
             taken = null;
+            if (!handed) {
+                held.forEach(piece -> lay(level, pos, piece));
+            }
         }
         return held;
     }

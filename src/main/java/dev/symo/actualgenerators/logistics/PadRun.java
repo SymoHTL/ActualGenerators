@@ -18,7 +18,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -262,7 +261,7 @@ public final class PadRun {
         }
         BlockPos at = site.pos();
         BlockState wanted = ModBlocks.LOGIC_PAD.get().with(level, at, site.face());
-        if (!level.isUnobstructed(wanted, at, CollisionContext.empty())) {
+        if (!AsPlayer.hasRoom(level, at, wanted)) {
             count(Went.PASSED);
             return;
         }

@@ -64,18 +64,11 @@ public abstract class HeldItemMenu extends AbstractContainerMenu {
         return !host().isEmpty();
     }
 
-    /** {@link #clicked} and {@link #removed} read the item again too: the pass comes after this. */
+    /** {@link #clicked} reads the item again too: the pass comes after this. */
     @Override
     public void broadcastChanges() {
         contents.refreshFromItem();
         super.broadcastChanges();
-    }
-
-    @Override
-    public void removed(Player player) {
-        contents.refreshFromItem();
-        super.removed(player);
-        contents.writeToItem();
     }
 
     /** Every click (a shift-click comes through here too) starts from what is on the item now. */

@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -62,6 +63,12 @@ public class DrillPipeBlock extends MultiblockCasingBlock {
             case Y -> Block.box(8 - half, low, 8 - half, 8 + half, high, 8 + half);
             case Z -> Block.box(8 - half, 8 - half, 16 - high, 8 + half, 8 + half, 16 - low);
         };
+    }
+
+    /** No full block and still in the way: a mob goes round it, as round a chain. */
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType how) {
+        return false;
     }
 
     @Override

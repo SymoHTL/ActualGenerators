@@ -52,6 +52,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -87,10 +88,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -2109,5 +2112,52 @@ public final class GearTests {
                     sweep(helper);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A window is closed with another of its kind on the cursor, which goes where the first one lay before it was moved to the
+     * other hand. What the window held was written onto that one too, and all that lay in it was there twice.
+     */
+    @GameTest(template = ARENA)
+    public static void aWindowThatClosesWritesOnNoOtherItem(GameTestHelper helper) {
+        Set<String> filled = new HashSet<>();
+        for (var entry : ModItems.ITEMS.getEntries()) {
+            String name = entry.getId().getPath();
+            for (boolean crouching : new boolean[] {false, true}) {
+                ItemStack host = new ItemStack(entry.get());
+                ServerPlayer player = holding(helper, host);
+                stand(helper, player, new Vec3(1.5, 30, 1.5), new BlockPos(1, 60, 1));
+                useInTheAir(helper, player, crouching);
+                if (player.containerMenu == player.inventoryMenu) {
+                    continue;
+                }
+                for (Slot slot : List.copyOf(player.containerMenu.slots)) {
+                    if (slot.container instanceof Inventory) {
+                        continue;
+                    }
+                    ModItems.ITEMS.getEntries().stream().map(part -> new ItemStack(part.get())).filter(slot::mayPlace).findFirst().ifPresent(part -> {
+                        player.containerMenu.setCarried(part);
+                        player.containerMenu.clicked(slot.index, 0, ClickType.PICKUP, player);
+                        player.containerMenu.setCarried(ItemStack.EMPTY);
+                    });
+                }
+                ItemStack before = host.copy();
+                if (!ItemStack.isSameItemSameComponents(host, new ItemStack(entry.get()))) {
+                    filled.add(name);
+                    player.setItemInHand(InteractionHand.OFF_HAND, host);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    player.containerMenu.setCarried(new ItemStack(entry.get()));
+                    player.closeContainer();
+                    ItemStack given = player.getMainHandItem();
+                    helper.assertTrue(given.is(entry.get()), "the rig: the " + name + " off the cursor goes into the empty hand, there is " + given);
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(given, new ItemStack(entry.get())),
+                            "a new " + name + " off the cursor has what lies in the other one: " + given.getComponentsPatch());
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(host, before), "the " + name + " whose window closed is another: " + host.getComponentsPatch());
+                }
+                player.closeContainer();
+            }
+        }
+        helper.assertTrue(filled.size() >= 8, "the rig: something lies in only " + filled);
+        helper.succeed();
     }
 }

@@ -151,7 +151,12 @@ public class LinkNetworkManager extends SavedData {
     /** Whether pads are coming and going in {@link #quietly}. Never saved, and never left on. */
     private boolean quiet;
     /** How often the pads of a network hear of its middle while a run puts pads on it or takes them off. */
-    private static final int SETTLE_TICKS = 20;
+    public static final int SETTLE_TICKS = 20;
+    /**
+     * Pads a network tells of its middle in one tick before it puts the next time off by {@link #SETTLE_TICKS}: a thousand that go in
+     * one tick (an explosion, a command) would each have every other one looked up and told.
+     */
+    public static final int TOLD_A_TICK = 512;
     private @Nullable MinecraftServer server;
     /** Who has a name being looked up on the internet right now ({@link #invite(UUID, Player, String, Runnable)}). */
     private final Set<UUID> lookingUp = new HashSet<>();
@@ -256,6 +261,9 @@ public class LinkNetworkManager extends SavedData {
          * now; 0 while there is nothing to tell. Never saved: a pad that loads asks for itself.
          */
         private long settleAt;
+        /** The tick it last told its pads of its middle in, and how many it has told in it. */
+        private long toldAt = -1;
+        private int told;
         /**
          * The pads sending on each channel and kind, out of the loaded ones, and every link
          * holding a receiver list sorted for this network ({@link PadChannel#receivers()}).
@@ -1097,7 +1105,7 @@ public class LinkNetworkManager extends SavedData {
             }
         });
         if (network.settleAt != 0) {
-            recenter(network);
+            tellOfTheMiddle(network);
         }
     }
 
@@ -1449,18 +1457,31 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
+    /** Its pads are others now: its middle is worked out and told, at once or, where many come and go, once for all of them. */
+    private void recenter(Network network) {
+        if (server != null) {
+            long now = server.overworld().getGameTime();
+            if (network.toldAt != now) {
+                network.toldAt = now;
+                network.told = 0;
+            }
+            if (quiet || network.told >= TOLD_A_TICK) {
+                if (network.settleAt == 0) {
+                    network.settleAt = now + SETTLE_TICKS;
+                }
+                return;
+            }
+            network.told += network.pads.size();
+        }
+        tellOfTheMiddle(network);
+    }
+
     /**
      * Recomputes the centre and tells every loaded pad and injector on the network about it. Who is in reach
-     * of it is sorted into the kept lists: they go with the old one, for {@link #quietly} a pass may have come
-     * between the pads and this.
+     * of it is sorted into the kept lists: they go with the old one, for a pass may have come between the pads
+     * and this where it was put off ({@link #recenter}).
      */
-    private void recenter(Network network) {
-        if (quiet && server != null) {
-            if (network.settleAt == 0) {
-                network.settleAt = server.overworld().getGameTime() + SETTLE_TICKS;
-            }
-            return;
-        }
+    private void tellOfTheMiddle(Network network) {
         network.settleAt = 0;
         ResourceKey<Level> home = network.home;
         Vec3 center = network.center;
@@ -1491,7 +1512,7 @@ public class LinkNetworkManager extends SavedData {
     public void settle(@Nullable UUID id) {
         Network network = of(id);
         if (network != null && network.settleAt != 0) {
-            recenter(network);
+            tellOfTheMiddle(network);
         }
     }
 

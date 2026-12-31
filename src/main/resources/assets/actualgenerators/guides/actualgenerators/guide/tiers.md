@@ -72,7 +72,7 @@ speed comes from the upgrades alone.
 
 Generators refuse tiers. They have no fuel to trade for the speed, and a free multiplier on FE is
 not a tier, it is a bug. The Surge Bank, Crystal Charger and Energy Injector refuse them too:
-there is nothing on them for a tier to speed up.
+there is nothing on them for a tier to speed up. A multiblock takes none either: its size is its grade.
 
 ## On a pad
 

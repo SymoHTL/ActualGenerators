@@ -24,7 +24,9 @@ An upgrade or a tier says on itself what it fits; with Shift held it shows all o
 
 ## Energy
 
-More buffer and more FE per tick through the faces. Every machine takes these, sixteen of them.
+More buffer and more FE per tick through the faces. Every single block machine takes up to sixteen of
+these, and so do six multiblocks: the Electric Blast Furnace, the Refinery, the Chemical Reactor, the
+Growth Chamber, the Drilling Rig and the Particle Collider.
 
 **A full slot takes the cap off entirely.** Fifteen upgrades make the faces faster; the sixteenth
 makes them unlimited, and after that the only limits are the machine's buffer and whatever is on

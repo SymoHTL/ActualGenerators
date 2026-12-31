@@ -1,9 +1,13 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -58,10 +62,27 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock, Ke
         return super.playerWillDestroy(level, pos, state, player);
     }
 
+    /**
+     * Whether a Depot stands round it. One copied out of a Depot (a structure, {@code /clone}) says so for good, and no controller
+     * is there to tell it otherwise: the click looks, and opens it where all that could be a Depot round it is loaded and none is.
+     */
+    private static boolean isInADepot(BlockState state, Level level, BlockPos pos) {
+        if (!state.getValue(FORMED) || !(level instanceof ServerLevel server)) {
+            return state.getValue(FORMED);
+        }
+        int most = ServerConfig.valueOr(ServerConfig.DEPOT_MAX_SIZE, 9) + 2;
+        if (MultiblockControllerBlockEntity.standingAround(level, pos) != null
+                || !LiveChunks.isThereBetween(server, pos.offset(-most, 0, -most), pos.offset(most, 0, most))) {
+            return true;
+        }
+        level.setBlock(pos, state.setValue(FORMED, false), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        return false;
+    }
+
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
-        if (stack.isEmpty() || state.getValue(FORMED) || hand != InteractionHand.MAIN_HAND
+        if (stack.isEmpty() || isInADepot(state, level, pos) || hand != InteractionHand.MAIN_HAND
                 || !(level.getBlockEntity(pos) instanceof CrateBlockEntity crate)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -79,7 +100,7 @@ public class CrateBlock extends MultiblockCasingBlock implements EntityBlock, Ke
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (state.getValue(FORMED) || !(level.getBlockEntity(pos) instanceof CrateBlockEntity crate)) {
+        if (isInADepot(state, level, pos) || !(level.getBlockEntity(pos) instanceof CrateBlockEntity crate)) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {

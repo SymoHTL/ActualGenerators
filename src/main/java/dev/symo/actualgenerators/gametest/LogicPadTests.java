@@ -146,8 +146,8 @@ public final class LogicPadTests {
     static final BlockPos SOURCE_PAD = new BlockPos(1, 1, 2);
     static final BlockPos NEAR = new BlockPos(2, 1, 1);
     static final BlockPos NEAR_PAD = new BlockPos(2, 1, 2);
-    private static final BlockPos FAR = new BlockPos(4, 1, 1);
-    private static final BlockPos FAR_PAD = new BlockPos(4, 1, 2);
+    static final BlockPos FAR = new BlockPos(4, 1, 1);
+    static final BlockPos FAR_PAD = new BlockPos(4, 1, 2);
     static final BlockPos INJECTOR = new BlockPos(2, 2, 4);
 
     // The platform template's floor lands on helper-relative y=1, so a rig that is placed rather
@@ -234,23 +234,24 @@ public final class LogicPadTests {
 
         helper.startSequence()
                 .thenExecute(() -> {
+                    // Not side by side: two banks that touch share what they hold without a pad.
                     helper.setBlock(SOURCE, ModBlocks.SURGE_BANK.get());
-                    helper.setBlock(NEAR, ModBlocks.SURGE_BANK.get());
+                    helper.setBlock(FAR, ModBlocks.SURGE_BANK.get());
                     openEnergy(machine(helper, SOURCE));
-                    openEnergy(machine(helper, NEAR));
+                    openEnergy(machine(helper, FAR));
                     machine(helper, SOURCE).energyStorage()
                             .setEnergy(machine(helper, SOURCE).energyStorage().capacity());
 
                     pad(helper, SOURCE_PAD, Direction.NORTH);
-                    pad(helper, NEAR_PAD, Direction.NORTH);
-                    linkAll(helper, SOURCE_PAD, NEAR_PAD);
+                    pad(helper, FAR_PAD, Direction.NORTH);
+                    linkAll(helper, SOURCE_PAD, FAR_PAD);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRole(false, true);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
-                    face(helper, NEAR_PAD).link(ENERGY, TransferKind.ENERGY).setRole(true, false);
+                    face(helper, FAR_PAD).link(ENERGY, TransferKind.ENERGY).setRole(true, false);
                 })
                 .thenIdle(ticks)
                 .thenExecute(() -> {
-                    long moved = machine(helper, NEAR).energyStorage().stored();
+                    long moved = machine(helper, FAR).energyStorage().stored();
                     PadChannel link = face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY);
                     long perSend = link.amount();
                     int delay = link.delayTicks();
@@ -3841,7 +3842,7 @@ public final class LogicPadTests {
         return face(helper, pos).link(ITEMS, TransferKind.ITEM);
     }
 
-    private static MachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {
+    static MachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {
         if (helper.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             return machine;
         }

@@ -1,6 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
@@ -17,9 +20,11 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -49,6 +54,7 @@ public final class SurgeBankTests {
 
     /** Matches the config defaults. */
     private static final int LEAK_IDLE_TICKS = 100;
+    private static final String SELDOM = "surge_bank_seldom";
 
     private SurgeBankTests() {
     }
@@ -337,6 +343,48 @@ public final class SurgeBankTests {
                 .thenSucceed();
     }
 
+    /** A bank says what it loses a tick, and it loses it: a second's worth went every 21 ticks, or as seldom as the config had it look. */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void aBankLosesASecondsWorthEverySecond(GameTestHelper helper) {
+        leaksEverySecond(helper);
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 500, batch = SELDOM)
+    public static void aBankLosesTheSameWhereMachinesSeldomLook(GameTestHelper helper) {
+        ServerConfig.IDLE_RECHECK_TICKS.set(200);
+        ServerConfig.invalidate();
+        leaksEverySecond(helper);
+    }
+
+    @AfterBatch(batch = SELDOM)
+    public static void machinesLookAsOftenAgain(ServerLevel level) {
+        ServerConfig.IDLE_RECHECK_TICKS.set(ServerConfig.IDLE_RECHECK_TICKS.getDefault());
+        ServerConfig.invalidate();
+    }
+
+    private static void leaksEverySecond(GameTestHelper helper) {
+        helper.setBlock(BANK, ModBlocks.SURGE_BANK.get());
+        bank(helper).energyStorage().setEnergy(1_000_000);
+        List<Long> lostAt = new ArrayList<>();
+        long[] before = {1_000_000};
+        helper.onEachTick(() -> {
+            long now = bank(helper).energyStorage().stored();
+            if (now < before[0]) {
+                lostAt.add(helper.getTick());
+                before[0] = now;
+            }
+        });
+        helper.startSequence()
+                .thenIdle(LEAK_IDLE_TICKS + 200)
+                .thenExecute(() -> {
+                    helper.assertTrue(lostAt.size() >= 8, "a bank left alone for ten seconds lost something " + lostAt.size() + " times");
+                    for (int at = 1; at < lostAt.size(); at++) {
+                        helper.assertValueEqual(lostAt.get(at) - lostAt.get(at - 1), 20L, "ticks between two times it lost a second's worth");
+                    }
+                })
+                .thenSucceed();
+    }
+
     private static IEnergyStorage face(GameTestHelper helper, Direction side) {
         return helper.getLevel().getCapability(
                 Capabilities.EnergyStorage.BLOCK, helper.absolutePos(BANK), side);
@@ -355,6 +403,38 @@ public final class SurgeBankTests {
             return bank;
         }
         throw new GameTestAssertException("no surge bank at " + pos);
+    }
+
+    /**
+     * Banks that touch are one pool: a pad that takes out of one and a pad that puts into the next sent the pool to itself, and as
+     * the nearest place with room it was served before a machine farther off, which got nothing.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aPoolSendsNothingToItself(GameTestHelper helper) {
+        List<BlockPos> blocks = List.of(LogicPadTests.SOURCE, LogicPadTests.NEAR, LogicPadTests.FAR);
+        List<BlockPos> pads = List.of(LogicPadTests.SOURCE_PAD, LogicPadTests.NEAR_PAD, LogicPadTests.FAR_PAD);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(LogicPadTests.SOURCE, ModBlocks.SURGE_BANK.get());
+                    helper.setBlock(LogicPadTests.NEAR, ModBlocks.SURGE_BANK.get());
+                    helper.setBlock(LogicPadTests.FAR, ModBlocks.RESONANCE_CRUSHER.get());
+                    blocks.forEach(at -> LogicPadTests.openEnergy(LogicPadTests.machine(helper, at)));
+                    bankAt(helper, LogicPadTests.SOURCE).energyStorage().setEnergy(1_000_000);
+                    pads.forEach(at -> LogicPadTests.pad(helper, at, Direction.NORTH));
+                    LogicPadTests.linkAll(helper, pads.toArray(BlockPos[]::new));
+                    for (BlockPos at : pads) {
+                        PadChannel channel = LogicPadTests.face(helper, at).link(4, TransferKind.ENERGY);
+                        channel.setRole(at != LogicPadTests.SOURCE_PAD, at == LogicPadTests.SOURCE_PAD);
+                        channel.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    }
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertTrue(bankAt(helper, LogicPadTests.NEAR).energyStorage().stored() > 100_000, "the rig: the two banks are a pool");
+                    helper.assertTrue(LogicPadTests.machine(helper, LogicPadTests.FAR).energyStorage().stored() > 0,
+                            "a pool with a pad on two of its banks sends its FE to itself, and the machine farther off gets none");
+                })
+                .thenSucceed();
     }
 
     /** Two side by side share what one of them lost, and that share started both their clocks again: they hardly leaked. */

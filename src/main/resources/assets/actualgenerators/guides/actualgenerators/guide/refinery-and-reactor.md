@@ -87,6 +87,7 @@ One operation of each; the batch multiplies it.
 | Reactor | 250 mB Ethylene | 1 Polymer | 5 s | 50,000 |
 | Reactor | 1,000 mB Thermal Sludge | 1,000 mB Corium | 20 s | 200,000 |
 | Reactor | 1 Polymer + 1 Glass Pane + 1 Copper Ingot | 1 Circuit Board | 10 s | 100,000 |
+| Reactor | 1 Clay Ball + 1,000 mB Water | 1,000 mB Drilling Mud | 5 s | 50,000 |
 
 So a Polymer costs 4 sugar and a bucket of water, a quarter of which comes back, and a bucket
 of Corium costs four buckets of brine. Four Polymer and four Aluminum Ingots around an Extreme Temperature Casing make four Polymer Decking, the deck of the
@@ -103,13 +104,18 @@ starts turning its water into salt, and so does one whose ethanol has nowhere to
 
 ## What the products open
 
-- **Circuit Boards**: the Photovore, the Surge Bank, the Flux Coupler and the diamond
-  [tier](tiers.md) upgrade.
+The large uses; JEI shows every recipe.
+
+- **Circuit Boards**: the Photovore, the Surge Bank, the Flux Vault, the Growth Chamber, the Flux
+  Coupler, the diamond [tier](tiers.md) upgrade, the [tools and every module](tools-and-suit.md).
 - **Polymer**: Geothermal Casing (the Geothermal Fissure Tap's plate, and four each in the Photovore, the
   Surge Bank and the Flux Coupler), the tap's controller, the gold tier upgrade, fluid hatches
-  from gold up, and the Tesla Array's decking.
-- **Reactor Glass**: the Chemical Reactor's own walls, the Photovore and the Flux Coupler.
-- **Lithium Carbonate**: energy hatches from gold up.
+  from gold up, the Tesla Array's decking, Crates, Flux Racks, the Circuit Board itself and the Arc
+  Suit.
+- **Reactor Glass**: the Chemical Reactor's own walls, the Photovore, the Flux Coupler, and the Particle
+  Collider's Beam Tubes and Detectors.
+- **Lithium Carbonate**: energy hatches from gold up and the Lithium Flux Crystal.
+- **Drilling Mud**: what the [Drilling Rig](drilling-rig.md) runs on.
 
 ## Doors, power and upgrades
 

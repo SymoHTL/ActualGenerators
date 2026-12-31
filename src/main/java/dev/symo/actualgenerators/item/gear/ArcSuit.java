@@ -17,6 +17,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -302,7 +303,7 @@ public final class ArcSuit {
         }
         double safe = player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         int blocks = (int) Math.ceil(event.getDistance() - safe);
-        if (blocks <= 0 || event.getDamageMultiplier() <= 0) {
+        if (blocks <= 0 || event.getDamageMultiplier() <= 0 || !player.serverLevel().getGameRules().getBoolean(GameRules.RULE_FALL_DAMAGE)) {
             return;
         }
         ItemStack chest = chestOf(player);

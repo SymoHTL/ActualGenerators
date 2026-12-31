@@ -701,6 +701,11 @@ public final class SavedFieldTests {
             saved.putLong("DrivenAt", far);
             helper.getBlockEntity(ring).loadWithComponents(saved, registries);
             drivenByNow(helper, ring, "whose data was put into it");
+            Saves.reload(helper, ring, broken -> broken.putLong("DrivenAt", Long.MIN_VALUE));
+        }).thenIdle(2).thenExecute(() -> {
+            long idle = helper.getLevel().getGameTime()
+                    - helper.getBlockEntity(ring).saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("DrivenAt");
+            helper.assertTrue(idle >= 0, "the ticks since the beam was driven, for a save that says longer ago than a long counts: " + idle);
         }).thenSucceed();
     }
 

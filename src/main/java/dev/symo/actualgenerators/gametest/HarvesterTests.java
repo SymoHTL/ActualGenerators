@@ -3,12 +3,16 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.TreeFeller;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -40,7 +44,9 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -553,6 +559,8 @@ public final class HarvesterTests {
     }
 
     private static final BlockPos BESIDE_THE_TREE = new BlockPos(12, 2, 11);
+    private static final String TAKEN_DOWN = "a harvester taken down as it hands over";
+    private static final ResourceKey<LootTable> OF_LEAVES = Blocks.DARK_OAK_LEAVES.getLootTable();
 
     private static void halfFelled(GameTestHelper helper, Runnable meanwhile) {
         BlockPos foot = new BlockPos(10, 2, 9);
@@ -1031,5 +1039,57 @@ public final class HarvesterTests {
                     helper.assertBlockPresent(Blocks.OAK_LOG, neighbour);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A chest of another mod takes the Harvester down as it hands over: what came after went into the slots of a machine that
+     * was gone. In a batch of its own, since every leaf of a dark oak drops a sapling meanwhile: the logs go first.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200, batch = TAKEN_DOWN)
+    public static void whatAMachineHandsOverAsItGoesIsNotLost(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(10, 2, 9);
+        HarvesterBlockEntity[] gone = new HarvesterBlockEntity[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    List.of(foot, foot.east(), foot.south(), foot.south().east())
+                            .forEach(at -> plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_SAPLING.defaultBlockState()));
+                    helper.assertTrue(TreeGrower.DARK_OAK.growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(foot),
+                            Blocks.DARK_OAK_SAPLING.defaultBlockState(), RandomSource.create(3)), "the rig: the tree grows");
+                    lootOf(Blocks.DARK_OAK_LEAVES, Blocks.DARK_OAK_SAPLING.getLootTable());
+                    stand(helper, BESIDE_THE_TREE);
+                    gone[0] = harvester(helper, BESIDE_THE_TREE);
+                    for (Direction side : Direction.values()) {
+                        gone[0].sideConfig().set(TransferKind.ITEM, RelativeSide.values()[side.ordinal()], IoMode.OUTPUT);
+                        ForeignInventories.install(helper, BESIDE_THE_TREE.relative(side), new ItemStackHandler(1) {
+                            @Override
+                            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                                if (!simulate && !gone[0].isRemoved()) {
+                                    helper.setBlock(BESIDE_THE_TREE, Blocks.AIR);
+                                }
+                                return stack;
+                            }
+                        });
+                    }
+                    gone[0].sideConfig().setAuto(TransferKind.ITEM, true, true);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(gone[0].isRemoved(), "the rig: the chest beside it takes it down");
+                    IItemHandler slots = MachineFrameworkTests.slotsOf(gone[0], "autoOutputHandler");
+                    for (int slot = 0; slot < slots.getSlots(); slot++) {
+                        helper.assertTrue(slots.getStackInSlot(slot).isEmpty(), "a Harvester that is gone holds " + slots.getStackInSlot(slot));
+                    }
+                    helper.assertTrue(GearRigs.lying(helper, Items.DARK_OAK_SAPLING) > 0 && GearRigs.lying(helper, Items.DARK_OAK_LOG) > 0,
+                            "the rig: saplings and logs lie there");
+                    GearRigs.sweep(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** However that test ends: a dark oak with a sapling in every leaf would be every later test's. */
+    @AfterBatch(batch = TAKEN_DOWN)
+    public static void aTreeDropsItsOwnAgain(ServerLevel level) {
+        lootOf(Blocks.DARK_OAK_LEAVES, OF_LEAVES);
     }
 }

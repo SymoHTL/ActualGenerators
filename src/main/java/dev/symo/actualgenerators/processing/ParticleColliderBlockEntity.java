@@ -410,12 +410,12 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     }
 
     /**
-     * Nothing drove the beam later than now: the clock may have been set back since, or be another world's, and it would hold
-     * for nothing till then. Asked where it comes into the world, and where data is read into one that stands there.
+     * Nothing drove the beam later than now, or before there was a world: the clock may have been set back since, or be another
+     * world's, and it would hold for nothing till then, or for good where the ticks since are more than a long counts. Asked where it comes into the world, and where data is read into one that stands there.
      */
     private void drivenByNow() {
         if (level != null) {
-            drivenAt = Math.min(drivenAt, level.getGameTime());
+            drivenAt = Math.max(0, Math.min(drivenAt, level.getGameTime()));
         }
     }
 

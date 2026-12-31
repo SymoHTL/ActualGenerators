@@ -97,13 +97,18 @@ public class TierUpgradeItem extends Item {
             return InteractionResult.PASS;
         }
         TierSlot target = tierSlotAt(level, pos, context.getClickedFace());
-        if (target == null) {
+        MachineBlockEntity machine = level.getBlockEntity(pos) instanceof MachineBlockEntity found ? found : null;
+        if (target == null && machine == null) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (level.getBlockEntity(pos) instanceof MachineBlockEntity machine && !machine.letsIn(player)) {
+        if (machine != null && !machine.letsIn(player)) {
+            return InteractionResult.CONSUME;
+        }
+        if (target == null) {
+            player.displayClientMessage(Component.translatable("item.actualgenerators.tier_upgrade.refused").withStyle(ChatFormatting.RED), true);
             return InteractionResult.CONSUME;
         }
         // A pad on a network is its players' alone, as its window is.

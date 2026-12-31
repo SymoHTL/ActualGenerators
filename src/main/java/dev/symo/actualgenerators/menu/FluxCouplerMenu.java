@@ -32,7 +32,7 @@ import java.util.List;
  * menu pointing at whatever landed in the slot next.
  *
  * <p>Between the component and the screen sits an {@link ItemContents}. It is read again on every
- * tick, every click and the close: the coupler's pass runs in the player's own tick, AFTER this
+ * tick and every click: the coupler's pass runs in the player's own tick, AFTER this
  * menu's tick, so a click that arrives between the two found the view one pass old and wrote it
  * back over the pass, and the FE the pass had handed to the gear was made twice.
  */

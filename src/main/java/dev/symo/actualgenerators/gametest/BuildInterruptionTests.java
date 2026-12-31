@@ -17,6 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -740,6 +742,39 @@ public final class BuildInterruptionTests {
                     LogicPadTests.rightClick(helper, player, CONTROLLER, false);
                     helper.assertValueEqual(helper.getBlockState(CONTROLLER).getValue(MultiblockControllerBlock.FACING), Direction.EAST,
                             "the front after a click of the wrench, with none of the old walls left");
+                })
+                .thenSucceed();
+    }
+
+    /** Somebody walks into a build: the block that would close round them is left out and counted, and laid by the next press. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aBuildWallsNobodyIn(GameTestHelper helper) {
+        ServerPlayer player = builder(helper);
+        BlockPos spot = CORNER.above(AnnihilationFurnaceTests.HEIGHT - 1).east();
+        Chicken[] there = new Chicken[1];
+        helper.startSequence()
+                .thenExecute(() -> layOut(helper, Job.BUILD, player))
+                .thenExecuteAfter(5, () -> begin(helper, Job.BUILD, player))
+                .thenExecuteAfter(Job.BUILD.ticksIn, () -> {
+                    helper.assertTrue(helper.getBlockState(spot).isAir(), "the rig: the build is not up there yet");
+                    there[0] = helper.spawnWithNoFreeWill(EntityType.CHICKEN, spot);
+                    there[0].setNoGravity(true);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    helper.assertTrue(!machine.isBuilding(), "the rig: the build has ended");
+                    helper.assertTrue(helper.getBlockState(spot).isAir(), "a wall is built through the chicken that stands there");
+                    helper.assertValueEqual(there[0].getHealth(), there[0].getMaxHealth(), "the chicken's health");
+                    helper.assertValueEqual(machine.buildBlocked(), 1, "spots the window says something is in the way of");
+                    helper.assertValueEqual(carried(player), Job.BUILD.given - (SMALL - 1), "casings carried with one spot open");
+                    there[0].discard();
+                    pressTheTab(helper, player);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isFormed(), "the next press leaves the hole");
+                    helper.assertValueEqual(carried(player), Job.BUILD.given - SMALL, "casings carried with the box whole");
                 })
                 .thenSucceed();
     }

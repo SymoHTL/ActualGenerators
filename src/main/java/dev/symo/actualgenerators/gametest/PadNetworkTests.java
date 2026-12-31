@@ -351,6 +351,52 @@ public final class PadNetworkTests {
     }
 
     /**
+     * What the window says of the pads of somebody it takes off is what happens to them: they go from a private network, from a
+     * team's unless they are of that team, and stay on one that is open to all.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void removingAMemberSaysWhatBecomesOfTheirPads(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        StandInTeams teams = new StandInTeams();
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        with(teams, () -> {
+            for (Sharing sharing : Sharing.values()) {
+                for (boolean mate : new boolean[]{false, true}) {
+                    String what = "on a " + sharing + " network, somebody " + (mate ? "of the owner's team" : "of no team");
+                    ServerPlayer owner = testPlayer(helper, "ag-o" + sharing.ordinal() + mate);
+                    ServerPlayer guest = testPlayer(helper, "ag-g" + sharing.ordinal() + mate);
+                    // A team for each round: the pad remembers who linked it in the last one.
+                    teams.teams.put(owner.getUUID(), what);
+                    if (mate) {
+                        teams.teams.put(guest.getUUID(), what);
+                    }
+                    UUID network = network(helper, owner);
+                    manager.invite(network, owner, guest.getUUID(), "ag-guest");
+                    manager.join(face(helper, SOURCE_PAD), network, owner);
+                    manager.share(network, owner, sharing);
+                    manager.join(face(helper, NEAR_PAD), network, guest);
+                    helper.assertTrue(face(helper, NEAR_PAD).isLinked(), "the rig: their pad is on it, " + what);
+                    NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+                    List<String> asked = picker.askedAgain(NetworkPickerMenu.BUTTON_MEMBER_BASE).stream().map(PadPressTests::key).toList();
+                    String says = "gui.actualgenerators.picker.member.remove.armed.hint" + switch (sharing) {
+                        case PRIVATE -> "";
+                        case TEAM -> ".team";
+                        case PUBLIC -> ".public";
+                    };
+                    helper.assertValueEqual(asked.getLast(), says, "what the window says " + what);
+                    picker.clickMenuButton(owner, picker.pressOf(NetworkPickerMenu.BUTTON_MEMBER_BASE));
+                    boolean stays = sharing == Sharing.PUBLIC || sharing == Sharing.TEAM && mate;
+                    helper.assertValueEqual(face(helper, NEAR_PAD).isLinked(), stays, "whether their pad stays " + what);
+                    manager.leave(face(helper, NEAR_PAD));
+                    manager.leave(face(helper, SOURCE_PAD));
+                }
+            }
+        });
+        helper.succeed();
+    }
+
+    /**
      * The button beside the owner goes through Private, Team and Public with a left click and
      * back with a right, and with no mod that has teams through Private and Public alone.
      */
@@ -594,6 +640,29 @@ public final class PadNetworkTests {
         helper.assertValueEqual(manager.sharing(network), Sharing.PRIVATE, "who else may use a network that was open to all once somebody made it theirs and private");
         helper.assertTrue(!face(helper, NEAR_PAD).isLinked() && !manager.canAccess(network, guest), "a guest is still on the network that was claimed");
         helper.assertTrue(asks, "a claim that takes a guest's pad off an open network does not ask first");
+        helper.succeed();
+    }
+
+    /** Two windows on one network: a press of the one that has not heard of the other's step would go on from there, to a setting nobody chose. */
+    @GameTest(template = PLATFORM)
+    public static void aPressGoesOnlyFromTheSharingItsWindowShows(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer operator = testPlayer(helper, "ag-operator", 4);
+        barrel(helper, SOURCE);
+        UUID network = network(helper, owner);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        for (int button : new int[] {NetworkPickerMenu.BUTTON_SHARED, NetworkPickerMenu.BUTTON_SHARED_BACK}) {
+            NetworkPickerMenu first = open(helper, owner, SOURCE_PAD);
+            NetworkPickerMenu second = open(helper, operator, SOURCE_PAD);
+            Sharing before = manager.sharing(network);
+            helper.assertTrue(second.clickMenuButton(operator, button) && manager.sharing(network) != before, "the rig: the operator's press takes it one on, button " + button);
+            Sharing chosen = manager.sharing(network);
+            helper.assertTrue(first.sharing() == before, "the rig: the owner's window has not heard of it");
+            first.clickMenuButton(owner, button);
+            helper.assertTrue(manager.sharing(network) == chosen, "a press of a window that shows " + before + " took " + chosen + " to " + manager.sharing(network));
+            helper.assertTrue(first.sharing() == chosen, "and its window has heard of it now");
+        }
         helper.succeed();
     }
 }

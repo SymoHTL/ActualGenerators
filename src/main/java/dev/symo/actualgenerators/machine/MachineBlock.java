@@ -263,19 +263,23 @@ public abstract class MachineBlock extends BaseEntityBlock {
         // The block's own item last: a plant's hatches take its fluids as it goes, and the item
         // carries only what they had no room for.
         List<ItemStack> handed = new ArrayList<>();
-        if (!player.isCreative()) {
-            handed.addAll(getDrops(state, level, pos, machine, player, player.getMainHandItem()));
-        } else {
-            KeepsContents.inCreative(state, machine).ifPresent(handed::add);
+        try {
+            if (!player.isCreative()) {
+                handed.addAll(getDrops(state, level, pos, machine, player, player.getMainHandItem()));
+            } else {
+                KeepsContents.inCreative(state, machine).ifPresent(handed::add);
+            }
+        } finally {
+            // Another mod has its say about the drops, and what the block held is out of the world by then.
+            handed.addAll(held);
+            // Never Inventory.add: for a creative player with no room left it deletes the stack.
+            IItemHandler inventory = new PlayerMainInvWrapper(player.getInventory());
+            for (ItemStack stack : handed) {
+                MachineBlockEntity.spill(level, pos, ItemHandlerHelper.insertItemStacked(inventory, stack, false));
+            }
         }
-        handed.addAll(held);
         level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, getId(state));
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state));
-        // Never Inventory.add: for a creative player with no room left it deletes the stack.
-        IItemHandler inventory = new PlayerMainInvWrapper(player.getInventory());
-        for (ItemStack stack : handed) {
-            MachineBlockEntity.spill(level, pos, ItemHandlerHelper.insertItemStacked(inventory, stack, false));
-        }
     }
 
     @Override

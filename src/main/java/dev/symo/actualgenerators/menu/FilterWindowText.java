@@ -200,14 +200,22 @@ public final class FilterWindowText {
         }));
     }
 
-    /** Under the picture slot while nothing stands there yet: what to do with it, or that something else does. */
-    public static List<Line> newEntry(FilterContents.Kind kind) {
+    /**
+     * Under the picture slot while nothing stands there yet: what to do with it, or that something else does.
+     *
+     * @param viewer whether there is a list of everything beside the window to drag from
+     */
+    public static List<Line> newEntry(FilterContents.Kind kind, boolean viewer) {
         String key = switch (kind) {
             case TAG -> "entry.new.tag";
             case MOD -> "entry.new.mod";
             case NAME -> "entry.new.name";
             case EXACT, DAMAGED, ENCHANTED -> "entry.new.item";
         };
+        if (!viewer && key.equals("entry.new.item")) {
+            return List.of(PadWindowText.line(FilterMenu.hint(0, true), Tone.TEXT, tr(key)),
+                    PadWindowText.line(FilterMenu.hint(1, true), Tone.TEXT, tr(key + ".two.alone")));
+        }
         return List.of(PadWindowText.line(FilterMenu.hint(0, true), Tone.TEXT, tr(key)),
                 PadWindowText.line(FilterMenu.hint(1, true), Tone.TEXT, tr(key + ".two")),
                 PadWindowText.line(FilterMenu.hint(2, true), Tone.TEXT, tr(key + ".three")));
@@ -434,7 +442,8 @@ public final class FilterWindowText {
         for (FilterContents.Kind kind : FilterContents.Kind.values()) {
             lines.add(entryTitle(kind));
             lines.add(addWord(kind));
-            lines.addAll(newEntry(kind));
+            lines.addAll(newEntry(kind, true));
+            lines.addAll(newEntry(kind, false));
         }
         lines.addAll(editHint());
         for (PadAction action : PadAction.values()) {

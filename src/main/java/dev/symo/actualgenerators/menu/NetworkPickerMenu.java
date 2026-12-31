@@ -529,7 +529,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         int heir = row(button, BUTTON_TRANSFER_BASE, members().size());
         int member = heir >= 0 ? heir : row(button, BUTTON_MEMBER_BASE, members().size());
         String key = heir >= 0 ? "gui.actualgenerators.picker.member.transfer.armed" : "gui.actualgenerators.picker.member.remove.armed";
-        List<Component> lines = new ArrayList<>(List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint")));
+        List<Component> lines = new ArrayList<>(List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()),
+                Component.translatable(heir >= 0 ? key + ".hint" : removing(key + ".hint"))));
         if (heir >= 0 && sharing() == Sharing.TEAM) {
             // It is their team's from then on: whoever gives it away stays invited, and their team's pads go.
             lines.add(Component.translatable("gui.actualgenerators.picker.member.transfer.armed.team"));
@@ -537,8 +538,17 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         return lines;
     }
 
+    /** What a line says about the pads of somebody who is taken off: they go only where nothing but the invitation let them in. */
+    public String removing(String key) {
+        return switch (sharing()) {
+            case PRIVATE -> key;
+            case TEAM -> key + ".team";
+            case PUBLIC -> key + ".public";
+        };
+    }
+
     /** Who may use the network the block is on, as of the last snapshot; private for none. */
-    private Sharing sharing() {
+    public Sharing sharing() {
         return choices().stream().filter(summary -> summary.id().equals(current())).findFirst()
                 .map(summary -> summary.access().sharing()).orElse(Sharing.PRIVATE);
     }
@@ -614,6 +624,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             return true;
         }
         if (id == BUTTON_SHARED || id == BUTTON_SHARED_BACK) {
+            if (current != null && manager.sharing(current) != sharing()) {
+                // Somebody else pressed meanwhile: a step on from there is not the one this window shows.
+                resend(player, level);
+                return true;
+            }
             if (current == null || !manager.share(current, player,
                     manager.sharing(current).step(id == BUTTON_SHARED_BACK, Teams.exist()))) {
                 return false;

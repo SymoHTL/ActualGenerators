@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.world;
 
+import dev.symo.actualgenerators.machine.AsPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -14,7 +15,6 @@ import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,12 +49,7 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
     public static @Nullable BlockState state(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack,
                                              boolean intoAFreeSpot) {
         BlockState wanted = wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, intoAFreeSpot);
-        return wanted != null && isFree(level, pos, wanted) ? wanted : null;
-    }
-
-    /** Whether nobody stands in the way of this block there. */
-    public static boolean isFree(ServerLevel level, BlockPos pos, BlockState wanted) {
-        return level.isUnobstructed(wanted, pos, CollisionContext.empty());
+        return wanted != null && AsPlayer.hasRoom(level, pos, wanted) ? wanted : null;
     }
 
     /** The same, whoever stands there. */

@@ -66,7 +66,7 @@ waits for a charge, and the window says **No fuel** when a charge waits and ther
 |---|---|---|
 | 2 Iron Dust + 1 Calcite Blend | 1 Steel Ingot | 20 s |
 
-Steel, and for now nothing else; the Electric Blast Furnace will read more off the same list.
+Steel and nothing else; the [Electric Blast Furnace](electric-blast-furnace.md) makes more off the same list.
 Calcite Blend is a coal dust and a calcite dust crafted together, eight at a time; the first
 dust comes from the **Hammer** in a crafting grid with an ingot, a raw ore or a lump of coal,
 until you have a Resonance Crusher to do it in bulk. Everything structural is then crafted from

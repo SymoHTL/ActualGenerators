@@ -190,7 +190,7 @@ public class FilterItem extends Item {
                 }
             }
             empty = inside.isEmpty() && tanks.isEmpty() && gases.isEmpty();
-            after = before.withItemsOf(inside).withFluidsOf(tanks).withChemicalsOf(gases);
+            after = before.withItemsOf(inside).withFluidsOf(tanks).withChemicalsOf(gases).keptShallow(level.registryAccess());
         }
 
         int added = after.size() - before.size();

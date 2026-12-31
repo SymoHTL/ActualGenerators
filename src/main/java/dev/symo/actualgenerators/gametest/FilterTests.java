@@ -31,6 +31,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -730,6 +731,48 @@ public final class FilterTests {
                 .map(entry -> entry.item().getItem()).toList(), List.of(Items.RAW_IRON, Items.COAL),
                 "every slot of the block, not only those of the face clicked");
         helper.succeed();
+    }
+
+    /**
+     * A Filter is a sample too, with every sample it holds. One taken into the next out of a chest, over and over, went deeper than
+     * the game reads a save, and what held it was gone with the next load.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aFilterTakesNoSampleTooDeepForASave(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        helper.setBlock(at, Blocks.BARREL);
+        Container chest = (Container) helper.getBlockEntity(at);
+        chest.setItem(0, new ItemStack(Items.COBBLESTONE));
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        int deepest = 0;
+        for (int round = 1; round <= 40; round++) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
+            LogicPadTests.rightClick(helper, player, at, true);
+            ItemStack filter = player.getMainHandItem();
+            helper.assertValueEqual(FilterItem.contents(filter).size(), 1, "samples in the Filter of round " + round);
+            helper.assertTrue(FilterItem.contents(filter).entries().getFirst().item().is(chest.getItem(0).getItem()), "round " + round + " took another item");
+            deepest = Math.max(deepest, levels(ItemStack.CODEC.encodeStart(ops, filter).getOrThrow()));
+            chest.setItem(0, filter.copy());
+        }
+        helper.assertTrue(deepest > FromClient.DEEPEST / 2, "the rig: Filters in Filters go only " + deepest + " levels deep");
+        // The item's own levels come on top of its deepest sample's.
+        helper.assertTrue(deepest <= FromClient.DEEPEST + 8, "a Filter that takes Filters in is " + deepest + " levels deep in a save");
+        helper.succeed();
+    }
+
+    private static int levels(Tag tag) {
+        int inside = 0;
+        if (tag instanceof CompoundTag compound) {
+            for (String key : compound.getAllKeys()) {
+                inside = Math.max(inside, levels(compound.get(key)));
+            }
+        } else if (tag instanceof CollectionTag<?> list) {
+            for (Tag each : list) {
+                inside = Math.max(inside, levels(each));
+            }
+        }
+        return inside + 1;
     }
 
     /**
