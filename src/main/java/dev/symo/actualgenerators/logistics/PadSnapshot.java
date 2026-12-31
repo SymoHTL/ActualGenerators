@@ -244,8 +244,8 @@ public record PadSnapshot(CompoundTag tag) {
         ListTag links = new ListTag();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
-                PadChannel link = face.link(channel, kind);
-                if (!link.isBlank()) {
+                PadChannel link = face.linkIfSet(channel, kind);
+                if (link != null && !link.isBlank()) {
                     links.add(link.save());
                 }
             }
@@ -443,11 +443,7 @@ public record PadSnapshot(CompoundTag tag) {
         }
         HolderLookup.Provider registries = level.registryAccess();
 
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            for (TransferKind kind : TransferKind.all()) {
-                face.link(channel, kind).reset();
-            }
-        }
+        face.resetLinks();
         for (Tag entry : tag.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
             CompoundTag linkTag = (CompoundTag) entry;
             TransferKind kind = PadChannel.kindOf(linkTag);

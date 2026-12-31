@@ -44,6 +44,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -144,8 +145,11 @@ public class PadFace {
     @NotSaved("a cache of inReach(): -1 works it out again")
     private int inReachWorkedOutAt = -1;
     private static final int KINDS = TransferKind.all().length;
-    /** By channel, then by kind ordinal, in one row: a send finds its link with one look less. */
-    private final PadChannel[] links = new PadChannel[CHANNELS * KINDS];
+    /**
+     * By channel, then by kind ordinal, in one row: a send finds its link with one look less. Null for one nobody has set or
+     * looked at: a pad is set up on one or two of its eighty, and all of them made up front were twelve kilobytes a pad.
+     */
+    private final @Nullable PadChannel[] links = new PadChannel[CHANNELS * KINDS];
 
     /** The redstone level this pad puts into the block behind it: the highest channel it receives on. */
     private int signalOut;
@@ -309,15 +313,6 @@ public class PadFace {
     public PadFace(LogicPadBlockEntity host, Direction direction) {
         this.host = host;
         this.direction = direction;
-        layLinks();
-    }
-
-    private void layLinks() {
-        for (int index = 0; index < CHANNELS; index++) {
-            for (TransferKind kind : TransferKind.all()) {
-                links[index * KINDS + kind.ordinal()] = new PadChannel(this, index, kind);
-            }
-        }
     }
 
     public LogicPadBlockEntity host() {
@@ -342,8 +337,20 @@ public class PadFace {
 
     // ------------------------------------------------------------------ channels
 
-    /** What this pad does with one kind on one channel. */
+    /** What this pad does with one kind on one channel, to be set or shown; whoever walks all of them asks {@link #linkIfSet}. */
     public PadChannel link(int channel, TransferKind kind) {
+        int index = Math.floorMod(channel, CHANNELS);
+        int at = index * KINDS + kind.ordinal();
+        PadChannel link = links[at];
+        if (link == null) {
+            link = new PadChannel(this, index, kind);
+            links[at] = link;
+        }
+        return link;
+    }
+
+    /** {@link #link} for a look at it: null for one nobody ever set, which does nothing and has every number as it starts. */
+    public @Nullable PadChannel linkIfSet(int channel, TransferKind kind) {
         return links[Math.floorMod(channel, CHANNELS) * KINDS + kind.ordinal()];
     }
 
@@ -667,8 +674,8 @@ public class PadFace {
      * behind the pad would be pulled from as well as pushing. What a push skips is the clock, the
      * Amount, the keep-behind and the fee.
      */
-    boolean pushesOn(PadChannel link) {
-        return link.pushEnabled() && link.canRun(PadAction.PUSH);
+    boolean pushesOn(@Nullable PadChannel link) {
+        return link != null && link.pushEnabled() && link.canRun(PadAction.PUSH);
     }
 
     /** What one channel does with what is left of a push: sends on what it can, and says how much that was. */
@@ -692,7 +699,7 @@ public class PadFace {
         pushing++;
         try {
             for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
-                PadChannel link = link(channel, kind);
+                PadChannel link = linkIfSet(channel, kind);
                 List<PadFace> receivers = pushesOn(link) ? manager.receiversFor(this, channel, kind, simulate) : List.of();
                 if (receivers.isEmpty()) {
                     continue;
@@ -972,8 +979,8 @@ public class PadFace {
         if (sensedAt != changes) {
             senses = false;
             for (int channel = 0; channel < CHANNELS; channel++) {
-                PadChannel link = link(channel, TransferKind.REDSTONE);
-                senses |= link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL;
+                PadChannel link = linkIfSet(channel, TransferKind.REDSTONE);
+                senses |= link != null && link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL;
             }
             sensedAt = changes;
         }
@@ -993,8 +1000,8 @@ public class PadFace {
     /** Whether a redstone link here sends on the power that reaches the pad, so a change beside the block it is on is worth a look. */
     public boolean readsSignal() {
         for (int channel = 0; channel < CHANNELS; channel++) {
-            PadChannel link = link(channel, TransferKind.REDSTONE);
-            if (link.extractEnabled() && link.signalSource() == SignalSource.SIGNAL) {
+            PadChannel link = linkIfSet(channel, TransferKind.REDSTONE);
+            if (link != null && link.extractEnabled() && link.signalSource() == SignalSource.SIGNAL) {
                 return true;
             }
         }
@@ -1043,8 +1050,8 @@ public class PadFace {
     public int cardsOn(int channel) {
         int cards = 0;
         for (TransferKind kind : TransferKind.all()) {
-            PadChannel link = link(channel, kind);
-            cards |= link.participates() ? ChannelSettings.bit(link.kind()) : 0;
+            PadChannel link = linkIfSet(channel, kind);
+            cards |= link != null && link.participates() ? ChannelSettings.bit(link.kind()) : 0;
         }
         return cards;
     }
@@ -1067,8 +1074,8 @@ public class PadFace {
         boolean switched = false;
         for (int channel = 0; channel < CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
-                PadChannel link = link(channel, kind);
-                if (link.participates() && (kinds.applyAsInt(channel) & ChannelSettings.bit(link.kind())) == 0) {
+                PadChannel link = linkIfSet(channel, kind);
+                if (link != null && link.participates() && (kinds.applyAsInt(channel) & ChannelSettings.bit(link.kind())) == 0) {
                     link.switchOff();
                     switched = true;
                 }
@@ -1107,7 +1114,7 @@ public class PadFace {
         }
         LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
         for (PadChannel link : links) {
-            if (link.mindsRedstone()) {
+            if (link != null && link.mindsRedstone()) {
                 manager.linkRuns(networkId, link.index(), link.kind());
             }
         }
@@ -1162,13 +1169,20 @@ public class PadFace {
                 }
             }
         }
-        for (PadChannel link : links) {
-            link.reset();
-        }
+        resetLinks();
         label = "";
         paused = false;
         changed();
         return out;
+    }
+
+    /** Every link as on a fresh pad, without a word to the network: {@link PadChannel#reset}. */
+    void resetLinks() {
+        for (PadChannel link : links) {
+            if (link != null) {
+                link.reset();
+            }
+        }
     }
 
     /** Whether {@link #blank} or another pad's settings would take anything off this pad. */
@@ -1184,7 +1198,7 @@ public class PadFace {
             }
         }
         for (PadChannel link : links) {
-            if (!link.isBlank()) {
+            if (link != null && !link.isBlank()) {
                 return true;
             }
         }
@@ -1234,7 +1248,9 @@ public class PadFace {
         this.networkId = id;
         // Whatever the links had sorted was for the old network.
         for (PadChannel link : links) {
-            link.setReceivers(null);
+            if (link != null) {
+                link.setReceivers(null);
+            }
         }
         if (id == null) {
             networkName = "";
@@ -1447,7 +1463,7 @@ public class PadFace {
         tag.putByteArray(KEY_KIND_MASKS, oldSwitches == null ? ChannelSettings.noSwitches() : oldSwitches);
         ListTag list = new ListTag();
         for (PadChannel link : links) {
-            if (!link.isBlank()) {
+            if (link != null && !link.isBlank()) {
                 list.add(link.save());
             }
         }
@@ -1481,7 +1497,7 @@ public class PadFace {
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         networkReach = new LinkReach(tag.getInt(KEY_NETWORK_REACH), tag.getBoolean(KEY_NETWORK_UNBOUND));
         inReachWorkedOutAt = -1;
-        layLinks();
+        Arrays.fill(links, null);
         for (Tag entry : tag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND)) {
             CompoundTag linkTag = (CompoundTag) entry;
             int channel = PadChannel.indexOf(linkTag);

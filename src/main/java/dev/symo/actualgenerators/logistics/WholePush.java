@@ -357,7 +357,7 @@ public final class WholePush {
                     if (!kinds.test(kind)) {
                         continue;
                     }
-                    PadChannel sending = door.link(channel, kind);
+                    PadChannel sending = door.linkIfSet(channel, kind);
                     if (!door.pushesOn(sending)) {
                         continue;
                     }
@@ -391,7 +391,8 @@ public final class WholePush {
         for (PadFace door : doors) {
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 for (TransferKind kind : PatternParts.KINDS) {
-                    if (door.link(channel, kind).pushEnabled()) {
+                    PadChannel sending = door.linkIfSet(channel, kind);
+                    if (sending != null && sending.pushEnabled()) {
                         for (PadFace receiver : manager.receiversFor(door, channel, kind, true)) {
                             GlobalPos at = machineOf(receiver);
                             if (at != null) {

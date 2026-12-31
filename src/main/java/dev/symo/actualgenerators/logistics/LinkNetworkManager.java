@@ -708,8 +708,8 @@ public class LinkNetworkManager extends SavedData {
         List<NetworkOverview.Link> links = new ArrayList<>();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.listed()) {
-                PadChannel link = face.link(channel, kind);
-                if (link.participates()) {
+                PadChannel link = face.linkIfSet(channel, kind);
+                if (link != null && link.participates()) {
                     links.add(new NetworkOverview.Link(channel, kind,
                             link.extractEnabled(), link.insertEnabled(), link.pushEnabled()));
                 }
@@ -2367,8 +2367,8 @@ public class LinkNetworkManager extends SavedData {
             if (any && face.inReach()) {
                 for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                     if (levels[channel] > emit) {
-                        PadChannel link = face.link(channel, TransferKind.REDSTONE);
-                        if (link.insertEnabled() && link.canRun(PadAction.IN)) {
+                        PadChannel link = face.linkIfSet(channel, TransferKind.REDSTONE);
+                        if (link != null && link.insertEnabled() && link.canRun(PadAction.IN)) {
                             emit = levels[channel];
                         }
                     }
@@ -2612,8 +2612,8 @@ public class LinkNetworkManager extends SavedData {
         if (senders == null) {
             senders = new ArrayList<>();
             for (PadFace face : pads) {
-                PadChannel link = face.link(channel, kind);
-                if (link.extractEnabled() && link.canRun(PadAction.OUT) && face.inReach()) {
+                PadChannel link = face.linkIfSet(channel, kind);
+                if (link != null && link.extractEnabled() && link.canRun(PadAction.OUT) && face.inReach()) {
                     senders.add(face);
                 }
             }
@@ -2667,8 +2667,8 @@ public class LinkNetworkManager extends SavedData {
     private static Receivers sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> pads) {
         List<Ranked> ranked = new ArrayList<>(pads.size());
         for (PadFace face : pads) {
-            PadChannel link = face.link(channel, kind);
-            if (face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()) {
+            PadChannel link = face.linkIfSet(channel, kind);
+            if (link == null || face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()) {
                 continue;
             }
             boolean own = OneStore.areOnOneBlock(sender, face);

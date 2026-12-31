@@ -46,6 +46,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -58,6 +59,8 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 import static dev.symo.actualgenerators.gametest.ForeignInventories.ACID;
 import static dev.symo.actualgenerators.gametest.ForeignInventories.GAS;
@@ -210,6 +213,36 @@ public final class FilterTermsTests {
         FilterContents oneWay = FilterContents.EMPTY.add(Entry.ofItem(IRON).withDirections(true, false, false).withTerms(FilterTerms.NONE.withKeep(9)));
         helper.assertTrue(oneWay.itemRule(IRON, PadAction.IN).keep() == 9 && oneWay.itemRule(IRON, PadAction.OUT) == FilterRule.PASS, "an entry for In says nothing about Out");
         helper.succeed();
+    }
+
+    /**
+     * A wall of filters is asked about every kind of item that comes by, thousands in a pack, and each filter kept an answer
+     * for each of them. One that names its items has one answer for all others and keeps none of it.
+     */
+    @GameTest(template = EMPTY)
+    public static void aListThatNamesItsItemsKeepsNothingAboutTheOthers(GameTestHelper helper) {
+        FilterContents allows = FilterContents.EMPTY.add(Entry.ofItem(IRON)).add(Entry.ofItem(STONE));
+        FilterContents blocks = FilterContents.EMPTY.add(Entry.ofItem(IRON).withBlacklist(true));
+        FilterContents tagged = allows.add(Entry.ofItem(IRON).withTag(Tags.Items.ORES.location()));
+        for (Item item : BuiltInRegistries.ITEM) {
+            ItemStack asked = new ItemStack(item);
+            if (!asked.isEmpty()) {
+                boolean named = asked.is(IRON.getItem()) || asked.is(STONE.getItem());
+                helper.assertValueEqual(allows.allowsItem(asked, PadAction.IN), named, "a list that allows two items, asked about " + item);
+                helper.assertValueEqual(blocks.allowsItem(asked, PadAction.IN), !asked.is(IRON.getItem()), "a list that blocks one, asked about " + item);
+                helper.assertValueEqual(tagged.allowsItem(asked, PadAction.IN), named || asked.is(Tags.Items.ORES), "a list with a tag, asked about " + item);
+            }
+        }
+        helper.assertValueEqual(kept(allows) + " and " + kept(blocks), "2 and 1", "answers kept by a list of two items and by a list of one");
+        helper.assertTrue(kept(tagged) > 1_000, "the rig: a list with a tag keeps what it worked out, " + kept(tagged) + " answers");
+        helper.succeed();
+    }
+
+    /** How many kinds of item a list keeps an answer for at a pad's In. */
+    private static int kept(FilterContents list) {
+        AtomicReferenceArray<FilterLookup> lookups = Objects.requireNonNull(ObfuscationReflectionHelper.getPrivateValue(FilterContents.class, list, "lookups"));
+        Map<Item, ?> answers = ObfuscationReflectionHelper.getPrivateValue(FilterLookup.class, lookups.get(PadAction.IN.ordinal()), "itemAnswers");
+        return Objects.requireNonNull(answers, "the rig: what a list has worked out").size();
     }
 
     /** What a list has worked out about a thing holds until the tags are read again. */

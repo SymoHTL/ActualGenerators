@@ -763,7 +763,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             search:
             for (int index = 0; index < PadFace.CHANNELS; index++) {
                 for (TransferKind kind : tabs()) {
-                    if (face.link(index, kind).participates()) {
+                    PadChannel set = face.linkIfSet(index, kind);
+                    if (set != null && set.participates()) {
                         channel = index;
                         tab = kind;
                         break search;
@@ -1330,7 +1331,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             return false;
         }
         for (TransferKind of : TransferKind.listed()) {
-            if ((kind == null || kind == of) && PadWindowText.isOn(face.link(channel, of), action)) {
+            if ((kind == null || kind == of) && PadWindowText.isOn(face.linkIfSet(channel, of), action)) {
                 return true;
             }
         }

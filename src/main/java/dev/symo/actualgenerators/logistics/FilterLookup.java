@@ -15,15 +15,19 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A filter's entries for one of a pad's actions and what they say about everything they were asked about. The whole
  * list is walked once for a kind of thing and the answer kept, so a filter of 270 entries costs a pad what
  * one of three does; only a thing that carries data of its own (a name, wear, an enchantment) is held
- * against the entries again, and of those only against the few its kind could match.
+ * against the entries again, and of those only against the few its kind could match. A list that names its items one by
+ * one keeps nothing about the others: a wall of filters is asked about every kind that comes by.
  *
  * <p>Both sides of a single-player game ask the same filter, so it is safe to ask from two threads.
  */
@@ -40,6 +44,9 @@ public final class FilterLookup {
     private final List<FilterContents.Entry> items = new ArrayList<>();
     private final List<FilterContents.Entry> fluids = new ArrayList<>();
     private final List<FilterContents.Entry> chemicals = new ArrayList<>();
+    /** The items this list names one by one, or null when an entry is about more than one item; what is not among them has one answer. */
+    private final @Nullable Set<Item> named;
+    private final FilterRule unnamed;
     private final Map<Item, Answer> itemAnswers = new ConcurrentHashMap<>();
     private final Map<Fluid, Answer> fluidAnswers = new ConcurrentHashMap<>();
     private final Map<ResourceLocation, FilterRule> chemicalAnswers = new ConcurrentHashMap<>();
@@ -66,6 +73,9 @@ public final class FilterLookup {
                 addIfAbout(entry, TransferKind.CHEMICAL, chemicals);
             }
         }
+        named = items.stream().allMatch(entry -> entry.kind() == FilterContents.Kind.EXACT)
+                ? items.stream().map(entry -> entry.item().getItem()).collect(Collectors.toUnmodifiableSet()) : null;
+        unnamed = allowsSome(items) ? FilterRule.STOP : FilterRule.PASS;
     }
 
     private static void addIfAbout(FilterContents.Entry entry, TransferKind cargo, List<FilterContents.Entry> list) {
@@ -107,6 +117,9 @@ public final class FilterLookup {
     FilterRule of(ItemStack stack) {
         if (items.isEmpty()) {
             return FilterRule.PASS;
+        }
+        if (named != null && !named.contains(stack.getItem())) {
+            return unnamed;
         }
         Answer answer = kept(itemAnswers, stack.getItem(), item -> {
             ItemStack plain = new ItemStack(item);

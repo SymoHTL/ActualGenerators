@@ -40,8 +40,8 @@ public record PadSummary(List<Pad> pads, int more) {
             List<Line> lines = new ArrayList<>();
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 for (TransferKind kind : TransferKind.listed()) {
-                    PadChannel link = face.link(channel, kind);
-                    if (!link.participates()) {
+                    PadChannel link = face.linkIfSet(channel, kind);
+                    if (link == null || !link.participates()) {
                         continue;
                     }
                     if (said < MOST_LINES) {

@@ -572,11 +572,13 @@ public final class PairsBenchmark {
     private static final class Watcher {
         /** All of the field, and no chunk that is not there without them. */
         private static final int SIGHT = 5;
+        private static final int STILL_HERE = 20;
         private final ServerLevel level;
         private final int sawBefore;
         private final int ticksBefore;
         private final ServerPlayer player;
         private long packets;
+        private int here;
 
         Watcher(Builds builds) {
             level = builds.level;
@@ -604,10 +606,17 @@ public final class PairsBenchmark {
             level.addNewPlayer(player);
         }
 
-        /** What the server does for a player in its list: the next chunks go out, and the game says it has them. */
+        /**
+         * What the server does for a player in its list: the next chunks go out, and the game says it has them. A game whose
+         * player stands still says so every {@link #STILL_HERE} ticks, and only then is it shown what already stood there and
+         * is an entity, as a node of Logistics Network is.
+         */
         void tick() {
             player.connection.chunkSender.sendNextChunks(player);
             player.connection.chunkSender.onChunkBatchReceivedByClient(64);
+            if (++here % STILL_HERE == 0) {
+                level.getChunkSource().move(player);
+            }
         }
 
         boolean sees(Builds builds) {

@@ -125,10 +125,11 @@ public final class StandingPads {
         boolean redstone = false;
         int wait = 0;
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            redstone |= pad.link(channel, TransferKind.REDSTONE).participates();
+            PadChannel signal = pad.linkIfSet(channel, TransferKind.REDSTONE);
+            redstone |= signal != null && signal.participates();
             for (TransferKind kind : TransferKind.moved()) {
-                PadChannel link = pad.link(channel, kind);
-                if (link.participates()) {
+                PadChannel link = pad.linkIfSet(channel, kind);
+                if (link != null && link.participates()) {
                     links.add(link);
                     wait = Math.max(wait, Math.max(link.delayTicks(), link.insertEnabled() ? slowest[at(link)] : 0));
                     if (link.extractEnabled()) {

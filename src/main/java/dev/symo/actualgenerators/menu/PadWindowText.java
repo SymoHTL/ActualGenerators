@@ -554,7 +554,7 @@ public final class PadWindowText {
         for (TransferKind kind : TransferKind.listed()) {
             MutableComponent said = null;
             for (PadAction action : LogicPadMenu.ways()) {
-                if (isOn(face.link(channel, kind), action)) {
+                if (isOn(face.linkIfSet(channel, kind), action)) {
                     said = said == null ? kindName(kind).append(" ") : said.append(", ");
                     said.append(tr("button." + key(action)));
                 }
@@ -577,8 +577,8 @@ public final class PadWindowText {
         return tr("channel.carries", all == null ? tr("kind.none") : all);
     }
 
-    static boolean isOn(PadChannel link, PadAction action) {
-        return switch (action) {
+    static boolean isOn(@Nullable PadChannel link, PadAction action) {
+        return link != null && switch (action) {
             case IN -> link.insertEnabled();
             case OUT -> link.extractEnabled();
             case PUSH -> link.pushEnabled();

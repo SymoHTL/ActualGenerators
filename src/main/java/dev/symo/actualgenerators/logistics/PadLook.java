@@ -105,7 +105,10 @@ public record PadLook(int sends, int receives, Corners corners) {
         Corners corners = face.paused() ? Corners.BRIGHT : Corners.NONE;
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
-                PadChannel link = face.link(channel, kind);
+                PadChannel link = face.linkIfSet(channel, kind);
+                if (link == null) {
+                    continue;
+                }
                 if (sends(link)) {
                     sends |= 1 << channel;
                 }
