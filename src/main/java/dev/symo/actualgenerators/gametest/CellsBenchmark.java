@@ -28,7 +28,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -49,7 +48,6 @@ import org.slf4j.Logger;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -695,7 +693,7 @@ public final class CellsBenchmark {
             this.mover = mover;
             settle = PipeBenchmark.settle(WARMUP);
             watch = new PipeBenchmark.Watch(factory.level);
-            near = new PairsBenchmark.Watcher(factory.level, factory.middle());
+            near = new PairsBenchmark.Watcher(factory.level, factory.middle(), false);
             slicers = new Wall(factory, factory.slicers, SLICER);
             assemblers = new Wall(factory, factory.assemblers, CRYSTAL_ASSEMBLER);
             try {

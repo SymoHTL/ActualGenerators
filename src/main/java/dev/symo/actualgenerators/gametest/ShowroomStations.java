@@ -938,7 +938,9 @@ public final class ShowroomStations {
                         "the Flux Vault, the Stratum Tank and the Depot stand east of the base", false),
                 new Site("mods", "the other mods' rigs", new ShowroomMods(base), at -> ShowroomMods.originBeside(at, size), 180,
                         "the other mods' rigs stand south of the base, on its power and stock; a sign at each says what to look at",
-                        true)));
+                        true),
+                new Site("extreme_farm", "the extreme farm", new ExtremeFarm(), ExtremeFarm::originBeside, 90,
+                        "the extreme farm stands west of the base; pull the lever at the top of its stairs", true)));
         factory.halls().forEach(hall -> sites.add(Site.hall(hall)));
         return sites;
     }

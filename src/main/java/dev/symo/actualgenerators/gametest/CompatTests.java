@@ -183,6 +183,7 @@ public final class CompatTests {
             event.register(DraconicEvolutionTests.class);
             event.register(EmpowererTests.class);
             event.register(EntangledTests.class);
+            event.register(ExtremeFarmTests.class);
             event.register(SystemStoreCompatTests.class);
             event.register(RefinedStoragePatternTests.class);
             event.register(WrenchTests.class);

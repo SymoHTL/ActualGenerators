@@ -65,26 +65,30 @@ def bare = providers.gradleProperty('bare').isPresent()
 // `-Pbench=typical` runs gametest/TypicalBaseBenchmark instead, `-Pbench=typical:pads` or `movers:pads` one
 // mover of either on a server of its own, `-Pbench=all` those two benchmarks.
 // `-Pbench=pairs` runs gametest/PairsBenchmark: a thousand times two chests with a mover between them, all
-// five movers in turn (`pairs:backwards` in the other order), `-Pbench=pairs:pads` one of them on a server of its own.
+// four movers in turn (`pairs:backwards` in the other order), `-Pbench=pairs:pads` one of them on a server of its own.
 // `-Pbench=interface:pads` runs gametest/InterfaceBenchmark, a thousand chests into one ME Interface, and
 // `-Pbench=machines:pads` gametest/MachinesBenchmark, a thousand machines fed and emptied (`interface`, `machines`: all four movers in turn).
 // `-Pbench=cells:pads` runs gametest/CellsBenchmark: AE2 crafts a thousand cells on five hundred machines of Extended AE,
 // and our pads (or `cells:logisticsnetwork`, or the harness itself, `cells:byhand`) carry, as placed or with an iron upgrade
 // (`cells:padsiron`, `cells:logisticsnetworkiron`); `-Pbench=cells` all five.
+// `-Pbench=extremes:farm` runs gametest/ExtremesBenchmark: the showroom's extreme farm, with what its crops, soil and lily pads are of.
 def bench = providers.gradleProperty('bench').isPresent()
 def benchScenario = providers.gradleProperty('bench').getOrElse('') ?: 'movers'
 def benchMovers = ['pads', 'pipez', 'logisticsnetwork']
-def benchPairs = ['pads', 'padsShared', 'padTiers', 'pipez', 'enderio', 'translocators', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards']
+def benchPairs = ['pads', 'padsShared', 'padTiers', 'pipez', 'enderio', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards', 'weight']
 def benchFields = ['pads', 'logisticsnetwork', 'enderio', 'pipez', 'nobody', 'backwards']
-def benchOfPairs = benchScenario == 'pairs' || benchScenario.startsWith('pairs:')
 def benchCells = ['pads', 'padsiron', 'logisticsnetwork', 'logisticsnetworkiron', 'byhand']
+def benchExtremes = ['farm']
 def benchOfCells = benchScenario == 'cells' || benchScenario.startsWith('cells:')
-if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody', 'pairs', 'cells'] + benchMovers.collect { 'typical:' + it }
+def benchOfExtremes = benchScenario == 'extremes' || benchScenario.startsWith('extremes:')
+if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody', 'pairs', 'cells', 'extremes'] + benchMovers.collect { 'typical:' + it }
         + benchMovers.collect { 'movers:' + it } + benchPairs.collect { 'pairs:' + it } + benchCells.collect { 'cells:' + it }
+        + benchExtremes.collect { 'extremes:' + it }
         + ['interface', 'machines'].collectMany { field -> [field] + benchFields.collect { field + ':' + it } })) {
     throw new GradleException("-Pbench=${benchScenario}: there is -Pbench (or -Pbench=movers), -Pbench=typical, -Pbench=all, -Pbench=pairs, -Pbench=interface, -Pbench=machines, "
-            + "-Pbench=cells, and one mover alone: -Pbench=movers:pads or typical:pads (or pipez, logisticsnetwork), typical:nobody, pairs: with one of "
-            + benchPairs.join(', ') + ", interface: or machines: with one of " + benchFields.join(', ') + ", and cells: with one of " + benchCells.join(', '))
+            + "-Pbench=cells, -Pbench=extremes, and one mover alone: -Pbench=movers:pads or typical:pads (or pipez, logisticsnetwork), typical:nobody, pairs: with one of "
+            + benchPairs.join(', ') + ", interface: or machines: with one of " + benchFields.join(', ') + ", cells: with one of "
+            + benchCells.join(', ') + ", and extremes: with one of " + benchExtremes.join(', '))
 }
 // -Pwriteids: the gametest run writes frozen-ids.txt from what is registered instead of checking
 // it, and fails for it (gametest/FrozenIdTests).
@@ -151,8 +155,8 @@ neoForge {
             gameDirectory = file(gametestDirectory)
             systemProperty 'neoforge.enabledGameTestNamespaces', bench ? "${project.mod_id}_bench" : project.mod_id
             if (bench) {
-                // Registers gametest/PipeBenchmark, TypicalBaseBenchmark, PairsBenchmark, InterfaceBenchmark, MachinesBenchmark or
-                // CellsBenchmark; no other test is in their namespace.
+                // Registers gametest/PipeBenchmark, TypicalBaseBenchmark, PairsBenchmark, InterfaceBenchmark, MachinesBenchmark,
+                // CellsBenchmark or ExtremesBenchmark; no other test is in their namespace.
                 systemProperty 'actualgenerators.bench', 'true'
                 systemProperty 'actualgenerators.benchScenario', benchScenario
             }
@@ -2205,19 +2209,21 @@ dependencies {
         project.compat_mods.split(',').each { localRuntime "maven.modrinth:${it.trim()}" }
     }
     // The pack's CurseForge-only mods: the compat run and its client, never the bench, whose
-    // rows are compared run to run with the room as it was. Only the scenario of the pairs brings
-    // Translocators with it, and the two mods it stands on, and only that of the cells Extended AE
-    // and its library.
+    // rows are compared run to run with the room as it was. Only the scenario of the cells brings
+    // Extended AE with it, and its library, and the extreme farm what it is planted with.
     if (compat && !bench) {
         project.compat_curse_mods.split(',').each { localRuntime "curse.maven:${it.trim()}" }
     }
-    if (bench && (benchOfPairs || benchOfCells)) {
-        def wanted = benchOfPairs ? ['translocators-', 'cb-multipart-', 'codechicken-lib-'] : ['extendedae-', 'glodium-']
+    if (bench && benchOfCells) {
+        def wanted = ['extendedae-', 'glodium-']
         def found = project.compat_curse_mods.split(',')*.trim().findAll { mod -> wanted.any { mod.startsWith(it) } }
         if (found.size() != wanted.size()) {
             throw new GradleException("-Pbench=${benchScenario}: compat_curse_mods in gradle.properties has ${found} of ${wanted}")
         }
         found.each { localRuntime "curse.maven:${it}" }
+    }
+    if (bench ? benchOfExtremes : compat) {
+        project.extreme_mods.split(',').each { localRuntime it.trim() }
     }
 }
 

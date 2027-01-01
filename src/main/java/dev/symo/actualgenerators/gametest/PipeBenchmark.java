@@ -85,7 +85,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
  *
  * <p>This is a load no base has: one kind of item, no filters, everything at once. What a base
  * looks like is {@link TypicalBaseBenchmark}, and a thousand small builds of two chests are
- * {@link PairsBenchmark}, and a factory that crafts for AE2 is {@link CellsBenchmark}, all timed by the same {@link Clock}.
+ * {@link PairsBenchmark}, and a factory that crafts for AE2 is {@link CellsBenchmark}, and a field at its largest is {@link ExtremesBenchmark}, all timed by the same {@link Clock}.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -94,7 +94,7 @@ public final class PipeBenchmark {
     static final String SWITCH = "actualgenerators.bench";
     /**
      * Which scenario that run is for: {@link #MOVERS}, {@link TypicalBaseBenchmark#TYPICAL}, {@link #ALL} for both of these,
-     * or {@link PairsBenchmark#PAIRS} or {@link CellsBenchmark#CELLS}, which have mods beside them that these do not.
+     * or {@link PairsBenchmark#PAIRS}, {@link CellsBenchmark#CELLS} or {@link ExtremesBenchmark#EXTREMES}, which have mods beside them that these do not.
      */
     private static final String SCENARIO = "actualgenerators.benchScenario";
     private static final String MOVERS = "movers";

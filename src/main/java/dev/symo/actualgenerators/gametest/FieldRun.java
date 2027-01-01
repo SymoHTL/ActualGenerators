@@ -61,15 +61,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
         default long paid() {
             return 0;
         }
-
-        /** How many things it has put by for later, which nobody takes out again for hours. */
-        default long kept() {
-            return 0;
-        }
-
-        /** Drops them, between two ticks: the warm-up runs many times faster than a server does and would fill the memory with them. */
-        default void forget() {
-        }
     }
 
     interface AnyRow {
@@ -103,7 +94,7 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
      *
      * @param longest nanoseconds of the longest tick between the change and the timing: what it costs once to lay it, or to begin or end its work
      */
-    record Closed<R, T>(Step<R> step, Samples samples, long paid, long kept, long longest, T counted) {
+    record Closed<R, T>(Step<R> step, Samples samples, long paid, long longest, T counted) {
     }
 
     final ServerLevel level;
@@ -138,7 +129,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
     private int index;
     private int calls;
     private long paidBefore;
-    private long keptBefore;
     private Samples samples = new Samples(0);
     private boolean over;
     private boolean written;
@@ -362,9 +352,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
         }
         if (calls == step.warmup() - SAVED_BEFORE) {
             saveField();
-            if (mover != null) {
-                mover.forget();
-            }
             if (tidied() && step.ticks() > 0) {
                 System.gc();
             }
@@ -373,7 +360,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
             spreadSaves();
             open(step);
             paidBefore = mover == null ? 0 : mover.paid();
-            keptBefore = mover == null ? 0 : mover.kept();
             clock.begin();
         }
         between(step, calls >= change);
@@ -396,9 +382,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
         if (step.build()) {
             mover = movers.get(step.mover()).get();
         }
-        if (mover != null) {
-            mover.forget();
-        }
         enter(step);
     }
 
@@ -412,8 +395,7 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
         }
         clock.end(samples);
         long paid = mover == null ? 0 : mover.paid() - paidBefore;
-        long kept = mover == null ? 0 : mover.kept() - keptBefore;
-        closed.add(new Closed<>(step, samples, paid, kept, longest, close(step, named(step))));
+        closed.add(new Closed<>(step, samples, paid, longest, close(step, named(step))));
         if (mover != null) {
             rates.computeIfAbsent(key(step.mover(), step.row().setting()), key -> rate());
         }
@@ -566,10 +548,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
         if (paid > 0 && arrived > 0) {
             text.append(String.format(Locale.ROOT, " fe_an_item=%.1f", paid / (double) arrived));
         }
-        long kept = with.stream().mapToLong(Closed::kept).sum();
-        if (kept > 0) {
-            text.append(String.format(Locale.ROOT, " kept_a_tick=%.1f", kept / (double) ticks));
-        }
         text.append(" longest_tick_").append(with.getFirst().step().refit() ? "after_laying" : "before").append("_ms=\"")
                 .append(Added.each(with.stream().map(step -> step.longest() / 1_000_000.0).toList())).append('"');
         return text.append(saves(mover, row)).append(" rate=\"").append(rates.get(key(mover, row.setting()))).append('"').toString();
@@ -580,7 +558,6 @@ abstract class FieldRun<M extends FieldRun.AnyMover, R extends FieldRun.AnyRow, 
             M gone = mover;
             mover = null;
             remove(gone);
-            gone.forget();
             PipeBenchmark.Watch.sweep(level);
         }
     }

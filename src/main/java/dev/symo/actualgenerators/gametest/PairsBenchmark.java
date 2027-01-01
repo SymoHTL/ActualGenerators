@@ -1,12 +1,12 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.google.common.cache.Cache;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.FieldRigs.Conduits;
 import dev.symo.actualgenerators.gametest.FieldRigs.Nodes;
 import dev.symo.actualgenerators.gametest.FieldRigs.Site;
+import dev.symo.actualgenerators.gametest.TypicalBaseBenchmark.Added;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -19,7 +19,6 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModItems;
 import io.netty.channel.embedded.EmbeddedChannel;
-import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -40,7 +39,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.ChatVisiblity;
@@ -52,7 +50,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -80,8 +77,8 @@ import java.util.function.ToLongFunction;
 
 /**
  * A thousand small builds in one world, each of them two vanilla chests with one block between them and a mover in
- * that block: {@code ./gradlew runGameTestServer -Pbench=pairs}. Five movers have the same thousand builds in turn:
- * our pads, Pipez, EnderIO's item conduits, Translocators and Logistics Network's nodes, each placed by the click a
+ * that block: {@code ./gradlew runGameTestServer -Pbench=pairs}. Four movers have the same thousand builds in turn:
+ * our pads, Pipez, EnderIO's item conduits and Logistics Network's nodes, each placed by the click a
  * player makes and set as its own window sets it.
  *
  * <p>What the builds do ({@link Load}) is what such builds do in a base: most have nothing to do or nowhere to put
@@ -175,11 +172,6 @@ public final class PairsBenchmark {
     }
 
     @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
-    public static void pairsTranslocators(GameTestHelper helper) {
-        alone(helper, Translocators::new);
-    }
-
-    @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
     public static void pairsLogisticsNetwork(GameTestHelper helper) {
         alone(helper, () -> new LogisticsNetwork(1));
     }
@@ -195,15 +187,24 @@ public final class PairsBenchmark {
         alone(helper, Nobody::new);
     }
 
-    /** All five on one server, one after the other in every round. */
+    /** All four on one server, one after the other in every round. */
     @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
     public static void pairsTogether(GameTestHelper helper) {
-        List<Supplier<Mover>> movers = new ArrayList<>(List.of(() -> new Pads(1), Pipez::new, EnderIO::new, Translocators::new,
-                () -> new LogisticsNetwork(1)));
+        List<Supplier<Mover>> movers = movers();
         if (PipeBenchmark.wanted().equals(BACKWARDS)) {
             Collections.reverse(movers);
         }
         PipeBenchmark.drive(helper, new Run(Builds.raise(helper), movers, Program.TOGETHER));
+    }
+
+    /** What all four keep in the server's memory and send to a player in the middle of the field, in place of what they cost a tick. */
+    @GameTest(templateNamespace = PipeBenchmark.NAMESPACE, template = PipeBenchmark.HALL, timeoutTicks = TIMEOUT)
+    public static void pairsWeight(GameTestHelper helper) {
+        PipeBenchmark.drive(helper, new Run(Builds.raise(helper), movers(), Program.WEIGHT));
+    }
+
+    private static List<Supplier<Mover>> movers() {
+        return new ArrayList<>(List.of(() -> new Pads(1), Pipez::new, EnderIO::new, () -> new LogisticsNetwork(1)));
     }
 
     private static void alone(GameTestHelper helper, Supplier<Mover> mover) {
@@ -327,7 +328,9 @@ public final class PairsBenchmark {
         TOGETHER(List.of(new Row(Load.MIX, Setting.PLACED, false), new Row(Load.MIX, Setting.MIDDLE, false),
                 new Row(Load.BACKED_UP, Setting.MIDDLE, false))),
         TIERS(List.of(new Row(Load.MIX, Setting.PLACED, false), new Row(Load.BACKED_UP, Setting.PLACED, false),
-                new Row(Load.FLOWING, Setting.PLACED, false)));
+                new Row(Load.FLOWING, Setting.PLACED, false))),
+        /** What it keeps in memory and what it sends, and no time to quote: every packet is kept until the row is over. */
+        WEIGHT(List.of(new Row(Load.MIX, Setting.MIDDLE, true)));
 
         private final List<Row> rows;
 
@@ -352,7 +355,7 @@ public final class PairsBenchmark {
 
     // ------------------------------------------------------------------ the field
 
-    /** What there is in the chests, nine kinds of it: as many as the smallest filter among the five takes. */
+    /** What there is in the chests, nine kinds of it: as many as the smallest filter among the movers takes. */
     private static final List<Item> KINDS = List.of(Items.COBBLESTONE, Items.RAW_IRON, Items.RAW_COPPER, Items.COAL, Items.REDSTONE,
             Items.WHEAT, Items.BONE, Items.STRING, Items.GUNPOWDER);
     /** What lies in the first chest of a build with a filter and is not on it. It stays there. */
@@ -544,8 +547,11 @@ public final class PairsBenchmark {
         private final ServerPlayer player;
         private long packets;
         private int here;
+        /** The packets themselves, where they are weighed. */
+        private final @Nullable List<Packet<?>> seen;
 
-        Watcher(ServerLevel level, Vec3 middle) {
+        Watcher(ServerLevel level, Vec3 middle, boolean weighs) {
+            seen = weighs ? new ArrayList<>() : null;
             this.level = level;
             MinecraftServer server = level.getServer();
             sawBefore = server.getPlayerList().getViewDistance();
@@ -559,12 +565,12 @@ public final class PairsBenchmark {
             new ServerGamePacketListenerImpl(server, connection, player, CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
                 @Override
                 public void send(Packet<?> packet) {
-                    packets++;
+                    saw(packet);
                 }
 
                 @Override
                 public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
-                    packets++;
+                    saw(packet);
                 }
             };
             player.moveTo(middle.x, middle.y, middle.z, 0, 0);
@@ -582,6 +588,25 @@ public final class PairsBenchmark {
             if (++here % STILL_HERE == 0) {
                 level.getChunkSource().move(player);
             }
+        }
+
+        private void saw(Packet<?> packet) {
+            packets++;
+            if (seen != null) {
+                seen.add(packet);
+            }
+        }
+
+        /** What was sent since the last call, and forgets it. */
+        Weights.Sent weigh() {
+            Weights.Sent sent = Weights.Sent.NOTHING;
+            if (seen != null) {
+                for (Packet<?> packet : seen) {
+                    sent = sent.and(Weights.of(level.registryAccess(), packet));
+                }
+                seen.clear();
+            }
+            return sent;
         }
 
         boolean sees(List<ChunkPos> all) {
@@ -604,7 +629,22 @@ public final class PairsBenchmark {
     // ------------------------------------------------------------------ the run
 
     /** What all builds together moved in a step. {@code packets}: what was sent to whoever stands near. */
-    private record Moved(long drawn, long arrived, long delivered, long packets) {
+    private record Moved(long drawn, long arrived, long delivered, long packets, @Nullable Weighed weighed) {
+    }
+
+    /**
+     * What a step weighs.
+     *
+     * @param live bytes of all that lives on the server
+     * @param sent what a player in the middle was sent while the step was counted
+     * @param chunks what a player is sent of the field on arriving
+     */
+    private record Weighed(long live, Weights.Sent sent, Weights.Sent chunks) {
+        /** The packets first: they are let go of before what lives is counted. */
+        static Weighed now(Watcher near, Builds builds) {
+            Weights.Sent sent = near.weigh();
+            return new Weighed(Weights.live(), sent, Weights.chunks(builds.level, builds.chunks));
+        }
     }
 
     private static final class Run extends FieldRun<Mover, Row, Moved> {
@@ -612,10 +652,14 @@ public final class PairsBenchmark {
         private @Nullable Watcher near;
         private long packetsBefore;
         private List<Pair> due = List.of();
+        private final boolean weighs;
+        /** What the chests alone weigh, by the round. */
+        private final Map<Integer, Weighed> bare = new HashMap<>();
 
         Run(Builds builds, List<Supplier<Mover>> movers, Program program) {
             super(builds.level, PAIRS, program.name().toLowerCase(Locale.ROOT), movers, program.rows, program.baselines(), CHANGE, SETTLE);
             this.builds = builds;
+            weighs = program == Program.WEIGHT;
         }
 
         @Override
@@ -654,7 +698,7 @@ public final class PairsBenchmark {
                 near.leave();
                 near = null;
             } else if (near == null && step.row().near()) {
-                near = new Watcher(builds.level, builds.middle);
+                near = new Watcher(builds.level, builds.middle, weighs);
             }
         }
 
@@ -685,6 +729,9 @@ public final class PairsBenchmark {
         void open(Step<Row> step) {
             builds.pairs.forEach(Pair::open);
             packetsBefore = near == null ? 0 : near.packets;
+            if (weighs && near != null) {
+                near.weigh();
+            }
         }
 
         @Override
@@ -734,8 +781,12 @@ public final class PairsBenchmark {
             if (mover != null && mover.works()) {
                 judge(step, named);
             }
-            return new Moved(sum(pair -> pair.drawn), sum(pair -> pair.arrived), sum(pair -> pair.delivered),
-                    near == null ? 0 : near.packets - packetsBefore);
+            long packets = near == null ? 0 : near.packets - packetsBefore;
+            Weighed weighed = weighs && near != null ? Weighed.now(near, builds) : null;
+            if (step.bare() && weighed != null) {
+                bare.put(step.round(), weighed);
+            }
+            return new Moved(sum(pair -> pair.drawn), sum(pair -> pair.arrived), sum(pair -> pair.delivered), packets, weighed);
         }
 
         private long sum(ToDoubleFunction<Pair> of) {
@@ -819,7 +870,33 @@ public final class PairsBenchmark {
         String columns(Row row, List<Closed<Row, Moved>> with, long ticks) {
             String moved = String.format(Locale.ROOT, " drawn=%d arrived=%d delivered=%d a_build_a_tick=%.3f", sum(with, Moved::drawn),
                     arrived(with), sum(with, Moved::delivered), arrived(with) / (double) ticks / COUNT);
-            return row.near() ? moved + String.format(Locale.ROOT, " packets_a_tick=%.1f", sum(with, Moved::packets) / (double) ticks) : moved;
+            if (row.near()) {
+                moved += String.format(Locale.ROOT, " packets_a_tick=%.1f", sum(with, Moved::packets) / (double) ticks);
+            }
+            return weighs ? moved + weight(with, ticks) : moved;
+        }
+
+        /** More than the chests alone in the baselines round it, each round by itself. */
+        private String weight(List<Closed<Row, Moved>> with, long ticks) {
+            List<Double> memory = new ArrayList<>();
+            List<Double> raw = new ArrayList<>();
+            List<Double> packed = new ArrayList<>();
+            long bytes = 0;
+            for (Closed<Row, Moved> closed : with) {
+                Weighed weighed = closed.counted().weighed();
+                Weighed before = bare.get(closed.step().round());
+                Weighed after = bare.get(closed.step().round() + 1);
+                if (weighed == null || before == null || after == null) {
+                    wrong.add("a round of " + closed.step().row().named() + " was not weighed");
+                    continue;
+                }
+                memory.add((weighed.live() - (before.live() + after.live()) / 2.0) / 1e6);
+                raw.add((weighed.chunks().bytes() - before.chunks().bytes()) / 1e3);
+                packed.add((weighed.chunks().packed() - before.chunks().packed()) / 1e3);
+                bytes += weighed.sent().bytes();
+            }
+            return String.format(Locale.ROOT, " memory_mb=\"%s\" bytes_a_tick=%.1f arriving_kb=\"%s\" arriving_packed_kb=\"%s\"", Added.each(memory),
+                    bytes / (double) ticks, Added.each(raw), Added.each(packed));
         }
 
         @Override
@@ -1131,123 +1208,6 @@ public final class PairsBenchmark {
         @Override
         public double perTick(Builds builds, Pair pair) {
             return Conduits.read(conduit, "transferRatePerCycle") / (double) Conduits.read(conduit, "networkTickRate");
-        }
-
-        @Override
-        public void remove(Builds builds) {
-            for (Pair pair : builds.pairs) {
-                builds.level.removeBlock(pair.between, false);
-            }
-        }
-    }
-
-    /**
-     * Translocators: one on each chest, both in the block between them. As placed both take out of their chest; a click with
-     * an empty hand on the knob of the second turns it round. Glowstone dust clicked onto the first makes it carry a stack a
-     * tick, and there is nothing between one item a tick and that. The filter is nine places in its own window.
-     */
-    private static final class Translocators implements Mover {
-        private static final String TILE = "codechicken.multipart.block.TileMultipart";
-        private static final String PART = "codechicken.translocators.part.ItemTranslocatorPart";
-        private final Item item = CompatTests.item("translocators:item_translocator");
-        /**
-         */
-        private final Cache<?, ?> shapes = shapes();
-
-        private static Cache<?, ?> shapes() {
-            try {
-                return (Cache<?, ?>) FieldRun.field(CompatTests.foreign("codechicken.lib.raytracer.VoxelShapeCache"), "mergeShapeCache").get(null);
-            } catch (IllegalAccessException thrown) {
-                throw new GameTestAssertException("the rig: the shapes of CodeChicken Lib can not be read: " + thrown);
-            }
-        }
-
-        @Override
-        public long kept() {
-            return shapes.size();
-        }
-
-        @Override
-        public void forget() {
-            shapes.invalidateAll();
-        }
-
-        @Override
-        public String name() {
-            return "translocators";
-        }
-
-        @Override
-        public boolean can(Setting setting) {
-            return setting != Setting.SAME;
-        }
-
-        private static Object part(Builds builds, Pair pair, Direction toChest) {
-            BlockEntity tile = builds.level.getBlockEntity(pair.between);
-            Object part = tile == null || !CompatTests.foreign(TILE).isInstance(tile) ? null
-                    : CompatTests.call(TILE, tile, "getSlottedPart", toChest.ordinal());
-            if (!CompatTests.foreign(PART).isInstance(part)) {
-                throw new GameTestAssertException("the rig: build " + pair.index + " has no translocator on its chest in the " + toChest);
-            }
-            return part;
-        }
-
-        private static Object read(Object part, String field) {
-            try {
-                return CompatTests.foreign(PART).getField(field).get(part);
-            } catch (ReflectiveOperationException thrown) {
-                throw new GameTestAssertException("no " + PART + "." + field + ": another version of the mod?");
-            }
-        }
-
-        /** A click at that point, from an eye that looks at it: the mod asks where the player looks, not what was clicked. */
-        private static void clickAt(Builds builds, Pair pair, Vec3 eye, Vec3 point, ItemStack stack) {
-            ServerPlayer player = builds.site.player();
-            player.setShiftKeyDown(false);
-            player.moveTo(eye.x, eye.y - player.getEyeHeight(), eye.z);
-            player.lookAt(EntityAnchorArgument.Anchor.EYES, point);
-            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            player.gameMode.useItemOn(player, builds.level, stack, InteractionHand.MAIN_HAND,
-                    new BlockHitResult(point, Direction.UP, pair.between, false));
-        }
-
-        @Override
-        public void build(Builds builds, Pair pair) {
-            builds.site.lay(new ItemStack(item), pair.from, Direction.EAST);
-            builds.site.lay(new ItemStack(item), pair.to, Direction.WEST);
-            Object second = part(builds, pair, Direction.EAST);
-            // Over the first chest and down into the gap, onto the knob in the middle of the second one's plate.
-            Vec3 knob = Vec3.atCenterOf(pair.between).add(0.35, 0, 0);
-            clickAt(builds, pair, knob.add(-1.2, 1, 0), knob, ItemStack.EMPTY);
-            if (Boolean.TRUE.equals(read(second, "invert_redstone")) || !Boolean.TRUE.equals(read(part(builds, pair, Direction.WEST), "invert_redstone"))) {
-                throw new GameTestAssertException("the rig: the translocators of build " + pair.index + " do not go from the first chest to the second");
-            }
-        }
-
-        @Override
-        public void set(Builds builds, Pair pair, Setting setting, boolean filtered) {
-            Object first = part(builds, pair, Direction.WEST);
-            Vec3 plate = Vec3.atCenterOf(pair.between).add(-0.4, 0, 0);
-            clickAt(builds, pair, plate.add(1.2, 1, 0), plate, new ItemStack(Items.GLOWSTONE_DUST));
-            if (!Boolean.TRUE.equals(read(first, "fast"))) {
-                throw new GameTestAssertException("the rig: the first translocator of build " + pair.index + " did not take the glowstone");
-            }
-            ItemStack[] filters = (ItemStack[]) read(first, "filters");
-            for (int slot = 0; slot < KINDS.size(); slot++) {
-                // Clicked in with the stacks out of the chest: what lies on the filter is also the most it carries a tick.
-                filters[slot] = filtered ? new ItemStack(KINDS.get(slot), STACK) : ItemStack.EMPTY;
-            }
-        }
-
-        @Override
-        public String rate(Builds builds, Pair pair) {
-            return (Boolean.TRUE.equals(read(part(builds, pair, Direction.WEST), "fast")) ? "a stack a tick, glowstone in the first" : "1 a tick, as placed")
-                    + ", the second turned round";
-        }
-
-        @Override
-        public double perTick(Builds builds, Pair pair) {
-            return Boolean.TRUE.equals(read(part(builds, pair, Direction.WEST), "fast")) ? STACK : 1;
         }
 
         @Override

@@ -62,8 +62,7 @@ import java.util.function.ToLongFunction;
  * interface in the middle, and under the floor its system: a controller, two drives with twenty 256k cells between
  * them, five hundred kinds of things in those, and power.
  *
- * <p>Four movers can do that: our pads, Logistics Network, EnderIO's item conduits and Pipez. Translocators can not:
- * they go from one side of a block to another and have no network.
+ * <p>Four movers can do that: our pads, Logistics Network, EnderIO's item conduits and Pipez.
  *
  * <p>Nothing here asserts a time. A row that is no measurement fails: something lost or made between the chests and the
  * system, a chest that is not kept up with, a rate that is not the one the mover is set to, anything that moved where

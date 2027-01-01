@@ -426,7 +426,7 @@ public final class ShowroomMiner extends BenchStations.Station {
     }
 
     /** Ultimate, and every upgrade as often as it takes it. */
-    private static void fit(GameTestHelper helper, BlockPos at, AreaMachineBlockEntity machine) {
+    static void fit(GameTestHelper helper, BlockPos at, AreaMachineBlockEntity machine) {
         machine.tierSlot().setStackInSlot(0, new ItemStack(ModItems.ULTIMATE_TIER_UPGRADE.get()));
         for (UpgradeType type : UpgradeType.values()) {
             ShowroomStations.upgrade(helper, at, type, machine.upgradeInventory().getSlotLimit(type.ordinal()));
@@ -474,6 +474,17 @@ public final class ShowroomMiner extends BenchStations.Station {
         ShowroomStations.take(pad, LEVER_CHANNEL, TransferKind.REDSTONE, 0);
     }
 
+    /** Racks on every spot inside a Flux Vault, their crystals charged before. */
+    static void fullRacks(GameTestHelper helper, StoreRigs.Store vault, int crystals) {
+        for (BlockPos at : vault.inside()) {
+            FluxRackBlockEntity rack = StoreRigs.rack(helper, at, crystals);
+            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                ItemStack crystal = rack.take(cell);
+                rack.put(cell, FluxCrystalItem.withEnergy(crystal, 1, FluxCrystalItem.capacity(crystal)));
+            }
+        }
+    }
+
     private void stores(GameTestHelper helper) {
         StoreRigs.Store depot = depot();
         depot.inside().forEach(at -> helper.setBlock(at, ModBlocks.CRATE.get()));
@@ -487,13 +498,7 @@ public final class ShowroomMiner extends BenchStations.Station {
         ShowroomStations.take(pad("Tank in", tank.crown(), Direction.UP), FLUIDS, TransferKind.FLUID, 0);
 
         StoreRigs.Store vault = vault();
-        for (BlockPos at : vault.inside()) {
-            FluxRackBlockEntity rack = StoreRigs.rack(helper, at, CRYSTALS);
-            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
-                ItemStack crystal = rack.take(cell);
-                rack.put(cell, FluxCrystalItem.withEnergy(crystal, 1, FluxCrystalItem.capacity(crystal)));
-            }
-        }
+        fullRacks(helper, vault, CRYSTALS);
         ShowroomStores.fill(helper, vault, HatchSignal.ENERGY);
         vault.lay(HatchKind.ENERGY);
         ShowroomStations.send(pad("Vault out", vault.floor(), Direction.EAST), POWER, TransferKind.ENERGY);
