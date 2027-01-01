@@ -1325,7 +1325,6 @@ public final class PadWindowTests {
 
     // ------------------------------------------------------------------ helpers
 
-    /** A pad window on the north pad at {@code pos}, as {@code player} opens it. */
     /**
      * The pad window's Guide tab (there only in a game with GuideME) opens a page of the guide:
      * the page it names is a file of the guide's folder, and the tab's place is kept on every
@@ -1493,6 +1492,7 @@ public final class PadWindowTests {
         }
     }
 
+    /** A pad window on the north pad at {@code pos}, as {@code player} opens it. */
     static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             throw new GameTestAssertException("no logic pad at " + pos);

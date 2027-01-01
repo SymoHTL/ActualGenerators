@@ -41,9 +41,9 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     public static final int DATA_PLAN_DOWN = BASE_DATA_SIZE + 7;
     public static final int DATA_PLAN_UP = BASE_DATA_SIZE + 8;
     public static final int DATA_PLAN_BLOCKED = BASE_DATA_SIZE + 9;
-    /** Where a controller's own data starts: after the three sizes (a constant, so it can label a switch case). */
     /** Ticks what runs still takes at the speed it has, in two halves; nought where nobody can say. */
     public static final int DATA_TICKS_LEFT = BASE_DATA_SIZE + 10;
+    /** Where the data of one kind of multiblock starts, after all of these (a constant, so it can label a switch case). */
     public static final int MULTIBLOCK_DATA_SIZE = BASE_DATA_SIZE + 12;
 
     /** A stepper click is {@code BUTTON_PREVIEW_START + extent.ordinal() * PREVIEW_SPAN + step + PREVIEW_HALF}. */
@@ -114,7 +114,6 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         };
     }
 
-    /** The preview and its three sizes. A window that shows something else there once the structure stands overrides. */
     /**
      * What a controller's window says while nothing stands: not formed, the sizes it takes, and
      * how to see the shape. Here rather than in the row that draws it, so the width test can

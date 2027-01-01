@@ -28,6 +28,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -59,6 +60,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -162,6 +164,39 @@ public final class DamagedItemTests {
                 throw new GameTestAssertException(wrong.size() + " faults: " + all.substring(0, Math.min(800, all.length())));
             }
         }).thenSucceed();
+    }
+
+    /**
+     * In creative the player's own game has the say over what lies in the inventory: it sends back each item that is moved there, as it read it. What
+     * the way there and back loses is gone for good, and an item the server cannot write again throws the player out.
+     */
+    @GameTest(template = "platform")
+    public static void whatAnItemCarriesOutlastsTheCreativeInventory(GameTestHelper helper) {
+        LogicPadTests.barrel(helper, LogicPadTests.SOURCE);
+        LogicPadTests.pad(helper, LogicPadTests.SOURCE_PAD, Direction.NORTH);
+        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+        List<String> wrong = new ArrayList<>();
+        Map<DataComponentType<?>, Object> filled = filled(helper, LogicPadTests.face(helper, LogicPadTests.SOURCE_PAD));
+        for (var entry : filled.entrySet()) {
+            ItemStack stack = new ItemStack(ModItems.CONFIG_CARD.get());
+            put(stack, new Odd(entry.getKey(), entry.getValue(), ""));
+            try {
+                RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
+                ItemStack.OPTIONAL_STREAM_CODEC.encode(wire, stack);
+                ServerboundSetCreativeModeSlotPacket.STREAM_CODEC.encode(wire, new ServerboundSetCreativeModeSlotPacket(9, ItemStack.OPTIONAL_STREAM_CODEC.decode(wire)));
+                ItemStack back = ServerboundSetCreativeModeSlotPacket.STREAM_CODEC.decode(wire).itemStack();
+                if (!ItemStack.matches(stack, back)) {
+                    wrong.add(entry.getKey() + " came back as " + back.get(entry.getKey()) + ", not " + entry.getValue());
+                }
+                wire.release();
+            } catch (RuntimeException e) {
+                wrong.add(entry.getKey() + ": " + e);
+            }
+        }
+        helper.assertTrue(filled.size() == ModDataComponents.DATA_COMPONENTS.getEntries().size(), "the rig: " + filled.size() + " of "
+                + ModDataComponents.DATA_COMPONENTS.getEntries().size() + " kinds of data are filled");
+        helper.assertTrue(wrong.isEmpty(), wrong.toString().substring(0, Math.min(800, wrong.toString().length())));
+        helper.succeed();
     }
 
     /** One value of each component as play fills it. */

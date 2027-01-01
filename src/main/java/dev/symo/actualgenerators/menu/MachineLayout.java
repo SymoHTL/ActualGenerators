@@ -223,13 +223,6 @@ public final class MachineLayout {
     public static final int LINE_HEIGHT = 9;
 
     /**
-     * One line of the readout, as wide as what stands to the right of it allows.
-     *
-     * <p>A line is a Box like everything else, so the layout test sees it: text drawn free with
-     * no box is text that overlaps a gauge the day somebody adds one, and that is exactly how
-     * every window's readout came to run onto the tank.
-     */
-    /**
      * Where a window with item slots down its middle writes instead: under them.
      *
      * <p>The standard column starts at the top left, which is where the crusher and the combustor
@@ -240,6 +233,13 @@ public final class MachineLayout {
         return new Box("readout line " + (index + 1), TEXT_X, 51 + index * 11, 138, LINE_HEIGHT);
     }
 
+    /**
+     * One line of the readout, as wide as what stands to the right of it allows.
+     *
+     * <p>A line is a Box like everything else, so the layout test sees it: text drawn free with
+     * no box is text that overlaps a gauge the day somebody adds one, and that is exactly how
+     * every window's readout came to run onto the tank.
+     */
     public static Box readoutLine(int index, int top, int rightEdge) {
         return new Box("readout line " + (index + 1), TEXT_X, top,
                 Math.max(0, rightEdge - TEXT_X), LINE_HEIGHT);

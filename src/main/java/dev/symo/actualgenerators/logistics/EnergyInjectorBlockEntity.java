@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LazySlots;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -95,7 +96,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     private long countedEnergy;
 
     /** The range upgrades and the card, which make the reach of the network this injector is on. */
-    private final ItemStackHandler linkUpgrades = new ItemStackHandler(2) {
+    private final ItemStackHandler linkUpgrades = new LazySlots(2) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return slot == SLOT_RANGE ? stack.is(ModItems.LINK_RANGE_UPGRADE.get()) : mayTakeCard(stack);

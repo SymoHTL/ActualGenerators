@@ -23,6 +23,7 @@ import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.logistics.LogicPadItem;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
@@ -195,7 +196,7 @@ public final class ModItems {
             ITEMS.registerSimpleBlockItem(ModBlocks.ARC_PYLON);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> LOGIC_PAD =
-            ITEMS.registerSimpleBlockItem(ModBlocks.LOGIC_PAD);
+            ITEMS.register("logic_pad", () -> new LogicPadItem(ModBlocks.LOGIC_PAD.get(), new Item.Properties()));
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> MACHINE_CASING =
             ITEMS.registerSimpleBlockItem(ModBlocks.MACHINE_CASING);

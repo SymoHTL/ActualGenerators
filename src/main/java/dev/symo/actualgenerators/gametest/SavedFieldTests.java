@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -54,7 +55,7 @@ import java.util.UUID;
  * <p>The walk: every block of ours with a block entity, placed fresh (a pad block with a pad on
  * one face); every non-static field declared by a class of ours from the entity down, and through
  * any object of ours it holds (a field, an array's or a list's first element, a map's first
- * value), three deep. A field it can set is set to another value of its type, the entity is saved
+ * value), four deep. A field it can set is set to another value of its type, the entity is saved
  * and loaded the way a chunk loads it, the copy's field is read, and the field is put back. Where
  * a type has more than one other value, more are tried (one up, one down, each of the low bits of
  * an int, every other constant of an enum), so a field held in a range or a mask still has one
@@ -72,7 +73,8 @@ import java.util.UUID;
 public final class SavedFieldTests {
     private static final String EMPTY = "empty";
     private static final String OURS = "dev.symo.actualgenerators.";
-    private static final int DEPTH = 3;
+    /** From a pad block to its pad, to what that is set to, to one channel's card, to what is in it. */
+    private static final int DEPTH = 4;
     /** A plain field, not an element of it. */
     private static final int WHOLE = -1;
     /** A collection, walked by adding one element. */
@@ -176,9 +178,10 @@ public final class SavedFieldTests {
             }
             helper.setBlock(spot, state);
             if (helper.getBlockEntity(spot) instanceof LogicPadBlockEntity) {
-                // A pad block holds its pads; a fresh one has none, so one goes on, on a barrel.
+                // A pad block holds its pads; a fresh one has none, so one goes on, on a barrel. And that has no card for a channel nobody set.
                 helper.setBlock(spot.north(), Blocks.BARREL);
                 LogicPadTests.pad(helper, spot, Direction.NORTH);
+                LogicPadTests.face(helper, spot).link(0, TransferKind.ITEM);
             }
             BlockEntity entity = helper.getBlockEntity(spot);
             helper.assertTrue(entity != null, entry.getId() + " has a block entity once placed");
@@ -248,6 +251,7 @@ public final class SavedFieldTests {
         for (String line : wrongMarks) {
             ActualGenerators.LOGGER.info("[fields] MARK {}", line);
         }
+        helper.assertTrue(outcomes.keySet().stream().anyMatch(name -> name.contains("PadChannel.")), "the walk gets to what one channel of a pad is set to");
         helper.assertTrue(blocks > 20 && outcomes.size() > 50,
                 "the walk found the blocks with block entities and their fields: " + blocks + " blocks, " + outcomes.size() + " fields");
         if (!lost.isEmpty()) {

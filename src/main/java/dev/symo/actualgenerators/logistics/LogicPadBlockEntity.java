@@ -52,6 +52,8 @@ import java.util.function.UnaryOperator;
  */
 public class LogicPadBlockEntity extends BlockEntity implements Clearable, Nameable {
     private static final String KEY_FACES = "Faces";
+    /** The looks of a block with no pad on it, and of every block on a server: nothing is drawn there. Never written to. */
+    private static final long[] NO_LOOKS = new long[Direction.values().length];
 
     /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
     private static final Set<LogicPadBlockEntity> CLIENT_PADS = Collections.newSetFromMap(new WeakHashMap<>());
@@ -63,8 +65,8 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
      * a load half done.
      */
     @NotSaved("what a client draws, taken from the faces whenever the pad's data is loaded")
-    private volatile long[] shown = new long[Direction.values().length];
-    @NotSaved("a count of this run's syncs, compared by a window opened from afar")
+    private volatile long[] shown = NO_LOOKS;
+    @NotSaved("a count of this run's changes, compared by every window that is open on a pad here")
     private int syncs;
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
@@ -138,6 +140,49 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
     }
 
     /**
+     * The pads this tick laid that nobody has put their name to yet. A hand asks before {@link LogicPadBlock#onPlace} and they are
+     * made here, a builder's stick after it. A pad that stood here before is none of them.
+     */
+    List<PadFace> laidJustNow(BlockState state, long now) {
+        matchState(state);
+        List<PadFace> laid = new ArrayList<>(1);
+        for (PadFace face : faces.values()) {
+            if (face.placer() == null && face.arrivedAt(now)) {
+                laid.add(face);
+            }
+        }
+        return laid;
+    }
+
+    /**
+     * What a pad copied in creative brings along ({@link LogicPadItem}), for the pads laid with it and no other here: what the
+     * pad on the same side was set to and held, or the first one that was copied. Whose it is and whether its network takes them
+     * comes right after, with {@link LogicPadBlock#setPlacedBy}.
+     *
+     * @param byNobody laid by something that names no player: no network can be asked about nobody
+     */
+    boolean takeACopy(CompoundTag copied, BlockState state, boolean byNobody) {
+        ListTag pads = copied.getList(KEY_FACES, Tag.TAG_COMPOUND);
+        if (pads.isEmpty() || !(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        List<PadFace> laid = laidJustNow(state, serverLevel.getGameTime());
+        for (PadFace face : laid) {
+            CompoundTag from = pads.getCompound(0);
+            for (Tag pad : pads) {
+                if (PadFace.directionOf((CompoundTag) pad) == face.direction()) {
+                    from = (CompoundTag) pad;
+                }
+            }
+            face.layACopy(from, serverLevel, byNobody);
+        }
+        invalidateCapabilities();
+        setChanged();
+        syncToClients();
+        return !laid.isEmpty();
+    }
+
+    /**
      * Takes a pad off: it leaves its network, so the record does not go stale, and what it held
      * (its filters, its upgrades) is put on the floor, because the pad they were in is gone and
      * nothing else will ever hand them back. Says whether there was a pad, so whoever drops the
@@ -150,8 +195,7 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
         }
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager.get(serverLevel.getServer()).leave(face);
-            drop(serverLevel, worldPosition, face.upgradeHandler());
-            drop(serverLevel, worldPosition, face.filterHandler());
+            dropContents(serverLevel, worldPosition, face);
         }
         setChanged();
         syncToClients();
@@ -223,11 +267,15 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
         if (level.isClientSide) {
             CLIENT_PADS.add(this);
         } else if (level instanceof ServerLevel serverLevel && !isRemoved()) {
+            shown = NO_LOOKS;
             // A plate that came with no pad (a structure, a state set while the chunk was away).
             matchState(getBlockState());
             // The network may have been renamed or recentred while this chunk was away.
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
-            faces.values().forEach(manager::refresh);
+            for (PadFace face : faces.values()) {
+                face.settleACopy(manager, serverLevel.getGameTime());
+                manager.refresh(face);
+            }
             // And a lever may have moved: the block's tick reads the redstone again. A tick, not
             // here: it runs only where the neighbours are loaded, and outside a network's pass.
             serverLevel.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
@@ -407,6 +455,13 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
 
     public void dropContents(Level level, BlockPos pos) {
         for (PadFace face : faces.values()) {
+            dropContents(level, pos, face);
+        }
+    }
+
+    /** What a Config Card paid for in the same placing lies on the floor: that came out of the player's bag, and nothing puts it back. */
+    private static void dropContents(Level level, BlockPos pos, PadFace face) {
+        if (!level.restoringBlockSnapshots || !face.isFilledByItsItem(level.getGameTime())) {
             drop(level, pos, face.upgradeHandler());
             drop(level, pos, face.filterHandler());
         }
@@ -483,7 +538,7 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
     private void saveFaces(CompoundTag tag, HolderLookup.Provider registries, boolean forClients) {
         ListTag list = new ListTag();
         for (PadFace face : faces.values()) {
-            list.add(forClients ? face.saveForClients(registries) : face.save(registries));
+            list.add(forClients ? face.saveForWorld() : face.save(registries));
         }
         tag.put(KEY_FACES, list);
     }
@@ -571,6 +626,7 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
                 continue;
             }
             face.lookAtHost();
+            face.settleACopy(manager, serverLevel.getGameTime());
             manager.refresh(face);
         }
         matchState(state);
@@ -580,18 +636,23 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
         serverLevel.scheduleTick(worldPosition, state.getBlock(), 1);
     }
 
-    /** How often clients were told of this block: a window opened from afar is told again when it moved. */
+    /** A setting changed that nobody sees in the world: only the windows that are open here are told. */
+    void tellWindows() {
+        syncs++;
+    }
+
+    /** How often something about the pads here changed: a window is told of its pad again when it moved. */
     public int syncs() {
         return syncs;
     }
 
-    /** What a client is told of one pad here and of no other: for a window over a block its level may not hold. */
+    /** What a window is told of its pad, and of no other here: everything it is set to, which the world is not told. */
     public CompoundTag tagOf(Direction direction, HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         ListTag one = new ListTag();
         PadFace face = faces.get(direction);
         if (face != null) {
-            one.add(face.saveForClients(registries));
+            one.add(face.saveForWindow(registries));
         }
         tag.put(KEY_FACES, one);
         return tag;

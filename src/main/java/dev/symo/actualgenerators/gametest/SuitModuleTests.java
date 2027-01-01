@@ -1028,7 +1028,6 @@ public final class SuitModuleTests {
 
     // ---- what it costs the server
 
-    /** Everything in, everything on, in the middle of a walk: what a tick of its wearer costs over one in plain armour. */
     /** Every module of the suit has a place of its own in its piece, and goes into no other: the window has a row for each. */
     @GameTest(template = RING)
     public static void everySuitModuleGoesIntoItsOwnPlace(GameTestHelper helper) {
@@ -1050,6 +1049,7 @@ public final class SuitModuleTests {
         helper.succeed();
     }
 
+    /** Everything in, everything on, in the middle of a walk: what a tick of its wearer costs over one in plain armour. */
     @GameTest(template = RING, timeoutTicks = 200, batch = "perf_suit")
     public static void aWearerOfEverythingCostsMicroseconds(GameTestHelper helper) {
         lane(helper, Blocks.SOUL_SAND, Blocks.AIR);

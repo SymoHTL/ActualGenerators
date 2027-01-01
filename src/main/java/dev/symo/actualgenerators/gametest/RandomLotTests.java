@@ -74,8 +74,6 @@ import java.util.function.Consumer;
 public final class RandomLotTests {
     private static final String FIELD = "field";
     private static final BlockPos CORNER = new BlockPos(2, 1, 2);
-    private static final int WIDE = 20;
-    private static final int TALL = 19;
     /** Ticks a machine is played with, ticks it gets to finish what it holds, and ticks it is given to look anew. */
     private static final int PLAY = 500;
     private static final int REST = 600;

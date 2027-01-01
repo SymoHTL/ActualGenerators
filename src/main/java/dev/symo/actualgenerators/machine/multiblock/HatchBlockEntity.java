@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LazySlots;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -40,7 +41,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -102,7 +102,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private final MachineTank tank;
     private final IEnergyStorage[] energyProxies = new IEnergyStorage[NO_SIDE + 1];
     /** The one Filter: what this hatch passes; everything while there is none. */
-    private final ItemStackHandler filter = new ItemStackHandler(1) {
+    private final ItemStackHandler filter = new LazySlots(1) {
         @Override
         public int getSlotLimit(int slot) {
             return 1;
@@ -119,16 +119,6 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
     };
 
-    /** The neighbour past each side, for a hatch that pulls or pushes; made when first needed. */
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IItemHandler, @Nullable Direction>[] itemsBeside =
-            new BlockCapabilityCache[Direction.values().length];
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IEnergyStorage, @Nullable Direction>[] energyBeside =
-            new BlockCapabilityCache[Direction.values().length];
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidsBeside =
-            new BlockCapabilityCache[Direction.values().length];
     /** The faces whose other side takes or gives power a tick's worth a tick; not saved. */
     @NotSaved("true only inside handOver, which its own moves would call again")
     private boolean handingOver;
@@ -669,7 +659,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      */
     private void itemsThrough(ServerLevel level, MultiblockControllerBlockEntity controller, Direction side,
                               boolean inward) {
-        IItemHandler theirs = beside(Capabilities.ItemHandler.BLOCK, itemsBeside, level, side);
+        IItemHandler theirs = beside(TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, level, side);
         if (theirs == null) {
             perTick.drop(side, !inward);
             return;
@@ -702,7 +692,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** Fluid: as much as the other side takes or gives in one go, judged as items are. */
     private void fluidThrough(ServerLevel level, MultiblockControllerBlockEntity controller, Direction side,
                               boolean inward) {
-        IFluidHandler theirs = beside(Capabilities.FluidHandler.BLOCK, fluidsBeside, level, side);
+        IFluidHandler theirs = beside(TransferKind.FLUID, Capabilities.FluidHandler.BLOCK, level, side);
         if (theirs == null) {
             perTick.drop(side, !inward);
             return;
@@ -722,7 +712,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private void energyThrough(ServerLevel level, MultiblockControllerBlockEntity controller, Direction side,
                                boolean inward, int ticks) {
         IEnergyStorage mine = controller.hatchEnergy();
-        IEnergyStorage theirs = beside(Capabilities.EnergyStorage.BLOCK, energyBeside, level, side);
+        IEnergyStorage theirs = beside(TransferKind.ENERGY, Capabilities.EnergyStorage.BLOCK, level, side);
         if (mine == null || theirs == null) {
             perTick.drop(side, !inward);
             return;
@@ -756,16 +746,16 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      * @return whether the next hatch is asked too
      */
     boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, ItemStack made, WayOut<IItemHandler> way) {
-        return !auto() || !lets(made) || waysOut(level, controller, Capabilities.ItemHandler.BLOCK, itemsBeside, way);
+        return !auto() || !lets(made) || waysOut(level, controller, TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, way);
     }
 
     /** The same for a fluid. */
     boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, FluidStack made, WayOut<IFluidHandler> way) {
-        return !auto() || !lets(made) || waysOut(level, controller, Capabilities.FluidHandler.BLOCK, fluidsBeside, way);
+        return !auto() || !lets(made) || waysOut(level, controller, TransferKind.FLUID, Capabilities.FluidHandler.BLOCK, way);
     }
 
-    private <T> boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, BlockCapability<T, @Nullable Direction> capability,
-                                BlockCapabilityCache<T, @Nullable Direction>[] caches, WayOut<T> way) {
+    private <T> boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, TransferKind made,
+                                BlockCapability<T, @Nullable Direction> capability, WayOut<T> way) {
         MultiblockControllerBlockEntity.Structure box = controller.structure();
         TransferKind kind = transferKind();
         if (box == null || kind == null) {
@@ -776,7 +766,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             if (!sideConfig.get(kind, facing, side).pushes() || inStructure(controller, box, worldPosition.relative(side))) {
                 continue;
             }
-            T theirs = beside(capability, caches, level, side);
+            T theirs = beside(made, capability, level, side);
             if (theirs != null && !way.through(theirs, perTick, side)) {
                 return false;
             }
@@ -784,32 +774,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return true;
     }
 
-    @Override
-    public void neighbourUpdated(BlockPos neighbour) {
-        super.neighbourUpdated(neighbour);
-        for (Direction side : Direction.values()) {
-            if (worldPosition.relative(side).equals(neighbour)) {
-                itemsBeside[side.ordinal()] = null;
-                energyBeside[side.ordinal()] = null;
-                fluidsBeside[side.ordinal()] = null;
-            }
-        }
-    }
-
-    private <T> @Nullable T beside(BlockCapability<T, @Nullable Direction> capability,
-                                   BlockCapabilityCache<T, @Nullable Direction>[] caches,
-                                   ServerLevel level,
-                                   Direction side) {
-        if (!LiveChunks.isThere(level, worldPosition.relative(side))) {
-            // The cache goes on answering for a block whose chunk only stays in memory.
-            return null;
-        }
-        BlockCapabilityCache<T, @Nullable Direction> cache = caches[side.ordinal()];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(capability, level, worldPosition.relative(side), side.getOpposite());
-            caches[side.ordinal()] = cache;
-        }
-        return cache.getCapability();
+    /** {@link #neighbour}, which goes on answering for a block whose chunk only stays in memory: that one is not there. */
+    private <T> @Nullable T beside(TransferKind kind, BlockCapability<T, @Nullable Direction> door, ServerLevel level, Direction side) {
+        return LiveChunks.isThere(level, worldPosition.relative(side)) ? neighbour(kind, door, level, side) : null;
     }
 
     // ------------------------------------------------------------------ redstone

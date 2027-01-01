@@ -66,6 +66,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -263,7 +264,7 @@ public final class PadPressTests {
     }
 
     /**
-     * On a player's own game too: the pad it knows has no Filters ({@code saveForClients}), the window's slots do. A Filter
+     * On a player's own game too: the pad it knows has no Filters ({@code saveForWindow}), the window's slots do. A Filter
      * alone in a pad was written over with the first press.
      */
     @GameTest(template = PLATFORM)
@@ -277,8 +278,8 @@ public final class PadPressTests {
         int slot = PadFace.filterSlot(7, TransferKind.FLUID);
         theirs.getSlot(slot).set(ModItems.FILTER.toStack());
         LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getBlockEntity(SOURCE_PAD);
-        block.loadWithComponents(block.getUpdateTag(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
-        helper.assertTrue(theirs.getSlot(slot).hasItem() && !face(helper, SOURCE_PAD).hasAnythingSet(), "the rig: the window shows a Filter the pad does not have");
+        theirs.acceptPad(block.tagOf(Direction.NORTH, helper.getLevel().registryAccess()));
+        helper.assertTrue(theirs.getSlot(slot).hasItem() && !Objects.requireNonNull(theirs.face()).hasAnythingSet(), "the rig: the window shows a Filter the pad does not have");
         helper.assertTrue(theirs.asksTwice(LogicPadMenu.PRESS_IMPORT), "with a Filter in a slot, an import asks first");
         helper.succeed();
     }

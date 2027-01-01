@@ -273,14 +273,6 @@ public final class CorrosionCellTests {
     }
 
     /**
-     * Runs the cell as fast as it will go, so a test that waits for a whole oxidation stage takes
-     * seconds rather than the minute the balance numbers ask for. It changes the rate, never the
-     * reaction, which is what these tests are about.
-     *
-     * <p>Energy upgrades come with it because nothing in a test drains the buffer, and a cell that
-     * fills its buffer stops working — correctly, but not while a test is trying to watch it work.
-     */
-    /**
      * A data pack that takes a block's next stage away while a batch of it is in work: the cell paid
      * for that batch for ever, since it could neither finish it nor put it back.
      */
@@ -304,6 +296,14 @@ public final class CorrosionCellTests {
                 .thenSucceed();
     }
 
+    /**
+     * Runs the cell as fast as it will go, so a test that waits for a whole oxidation stage takes
+     * seconds rather than the minute the balance numbers ask for. It changes the rate, never the
+     * reaction, which is what these tests are about.
+     *
+     * <p>Energy upgrades come with it because nothing in a test drains the buffer, and a cell that
+     * fills its buffer stops working — correctly, but not while a test is trying to watch it work.
+     */
     private static CorrosionCellBlockEntity runHot(CorrosionCellBlockEntity cell) {
         for (UpgradeType type : new UpgradeType[]{UpgradeType.SPEED, UpgradeType.OVERCLOCK, UpgradeType.ENERGY}) {
             cell.upgradeInventory().insertItem(type.ordinal(),

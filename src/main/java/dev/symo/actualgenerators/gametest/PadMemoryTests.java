@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadChannels;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadSummary;
@@ -21,9 +22,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -48,6 +52,19 @@ public final class PadMemoryTests {
     private static final BlockPos ELSEWHERE = new BlockPos(9, 2, 4);
 
     private PadMemoryTests() {
+    }
+
+    /** A network its owner deleted is gone from memory too, with all it was set to, also where it was the last one. */
+    @GameTest(template = ARENA)
+    public static void aDeletedNetworkIsKeptByNothing(GameTestHelper helper) {
+        LinkNetworkManager manager = LinkNetworkManager.load(new CompoundTag(), helper.getLevel().registryAccess());
+        Player player = LogicPadTests.testPlayer(helper);
+        UUID id = manager.create("last", Level.OVERWORLD, player);
+        Map<?, ?> due = Objects.requireNonNull(ObfuscationReflectionHelper.getPrivateValue(LinkNetworkManager.class, manager, "due"));
+        helper.assertValueEqual(due.size(), 1, "the rig: ticks a new network waits for");
+        helper.assertTrue(manager.delete(id, player), "the rig: its owner deletes a network with nothing on it");
+        helper.assertTrue(due.isEmpty(), "a network that was deleted still waits for its turn, and nothing ticks to pass it over");
+        helper.succeed();
     }
 
     /**
@@ -105,7 +122,7 @@ public final class PadMemoryTests {
             made.put("a signal beside it", swept(helper, pads));
 
             // A card that is there is wiped where it lies, for a paste does not start its clock again: so this pad has none.
-            Arrays.fill(row(LogicPadTests.face(helper, pads.get(2))), null);
+            made(LogicPadTests.face(helper, pads.get(2))).clear();
             PadSnapshot.of(LogicPadTests.face(helper, ELSEWHERE)).applyTo(LogicPadTests.face(helper, pads.get(2)), player, true);
             made.put("a Config Card", swept(helper, pads));
 
@@ -138,7 +155,7 @@ public final class PadMemoryTests {
             made.put("the statistics, open", swept(helper, pads));
             made.values().removeIf(String::isEmpty);
             helper.assertTrue(made.isEmpty(), "cards nobody set, made by whatever only looks at a pad: " + made);
-            int kept = pads.stream().mapToInt(at -> cards(LogicPadTests.face(helper, at)).size()).sum();
+            int kept = pads.stream().mapToInt(at -> made(LogicPadTests.face(helper, at)).all().length).sum();
             helper.assertTrue(kept > 5 && kept < 12, "four pads keep the cards that are set and no more, and they keep " + kept);
         });
         steps.thenSucceed();
@@ -149,30 +166,21 @@ public final class PadMemoryTests {
         int blank = 0;
         String first = "";
         for (BlockPos at : pads) {
-            PadChannel[] row = row(LogicPadTests.face(helper, at));
-            for (int index = 0; index < row.length; index++) {
-                if (row[index] != null && row[index].isBlank()) {
-                    if (blank++ == 0) {
-                        first = ", the first on pad " + pads.indexOf(at) + " at " + index;
-                    }
-                    row[index] = null;
+            PadChannels cards = made(LogicPadTests.face(helper, at));
+            PadChannel[] all = cards.all();
+            cards.clear();
+            for (PadChannel card : all) {
+                if (!card.isBlank()) {
+                    cards.add(card);
+                } else if (blank++ == 0) {
+                    first = ", the first on pad " + pads.indexOf(at) + " on channel " + card.index() + " for " + card.kind();
                 }
             }
         }
         return blank == 0 ? "" : blank + first;
     }
 
-    private static List<PadChannel> cards(PadFace face) {
-        List<PadChannel> cards = new ArrayList<>();
-        for (PadChannel card : row(face)) {
-            if (card != null) {
-                cards.add(card);
-            }
-        }
-        return cards;
-    }
-
-    private static PadChannel[] row(PadFace face) {
-        return Objects.requireNonNull(ObfuscationReflectionHelper.getPrivateValue(PadFace.class, face, "links"), "the rig: a pad's row of cards");
+    private static PadChannels made(PadFace face) {
+        return Objects.requireNonNull(ObfuscationReflectionHelper.getPrivateValue(PadFace.class, face, "links"), "the rig: a pad's cards");
     }
 }

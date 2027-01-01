@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.world;
 
+import dev.symo.actualgenerators.logistics.LogicPadItem;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -77,7 +78,11 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
         if (!standing.is(block)) {
             return;
         }
-        BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
+        if (stack.getItem() instanceof LogicPadItem) {
+            LogicPadItem.copyInto(level, pos, placer, stack, standing);
+        } else {
+            BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
+        }
         BlockEntity holder = level.getBlockEntity(pos);
         if (holder != null) {
             holder.applyComponentsFromItemStack(stack);

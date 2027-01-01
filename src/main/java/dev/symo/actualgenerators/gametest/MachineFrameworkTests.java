@@ -779,17 +779,6 @@ public final class MachineFrameworkTests {
     }
 
     /**
-     * Every line of every window, measured against the box it has to fit.
-     *
-     * <p>Numbers are swapped for the widest one a machine could ever show, because a readout
-     * overflows on the day the number gets long rather than on the day it is written; and every
-     * language file the mod ships is checked, not only English, since a translation is where the
-     * width usually goes wrong. A line that does not fit is drawn smaller by the client and then
-     * cut short, so this failing is not a broken window — it is our own string being too long to
-     * read at full size.
-     */
-    /** The same, for a machine standing in the world: opens its window and measures what it says. */
-    /**
      * The window of what stands at {@code pos}, checked whole: its text in every language and
      * nothing drawn over anything else. The layout test builds controllers unformed, so a
      * formed window (the Electric Blast Furnace's upgrade row) is checked where a test has one.
@@ -1035,6 +1024,16 @@ public final class MachineFrameworkTests {
         return found;
     }
 
+    /**
+     * Every line of every window, measured against the box it has to fit.
+     *
+     * <p>Numbers are swapped for the widest one a machine could ever show, because a readout
+     * overflows on the day the number gets long rather than on the day it is written; and every
+     * language file the mod ships is checked, not only English, since a translation is where the
+     * width usually goes wrong. A line that does not fit is drawn smaller by the client and then
+     * cut short, so this failing is not a broken window — it is our own string being too long to
+     * read at full size.
+     */
     static void assertLinesFit(GameTestHelper helper, String what, MachineMenu<?> menu) {
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             for (MachineMenu.TextLine line : menu.textLines()) {

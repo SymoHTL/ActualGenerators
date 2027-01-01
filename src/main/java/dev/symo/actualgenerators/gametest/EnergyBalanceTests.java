@@ -151,7 +151,6 @@ public final class EnergyBalanceTests {
     private static final String ARENA = "arena";
 
     private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
-    private static final BlockPos NEIGHBOUR = new BlockPos(3, 1, 2);
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     private static final String FIELD = "field";
     /** 34 by 7 by 35: the largest collider is thirty-one across. */
@@ -178,9 +177,9 @@ public final class EnergyBalanceTests {
      */
     private static final int TIGHT = 60;
 
-    /** Draws (a generator) or fills (a consumer) the fifth reading makes at the edge, and the ticks between. */
     /** Ticks of the sixth reading: a few for the machine to stop, then more than a second of standing still. */
     private static final int STILL = 26;
+    /** Draws (a generator) or fills (a consumer) the fifth reading makes at the edge, and the ticks between. */
     private static final int DRAINS = 10;
     private static final int DRAIN_EVERY = 5;
 

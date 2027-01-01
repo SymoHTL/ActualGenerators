@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.TransferKind;
 import java.util.Arrays;
+import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
@@ -32,6 +33,9 @@ public final class ChannelSettings {
      */
     private static final byte NO_SWITCH = -1;
 
+    /** A channel nobody has set anything on, for whoever only looks: a network has sixteen and uses one or two. */
+    static final ChannelSettings BLANK = new ChannelSettings();
+
     /** How many pads have a card of a kind on, by ordinal. */
     private final int[] pads = new int[TransferKind.all().length];
     /** The kinds with a pad, one bit per kind: {@link #pads} as it is asked for in every pass. */
@@ -43,6 +47,8 @@ public final class ChannelSettings {
     private int before;
     /** What the network calls this channel; empty shows the dye's name. */
     private String name = "";
+    /** The pads sending on it by kind, out of the loaded ones, each list kept until a pad changes; made as the first is asked for. */
+    private @Nullable List<PadFace> @Nullable [] senders;
 
     public static int bit(TransferKind kind) {
         return 1 << kind.ordinal();
@@ -86,6 +92,22 @@ public final class ChannelSettings {
         }
     }
 
+    @Nullable List<PadFace> senders(TransferKind kind) {
+        return senders == null ? null : senders[kind.ordinal()];
+    }
+
+    @SuppressWarnings("unchecked")
+    void setSenders(TransferKind kind, @Nullable List<PadFace> pads) {
+        if (senders == null) {
+            senders = new List[TransferKind.all().length];
+        }
+        senders[kind.ordinal()] = pads;
+    }
+
+    void forgetSenders() {
+        senders = null;
+    }
+
     /** What an older save let the channel carry, for the pads it does not know the cards of. */
     int before() {
         return before;
@@ -116,6 +138,11 @@ public final class ChannelSettings {
         }
         tag.putByte(KEY_KINDS, (byte) (known ? kinds : before));
         return tag;
+    }
+
+    /** Null where it says nothing: a save writes all sixteen. */
+    @Nullable ChannelSettings orNull() {
+        return kinds() == 0 && name.isEmpty() ? null : this;
     }
 
     public static ChannelSettings load(CompoundTag tag) {

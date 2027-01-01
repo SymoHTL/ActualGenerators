@@ -294,7 +294,6 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "hammer/" + name));
     }
 
-    /** One rung of the hatch ladder: four of the metal round the hatch below, the machine tiers' own shape. */
     /**
      * The hatch recipes as {@link HatchRecipe}s: the same shaped or shapeless recipe, written under
      * a type whose result carries everything the hatch that went in carried.
@@ -319,6 +318,7 @@ public class ModRecipeProvider extends RecipeProvider {
         };
     }
 
+    /** One rung of the hatch ladder: four of the metal round the hatch below, the machine tiers' own shape. */
     private static void ladder(RecipeOutput output, HatchKind kind, HatchDirection direction,
                                MachineTier below, MachineTier tier, TagKey<Item> metal) {
         tier(output, ModItems.hatchItem(kind, direction, tier).get(), metal, ModItems.hatchItem(kind, direction, below).get(),

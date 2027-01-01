@@ -917,6 +917,46 @@ def checkTheWorldIsDrawnFromTheEye = tasks.register('checkTheWorldIsDrawnFromThe
 }
 tasks.named('check') { dependsOn checkTheWorldIsDrawnFromTheEye }
 
+// The comment of a method stayed behind when another method was put between the two: twenty stood over the wrong one (2027-01-01).
+def checkACommentHasItsMember = tasks.register('checkACommentHasItsMember') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def comments = 0
+        sources.each { file ->
+            def open = false
+            def closed = false
+            file.getText('UTF-8').readLines().eachWithIndex { line, index ->
+                def text = line.trim()
+                if (text.startsWith('/**')) {
+                    comments++
+                    open = true
+                    if (closed) {
+                        offenders << root.relativize(file.toPath()).toString() + ":" + (index + 1)
+                    }
+                    closed = false
+                }
+                if (open && text.endsWith('*/')) {
+                    open = false
+                    closed = true
+                } else if (!open && !text.isEmpty()) {
+                    closed = false
+                }
+            }
+        }
+        if (comments < 1000) {
+            throw new GradleException("checkACommentHasItsMember: " + comments + " comments found; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkACommentHasItsMember: two comments in a row, and the first one's method is somewhere else:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkACommentHasItsMember: no two of " + comments + " comments stand in a row")
+    }
+}
+tasks.named('check') { dependsOn checkACommentHasItsMember }
+
 // The game's own reader of written data goes a call deeper for every bracket: a pasted text of some
 // thousand of them closed the game of whoever pasted it (2026-12-29). FromClient.read counts first.
 def checkTypedDataIsReadOnce = tasks.register('checkTypedDataIsReadOnce') {

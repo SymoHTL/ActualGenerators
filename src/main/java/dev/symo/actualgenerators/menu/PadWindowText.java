@@ -199,11 +199,6 @@ public final class PadWindowText {
         return new Line(line.box(), Align.CENTRE, line.lead(), line.tone(), line.name(), line.forms());
     }
 
-    /** A line in another tone. */
-    static Line toned(Line line, Tone tone) {
-        return new Line(line.box(), line.align(), line.lead(), tone, line.name(), line.forms());
-    }
-
     // ------------------------------------------------------------------ numbers as the window writes them
 
     /**

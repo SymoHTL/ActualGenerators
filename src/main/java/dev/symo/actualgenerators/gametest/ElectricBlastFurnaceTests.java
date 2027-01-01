@@ -201,11 +201,6 @@ public final class ElectricBlastFurnaceTests {
                 .thenSucceed();
     }
 
-    /**
-     * A lot taken without power waits where it is and loses nothing; with power it moves, and
-     * without again it stops. The controller broken in the middle gives back the charge it took,
-     * and no steel: the work was not paid for.
-     */
     /** A lot begun on copper is worked off in copper's ticks at copper's price, also when the coils are hotter ones before it is through. */
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aLotKeepsThePriceOfTheCoilsItBeganOn(GameTestHelper helper) {
@@ -238,6 +233,11 @@ public final class ElectricBlastFurnaceTests {
                 .thenSucceed();
     }
 
+    /**
+     * A lot taken without power waits where it is and loses nothing; with power it moves, and
+     * without again it stops. The controller broken in the middle gives back the charge it took,
+     * and no steel: the work was not paid for.
+     */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aLotWaitsWithoutPowerAndABreakGivesTheChargeBack(GameTestHelper helper) {
         BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, MIN_STOP);

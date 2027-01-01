@@ -34,7 +34,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -89,23 +88,15 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private final LongSupplier baseCapacity;
     private final IntSupplier baseTransferRate;
 
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IEnergyStorage, @Nullable Direction>[] energyNeighbours =
-            new BlockCapabilityCache[Direction.values().length];
-
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IItemHandler, @Nullable Direction>[] itemNeighbours =
-            new BlockCapabilityCache[Direction.values().length];
-
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidNeighbours =
-            new BlockCapabilityCache[Direction.values().length];
+    /** A neighbour that is another one, its chunk coming or going included, ends the rest of a machine that rests on it ({@link #hasASourceToAsk}). */
+    @NotSaved("the neighbours are asked again")
+    private final Beside beside = new Beside(this::endRest);
 
     /**
      * The block's own grade, apart from the upgrade queue: one tier item, or nothing. Only machines
      * that say so take one ({@link #acceptsTier()}); its numbers come from {@link MachineTier}.
      */
-    private final ItemStackHandler tierSlot = new ItemStackHandler(1) {
+    private final ItemStackHandler tierSlot = new LazySlots(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return stack.isEmpty() || (acceptsTier() && stack.getItem() instanceof TierUpgradeItem);
@@ -752,7 +743,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         Direction facing = facing(getBlockState());
         for (Direction side : Direction.values()) {
             if (sideConfig.get(TransferKind.ENERGY, facing, side).pulls()
-                    && neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, server, worldPosition, side) != null) {
+                    && neighbour(TransferKind.ENERGY, Capabilities.EnergyStorage.BLOCK, server, side) != null) {
                 return true;
             }
         }
@@ -906,9 +897,14 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
     }
 
+    /** Whether the block was there for a tick: the game says so to whatever stands by then. */
+    @NotSaved("every load says it again")
+    private boolean stands;
+
     @Override
     public void onLoad() {
         super.onLoad();
+        stands = true;
         showLights();
     }
 
@@ -1254,7 +1250,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                 continue;
             }
             IoMode mode = sideConfig.get(TransferKind.ENERGY, facing, side);
-            IEnergyStorage neighbour = mode.isWorked() ? neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, level, pos, side) : null;
+            IEnergyStorage neighbour = mode.isWorked() ? neighbour(TransferKind.ENERGY, Capabilities.EnergyStorage.BLOCK, level, side) : null;
             if (neighbour != null && pushHere && mode.pushes() && energy.canExtract()) {
                 pushEnergy(neighbour, side, ticks);
             } else {
@@ -1331,7 +1327,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             if (!mode.isWorked()) {
                 continue;
             }
-            IItemHandler neighbour = neighbour(itemNeighbours, Capabilities.ItemHandler.BLOCK, level, pos, side);
+            IItemHandler neighbour = neighbour(TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, level, side);
             if (neighbour == null) {
                 continue;
             }
@@ -1362,7 +1358,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                 }
                 IoMode mode = sideConfig.get(TransferKind.FLUID, facing, side);
                 boolean open = sideConfig.auto(TransferKind.FLUID, push) && (push ? mode.pushes() : mode.pulls());
-                IFluidHandler neighbour = open ? neighbour(fluidNeighbours, Capabilities.FluidHandler.BLOCK, level, pos, side) : null;
+                IFluidHandler neighbour = open ? neighbour(TransferKind.FLUID, Capabilities.FluidHandler.BLOCK, level, side) : null;
                 if (neighbour == null) {
                     perTickFluid.drop(side, push);
                     continue;
@@ -1389,18 +1385,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
     }
 
-    /**
-     * Looked up once a face and kept: a machine running flat out asks its neighbours every tick. The day the answer is another
-     * one, its chunk coming or going included, ends the rest of a machine that rests on it ({@link #hasASourceToAsk}).
-     */
-    private <T> @Nullable T neighbour(BlockCapabilityCache<T, @Nullable Direction>[] kept, BlockCapability<T, @Nullable Direction> kind,
-                                      ServerLevel level, BlockPos pos, Direction side) {
-        BlockCapabilityCache<T, @Nullable Direction> cache = kept[side.ordinal()];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(kind, level, pos.relative(side), side.getOpposite(), () -> true, this::endRest);
-            kept[side.ordinal()] = cache;
-        }
-        return cache.getCapability();
+    /** What the block past a face takes or gives there, or null: looked up once and kept ({@link Beside}). */
+    protected final <T> @Nullable T neighbour(TransferKind kind, BlockCapability<T, @Nullable Direction> door, ServerLevel level, Direction side) {
+        return beside.ask(kind, door, level, worldPosition, side);
     }
 
     // ------------------------------------------------------------------ straight out
@@ -1419,16 +1406,16 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * while it brings them out itself; with the auto output off it shows nothing and costs a comparison.
      */
     protected void waysOut(ItemStack made, WayOut<IItemHandler> way) {
-        waysOut(TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, itemNeighbours, null, way);
+        waysOut(TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, null, way);
     }
 
     /** The same for a fluid. */
     protected void waysOut(FluidStack made, WayOut<IFluidHandler> way) {
-        waysOut(TransferKind.FLUID, Capabilities.FluidHandler.BLOCK, fluidNeighbours, perTickFluid, way);
+        waysOut(TransferKind.FLUID, Capabilities.FluidHandler.BLOCK, perTickFluid, way);
     }
 
     private <T> void waysOut(TransferKind kind, BlockCapability<T, @Nullable Direction> capability,
-                             BlockCapabilityCache<T, @Nullable Direction>[] kept, @Nullable PerTickDoors doors, WayOut<T> way) {
+                             @Nullable PerTickDoors doors, WayOut<T> way) {
         if (!sideConfig.autoPush(kind) || !(level instanceof ServerLevel server)) {
             return;
         }
@@ -1437,7 +1424,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             if (!sideConfig.get(kind, facing, side).pushes() || !LiveChunks.isThere(server, worldPosition.relative(side))) {
                 continue;
             }
-            T theirs = neighbour(kept, capability, server, worldPosition, side);
+            T theirs = neighbour(kind, capability, server, side);
             if (theirs != null && !way.through(theirs, doors, side)) {
                 return;
             }
@@ -1719,9 +1706,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         listenedUntil = Long.MIN_VALUE;
         for (Direction side : Direction.values()) {
             if (worldPosition.relative(side).equals(neighbour)) {
-                energyNeighbours[side.ordinal()] = null;
-                itemNeighbours[side.ordinal()] = null;
-                fluidNeighbours[side.ordinal()] = null;
+                beside.forget(side);
             }
         }
     }
@@ -1857,8 +1842,15 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return List.of();
     }
 
-    /** Drops the upgrade slots and the tier when the machine is broken. */
+    /**
+     * Drops the upgrade slots and the tier when the machine is broken. One that a claim takes back out as it is placed
+     * drops nothing: what is in it came out of its item, and the player still has that. The flag alone does not say so: it
+     * stays on when another mod's block throws while the game takes a refused one back out.
+     */
     public final void dropContents(Level level, BlockPos pos) {
+        if (level.restoringBlockSnapshots && !stands) {
+            return;
+        }
         takeContents(stack -> spill(level, pos, stack));
     }
 

@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.machine;
 
 import dev.symo.actualgenerators.item.UpgradeItem;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -19,7 +18,7 @@ import java.util.function.ToIntFunction;
  * fixed means a saved machine reads back the same way after its accepted types change, and the
  * refused slots simply never appear in the menu.
  */
-public class UpgradeInventory extends ItemStackHandler {
+public class UpgradeInventory extends LazySlots {
     public static final int SLOTS = UpgradeType.all().length;
 
     private final Predicate<UpgradeType> accepts;

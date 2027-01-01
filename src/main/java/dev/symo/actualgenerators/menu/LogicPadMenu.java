@@ -21,7 +21,7 @@ import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.network.AfarPadPayload;
+import dev.symo.actualgenerators.network.OpenPadPayload;
 import dev.symo.actualgenerators.network.ChannelNamesPayload;
 import dev.symo.actualgenerators.network.ClipboardPayload;
 import dev.symo.actualgenerators.network.Costly;
@@ -407,7 +407,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return Component.translatable("gui.actualgenerators.link.takes." + (many ? "pads" : "pad")).withStyle(ChatFormatting.GRAY);
     }
 
-    /** Whether a Filter is in the pad, by the window's own slots: the pad a client knows has none ({@link PadFace#saveForClients}). */
+    /** Whether a Filter is in the pad, by the window's own slots: the pad a client is told of has none ({@link PadFace#saveForWindow}). */
     private boolean hasAFilter() {
         return slots.stream().anyMatch(slot -> slot instanceof FilterSlot && slot.hasItem());
     }
@@ -696,9 +696,9 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /** Where the overview it was opened from stands; null for a window opened at the pad. */
     private final @Nullable Afar afar;
-    /** Server side, from afar: how often the pad's clients had been told of it when this one last was. */
+    /** Server side: how often something about the pad had changed when this window was last told of it. */
     private int toldSyncs;
-    private final OnceATick tellsAfar = new OnceATick();
+    private final OnceATick tellsPad = new OnceATick();
     /** Server side: what {@link #DATA_MOVED_BASE} tells, by action. */
     private final float[] moved = {Float.NaN, Float.NaN, Float.NaN};
 
@@ -720,18 +720,15 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             Direction facing = Direction.from3DDataValue(buffer.readByte());
             List<String> labels = buffer.readList(FriendlyByteBuf::readUtf);
             List<String> names = buffer.readList(FriendlyByteBuf::readUtf);
-            if (!buffer.readBoolean()) {
-                return new Opened(readPad(playerInventory, pos), facing, labels, names, null);
-            }
-            Afar afar = Afar.STREAM_CODEC.decode(buffer);
+            Afar afar = buffer.readBoolean() ? Afar.STREAM_CODEC.decode(buffer) : null;
             CompoundTag pad = ByteBufCodecs.TRUSTED_COMPOUND_TAG.decode(buffer);
             return new Opened(standIn(playerInventory.player.level(), pos, pad), facing, labels, names, afar);
         }
     }
 
     /**
-     * The pad as the server described it, in no chunk: a client opening one from afar need not have
-     * the block at all, and where it has it, the window still goes by what it is told.
+     * The pad as the server described it, in no chunk: the block a client has says only what is seen of it in the
+     * world ({@link PadFace#saveForWorld}), and a client opening one from afar need not have it at all.
      */
     private static LogicPadBlockEntity standIn(Level level, BlockPos pos, CompoundTag pad) {
         LogicPadBlockEntity padBlock = new LogicPadBlockEntity(pos, ModBlocks.LOGIC_PAD.get().defaultBlockState());
@@ -805,7 +802,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                     writeHead(buffer, padBlock, facing);
                     buffer.writeBoolean(true);
                     Afar.STREAM_CODEC.encode(buffer, afar);
-                    ByteBufCodecs.TRUSTED_COMPOUND_TAG.encode(buffer, padBlock.tagOf(facing, level.registryAccess()));
+                    writePad(buffer, padBlock, facing);
                 });
     }
 
@@ -876,15 +873,15 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         super.removed(player);
     }
 
-    /** From afar the pad's own block updates may never reach the client, so the window is told itself. */
+    /** What a pad is set to is told to its windows and to nobody else, so each is told itself. */
     @Override
     public void broadcastChanges() {
         readMoved();
         super.broadcastChanges();
         handOn();
-        if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs() && tellsAfar.now(player)) {
+        if (viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs() && tellsPad.now(player)) {
             toldSyncs = padBlock.syncs();
-            PacketDistributor.sendToPlayer(player, new AfarPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
+            PacketDistributor.sendToPlayer(player, new OpenPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
         }
     }
 
@@ -908,11 +905,9 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return Float.intBitsToFloat(data.get(low) & 0xFFFF | data.get(low + 1) << Short.SIZE);
     }
 
-    /** Client side, from afar: the pad as it is now. */
+    /** Client side: the pad as it is now. */
     public void acceptPad(CompoundTag pad) {
-        if (afar != null) {
-            padBlock.loadWithComponents(pad, viewer.registryAccess());
-        }
+        padBlock.loadWithComponents(pad, viewer.registryAccess());
     }
 
     /** How a pad block hands one of its pads to a player. */
@@ -933,6 +928,12 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public static void writeOpener(FriendlyByteBuf buffer, LogicPadBlockEntity padBlock, Direction facing) {
         writeHead(buffer, padBlock, facing);
         buffer.writeBoolean(false);
+        writePad(buffer, padBlock, facing);
+    }
+
+    /** The pad itself, last: everything it is set to. */
+    private static void writePad(FriendlyByteBuf buffer, LogicPadBlockEntity padBlock, Direction facing) {
+        ByteBufCodecs.TRUSTED_COMPOUND_TAG.encode(buffer, padBlock.tagOf(facing, Objects.requireNonNull(padBlock.getLevel()).registryAccess()));
     }
 
     private static void writeHead(FriendlyByteBuf buffer, LogicPadBlockEntity padBlock, Direction facing) {
@@ -1176,13 +1177,6 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         if (face != null && isTheOneOpened(face) && !viewer.level().isClientSide) {
             manager(face).ifPresent(manager -> manager.publishTier(face, viewer));
         }
-    }
-
-    private static LogicPadBlockEntity readPad(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
-            return padBlock;
-        }
-        return standIn(playerInventory.player.level(), pos, new CompoundTag());
     }
 
     // ------------------------------------------------------------------ slots

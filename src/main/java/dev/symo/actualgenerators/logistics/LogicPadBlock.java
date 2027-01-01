@@ -248,10 +248,9 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
     }
 
     /**
-     * Says whose the new pad is and sets it up from a Config Card in the placer's other hand. A
-     * hand calls this before {@link #onPlace} and finds no pad yet; a builder's stick calls it
-     * after, and finds the pad {@link #onPlace} made in this same tick with nobody's name on it. A
-     * pad that was on the block before is not this placer's and takes no card.
+     * Says whose the new pad is and sets it up from a Config Card in the placer's other hand. A pad
+     * that was on the block before is not this placer's and takes no card
+     * ({@link LogicPadBlockEntity#laidJustNow}), and a copy is set up already.
      */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
@@ -260,26 +259,32 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             return;
         }
-        UUID placedBy = placer instanceof Player player ? player.getUUID() : null;
-        long now = level.getGameTime();
-        List<PadFace> placed = new ArrayList<>(1);
-        for (Direction direction : Direction.values()) {
-            if (!hasFace(state, direction)) {
-                continue;
+        LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
+        List<PadFace> placed = padBlock.laidJustNow(state, level.getGameTime());
+        for (PadFace face : placed) {
+            face.setPlacer(placer instanceof Player player ? manager.whoseCopy(face.networkId(), player) : null);
+            if (face.isLinked()) {
+                // A copy made in creative is on the network of the pad it was made from. Of one that does not take this player, it has nothing.
+                if (placer instanceof Player player && !manager.takesACopy(face.networkId(), player)) {
+                    manager.leave(face);
+                } else {
+                    manager.refresh(face);
+                }
+                if (!face.isLinked() && placer != null && placer.hasInfiniteMaterials()) {
+                    face.blank();
+                } else if (!face.isLinked()) {
+                    // The item they laid is gone, and its Filters and upgrades were theirs.
+                    face.unset();
+                }
             }
-            PadFace face = padBlock.face(direction);
-            if (face == null) {
-                face = padBlock.addFace(direction);
-            } else if (face.placer() != null || !face.arrivedAt(now)) {
-                continue;
-            }
-            face.setPlacer(placedBy);
-            placed.add(face);
         }
         padBlock.hearRedstone(level);
         if (placer instanceof ServerPlayer player) {
             for (PadFace face : placed) {
-                ConfigCardItem.applyOnPlacing(player, face);
+                // A copy brings its own. What the card took out for its own would be in the item still, should a claim say no.
+                if (!face.isFilledByItsItem(level.getGameTime())) {
+                    ConfigCardItem.applyOnPlacing(player, face);
+                }
             }
         }
     }

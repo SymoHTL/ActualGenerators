@@ -131,7 +131,7 @@ public final class ClientTagTests {
             }
             helper.setBlock(SPOT, state);
             if (helper.getBlockEntity(SPOT) instanceof LogicPadBlockEntity) {
-                // A client is told of no Filter in a pad (PadFace.saveForClients), and it holds nothing else.
+                // A client is told of no Filter in a pad (PadFace.saveForWorld), and it holds nothing else.
                 helper.setBlock(SPOT, Blocks.AIR);
                 continue;
             }

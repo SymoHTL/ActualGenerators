@@ -335,22 +335,6 @@ public final class ModBlocks {
         return hatches;
     }
 
-    /** The thirty graded hatches, iron and up, in {@link #allHatches()}'s order. */
-    public static List<DeferredBlock<HatchBlock>> gradedHatches() {
-        List<DeferredBlock<HatchBlock>> graded = new ArrayList<>();
-        for (MachineTier tier : MachineTier.values()) {
-            if (tier == MachineTier.NONE) {
-                continue;
-            }
-            for (HatchKind kind : List.of(HatchKind.ITEM, HatchKind.ENERGY, HatchKind.FLUID)) {
-                for (HatchDirection direction : HatchDirection.values()) {
-                    graded.add(hatch(kind, direction, tier));
-                }
-            }
-        }
-        return graded;
-    }
-
     /** The Crude Blast Furnace's wall: fire brick, crafted, so the first furnace needs nothing a furnace makes. */
     public static final DeferredBlock<MultiblockCasingBlock> REFRACTORY_BRICKS = BLOCKS.registerBlock(
             "refractory_bricks",

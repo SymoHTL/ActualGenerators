@@ -517,7 +517,8 @@ or push this pad's onto it. The red cross beside a label in the list, clicked tw
 and they keep what they have. The **Config Card** copies a whole pad while you sneak
 and, used on another, asks whether it means this pad or this pad and every
 adjacent pad on the same face, neighbor to neighbor and never diagonally; held
-in the off hand it sets up every pad placed with the other; used in the air it
+in the off hand it sets up every pad placed with the other (a pad copied in
+creative brings its own settings); used in the air it
 forgets the machines it was used on, and used in the air again it is cleared. Settings copied off a network you may not use go on nowhere. Used on
 the first and the last of many machines, a card that holds a pad opens a window
 that puts that pad on every one of them, on the sides you light: whole pads with

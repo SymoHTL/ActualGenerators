@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.machine.CountedItems;
+import dev.symo.actualgenerators.machine.LazySlots;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -44,7 +45,6 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -120,7 +120,7 @@ public class PadFace {
     private static final String KEY_PAUSED = "Paused";
     private static final String KEY_POWERED = "Powered";
     private static final String KEY_SIGNAL_OWED = "SignalOwed";
-    /** In the tag a client is sent and never in a save: {@link #saveForClients}. */
+    /** In what a client is told, and never in a save of the server's: {@link #saveForWorld}. */
     private static final String KEY_LOOK = "Look";
 
     private final LogicPadBlockEntity host;
@@ -144,12 +144,7 @@ public class PadFace {
     private boolean inReachAnswer;
     @NotSaved("a cache of inReach(): -1 works it out again")
     private int inReachWorkedOutAt = -1;
-    private static final int KINDS = TransferKind.all().length;
-    /**
-     * By channel, then by kind ordinal, in one row: a send finds its link with one look less. Null for one nobody has set or
-     * looked at: a pad is set up on one or two of its eighty, and all of them made up front were twelve kilobytes a pad.
-     */
-    private final @Nullable PadChannel[] links = new PadChannel[CHANNELS * KINDS];
+    private final PadChannels links = new PadChannels();
 
     /** The redstone level this pad puts into the block behind it: the highest channel it receives on. */
     private int signalOut;
@@ -178,10 +173,13 @@ public class PadFace {
     private boolean powered;
     /**
      * On the server, the look its clients were last told ({@link LogicPadBlockEntity#syncToClients});
-     * on a client, the look the server told it. Null: nothing told yet.
+     * on a client, the look the server told it. Null: nothing told yet, or something else that is seen changed since.
      */
     @NotSaved("told to clients with every update of the pad, and worked out from the settings on the server")
     private @Nullable PadLook told;
+    /** Read out of what a client was told, which holds nothing the pad is set to: a copy made in creative, before it is taken in ({@link #settleACopy}). */
+    @NotSaved("a copy is taken in as it comes into the world")
+    private boolean copied;
     /** This pad's lines in its network's ledger, handed in again with the next move ({@link NetworkLedger}). */
     @NotSaved("found again by the first move that is counted")
     @Nullable Book.Line<Subject.Place> worked;
@@ -200,8 +198,11 @@ public class PadFace {
      */
     @NotSaved("only the tick a pad arrives in is asked about, by the setPlacedBy of that tick")
     private long arrivedAt = -1;
+    /** The game tick in which all it is set to and holds came out of the item it was laid with ({@link #layACopy}), or -1. */
+    @NotSaved("only the tick a pad arrives in is asked about, by the setPlacedBy of that tick and by a claim that takes it back out")
+    private long filledAt = -1;
 
-    private final ItemStackHandler upgrades = new ItemStackHandler(UPGRADE_SLOTS) {
+    private final ItemStackHandler upgrades = new LazySlots(UPGRADE_SLOTS) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return PadFace.this.isUpgradeValid(slot, stack);
@@ -223,7 +224,7 @@ public class PadFace {
     private long filled;
 
     /** One Filter item per channel and filterable kind, in the slot the window shows for that link. */
-    private final ItemStackHandler filters = new ItemStackHandler(FILTER_SLOTS) {
+    private final ItemStackHandler filters = new LazySlots(FILTER_SLOTS) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return stack.getItem() instanceof FilterItem;
@@ -250,6 +251,7 @@ public class PadFace {
             for (int slot = 0; slot < FILTER_SLOTS; slot++) {
                 note(slot);
             }
+            super.onLoad();
         }
 
         @Override
@@ -339,19 +341,17 @@ public class PadFace {
 
     /** What this pad does with one kind on one channel, to be set or shown; whoever walks all of them asks {@link #linkIfSet}. */
     public PadChannel link(int channel, TransferKind kind) {
-        int index = Math.floorMod(channel, CHANNELS);
-        int at = index * KINDS + kind.ordinal();
-        PadChannel link = links[at];
+        PadChannel link = links.at(channel, kind);
         if (link == null) {
-            link = new PadChannel(this, index, kind);
-            links[at] = link;
+            link = new PadChannel(this, Math.floorMod(channel, CHANNELS), kind);
+            links.add(link);
         }
         return link;
     }
 
     /** {@link #link} for a look at it: null for one nobody ever set, which does nothing and has every number as it starts. */
     public @Nullable PadChannel linkIfSet(int channel, TransferKind kind) {
-        return links[Math.floorMod(channel, CHANNELS) * KINDS + kind.ordinal()];
+        return links.at(channel, kind);
     }
 
     public ItemStackHandler filterHandler() {
@@ -580,6 +580,8 @@ public class PadFace {
         boolean fluids = targetFluids() != null;
         boolean energy = targetEnergy() != null;
         boolean chemicals = targetChemicals() != null;
+        // Each lookup is kept and listened for from here on, and a pad moves one kind of the four as a rule.
+        invalidateTargets();
         return items || fluids || energy || chemicals;
     }
 
@@ -997,17 +999,6 @@ public class PadFace {
         changes++;
     }
 
-    /** Whether a redstone link here sends on the power that reaches the pad, so a change beside the block it is on is worth a look. */
-    public boolean readsSignal() {
-        for (int channel = 0; channel < CHANNELS; channel++) {
-            PadChannel link = linkIfSet(channel, TransferKind.REDSTONE);
-            if (link != null && link.extractEnabled() && link.signalSource() == SignalSource.SIGNAL) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // ------------------------------------------------------------------ network membership
 
     public @Nullable UUID networkId() {
@@ -1113,8 +1104,8 @@ public class PadFace {
             return;
         }
         LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
-        for (PadChannel link : links) {
-            if (link != null && link.mindsRedstone()) {
+        for (PadChannel link : links.all()) {
+            if (link.mindsRedstone()) {
                 manager.linkRuns(networkId, link.index(), link.kind());
             }
         }
@@ -1123,6 +1114,7 @@ public class PadFace {
     public void setPaused(boolean paused) {
         if (paused != this.paused) {
             this.paused = paused;
+            told = null;
             changed();
         }
     }
@@ -1169,19 +1161,23 @@ public class PadFace {
                 }
             }
         }
+        unset();
+        return out;
+    }
+
+    /** Set to nothing, as a fresh pad is, with what it holds still in it. */
+    void unset() {
         resetLinks();
         label = "";
         paused = false;
+        told = null;
         changed();
-        return out;
     }
 
     /** Every link as on a fresh pad, without a word to the network: {@link PadChannel#reset}. */
     void resetLinks() {
-        for (PadChannel link : links) {
-            if (link != null) {
-                link.reset();
-            }
+        for (PadChannel link : links.all()) {
+            link.reset();
         }
     }
 
@@ -1197,8 +1193,8 @@ public class PadFace {
                 }
             }
         }
-        for (PadChannel link : links) {
-            if (link != null && !link.isBlank()) {
+        for (PadChannel link : links.all()) {
+            if (!link.isBlank()) {
                 return true;
             }
         }
@@ -1208,6 +1204,42 @@ public class PadFace {
     public void setPlacer(@Nullable UUID placer) {
         this.placer = placer;
         changed();
+    }
+
+    /**
+     * Takes in a pad a player in creative copied: whoever places it is who placed it, and of its label it keeps what the network
+     * knows, for the settings that went with it did not come along ({@link LinkNetworkManager#settleTheLabelOfACopy}).
+     */
+    void settleACopy(LinkNetworkManager manager, long gameTime) {
+        if (copied) {
+            copied = false;
+            told = null;
+            arrived(gameTime);
+            manager.settleTheLabelOfACopy(this);
+        }
+    }
+
+    /**
+     * Takes in what the pad was set to and held that this one is a copy of. The signal that one gave and the block it was on are no
+     * matter here: a lamp behind the copy stayed dark, and the copy fell off the dirt that grew grass.
+     */
+    void layACopy(CompoundTag from, ServerLevel level, boolean byNobody) {
+        for (String there : List.of(KEY_SIGNAL_OUT, KEY_SIGNAL_OWED, KEY_HOST, KEY_SERVED, KEY_POWERED, KEY_PLACER)) {
+            from.remove(there);
+        }
+        load(from, level.registryAccess());
+        lookAtHost();
+        settleACopy(LinkNetworkManager.get(level.getServer()), level.getGameTime());
+        if (byNobody) {
+            setNetworkId(null);
+            unset();
+        }
+        filledAt = level.getGameTime();
+    }
+
+    /** Whether it was laid in this tick as a copy: its item keeps all of it where a claim does not let the pad stand. */
+    boolean isFilledByItsItem(long gameTime) {
+        return filledAt == gameTime;
     }
 
     void arrived(long gameTime) {
@@ -1247,10 +1279,8 @@ public class PadFace {
     void setNetworkId(@Nullable UUID id) {
         this.networkId = id;
         // Whatever the links had sorted was for the old network.
-        for (PadChannel link : links) {
-            if (link != null) {
-                link.setReceivers(null);
-            }
+        for (PadChannel link : links.all()) {
+            link.setReceivers(null);
         }
         if (id == null) {
             networkName = "";
@@ -1267,15 +1297,17 @@ public class PadFace {
 
     /** The manager's word on the network, written whenever a pad joins or leaves it or its injectors are refitted. */
     void setNetworkInfo(String name, int colour, ResourceKey<Level> home, Vec3 center, LinkReach reach) {
-        if (name.equals(networkName) && colour == networkColour && home.equals(networkHome)
-                && center.equals(networkCenter) && reach.equals(networkReach)) {
-            return;
-        }
+        boolean known = name.equals(networkName) && colour == networkColour && home.equals(networkHome)
+                && center.equals(networkCenter) && reach.equals(networkReach);
+        // Taken over all the same: out of a save every pad brings its own copy of what all of them say.
         networkName = name;
         networkColour = colour;
         networkHome = home;
         networkCenter = center;
         networkReach = reach;
+        if (known) {
+            return;
+        }
         inReachWorkedOutAt = -1;
         host.setChanged();
         host.syncToClients();
@@ -1309,11 +1341,20 @@ public class PadFace {
     }
 
     /**
-     * What a client is sent: the save, with what the pad looks like beside it and without its Filters. Sixty-four full ones a
-     * pad are more than a client can read of one block ({@link ClientTag}), nothing it draws asks for them, and an open window is
-     * told of its slots by itself.
+     * What everybody is told whose game has the block: what the world and the Linking Tool draw of the pad, and nothing it is
+     * set to. That goes to whoever opens its window ({@link #saveForWindow}).
      */
-    CompoundTag saveForClients(HolderLookup.Provider registries) {
+    CompoundTag saveForWorld() {
+        CompoundTag tag = saveSeen();
+        tag.putLong(KEY_LOOK, PadLook.of(this).packed());
+        return tag;
+    }
+
+    /**
+     * What the pad's window is told: the save, with what the pad looks like beside it and without its Filters. The window is
+     * told of its slots by itself, and sixty-four full Filters are more than a client can read at once ({@link ClientTag}).
+     */
+    CompoundTag saveForWindow(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutFilters(registries);
         tag.putLong(KEY_LOOK, PadLook.of(this).packed());
         return tag;
@@ -1323,7 +1364,11 @@ public class PadFace {
     void changed() {
         touched();
         host.setChanged();
-        host.syncToClients();
+        if (told != null && told.equals(PadLook.of(this))) {
+            host.tellWindows();
+        } else {
+            host.syncToClients();
+        }
         padChanged();
     }
 
@@ -1414,38 +1459,22 @@ public class PadFace {
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutFilters(registries);
         tag.put(KEY_FILTERS, filters.serializeNBT(registries));
+        if (told != null && !(level() instanceof ServerLevel)) {
+            // The player's game copies a block before it breaks it ahead of the server, and lays the copy again when the server says no.
+            tag.putLong(KEY_LOOK, told.packed());
+        }
         return tag;
     }
 
-    private CompoundTag saveWithoutFilters(HolderLookup.Provider registries) {
+    /** What of a save is seen in the world: where the pad is, its label, whether it is paused, and its network as the Linking Tool draws it. */
+    private CompoundTag saveSeen() {
         CompoundTag tag = new CompoundTag();
         tag.putByte(KEY_FACE, (byte) direction.get3DDataValue());
-        if (placer != null) {
-            tag.putUUID(KEY_PLACER, placer);
-        }
-        if (signalOut != 0) {
-            tag.putByte(KEY_SIGNAL_OUT, (byte) signalOut);
-        }
-        if (signalOwed) {
-            tag.putBoolean(KEY_SIGNAL_OWED, true);
-        }
         if (!label.isEmpty()) {
             tag.putString(KEY_LABEL, label);
-            if (labelSince > 0) {
-                tag.putInt(KEY_LABEL_SINCE, labelSince);
-            }
-        }
-        if (hostBlock != null) {
-            tag.putString(KEY_HOST, BuiltInRegistries.BLOCK.getKey(hostBlock).toString());
-        }
-        if (served) {
-            tag.putBoolean(KEY_SERVED, true);
         }
         if (paused) {
             tag.putBoolean(KEY_PAUSED, true);
-        }
-        if (powered) {
-            tag.putBoolean(KEY_POWERED, true);
         }
         if (networkId != null) {
             tag.putUUID(KEY_NETWORK, networkId);
@@ -1460,10 +1489,36 @@ public class PadFace {
             tag.putInt(KEY_NETWORK_REACH, networkReach.upgrades());
             tag.putBoolean(KEY_NETWORK_UNBOUND, networkReach.unbound());
         }
+        return tag;
+    }
+
+    private CompoundTag saveWithoutFilters(HolderLookup.Provider registries) {
+        CompoundTag tag = saveSeen();
+        if (placer != null) {
+            tag.putUUID(KEY_PLACER, placer);
+        }
+        if (signalOut != 0) {
+            tag.putByte(KEY_SIGNAL_OUT, (byte) signalOut);
+        }
+        if (signalOwed) {
+            tag.putBoolean(KEY_SIGNAL_OWED, true);
+        }
+        if (!label.isEmpty() && labelSince > 0) {
+            tag.putInt(KEY_LABEL_SINCE, labelSince);
+        }
+        if (hostBlock != null) {
+            tag.putString(KEY_HOST, BuiltInRegistries.BLOCK.getKey(hostBlock).toString());
+        }
+        if (served) {
+            tag.putBoolean(KEY_SERVED, true);
+        }
+        if (powered) {
+            tag.putBoolean(KEY_POWERED, true);
+        }
         tag.putByteArray(KEY_KIND_MASKS, oldSwitches == null ? ChannelSettings.noSwitches() : oldSwitches);
         ListTag list = new ListTag();
-        for (PadChannel link : links) {
-            if (link != null && !link.isBlank()) {
+        for (PadChannel link : links.all()) {
+            if (!link.isBlank()) {
                 list.add(link.save());
             }
         }
@@ -1490,6 +1545,7 @@ public class PadFace {
         paused = tag.getBoolean(KEY_PAUSED);
         powered = tag.getBoolean(KEY_POWERED);
         told = tag.contains(KEY_LOOK) ? PadLook.unpacked(tag.getLong(KEY_LOOK)) : null;
+        copied = told != null;
         networkName = tag.getString(KEY_NETWORK_NAME);
         ResourceLocation home = ResourceLocation.tryParse(tag.getString(KEY_NETWORK_HOME));
         networkHome = home == null ? null : ResourceKey.create(Registries.DIMENSION, home);
@@ -1497,7 +1553,7 @@ public class PadFace {
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         networkReach = new LinkReach(tag.getInt(KEY_NETWORK_REACH), tag.getBoolean(KEY_NETWORK_UNBOUND));
         inReachWorkedOutAt = -1;
-        Arrays.fill(links, null);
+        links.clear();
         for (Tag entry : tag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND)) {
             CompoundTag linkTag = (CompoundTag) entry;
             int channel = PadChannel.indexOf(linkTag);

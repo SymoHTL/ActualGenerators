@@ -3755,8 +3755,10 @@ public final class LogicPadTests {
 
     /** Right-clicks the given face of a block with a Logic Pad in hand, as a player would. */
     static void placePad(GameTestHelper helper, ServerPlayer player, BlockPos against, Direction face) {
-        ItemStack stack = ModItems.LOGIC_PAD.toStack();
-        stack.setCount(8);
+        placePad(helper, player, against, face, ModItems.LOGIC_PAD.toStack(8));
+    }
+
+    static void placePad(GameTestHelper helper, ServerPlayer player, BlockPos against, Direction face, ItemStack stack) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         // Crouching, because a barrel or a machine opens its own window otherwise -- placing a
         // block against anything with a right-click action is a crouch in vanilla too.

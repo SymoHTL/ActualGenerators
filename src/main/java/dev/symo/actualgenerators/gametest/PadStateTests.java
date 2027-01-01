@@ -206,16 +206,16 @@ public final class PadStateTests {
         BlockPos at = new BlockPos(1, 2, 1);
         barrel(helper, at);
         pad(helper, at.south(), Direction.NORTH);
-        ServerPlayer player = testPlayer(helper);
-        rightClick(helper, player, at.south(), false);
-        LogicPadMenu window = padWindow(helper, player);
-        LogicPadMenu seen = new LogicPadMenu(window.containerId, player.getInventory(), LogicPadTests.openedWith(player));
         int channel = 3;
         for (TransferKind kind : TransferKind.all()) {
             PadChannel link = face(helper, at.south()).link(channel, kind);
             link.setPriority(Integer.MAX_VALUE);
             link.setDelay(PadChannel.MAX_DELAY_TICKS);
         }
+        ServerPlayer player = testPlayer(helper);
+        rightClick(helper, player, at.south(), false);
+        LogicPadMenu window = padWindow(helper, player);
+        LogicPadMenu seen = new LogicPadMenu(window.containerId, player.getInventory(), LogicPadTests.openedWith(player));
         window.clickMenuButton(player, LogicPadMenu.BUTTON_CHANNEL_BASE + channel);
         seen.setData(LogicPadMenu.DATA_CHANNEL, channel);
         List<String> wrong = new ArrayList<>();

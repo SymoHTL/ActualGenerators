@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +19,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -69,6 +72,47 @@ public final class PadNetworkTests {
         public boolean together(UUID one, UUID other) {
             return teams.containsKey(one) && teams.get(one).equals(teams.get(other));
         }
+    }
+
+    /**
+     * While nobody can say who is in whose team, a team's network keeps the pads it has and takes no stranger's new one: a copy made in creative
+     * of a pad or an injector came on. Mutation: {@code LinkNetworkManager.takesACopy} answering as {@code admitsId}.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void aTeamNetworkWithoutTeamsTakesNoStrangersCopy(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "TeamOwner");
+        ServerPlayer stranger = testPlayer(helper, "TeamStranger");
+        LinkNetworkManager manager = manager(helper);
+        UUID network = network(helper, owner);
+        barrel(helper, SOURCE);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        helper.setBlock(NEAR, ModBlocks.ENERGY_INJECTOR.get());
+        EnergyInjectorBlockEntity injector = helper.getBlockEntity(NEAR);
+        injector.setPlacer(owner.getUUID());
+        manager.joinInjector(injector, network, owner);
+        with(new StandInTeams(), () -> helper.assertTrue(manager.share(network, owner, Sharing.TEAM), "the rig: the network is the team's"));
+        ItemStack pad = ModItems.LOGIC_PAD.toStack();
+        helper.getBlockEntity(SOURCE_PAD).saveToItem(pad, helper.getLevel().registryAccess());
+        ItemStack copy = new ItemStack(ModBlocks.ENERGY_INJECTOR.get());
+        injector.saveToItem(copy, helper.getLevel().registryAccess());
+        helper.setBlock(NEAR, Blocks.STONE);
+        List<String> wrong = new ArrayList<>();
+        with(null, () -> {
+            for (ServerPlayer player : List.of(stranger, owner)) {
+                String who = player == owner ? "the owner's" : "a stranger's";
+                LogicPadTests.placePad(helper, player, NEAR, Direction.UP, pad.copy());
+                UUID on = face(helper, NEAR.above(), Direction.DOWN).networkId();
+                helper.setBlock(NEAR.above(), Blocks.AIR);
+                LogicPadTests.placePad(helper, player, NEAR, Direction.UP, copy.copy());
+                UUID paysFor = ((EnergyInjectorBlockEntity) helper.getBlockEntity(NEAR.above())).networkId();
+                helper.setBlock(NEAR.above(), Blocks.AIR);
+                if ((player == owner) != network.equals(on) || (player == owner) != network.equals(paysFor)) {
+                    wrong.add(who + " copy of a pad is on " + on + " and of an injector on " + paysFor);
+                }
+            }
+        });
+        helper.assertTrue(wrong.isEmpty(), "the team's network is " + network + "; " + String.join("; ", wrong));
+        helper.succeed();
     }
 
     /** A version of the team mod that lacks what is asked of it is a game without teams. Mutation: {@code Teams.says} without its catch. */

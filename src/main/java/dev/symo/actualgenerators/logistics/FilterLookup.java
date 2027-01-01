@@ -35,21 +35,24 @@ import org.jetbrains.annotations.Nullable;
 public final class FilterLookup {
     /** More kinds than a pack has (FTB Evolution 2: 13,000 items); past it the answers are thrown away and worked out again. */
     private static final int KINDS_KEPT = 1 << 16;
+    /** How many answers a table is made for; a list that names fewer items than that never has more answers than items. */
+    private static final int USUAL_KINDS = 8;
     /** Counts how often the game's tags were read anew: an answer from before may be wrong. */
     private static volatile int tagsRead;
 
     private final int builtAt = tagsRead;
     private final Language builtIn = Language.getInstance();
     private final PadAction action;
-    private final List<FilterContents.Entry> items = new ArrayList<>();
-    private final List<FilterContents.Entry> fluids = new ArrayList<>();
-    private final List<FilterContents.Entry> chemicals = new ArrayList<>();
+    private final List<FilterContents.Entry> items;
+    private final List<FilterContents.Entry> fluids;
+    private final List<FilterContents.Entry> chemicals;
     /** The items this list names one by one, or null when an entry is about more than one item; what is not among them has one answer. */
     private final @Nullable Set<Item> named;
     private final FilterRule unnamed;
-    private final Map<Item, Answer> itemAnswers = new ConcurrentHashMap<>();
-    private final Map<Fluid, Answer> fluidAnswers = new ConcurrentHashMap<>();
-    private final Map<ResourceLocation, FilterRule> chemicalAnswers = new ConcurrentHashMap<>();
+    /** Each made with the first answer: a filter is asked about one kind of cargo, and a base has one for every machine. */
+    private volatile @Nullable Map<Item, Answer> itemAnswers;
+    private volatile @Nullable Map<Fluid, Answer> fluidAnswers;
+    private volatile @Nullable Map<ResourceLocation, FilterRule> chemicalAnswers;
 
     /**
      * What is known about one kind of thing: the rule for one with no data on it, and the entries that one
@@ -66,22 +69,16 @@ public final class FilterLookup {
 
     FilterLookup(List<FilterContents.Entry> entries, PadAction action) {
         this.action = action;
-        for (FilterContents.Entry entry : entries) {
-            if (entry.on(action)) {
-                addIfAbout(entry, TransferKind.ITEM, items);
-                addIfAbout(entry, TransferKind.FLUID, fluids);
-                addIfAbout(entry, TransferKind.CHEMICAL, chemicals);
-            }
-        }
+        items = about(TransferKind.ITEM, entries, action);
+        fluids = about(TransferKind.FLUID, entries, action);
+        chemicals = about(TransferKind.CHEMICAL, entries, action);
         named = items.stream().allMatch(entry -> entry.kind() == FilterContents.Kind.EXACT)
                 ? items.stream().map(entry -> entry.item().getItem()).collect(Collectors.toUnmodifiableSet()) : null;
         unnamed = allowsSome(items) ? FilterRule.STOP : FilterRule.PASS;
     }
 
-    private static void addIfAbout(FilterContents.Entry entry, TransferKind cargo, List<FilterContents.Entry> list) {
-        if (entry.isAbout(cargo)) {
-            list.add(entry);
-        }
+    private static List<FilterContents.Entry> about(TransferKind cargo, List<FilterContents.Entry> entries, PadAction action) {
+        return entries.stream().filter(entry -> entry.on(action) && entry.isAbout(cargo)).toList();
     }
 
     /** The game has read its tags, at the start or on a reload; in a single-player world once for each side. */
@@ -121,7 +118,12 @@ public final class FilterLookup {
         if (named != null && !named.contains(stack.getItem())) {
             return unnamed;
         }
-        Answer answer = kept(itemAnswers, stack.getItem(), item -> {
+        Map<Item, Answer> answers = itemAnswers;
+        if (answers == null) {
+            answers = new ConcurrentHashMap<>(named == null ? USUAL_KINDS : Math.min(named.size(), USUAL_KINDS));
+            itemAnswers = answers;
+        }
+        Answer answer = kept(answers, stack.getItem(), item -> {
             ItemStack plain = new ItemStack(item);
             ThingNames names = ThingNames.of(plain);
             return answer(items, names, entry -> entry.mayMatch(plain, names), entry -> entry.matches(plain, names));
@@ -137,7 +139,12 @@ public final class FilterLookup {
         if (fluids.isEmpty()) {
             return FilterRule.PASS;
         }
-        Answer answer = kept(fluidAnswers, stack.getFluid(), fluid -> {
+        Map<Fluid, Answer> answers = fluidAnswers;
+        if (answers == null) {
+            answers = new ConcurrentHashMap<>();
+            fluidAnswers = answers;
+        }
+        Answer answer = kept(answers, stack.getFluid(), fluid -> {
             FluidStack plain = new FluidStack(fluid, 1);
             ThingNames names = ThingNames.of(plain);
             return answer(fluids, names, entry -> entry.mayMatch(plain, names), entry -> entry.matches(plain, names));
@@ -154,7 +161,12 @@ public final class FilterLookup {
         if (chemicals.isEmpty()) {
             return FilterRule.PASS;
         }
-        return kept(chemicalAnswers, chemical, id -> {
+        Map<ResourceLocation, FilterRule> answers = chemicalAnswers;
+        if (answers == null) {
+            answers = new ConcurrentHashMap<>();
+            chemicalAnswers = answers;
+        }
+        return kept(answers, chemical, id -> {
             ThingNames names = ThingNames.of(id);
             return rule(chemicals, false, allowsSome(chemicals), entry -> entry.matchesChemical(names));
         });

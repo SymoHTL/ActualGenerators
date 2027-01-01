@@ -56,7 +56,6 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         ores();
     }
 
-    /** The ores' items: the blocks' tags copied over, then the lump, the dust and the ingot. */
     /**
      * What the game and other mods ask a tool's tag for: which enchantments go on it, whether a
      * tree or a sheep takes it, whether a mob wears it.
@@ -80,6 +79,7 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         ModItems.arcSuit().forEach(piece -> tag(ItemTags.TRIMMABLE_ARMOR).remove(piece.get()));
     }
 
+    /** The ores' items: the blocks' tags copied over, then the lump, the dust and the ingot. */
     private void ores() {
         copy(Tags.Blocks.ORES, Tags.Items.ORES);
         copy(Tags.Blocks.ORES_IN_GROUND_STONE, Tags.Items.ORES_IN_GROUND_STONE);

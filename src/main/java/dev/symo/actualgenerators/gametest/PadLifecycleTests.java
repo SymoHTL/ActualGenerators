@@ -222,10 +222,6 @@ public final class PadLifecycleTests {
     }
 
     /**
-     * Everything a pad is told is in its save, and comes out of it: a field that is written and
-     * not read, or read and not written, is a setting that is gone after the next restart.
-     */
-    /**
      * What a pad keeps worked out of itself, the wait and the most of each card and whether it reads the block behind it, against
      * the same pad read anew from its save, which has nothing to go by but what the pad is; null while they say the same.
      */
@@ -277,6 +273,10 @@ public final class PadLifecycleTests {
         helper.succeed();
     }
 
+    /**
+     * Everything a pad is told is in its save, and comes out of it: a field that is written and
+     * not read, or read and not written, is a setting that is gone after the next restart.
+     */
     @GameTest(template = PLATFORM)
     public static void aPadComesBackFromItsSaveAsItWas(GameTestHelper helper) {
         barrel(helper, SOURCE);

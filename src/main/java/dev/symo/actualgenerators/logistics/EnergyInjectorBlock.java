@@ -38,7 +38,14 @@ public class EnergyInjectorBlock extends MachineBlock {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (!level.isClientSide && placer instanceof Player player
                 && level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            injector.setPlacer(player.getUUID());
+            LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
+            injector.setPlacer(manager.whoseCopy(injector.networkId(), player));
+            // A copy made in creative is on the network of the one it was made from, and that may not take this player.
+            if (manager.takesACopy(injector.networkId(), player)) {
+                manager.refreshInjector(injector);
+            } else {
+                manager.leaveInjector(injector);
+            }
         }
     }
 

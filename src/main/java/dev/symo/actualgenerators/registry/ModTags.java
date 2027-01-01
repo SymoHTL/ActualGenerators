@@ -85,11 +85,6 @@ public final class ModTags {
         public static final TagKey<Block> PHOTOVORE_FOOD = tag("photovore_food");
 
         /**
-         * What a light source is worth over a plain one. Light level cannot price food — a torch
-         * and a block of glowstone are one light level apart and nothing like one recipe apart —
-         * so the value ladder is these two tags, and a pack owns both.
-         */
-        /**
          * What may stand in the middle of a Tesla Array's rods: any copper block, at any stage of
          * its weathering and waxed or not. All eight, deliberately — an array whose core went
          * green with age and came apart because of it would be a bug, not a feature.
@@ -98,6 +93,11 @@ public final class ModTags {
         /** What stands in an Electric Blast Furnace's coil courses: every grade of heating coil. */
         public static final TagKey<Block> HEATING_COILS = tag("heating_coils");
 
+        /**
+         * What a light source is worth over a plain one. Light level cannot price food — a torch
+         * and a block of glowstone are one light level apart and nothing like one recipe apart —
+         * so the value ladder is these two tags, and a pack owns both.
+         */
         public static final TagKey<Block> PHOTOVORE_FOOD_RICH = tag("photovore_food/rich");
         public static final TagKey<Block> PHOTOVORE_FOOD_PRECIOUS = tag("photovore_food/precious");
 

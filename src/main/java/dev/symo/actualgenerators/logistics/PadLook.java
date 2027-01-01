@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * a signal is there right now, since redrawing at every change of a signal could cause lag.
  *
  * <p>So a look is made of SETTINGS only, never of a signal. The server works it out ({@link #of})
- * and tells its clients with every update of the pad ({@link PadFace#saveForClients}); a client only draws what it was
+ * and tells its clients with every update of the pad ({@link PadFace#saveForWorld}); a client only draws what it was
  * told. One look is one {@code long} on the wire.
  *
  * @param sends    the channels the pad sends on (Out or Push, on any kind), a bit each

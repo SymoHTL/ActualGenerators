@@ -11,17 +11,17 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * A pad as it is now, for the player who has its window open from afar: their level may not hold
- * the block, so the update every other client gets for it does not reach them.
+ * A pad as it is now and everything it is set to, for a player who has its window open. The block's own update tells only
+ * what is seen of the pad in the world ({@link dev.symo.actualgenerators.logistics.LogicPadBlockEntity#tagOf}).
  */
-public record AfarPadPayload(int containerId, CompoundTag pad) implements CustomPacketPayload {
-    public static final Type<AfarPadPayload> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "afar_pad"));
+public record OpenPadPayload(int containerId, CompoundTag pad) implements CustomPacketPayload {
+    public static final Type<OpenPadPayload> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "open_pad"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, AfarPadPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, AfarPadPayload::containerId,
-            ByteBufCodecs.TRUSTED_COMPOUND_TAG, AfarPadPayload::pad,
-            AfarPadPayload::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, OpenPadPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, OpenPadPayload::containerId,
+            ByteBufCodecs.TRUSTED_COMPOUND_TAG, OpenPadPayload::pad,
+            OpenPadPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -29,7 +29,7 @@ public record AfarPadPayload(int containerId, CompoundTag pad) implements Custom
     }
 
     /** Applied on the client, and only to the window it was sent for. */
-    public static void handle(AfarPadPayload payload, IPayloadContext context) {
+    public static void handle(OpenPadPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player().containerMenu instanceof LogicPadMenu menu && menu.containerId == payload.containerId()) {
                 menu.acceptPad(payload.pad());

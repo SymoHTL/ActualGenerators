@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.machine;
 
 import java.util.Arrays;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What moved over the last twenty ticks: a count a tick, the tick's number its place. Twenty
@@ -16,22 +17,29 @@ public final class EnergyMeter {
     /** How far back a reading looks: a second. */
     public static final int TICKS = 20;
 
+    /** Made with the first FE: most machines of a kind that could work one way and the other do one of them. */
     @NotSaved("a reading of the last second: counted again from the first FE after a load")
-    private final long[] counts = new long[TICKS];
+    private long @Nullable [] counts;
     @NotSaved("the tick the newest count of the reading is for")
     private long countedAt;
 
     /** Counts {@code fe} (made above nought, spent below) under the tick {@code now}. */
     public void add(long now, long fe) {
         if (fe != 0) {
-            forgetBefore(now);
+            if (counts == null) {
+                counts = new long[TICKS];
+            }
+            forgetBefore(counts, now);
             counts[(int) Math.floorMod(now, (long) TICKS)] += fe;
         }
     }
 
     /** All that was counted in the last {@link #TICKS} ticks, {@code now} included. */
     public long sum(long now) {
-        forgetBefore(now);
+        if (counts == null) {
+            return 0;
+        }
+        forgetBefore(counts, now);
         long sum = 0;
         for (long count : counts) {
             sum += count;
@@ -41,12 +49,15 @@ public final class EnergyMeter {
 
     /** What was counted under {@code tick}: one of the last {@link #TICKS} ticks up to {@code now}, nought for any other. */
     public long at(long now, long tick) {
-        forgetBefore(now);
+        if (counts == null) {
+            return 0;
+        }
+        forgetBefore(counts, now);
         return tick <= now && tick > now - TICKS ? counts[(int) Math.floorMod(tick, (long) TICKS)] : 0;
     }
 
     /** Empties the counts of every tick since the last look, all of them after a second or a clock set back. */
-    private void forgetBefore(long now) {
+    private void forgetBefore(long[] counts, long now) {
         long gone = now - countedAt;
         if (gone < 0 || gone >= TICKS) {
             Arrays.fill(counts, 0);

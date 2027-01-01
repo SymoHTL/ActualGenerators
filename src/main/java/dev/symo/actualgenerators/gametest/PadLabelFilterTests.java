@@ -627,7 +627,6 @@ public final class PadLabelFilterTests {
         return FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
     }
 
-    /** What the filter in the pad's item slot of the first channel says; blank where there is none. */
     /** Somebody deletes a label while another window still lists it: taking its settings there makes no new label of the name, once. */
     @GameTest(template = PLATFORM)
     public static void aLabelDeletedMeanwhileIsNotMadeAnewByTakingItsSettings(GameTestHelper helper) {
@@ -648,6 +647,7 @@ public final class PadLabelFilterTests {
         helper.succeed();
     }
 
+    /** What the filter in the pad's item slot of the first channel says; blank where there is none. */
     private static FilterContents filterOf(GameTestHelper helper, BlockPos pad) {
         return FilterItem.contents(face(helper, pad).filter(ITEMS, TransferKind.ITEM));
     }

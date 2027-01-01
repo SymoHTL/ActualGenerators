@@ -286,7 +286,6 @@ public final class ModernIndustrializationTests {
         }
     }
 
-    /** The provider's pad pushing items and fluids on one channel, and these pads taking both in on it. */
     /** The pad on {@code SOURCE} as a door for items and fluids, and every one of these receiving both. */
     static void link(GameTestHelper helper, List<PadFace> receivers) {
         List<PadFace> all = new ArrayList<>(List.of(face(helper, SOURCE_PAD)));

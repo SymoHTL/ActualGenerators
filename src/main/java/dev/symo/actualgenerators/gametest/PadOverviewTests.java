@@ -27,7 +27,7 @@ import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Tab;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.StatisticsWindowText;
-import dev.symo.actualgenerators.network.AfarPadPayload;
+import dev.symo.actualgenerators.network.OpenPadPayload;
 import dev.symo.actualgenerators.network.OverviewLivePayload;
 import dev.symo.actualgenerators.network.OverviewPadsPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -551,7 +551,7 @@ public final class PadOverviewTests {
         same(helper, OverviewLivePayload.STREAM_CODEC, new OverviewLivePayload(9, news(2, 2, 40)));
         CompoundTag tag = new CompoundTag();
         tag.putString("Label", "in");
-        same(helper, AfarPadPayload.STREAM_CODEC, new AfarPadPayload(10, tag));
+        same(helper, OpenPadPayload.STREAM_CODEC, new OpenPadPayload(10, tag));
         helper.succeed();
     }
 
@@ -613,7 +613,7 @@ public final class PadOverviewTests {
         window.clickMenuButton(player, LogicPadMenu.BUTTON_INSERT);
         helper.runAfterDelay(2, () -> {
             window.broadcastChanges();
-            if (!(LogicPadTests.toldLast(player) instanceof AfarPadPayload told)) {
+            if (!(LogicPadTests.toldLast(player) instanceof OpenPadPayload told)) {
                 throw new GameTestAssertException("after a click the window is told of the pad again");
             }
             helper.assertValueEqual(told.containerId(), window.containerId, "the window it is for");

@@ -626,7 +626,6 @@ public final class TeslaArrayTests {
                 .thenSucceed();
     }
 
-    /** The controller broken by the player with a pickaxe, and the item it dropped picked up off the floor. */
     /** Every block of the seeded array's box as it stands, for a message that says what changed. */
     private static java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> standing(GameTestHelper helper) {
         java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> states = new java.util.HashMap<>();
@@ -674,6 +673,7 @@ public final class TeslaArrayTests {
         return true;
     }
 
+    /** The controller broken by the player with a pickaxe, and the item it dropped picked up off the floor. */
     private static ItemStack breakAndPickUp(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         BlockPos at = helper.absolutePos(pos);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));

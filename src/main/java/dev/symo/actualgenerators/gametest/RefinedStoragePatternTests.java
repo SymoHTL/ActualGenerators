@@ -242,7 +242,6 @@ public final class RefinedStoragePatternTests {
 
     // ------------------------------------------------------------------ the rig
 
-    /** An Autocrafter that faces a pad with Push, and two machines of another mod behind pads that receive. */
     /** An Autocrafter is called after the block it stands at, and at a pad after the machines the pad leads to. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA)
     public static void anAutocrafterGoesByTheMachinesBehindItsPad(GameTestHelper helper) {
@@ -253,6 +252,7 @@ public final class RefinedStoragePatternTests {
         helper.succeed();
     }
 
+    /** An Autocrafter that faces a pad with Push, and two machines of another mod behind pads that receive. */
     private static List<Vat> rig(GameTestHelper helper, int slots) {
         return rig(helper, Stream.of(FIRST, SECOND)
                 .map(at -> new Vat(slots, new Tanks(4_000, FluidStack.EMPTY), 0, helper.absolutePos(at))).toList());

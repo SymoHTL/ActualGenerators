@@ -2,7 +2,14 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.Remainders;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -12,6 +19,7 @@ import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.world.LaidByAMachine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -20,8 +28,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -44,10 +54,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -55,6 +69,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 /** No item is ever lost: the ways an item, or what is in or on it, was gone without anybody having used it. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -191,6 +206,191 @@ public final class NothingIsLostTests {
         List<ItemStack> items = dropped.stream().map(item -> item.getItem().copy()).toList();
         dropped.forEach(ItemEntity::discard);
         return items;
+    }
+
+    /**
+     * A claim says no after a block is set and all it was set with is in it. The game takes it back out and leaves the item in the hand: whatever
+     * the block lets go of on its way out is there twice then. So with what a copy made in creative brings along.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPlacingAClaimRefusesLosesAndMakesNothing(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "refused");
+        List<ItemStack> all = new ArrayList<>(full(helper).values());
+        all.addAll(copies(helper));
+        List<FluidStack> water = List.of(new FluidStack(Fluids.WATER, 1_000));
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            ItemStack stack = new ItemStack(entry.get(), Math.min(3, new ItemStack(entry.get()).getMaxStackSize()));
+            if (!stack.isEmpty()) {
+                all.add(stack);
+                ItemStack carrying = stack.copyWithCount(1);
+                carrying.set(ModDataComponents.FLUIDS.get(), water.stream().map(SimpleFluidContent::copyOf).toList());
+                all.add(carrying);
+            }
+        }
+        int[] refused = {0};
+        Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
+            if (event.getEntity() == player) {
+                refused[0]++;
+                event.setCanceled(true);
+            }
+        };
+        List<String> wrong = new ArrayList<>();
+        NeoForge.EVENT_BUS.addListener(claim);
+        try {
+            for (ItemStack stack : all) {
+                helper.setBlock(AT, Blocks.BARREL);
+                ItemStack before = stack.copy();
+                refused[0] = 0;
+                LogicPadTests.placePad(helper, player, AT, Direction.UP, stack);
+                List<ItemEntity> lie = Plot.all(helper, ItemEntity.class);
+                if (refused[0] == 0 || !helper.getBlockState(AT.above()).isAir() || !lie.isEmpty() || !ItemStack.matches(before, player.getMainHandItem())) {
+                    wrong.add(before + " " + before.getComponentsPatch().size() + ": refused " + refused[0] + " times, there stands " + helper.getBlockState(AT.above()).getBlock()
+                            + ", on the ground " + lie + ", in the hand " + player.getMainHandItem() + " " + player.getMainHandItem().getComponentsPatch().size());
+                }
+                lie.forEach(Entity::discard);
+                helper.setBlock(AT.above(), Blocks.AIR);
+            }
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        helper.assertTrue(all.size() > 100, "the rig: only " + all.size() + " items to lay");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + all.size() + ": " + wrong.subList(0, Math.min(3, wrong.size())));
+        helper.succeed();
+    }
+
+    /** Every block that takes upgrades, as the item that Ctrl and the middle button give a player in creative of one with some in it. */
+    private static List<ItemStack> copies(GameTestHelper helper) {
+        List<ItemStack> copies = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            Block block = entry.get();
+            if (!(block instanceof EntityBlock) || !(block.asItem() instanceof BlockItem)) {
+                continue;
+            }
+            if (block == ModBlocks.LOGIC_PAD.get()) {
+                LogicPadTests.pad(helper, AT, Direction.DOWN);
+            } else {
+                helper.setBlock(AT, block);
+            }
+            List<ItemStackHandler> slots = switch (helper.getLevel().getBlockEntity(helper.absolutePos(AT))) {
+                case MachineBlockEntity machine -> List.of(machine.tierSlot(), machine.upgradeInventory());
+                case LogicPadBlockEntity pads -> List.of(pads.faces().getFirst().upgradeHandler(), pads.faces().getFirst().filterHandler());
+                case null, default -> List.of();
+            };
+            int filled = 0;
+            for (ItemStackHandler handler : slots) {
+                for (var item : ModItems.ITEMS.getEntries()) {
+                    for (int slot = 0; slot < handler.getSlots(); slot++) {
+                        ItemStack one = new ItemStack(item.get());
+                        if (handler.getStackInSlot(slot).isEmpty() && handler.isItemValid(slot, one)) {
+                            handler.setStackInSlot(slot, one);
+                            filled++;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (filled > 0) {
+                ItemStack copy = new ItemStack(block);
+                helper.getLevel().getBlockEntity(helper.absolutePos(AT)).saveToItem(copy, helper.getLevel().registryAccess());
+                copies.add(copy);
+            }
+            if (helper.getLevel().getBlockEntity(helper.absolutePos(AT)) instanceof Clearable holder) {
+                holder.clearContent();
+            }
+            helper.setBlock(AT, Blocks.AIR);
+        }
+        helper.assertTrue(copies.size() > 20 && copies.stream().anyMatch(copy -> copy.is(ModItems.LOGIC_PAD.get())), "the rig: blocks with upgrades in them: " + copies);
+        return copies;
+    }
+
+    /**
+     * The other way round: what a Config Card in the other hand takes out of the player's bag for a pad is in no item, and lies on the floor
+     * when a claim says no to the pad. A pad that stood in the block before keeps its own.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whatACardPaidForAPadAClaimRefusesIsNotLost(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "refused_card");
+        LogicPadTests.pad(helper, AT, Direction.DOWN);
+        PadFace pad = LogicPadTests.face(helper, AT, Direction.DOWN);
+        // A blank one is asked of nobody.
+        ItemStack filter = ModItems.FILTER.toStack();
+        FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))));
+        pad.filterHandler().setStackInSlot(PadFace.filterSlot(1, TransferKind.ITEM), filter.copy());
+        ItemStack copy = ModItems.LOGIC_PAD.toStack();
+        helper.getBlockEntity(AT).saveToItem(copy, helper.getLevel().registryAccess());
+        // The card wants a second one, which the copy has not got.
+        pad.filterHandler().setStackInSlot(PadFace.filterSlot(2, TransferKind.ITEM), filter.copy());
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(pad));
+        ((Clearable) helper.getBlockEntity(AT)).clearContent();
+        int[] refused = {0};
+        int[] left = {0};
+        Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
+            if (event.getEntity() == player) {
+                refused[0]++;
+                left[0] = player.getInventory().countItem(ModItems.FILTER.get());
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(claim);
+        try {
+            for (boolean beside : new boolean[] {false, true}) {
+                for (ItemStack laid : List.of(ModItems.LOGIC_PAD.toStack(), copy)) {
+                    String which = (laid == copy ? "a copy" : "a fresh pad") + (beside ? " beside another pad" : "");
+                    helper.setBlock(AT, Blocks.BARREL);
+                    helper.setBlock(AT.above(), Blocks.AIR);
+                    if (beside) {
+                        helper.setBlock(AT.above().north(), Blocks.STONE);
+                        LogicPadTests.pad(helper, AT.above(), Direction.NORTH);
+                        LogicPadTests.face(helper, AT.above(), Direction.NORTH).filterHandler().setStackInSlot(PadFace.filterSlot(1, TransferKind.ITEM), filter.copy());
+                    }
+                    Plot.all(helper, ItemEntity.class).forEach(Entity::discard);
+                    player.getInventory().clearContent();
+                    player.setItemInHand(InteractionHand.OFF_HAND, card);
+                    player.getInventory().setItem(9, ModItems.FILTER.toStack(2));
+                    refused[0] = 0;
+                    LogicPadTests.placePad(helper, player, AT, Direction.UP, laid.copy());
+                    List<ItemEntity> lie = Plot.all(helper, ItemEntity.class);
+                    int filters = player.getInventory().countItem(ModItems.FILTER.get())
+                            + lie.stream().filter(item -> item.getItem().is(ModItems.FILTER.get())).mapToInt(item -> item.getItem().getCount()).sum();
+                    helper.assertValueEqual(refused[0], 1, "the rig: placings the claim refused");
+                    helper.assertValueEqual(left[0], laid == copy ? 2 : 0, "Filters in the bag once " + which + " is laid, which takes what the card wants only for a fresh pad");
+                    helper.assertValueEqual(filters, 2, "Filters the player has, or finds on the floor, after a claim refused " + which);
+                    if (beside) {
+                        LogicPadBlockEntity stands = LogicPadTests.padBlock(helper, AT.above());
+                        helper.assertTrue(stands.face(Direction.DOWN) == null, "the rig: the claim took " + which + " back out");
+                        helper.assertTrue(ItemStack.isSameItemSameComponents(stands.face(Direction.NORTH).filter(1, TransferKind.ITEM), filter),
+                                "the Filter of the pad that stood there, after a claim refused " + which);
+                    }
+                }
+            }
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The game says that it takes a refused block back out with a flag on the world, and a neighbor that throws meanwhile leaves that on: every
+     * machine broken from then on lost what it held. Mutation: {@code MachineBlockEntity.dropContents} asking the flag alone.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aRefusalThatThrewCostsNoOtherMachineWhatItHolds(GameTestHelper helper) {
+        helper.setBlock(AT, ModBlocks.RESONANCE_CRUSHER.get());
+        MachineBlockEntity machine = helper.getBlockEntity(AT);
+        machine.tierSlot().setStackInSlot(0, ModItems.IRON_TIER_UPGRADE.toStack());
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            helper.assertTrue(machine.tierSlot().getStackInSlot(0).is(ModItems.IRON_TIER_UPGRADE.get()), "the rig: the crusher holds an upgrade");
+            boolean before = helper.getLevel().restoringBlockSnapshots;
+            helper.getLevel().restoringBlockSnapshots = true;
+            try {
+                helper.setBlock(AT, Blocks.AIR);
+            } finally {
+                helper.getLevel().restoringBlockSnapshots = before;
+            }
+            helper.assertTrue(Plot.all(helper, ItemEntity.class).stream().anyMatch(item -> item.getItem().is(ModItems.IRON_TIER_UPGRADE.get())),
+                    "a machine that stood there dropped nothing, because a placing was refused before");
+        }).thenSucceed();
     }
 
     /** An anvil's name stays on a block that is set and broken, as it does on the game's chests and furnaces. */

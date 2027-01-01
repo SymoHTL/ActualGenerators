@@ -276,12 +276,10 @@ public class LinkNetworkManager extends SavedData {
         private long toldAt = -1;
         private int told;
         /**
-         * The pads sending on each channel and kind, out of the loaded ones, and every link
-         * holding a receiver list sorted for this network ({@link PadChannel#receivers()}).
-         * Both live until a pad changes, comes or goes, and a pass then costs its senders'
-         * sends and nothing else.
+         * Every link holding a receiver list sorted for this network ({@link PadChannel#receivers()}). They live, as the
+         * lists of senders do ({@link ChannelSettings#senders}), until a pad changes, comes or goes, and a pass then
+         * costs its senders' sends and nothing else.
          */
-        private final List<PadFace>[] senders = newSenderLists();
         private final List<PadChannel> cachers = new ArrayList<>();
         private final Set<GlobalPos> injectors = new LinkedHashSet<>();
         /**
@@ -323,7 +321,8 @@ public class LinkNetworkManager extends SavedData {
         /** Whether pads or injectors came or went since {@link #chunks} was made. */
         private boolean chunksStale;
         private int chunksSeenAt;
-        private final ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
+        /** Null for a channel nobody has a card on or gave a name: read through {@link #channel}, written through {@link #used}. */
+        private final @Nullable ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
         private long nextPassAt;
         /** The tick it waits for in {@link #due}: nobody looks at it before that. {@link #NEVER_DUE} while it waits for none. */
         private long waitsFor = NEVER_DUE;
@@ -344,14 +343,6 @@ public class LinkNetworkManager extends SavedData {
 
         Network(UUID id) {
             this.id = id;
-            for (int index = 0; index < channels.length; index++) {
-                channels[index] = new ChannelSettings();
-            }
-        }
-
-        @SuppressWarnings("unchecked")
-        private static List<PadFace>[] newSenderLists() {
-            return new List[PadFace.CHANNELS * TransferKind.all().length];
         }
 
         /**
@@ -379,7 +370,9 @@ public class LinkNetworkManager extends SavedData {
                 }
             } else if (cards != null) {
                 for (int channel = 0; channel < cards.length; channel++) {
-                    channels[channel].count(cards[channel], by);
+                    if (cards[channel] != 0) {
+                        used(channel).count(cards[channel], by);
+                    }
                 }
             }
         }
@@ -408,8 +401,8 @@ public class LinkNetworkManager extends SavedData {
             carrying = 0;
             signals = 0;
             for (int index = 0; index < channels.length; index++) {
-                carrying |= channels[index].carriesAnything() ? 1 << index : 0;
-                signals |= channels[index].carries(TransferKind.REDSTONE) ? 1 << index : 0;
+                carrying |= channel(index).carriesAnything() ? 1 << index : 0;
+                signals |= channel(index).carries(TransferKind.REDSTONE) ? 1 << index : 0;
             }
             summedUp = true;
         }
@@ -418,7 +411,9 @@ public class LinkNetworkManager extends SavedData {
         void forgetBefore() {
             summedUp = false;
             for (ChannelSettings settings : channels) {
-                settings.forgetBefore();
+                if (settings != null) {
+                    settings.forgetBefore();
+                }
             }
         }
 
@@ -487,7 +482,11 @@ public class LinkNetworkManager extends SavedData {
 
         /** A pad's switches, numbers, upgrades or redstone moved: every list sorted from them is stale. */
         void touch() {
-            Arrays.fill(senders, null);
+            for (ChannelSettings settings : channels) {
+                if (settings != null) {
+                    settings.forgetSenders();
+                }
+            }
             for (PadChannel link : cachers) {
                 link.setReceivers(null);
             }
@@ -496,7 +495,9 @@ public class LinkNetworkManager extends SavedData {
 
         /** Whether one pad may send or receive on one channel moved: the lists of that channel and kind are stale, no other. */
         void touch(int channel, TransferKind kind) {
-            senders[channel * TransferKind.all().length + kind.ordinal()] = null;
+            if (channel(channel).senders(kind) != null) {
+                used(channel).setSenders(kind, null);
+            }
             cachers.removeIf(link -> {
                 if (link.index() != channel || link.kind() != kind) {
                     return false;
@@ -506,8 +507,21 @@ public class LinkNetworkManager extends SavedData {
             });
         }
 
+        /** What a channel is set to, to look at. */
         ChannelSettings channel(int index) {
-            return channels[Math.floorMod(index, channels.length)];
+            ChannelSettings settings = channels[Math.floorMod(index, channels.length)];
+            return settings == null ? ChannelSettings.BLANK : settings;
+        }
+
+        /** The same to change something on. */
+        ChannelSettings used(int index) {
+            int at = Math.floorMod(index, channels.length);
+            ChannelSettings settings = channels[at];
+            if (settings == null) {
+                settings = new ChannelSettings();
+                channels[at] = settings;
+            }
+            return settings;
         }
     }
 
@@ -674,7 +688,7 @@ public class LinkNetworkManager extends SavedData {
         loadedPads(network);
         List<NetworkOverview.Channel> channels = new ArrayList<>();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            ChannelSettings settings = network.channels[channel];
+            ChannelSettings settings = network.channel(channel);
             if (settings.carriesAnything()) {
                 channels.add(new NetworkOverview.Channel(channel, settings.kinds(), settings.name()));
             }
@@ -1219,6 +1233,29 @@ public class LinkNetworkManager extends SavedData {
         return joined;
     }
 
+    /** Whose a block is that a player lays: theirs. A copy brings its network along, and laying it links it there, at an operator's word too. */
+    UUID whoseCopy(@Nullable UUID id, Player layer) {
+        Network network = of(id);
+        UUID whose = network != null && mayLay(network, layer) ? whose(network, null, layer) : null;
+        return whose != null ? whose : layer.getUUID();
+    }
+
+    /**
+     * Whether a copy that a player lays may be on the network it brings along: where they could link it by hand. What keeps the pads
+     * a team's network has ({@link #admitsId}) lets nobody's new ones on. One whose network is not in the list waits for it.
+     */
+    boolean takesACopy(@Nullable UUID id, Player layer) {
+        Network network = of(id);
+        return network == null || mayLay(network, layer);
+    }
+
+    /** An operator's word is for what they do by hand, and not for what others put into a machine they set down. */
+    private static boolean mayLay(Network network, Player layer) {
+        return layer.isFakePlayer()
+                ? network.sharing == Sharing.PUBLIC || network.owner == null || network.owner.equals(layer.getUUID()) || isLetIn(network, layer.getUUID())
+                : admits(network, layer);
+    }
+
     /**
      * Whose a block is from the moment a player links it. It stays its placer's where the network lets them in. One that
      * nobody placed (a builder's gadget or a command set it), or somebody the network does not let in, is the player's who
@@ -1327,6 +1364,10 @@ public class LinkNetworkManager extends SavedData {
         }
         networks.remove(id);
         network.waitsFor = Long.MIN_VALUE;
+        if (networks.isEmpty()) {
+            // With no network left nothing ticks, so nobody would come by to pass over this one.
+            due.clear();
+        }
         setDirty();
         return true;
     }
@@ -2048,6 +2089,20 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * What a pad copied in creative keeps of its label. Where its network knows the label, it is set up after it like any pad that
+     * comes back. Anywhere else the label goes: the first pad to wear one is the one the others are set up after, and a copy has
+     * nothing set.
+     */
+    void settleTheLabelOfACopy(PadFace face) {
+        Network network = of(face.networkId());
+        if (network != null && network.labels.containsKey(face.label())) {
+            face.setLabelSince(network.deletions);
+        } else {
+            face.setLabel("");
+        }
+    }
+
+    /**
      * A labelled pad arriving on a network, by joining, by its chunk loading or as data put into
      * a pad that stood there, is set up like its label; a new label is set up like the pad.
      * What the pad at this spot lacked before is forgotten first: data loaded over a pad on the
@@ -2135,7 +2190,7 @@ public class LinkNetworkManager extends SavedData {
     public void setChannelName(@Nullable UUID id, int channel, @Nullable String name) {
         Network network = of(id);
         if (network != null) {
-            network.channel(channel).setName(name);
+            network.used(channel).setName(name);
             setDirty();
         }
     }
@@ -2571,13 +2626,6 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
-     * Who this sender may offer to on a channel, in the order it should offer.
-     *
-     * <p>Priority decides first and is not negotiable; the sending pad's spread only
-     * settles ties. Round-robin does that by moving the front of the queue along one place every
-     * pass, so a sender with more to give than any one receiver can take still spreads it around.
-     */
-    /**
      * The receivers a pad would send to on a channel right now, in the order a send would try
      * them: for a block pushing into the pad, which goes the same way a send does. A simulated
      * push looks at the queue without moving it along, so it lands where the real one will.
@@ -2607,8 +2655,7 @@ public class LinkNetworkManager extends SavedData {
 
     /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
     private static List<PadFace> sendersFor(Network network, int channel, TransferKind kind, List<PadFace> pads) {
-        int slot = channel * TransferKind.all().length + kind.ordinal();
-        List<PadFace> senders = network.senders[slot];
+        List<PadFace> senders = network.channel(channel).senders(kind);
         if (senders == null) {
             senders = new ArrayList<>();
             for (PadFace face : pads) {
@@ -2617,7 +2664,7 @@ public class LinkNetworkManager extends SavedData {
                     senders.add(face);
                 }
             }
-            network.senders[slot] = senders;
+            network.used(channel).setSenders(kind, senders);
         }
         return senders;
     }
@@ -2664,6 +2711,13 @@ public class LinkNetworkManager extends SavedData {
                 .thenComparingDouble(Ranked::distance);
     }
 
+    /**
+     * Who this sender may offer to on a channel, in the order it should offer.
+     *
+     * <p>Priority decides first and is not negotiable; the sending pad's spread only
+     * settles ties. Round-robin does that by moving the front of the queue along one place every
+     * pass, so a sender with more to give than any one receiver can take still spreads it around.
+     */
     private static Receivers sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> pads) {
         List<Ranked> ranked = new ArrayList<>(pads.size());
         for (PadFace face : pads) {
@@ -2731,7 +2785,7 @@ public class LinkNetworkManager extends SavedData {
             }
             ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
             for (int index = 0; index < Math.min(channels.size(), PadFace.CHANNELS); index++) {
-                network.channels[index] = ChannelSettings.load(channels.getCompound(index));
+                network.channels[index] = ChannelSettings.load(channels.getCompound(index)).orNull();
             }
             CompoundTag labels = networkTag.getCompound(KEY_LABELS);
             CompoundTag tiers = networkTag.getCompound(KEY_LABEL_TIERS);
@@ -2858,8 +2912,8 @@ public class LinkNetworkManager extends SavedData {
             networkTag.put(KEY_INJECTORS, injectors);
 
             ListTag channels = new ListTag();
-            for (ChannelSettings settings : network.channels) {
-                channels.add(settings.save(network.unseen == 0));
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+                channels.add(network.channel(channel).save(network.unseen == 0));
             }
             networkTag.put(KEY_CHANNELS, channels);
 

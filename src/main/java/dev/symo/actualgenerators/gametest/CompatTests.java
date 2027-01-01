@@ -147,10 +147,10 @@ public final class CompatTests {
      */
     private static final BlockPos APART = new BlockPos(3, 1, 1);
     private static final BlockPos APART_PAD = APART.south();
-    /** Where a rig whose network needs more than one injector puts its second. */
     /** {@code SpawnerSiphonTests}' rig: the siphon and the spawner side by side on the platform. */
     private static final BlockPos SIPHON = new BlockPos(2, 1, 2);
     private static final BlockPos SPAWNER = new BlockPos(3, 1, 2);
+    /** Where a rig whose network needs more than one injector puts its second. */
     private static final BlockPos SECOND_INJECTOR = new BlockPos(0, 2, 4);
     /**
      * Blocks whose mod goes on running them after their chunk is gone, so a rig breaks them

@@ -100,7 +100,6 @@ record menu.PadAreaMenu$State kind: int, sides: int, also: boolean, found: logis
 record menu.StatisticsMenu$Name id: int, picture: logistics.FilterContents$Entry, label: java.lang.String, at: java.util.Optional<net.minecraft.core.GlobalPos>
 record menu.StatisticsMenu$Row id: int, place: int, pick: int, why: int, columns: long[]
 record menu.StatisticsMenu$Told page: menu.StatisticsMenu$Page, range: stats.Range, scroll: int, scrolls: int, second: int, standing: int, rows: java.util.List<menu.StatisticsMenu$Row>, names: java.util.List<menu.StatisticsMenu$Name>
-record network.AfarPadPayload containerId: int, pad: net.minecraft.nbt.CompoundTag
 record network.ApplyPadConfigPayload pos: net.minecraft.core.BlockPos, face: net.minecraft.core.Direction, flood: boolean
 record network.ArcPayload arcs: java.util.List<java.util.List<org.joml.Vector3f>>, barrel: java.util.Optional<network.ArcPayload$Barrel>
 record network.ArcPayload$Barrel shooter: int, left: boolean
@@ -116,6 +115,7 @@ record network.InventoryNewsPayload$Kind item: net.minecraft.world.item.Item, na
 record network.InventoryNewsPayload$Told kinds: java.util.List<network.InventoryNewsPayload$Kind>, more: int
 record network.InviteMemberPayload containerId: int, name: java.lang.String
 record network.OpenGearPayload
+record network.OpenPadPayload containerId: int, pad: net.minecraft.nbt.CompoundTag
 record network.OverviewLivePayload containerId: int, live: menu.NetworkOverviewMenu$Live
 record network.OverviewPadsPayload containerId: int, rows: java.util.List<menu.NetworkOverviewMenu$Row>
 record network.PadAreaPayload containerId: int, state: menu.PadAreaMenu$State

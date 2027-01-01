@@ -59,10 +59,6 @@ public record MultiblockRecipeInput(List<ItemStack> items, List<FluidStack> flui
         return (int) Math.min(total, Integer.MAX_VALUE);
     }
 
-    /**
-     * How many times over the lot covers a recipe: the most operations whose charge the hatches
-     * can hand over whole. Zero when anything is short.
-     */
     public boolean holdsNothing() {
         for (ItemStack stack : items) {
             if (!stack.isEmpty()) {
