@@ -983,7 +983,8 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Ticks before a machine that found nothing goes through its area again unasked. The game",
                 "tells it about every block that changes and every plant that grows, so this is only for",
-                "what a mod changes without a word.");
+                "what a mod changes without a word. While that gives it work it looks sooner, every 20 ticks",
+                "at best.");
         AREA_LOOK_AGAIN_TICKS = BUILDER.defineInRange("lookAgainTicks", 600, 20, 72_000);
 
         BUILDER.comment("Ticks before a block a claim kept the machine from is asked about again.");

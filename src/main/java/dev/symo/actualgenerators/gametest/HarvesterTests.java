@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -42,6 +43,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.block.CropGrowEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -53,6 +56,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 /** The Harvester: what is ripe to it, what stands there afterwards, and whom it asks. */
@@ -64,6 +68,12 @@ public final class HarvesterTests {
     private static final BlockPos FLOOR = new BlockPos(4, 1, 4);
     private static final BlockPos MACHINE = FLOOR.above();
     private static final BlockState RIPE = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE);
+    private static final String WITHOUT_A_WORD = "crops that ripen without a word";
+    private static final String A_LITTLE_A_TICK = "an area looked through a little a tick";
+    /** Ticks from one look nobody asks for to the next, in both of these. */
+    private static final int LOOK_AGAIN = 100;
+    /** The rest of 20 ticks, an idle machine's look up every 21, the cut, and the tick the test sees it in. */
+    private static final int SOON = 20 + 21 + 10 + 1;
     /** One plant, and the look before it. */
     private static final int ONE = 30;
 
@@ -411,6 +421,211 @@ public final class HarvesterTests {
             }).thenIdle(20);
         }
         steps.thenSucceed();
+    }
+
+    /** A mod that grows a crop on as it hears that it grew, and tells nobody: Farming for Blockheads' healthy soil does. */
+    @GameTest(template = ARENA, timeoutTicks = 300, skyAccess = true)
+    public static void aCropThatIsGrownOnWhileItIsToldOfIsCutAtOnce(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        BlockPos at = helper.absolutePos(crop);
+        Consumer<CropGrowEvent.Post> growsOn = event -> {
+            if (event.getLevel() == helper.getLevel() && event.getPos().equals(at)) {
+                helper.getLevel().setBlock(at, RIPE, Block.UPDATE_CLIENTS);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, crop, Blocks.FARMLAND, Blocks.WHEAT.defaultBlockState());
+                    helper.setBlock(crop.north().above(), Blocks.GLOWSTONE);
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.addListener(CropGrowEvent.Post.class, growsOn);
+                    try {
+                        for (int turn = 0; turn < 4_000 && helper.getBlockState(crop).equals(Blocks.WHEAT.defaultBlockState()); turn++) {
+                            helper.getBlockState(crop).randomTick(helper.getLevel(), at, helper.getLevel().random);
+                        }
+                    } finally {
+                        NeoForge.EVENT_BUS.unregister(growsOn);
+                    }
+                    helper.assertTrue(helper.getBlockState(crop).equals(RIPE), "the rig: it ripened as it was told of: " + helper.getBlockState(crop));
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    young(helper, crop, Blocks.WHEAT.defaultBlockState());
+                    helper.assertValueEqual(held(helper, Items.WHEAT), 1, "the wheat it got");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Crops that ripen without a word to anybody, as under a Fertile Lily Pad of Reliquary: the first of them waits for the
+     * round nobody asks for, what follows is cut within a second or two, and a field that is quiet again is left alone again.
+     * One that the game tells of is no reason to look more often.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 1600, batch = WITHOUT_A_WORD)
+    public static void aFieldThatRipensWithoutAWordIsLookedAtMoreOften(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        long[] since = new long[1];
+        var steps = helper.startSequence()
+                .thenExecute(() -> {
+                    lookAgainEvery(LOOK_AGAIN);
+                    plant(helper, crop, Blocks.FARMLAND, RIPE);
+                    stand(helper, MACHINE);
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> {
+                    young(helper, crop, Blocks.WHEAT.defaultBlockState());
+                    helper.setBlock(crop, RIPE);
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> {
+                    young(helper, crop, Blocks.WHEAT.defaultBlockState());
+                    helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), LOOK_AGAIN,
+                            "ticks between two rounds while it is told of all");
+                    ripenWithoutAWord(helper, crop);
+                })
+                .thenWaitUntil(() -> cutAndBackSoon(helper, crop));
+        for (int more = 0; more < 4; more++) {
+            steps.thenExecute(() -> {
+                ripenWithoutAWord(helper, crop);
+                since[0] = helper.getTick();
+            }).thenWaitUntil(() -> cutAndBackSoon(helper, crop)).thenExecute(() -> {
+                long took = helper.getTick() - since[0];
+                helper.assertTrue(took <= SOON, "the next one stood ripe for " + took + " ticks");
+            });
+        }
+        steps.thenIdle(40 + 80 + LOOK_AGAIN + 3 * 21)
+                .thenExecute(() -> helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), LOOK_AGAIN,
+                        "ticks between two rounds once the field is quiet again"))
+                .thenSucceed();
+    }
+
+    /** What ripens without a word where a claim keeps the machine from it is no reason to look more often: it would look for ever. */
+    @GameTest(template = ARENA, timeoutTicks = 600, batch = WITHOUT_A_WORD)
+    public static void aCropItMayNotCutIsNoReasonToLookMoreOften(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        int[] asked = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    lookAgainEvery(LOOK_AGAIN);
+                    plant(helper, crop, Blocks.FARMLAND, Blocks.WHEAT.defaultBlockState());
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "harvester-unheard-claim");
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.HARVESTER.get(), FLOOR, HarvesterBlockEntity.class);
+                    over.add(WorldMachineRigs.onBreak(helper, placer, crop, event -> {
+                        asked[0]++;
+                        event.setCanceled(true);
+                    }));
+                })
+                .thenIdle(ONE)
+                .thenExecute(() -> ripenWithoutAWord(helper, crop))
+                .thenWaitUntil(() -> helper.assertTrue(asked[0] > 0, "nobody asked the claim"))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    young(helper, crop, RIPE);
+                    helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), LOOK_AGAIN,
+                            "ticks between two rounds beside a crop that is claimed");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A field that takes longer to cut than the time between two looks: what ripens without a word behind the look is found right
+     * after it, and does not wait that time once more.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 900, batch = WITHOUT_A_WORD)
+    public static void whatRipensBehindALongRoundIsCutRightAfterIt(GameTestHelper helper) {
+        List<BlockPos> field = BlockPos.betweenClosedStream(MACHINE.offset(-2, 0, -2), MACHINE.offset(2, 0, 2))
+                .map(BlockPos::immutable).filter(pos -> !pos.equals(MACHINE)).toList();
+        long[] since = new long[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    lookAgainEvery(LOOK_AGAIN);
+                    field.forEach(pos -> plant(helper, pos, Blocks.FARMLAND, RIPE));
+                    stand(helper, MACHINE);
+                    since[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> ripe(helper, field, field.size() - 1))
+                .thenExecute(() -> ripenWithoutAWord(helper, field.stream().filter(pos -> !helper.getBlockState(pos).equals(RIPE)).findFirst().orElseThrow()))
+                .thenWaitUntil(() -> ripe(helper, field, 1))
+                .thenExecute(() -> {
+                    long took = helper.getTick() - since[0];
+                    helper.assertTrue(took > LOOK_AGAIN + SOON, "the rig: the whole field was cut in " + took + " ticks");
+                    since[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> ripe(helper, field, 0))
+                .thenExecute(() -> {
+                    long took = helper.getTick() - since[0];
+                    helper.assertTrue(took <= SOON, "what ripened behind the round stood for " + took + " ticks after it");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * An area that takes long to look through is rested from three times as long, however much ripens in it without a word. And a
+     * longer time between two looks counts as soon as it is set.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 900, batch = A_LITTLE_A_TICK)
+    public static void aLongRoundIsRestedFromThreeTimesAsLong(GameTestHelper helper) {
+        BlockPos crop = MACHINE.offset(2, 0, 0);
+        int most = 3 * LOOK_AGAIN;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.AREA_POSITIONS_PER_TICK.set(16);
+                    lookAgainEvery(LOOK_AGAIN);
+                    plant(helper, crop, Blocks.FARMLAND, Blocks.WHEAT.defaultBlockState());
+                    HarvesterBlockEntity harvester = stand(helper, MACHINE);
+                    harvester.tierSlot().setStackInSlot(0, AreaMachineTests.upgradeTo(MachineTier.ULTIMATE));
+                    harvester.setArea(new WorkArea(5, 20, 5, 0, 9, 0));
+                })
+                .thenWaitUntil(() -> WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "over a young crop"))
+                .thenExecute(() -> {
+                    lookAgainEvery(most);
+                    helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), most, "ticks between two rounds once the config says so");
+                    ripenWithoutAWord(helper, crop);
+                })
+                .thenWaitUntil(() -> {
+                    young(helper, crop, Blocks.WHEAT.defaultBlockState());
+                    helper.assertTrue(harvester(helper, MACHINE).betweenPasses() < most, "it cut what nobody told of and looks no sooner");
+                })
+                .thenExecute(() -> {
+                    int pass = harvester(helper, MACHINE).ticksOfAPass();
+                    helper.assertTrue(pass >= 10, "the rig: it looked through all of it in " + pass + " ticks");
+                    helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), 3 * pass, "ticks to the next round after one of " + pass);
+                })
+                .thenSucceed();
+    }
+
+    private static void cutAndBackSoon(GameTestHelper helper, BlockPos crop) {
+        young(helper, crop, Blocks.WHEAT.defaultBlockState());
+        helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), 20, "ticks to the next round after one nobody told of");
+    }
+
+    private static void lookAgainEvery(int ticks) {
+        ServerConfig.AREA_LOOK_AGAIN_TICKS.set(ticks);
+        ServerConfig.invalidate();
+    }
+
+    private static void ripenWithoutAWord(GameTestHelper helper, BlockPos crop) {
+        helper.getLevel().setBlock(helper.absolutePos(crop), RIPE, Block.UPDATE_CLIENTS);
+    }
+
+    private static void ripe(GameTestHelper helper, List<BlockPos> field, int expected) {
+        helper.assertValueEqual((int) field.stream().filter(pos -> helper.getBlockState(pos).equals(RIPE)).count(), expected, "crops that stand ripe");
+    }
+
+    @AfterBatch(batch = WITHOUT_A_WORD)
+    public static void everyFieldIsLookedAtAsBefore(ServerLevel level) {
+        lookAgainEvery(ServerConfig.AREA_LOOK_AGAIN_TICKS.getDefault());
+    }
+
+    @AfterBatch(batch = A_LITTLE_A_TICK)
+    public static void everyAreaIsLookedThroughAsBefore(ServerLevel level) {
+        ServerConfig.AREA_POSITIONS_PER_TICK.set(ServerConfig.AREA_POSITIONS_PER_TICK.getDefault());
+        lookAgainEvery(ServerConfig.AREA_LOOK_AGAIN_TICKS.getDefault());
     }
 
     /** Full slots: the crop stands ripe, nothing of it is lost, and it is cut once there is room. */

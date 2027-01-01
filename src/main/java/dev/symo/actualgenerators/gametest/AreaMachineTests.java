@@ -65,7 +65,7 @@ public final class AreaMachineTests {
         return machine.getBlockState().getBlock().getName().getString();
     }
 
-    private static ItemStack upgradeTo(MachineTier tier) {
+    static ItemStack upgradeTo(MachineTier tier) {
         return tier == MachineTier.NONE ? ItemStack.EMPTY : Stream.of(ModItems.IRON_TIER_UPGRADE, ModItems.GOLD_TIER_UPGRADE,
                         ModItems.DIAMOND_TIER_UPGRADE, ModItems.NETHERITE_TIER_UPGRADE, ModItems.ULTIMATE_TIER_UPGRADE)
                 .toList().get(tier.ordinal() - 1).toStack();

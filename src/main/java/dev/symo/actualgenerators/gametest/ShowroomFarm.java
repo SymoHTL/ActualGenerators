@@ -17,11 +17,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
@@ -170,7 +173,19 @@ public final class ShowroomFarm extends ShowroomFactory.Hall {
         watch.see("more sugar cane in the Depot than lay in the Farm's chest", cane > GROWN_STACKS * 64, now, "it holds " + cane);
         long logs = store.stored(Items.OAK_LOG);
         watch.see("more oak logs in the Depot than lay in the Farm's chest", logs > GROWN_LOGS, now, "it holds " + logs);
+        anotherZombieWhereNoneLeftAnything(helper, store);
         watch.see("rotten flesh of the Farm in the Depot", store.stored(Items.ROTTEN_FLESH) > 0, now, "the Arc Pylon says "
                 + EnergyBalanceTests.at(helper, ShowroomWorld.pylonOf(SPAWNER), ArcPylonBlockEntity.class).halt());
+    }
+
+    /**
+     * One zombie in three drops no flesh, so once in 27 runs none of the room's first three does, and the spawner brings more
+     * only while a player stands near. The proof has no player: it sends one more in once the room is empty.
+     */
+    private static void anotherZombieWhereNoneLeftAnything(GameTestHelper helper, ShowroomWarehouse store) {
+        AABB room = new AABB(helper.absolutePos(SPAWNER)).inflate(ROOM);
+        if (store.stored(Items.ROTTEN_FLESH) == 0 && helper.getLevel().getEntitiesOfClass(Zombie.class, room).isEmpty()) {
+            helper.spawn(EntityType.ZOMBIE, SPAWNER.north(2));
+        }
     }
 }

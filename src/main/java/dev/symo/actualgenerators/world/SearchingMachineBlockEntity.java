@@ -38,11 +38,9 @@ import java.util.function.LongSupplier;
  * palette holds nothing it wants without looking at one block of it, and stops as soon as it has
  * found a batch. After a pass that found nothing it does not look again until the game says that
  * something in the box changed ({@link AreaWatch}), or {@code lookAgainTicks} later for what the
- * game tells nobody.
+ * game tells nobody. Where such a pass does find work, more of it is on its way: the next one comes
+ * after {@value #SOON} ticks, and each that finds none doubles the wait again.
  *
- * <p>Cost: a tick of looking reads at most 1,024 positions, so the largest box (33 a side, 35,937
- * positions) takes 36 ticks when every section of it might hold something and one or two when none
- * does. A machine asleep costs one comparison every {@code idleRecheckTicks}.
  *
  * <p>An operation is a batch of positions. They are picked when it starts, worked all at once when its time is
  * up and paid for, and what turned out to be gone by then is left out. One that finds no room for
@@ -57,6 +55,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     /** More than this waiting and the next pass finds the rest: a wall of fire must not fill the memory. */
     private static final int MOST_NOTED = 1024;
+    /** Ticks from one unasked pass to the next while they find what nobody told of. */
+    private static final int SOON = 20;
     /** What asking a section whether it holds anything of use costs, in positions. */
     private static final int A_SECTION = 16;
 
@@ -100,6 +100,21 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private boolean lookedOnce;
     @NotSaved("the first pass after a load starts at once")
     private long nextLook;
+    @NotSaved("a pass starts over after a load")
+    private long passBegan;
+    /** Ticks from one pass to the next while they find what nobody told of; none where it is as many as the config says. */
+    @NotSaved("the first pass after a load asks the config")
+    private int lookAgainAfter;
+    @NotSaved("a pass starts over after a load")
+    private int passTicks;
+    /** Whether the pass came by time alone: what it finds, nobody told of. */
+    @NotSaved("a pass starts over after a load")
+    private boolean unasked;
+    /** Found by such a pass and not worked yet. */
+    @NotSaved("found again by the first pass after a load")
+    private final LongOpenHashSet unheardOf = new LongOpenHashSet();
+    @NotSaved("found again by the first pass after a load")
+    private boolean workedUnheardOf;
     @NotSaved("whether the last tick ended in the middle of a pass")
     private boolean lookOn;
     @NotSaved("a claim is asked again after a load")
@@ -258,6 +273,12 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             if (outcome == Outcome.REFUSED) {
                 refused.add(level.getGameTime(), at);
             }
+            if (unheardOf.remove(at.asLong()) && outcome == Outcome.DONE) {
+                workedUnheardOf = true;
+                if (!passing) {
+                    lookAgainIn(level, soon());
+                }
+            }
             done++;
         }
         job.removeElements(0, done);
@@ -349,15 +370,20 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 stoodIn.clear();
                 return;
             }
+            unasked = lookedOnce && !passAgain;
             passing = true;
             passAgain = false;
+            passTicks = 0;
+            passBegan = level.getGameTime();
             tile = 0;
-            nextLook = level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
+            unheardOf.clear();
+            workedUnheardOf = false;
             refused.forgetOld(level.getGameTime());
             leaning.clear();
             stoodIn.clear();
             passBegins(level);
         }
+        passTicks++;
         BoundingBox box = box();
         int chunksX = SectionPos.blockToSectionCoord(box.maxX()) - SectionPos.blockToSectionCoord(box.minX()) + 1;
         int chunksZ = SectionPos.blockToSectionCoord(box.maxZ()) - SectionPos.blockToSectionCoord(box.minZ()) + 1;
@@ -380,7 +406,23 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         if (tile >= tiles && budget > 0) {
             passing = false;
             lookedOnce = true;
+            lookAgainIn(level, workedUnheardOf ? soon() : unasked ? 2 * betweenPasses() : betweenPasses());
         }
+    }
+
+    /**
+     * The next pass nobody asks for comes this many ticks after the last one began, and no later than the config says: what a
+     * long one has gone past meanwhile need not wait as long again. A rest it has in any case.
+     */
+    private void lookAgainIn(ServerLevel level, int ticks) {
+        int most = mostBetweenPasses();
+        lookAgainAfter = ticks >= most ? 0 : ticks;
+        nextLook = Math.max(passBegan + betweenPasses(), level.getGameTime() + Math.min(soon(), most));
+    }
+
+    /** As soon as it may look again: a large area takes more ticks to go through, and then it rests for more of them. */
+    private int soon() {
+        return Math.max(SOON, 3 * passTicks);
     }
 
     /** One layer of the box inside one chunk; what it cost, in positions. */
@@ -409,8 +451,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                     continue;
                 }
                 BlockPos target = target(level, at.immutable(), state);
-                if (target != null) {
-                    found.add(target.asLong());
+                if (target != null && found.add(target.asLong()) && unasked) {
+                    unheardOf.add(target.asLong());
                 }
             }
         }
@@ -481,6 +523,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         progress = 0;
         passing = false;
         passAgain = true;
+        unheardOf.clear();
         lookedOnce = false;
         refused.clear();
     }
@@ -491,6 +534,21 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     }
 
     // ------------------------------------------------------------------ for its window and the tests
+
+    /** Ticks it waits from one pass to the next while nothing it is told of calls for one. */
+    public int betweenPasses() {
+        int most = mostBetweenPasses();
+        return lookAgainAfter == 0 ? most : Math.min(lookAgainAfter, most);
+    }
+
+    private static int mostBetweenPasses() {
+        return ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
+    }
+
+    /** In how many ticks the last pass looked at blocks. */
+    public int ticksOfAPass() {
+        return passTicks;
+    }
 
     /** How many positions the operation under way started with; nought between two of them. */
     public int batch() {

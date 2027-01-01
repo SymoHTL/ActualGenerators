@@ -259,6 +259,9 @@ public final class PropFilterTests {
             for (int choice = random.nextInt(2); choice >= 0; choice--) {
                 // Pieces cut out of a name there is, in their order or not, with stars about them.
                 String from = one(random, List.of(path, path, id, stack.getHoverName().getString(), "zz_top"));
+                if (from.isEmpty()) {
+                    from = path; // A mod may have an item that has no name.
+                }
                 for (int piece = random.nextInt(3); piece >= 0; piece--) {
                     int start = random.nextInt(from.length());
                     typed.append(random.nextInt(3) == 0 ? "*" : "").append(random.nextInt(4) == 0 ? from : from.substring(start, Math.min(from.length(), start + 1 + random.nextInt(5))))

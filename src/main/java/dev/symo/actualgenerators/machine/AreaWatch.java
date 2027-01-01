@@ -152,7 +152,8 @@ public final class AreaWatch {
         tell(event.getLevel(), event.getPos(), event.getState());
     }
 
-    @SubscribeEvent
+    /** Last of all: a mod may grow the plant on while it is told that it grew, and says nothing of that. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onCropGrown(CropGrowEvent.Post event) {
         tell(event.getLevel(), event.getPos(), event.getLevel().getBlockState(event.getPos()));
     }
