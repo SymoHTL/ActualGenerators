@@ -565,12 +565,12 @@ public final class PairsBenchmark {
     // ------------------------------------------------------------------ somebody near
 
     /**
-     * A player in the middle of the field whose game is sent what a game is sent: the chunks, and what changes in them.
+     * A player in the middle of what is measured whose game is sent what a game is sent: the chunks, and what changes in them.
      * What a mover shows of itself costs nothing where nobody is near, and in a base somebody mostly is. The packets are
      * made and counted and go nowhere; the thread that would write them to the network is not the server's.
      */
-    private static final class Watcher {
-        /** All of the field, and no chunk that is not there without them. */
+    static final class Watcher {
+        /** All of the field, and of the factory of {@link CellsBenchmark}, and no chunk that is not there without them. */
         private static final int SIGHT = 5;
         private final ServerLevel level;
         private final int sawBefore;
@@ -578,8 +578,8 @@ public final class PairsBenchmark {
         private final ServerPlayer player;
         private long packets;
 
-        Watcher(Builds builds) {
-            level = builds.level;
+        Watcher(ServerLevel level, Vec3 middle) {
+            this.level = level;
             MinecraftServer server = level.getServer();
             sawBefore = server.getPlayerList().getViewDistance();
             ticksBefore = server.getPlayerList().getSimulationDistance();
@@ -600,7 +600,7 @@ public final class PairsBenchmark {
                     packets++;
                 }
             };
-            player.moveTo(builds.middle.x, builds.middle.y, builds.middle.z, 0, 0);
+            player.moveTo(middle.x, middle.y, middle.z, 0, 0);
             level.addNewPlayer(player);
         }
 
@@ -610,9 +610,14 @@ public final class PairsBenchmark {
             player.connection.chunkSender.onChunkBatchReceivedByClient(64);
         }
 
-        boolean sees(Builds builds) {
+        boolean sees(List<ChunkPos> all) {
             ChunkMap chunks = level.getChunkSource().chunkMap;
-            return builds.chunks.stream().allMatch(chunk -> chunks.getPlayers(chunk, false).contains(player));
+            return all.stream().allMatch(chunk -> chunks.getPlayers(chunk, false).contains(player));
+        }
+
+        /** What was sent to them so far. */
+        long packets() {
+            return packets;
         }
 
         void leave() {
@@ -776,7 +781,7 @@ public final class PairsBenchmark {
             }
             if (calls == step.warmup() - 1) {
                 (step.row().near() ? watchNear : watch).look(named(step), step.bare(), wrong);
-                if (near != null && !near.sees(builds)) {
+                if (near != null && !near.sees(builds.chunks)) {
                     wrong.add(named(step) + ": whoever stands in the middle does not see all of the field");
                 }
             }
@@ -849,7 +854,7 @@ public final class PairsBenchmark {
                 near.leave();
                 near = null;
             } else if (near == null && step.row().near()) {
-                near = new Watcher(builds);
+                near = new Watcher(builds.level, builds.middle);
             }
         }
 
