@@ -47,8 +47,13 @@ public final class LiveChunks {
      * its {@code onLoad} follows; data put into one that stands (a gadget's paste, a command) is followed by nothing.
      */
     public static @Nullable ServerLevel standsIn(BlockEntity entity) {
-        return entity.getLevel() instanceof ServerLevel level && !entity.isRemoved()
-                && entityAt(level, entity.getBlockPos(), entity.getClass()) == entity ? level : null;
+        return entity.getLevel() instanceof ServerLevel level && stands(entity) ? level : null;
+    }
+
+    /** Whether a block entity is the one its level has at its place, on either side of the game. */
+    public static boolean stands(BlockEntity entity) {
+        Level level = entity.getLevel();
+        return level != null && !entity.isRemoved() && entityAt(level, entity.getBlockPos(), entity.getClass()) == entity;
     }
 
     /** The chunk a block entity stands in, or null: its chunk is not there, or something else stands in its place. */

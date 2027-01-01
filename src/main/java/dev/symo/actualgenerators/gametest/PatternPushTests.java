@@ -457,6 +457,45 @@ public final class PatternPushTests {
     }
 
     /**
+     * A Refinery with a pad for items alone on its item hatch and one for fluids alone on its fluid hatch, and a blocking pusher with two
+     * patterns: one of sugar and water, one of sugar alone. Water left of the first keeps the second waiting, though no pad it goes through leads there.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void aBlockingPusherSeesTheFluidThatAPatternOfItemsDoesNotBring(GameTestHelper helper) {
+        BlockPos corner = new BlockPos(6, 1, 4);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, ChemicalRecipe.Kind.REFINING, 1);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildRefinery(helper, corner, 1, pos -> true);
+                    helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    LogicPadTests.pad(helper, hatches.itemIn().west(), Direction.EAST);
+                    LogicPadTests.pad(helper, hatches.fluidIn().west(), Direction.EAST);
+                    PadFace forItems = LogicPadTests.face(helper, hatches.itemIn().west(), Direction.EAST);
+                    PadFace forFluids = LogicPadTests.face(helper, hatches.fluidIn().west(), Direction.EAST);
+                    helper.setBlock(PUSHER, Blocks.BARREL);
+                    LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
+                    PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+                    network(helper, door, List.of(forItems, forFluids), FIRST_INJECTOR, TransferKind.ITEM, TransferKind.FLUID);
+                    forItems.link(CHANNEL, TransferKind.FLUID).setRole(false, false);
+                    forFluids.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
+                    WholePush.Busy sugarOrWater = busyWith(Items.SUGAR, Fluids.WATER);
+                    List<MultiblockRigs.PlantHatches> plant = List.of(hatches);
+                    helper.assertTrue(pushMixed(door, sugarOrWater, new ItemStack(Items.SUGAR, 2), new FluidStack(Fluids.WATER, 500)),
+                            "the first pattern goes into the empty plant: " + plants(helper, plant));
+                    ((HatchBlockEntity) helper.getBlockEntity(hatches.itemIn())).items().setStackInSlot(0, ItemStack.EMPTY);
+                    helper.assertTrue(!pushMixed(door, sugarOrWater, new ItemStack(Items.SUGAR, 2)),
+                            "a pattern of sugar alone went in beside the water of the last one: " + plants(helper, plant));
+                    helper.assertValueEqual(sugarIn(helper, hatches), 0, "sugar of a pattern that was refused: " + plants(helper, plant));
+                    helper.assertTrue(pushMixed(door, busyWith(Items.SUGAR, Fluids.LAVA), new ItemStack(Items.SUGAR, 2)),
+                            "water no pattern of the pusher names kept it waiting: " + plants(helper, plant));
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Another mod's multiblocks, an item port and a fluid port each and no port that takes both,
      * whose mod says which ports are one structure: each pattern goes whole into one of them. Where
      * nobody says it, the ports on one channel are one setup: a pattern goes into them, whole and

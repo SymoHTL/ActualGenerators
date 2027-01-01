@@ -12,7 +12,6 @@ import dev.symo.actualgenerators.machine.LazySlots;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -32,7 +31,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
@@ -150,6 +148,11 @@ public final class MachineMemoryTests {
         return kept(helper.getBlockEntity(ONE), theirs, Collections.newSetFromMap(new IdentityHashMap<>()));
     }
 
+    /** All that hangs on something of ours, in bytes. */
+    static long bytesOf(Object root) {
+        return kept(root, Set.of(), Collections.newSetFromMap(new IdentityHashMap<>())).values().stream().mapToLong(Long::longValue).sum();
+    }
+
     private static String heaviest(Map<String, Long> kept) {
         return kept.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(6)
                 .map(each -> each.getKey() + " " + each.getValue()).collect(Collectors.joining(", "));
@@ -265,6 +268,7 @@ public final class MachineMemoryTests {
         var registries = helper.getLevel().registryAccess();
         ItemStack iron = new ItemStack(Items.IRON_INGOT, 5);
         LazySlots other = new LazySlots(4);
+        helper.assertValueEqual(other.serializeNBT(registries), new ItemStackHandler(4).serializeNBT(registries), "what is saved of four empty slots");
         for (int way = 0; way < 3; way++) {
             LazySlots slots = new LazySlots(4) {
                 @Override

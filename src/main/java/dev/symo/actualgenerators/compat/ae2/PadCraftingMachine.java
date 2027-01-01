@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.PatternTargets;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.WholePush;
+import dev.symo.actualgenerators.machine.TransferKind;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.implementations.blockentities.ICraftingMachine;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
@@ -26,8 +27,10 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -162,29 +165,45 @@ final class PadCraftingMachine implements ICraftingMachine {
     /** AE2's reading of its blocking switch: a machine holding an input of any of the provider's patterns is busy. */
     private static WholePush.Busy busyWith(List<IPatternDetails> patterns) {
         Set<AEKey> wanted = new HashSet<>();
+        // What AE2 calls an item without its secondary part is the item alone, and hundreds of machines are looked into for them in a tick.
+        Set<Object> itemsAndFluids = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<TransferKind> kinds = EnumSet.noneOf(TransferKind.class);
         for (IPatternDetails pattern : patterns) {
             for (IPatternDetails.IInput input : pattern.getInputs()) {
                 for (GenericStack possible : input.getPossibleInputs()) {
-                    wanted.add(possible.what().dropSecondary());
+                    AEKey key = possible.what();
+                    wanted.add(key.dropSecondary());
+                    if (key instanceof AEItemKey item) {
+                        itemsAndFluids.add(item.getItem());
+                        kinds.add(TransferKind.ITEM);
+                    } else if (key instanceof AEFluidKey fluid) {
+                        itemsAndFluids.add(fluid.getFluid());
+                        kinds.add(TransferKind.FLUID);
+                    } else if (MeChemicals.isOne(key)) {
+                        kinds.add(TransferKind.CHEMICAL);
+                    }
                 }
             }
         }
         return new WholePush.Busy() {
             @Override
             public boolean holds(ItemStack stack) {
-                AEItemKey key = AEItemKey.of(stack);
-                return key != null && wanted.contains(key.dropSecondary());
+                return itemsAndFluids.contains(stack.getItem());
             }
 
             @Override
             public boolean holds(FluidStack fluid) {
-                AEFluidKey key = AEFluidKey.of(fluid);
-                return key != null && wanted.contains(key.dropSecondary());
+                return itemsAndFluids.contains(fluid.getFluid());
             }
 
             @Override
             public boolean holds(ResourceLocation chemical) {
                 return wanted.stream().anyMatch(key -> MeChemicals.isOne(key) && key.getId().equals(chemical));
+            }
+
+            @Override
+            public boolean waitsFor(TransferKind kind) {
+                return kinds.contains(kind);
             }
 
             /** By name and as it is now: a system's list is a moment old, and the pattern before this one went in since. */

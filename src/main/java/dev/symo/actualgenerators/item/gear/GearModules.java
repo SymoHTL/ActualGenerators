@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.item.gear;
 
-import dev.symo.actualgenerators.item.Fits;
 import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -92,7 +91,7 @@ public final class GearModules {
     public static @Nullable Component whyNotInto(ItemStack gear, GearModule module, int slot) {
         Gear kind = kind(gear);
         if (kind == null || !kind.modules().contains(module)) {
-            return Component.translatable("message.actualgenerators.gear.module.other", Fits.names(module.into()));
+            return Component.translatable("message.actualgenerators.gear.module.other", ModItems.gearModule(module).get().getDescription());
         }
         if (!kind.host().isTool()) {
             return slot == 1 + kind.modules().indexOf(module) ? null : Component.translatable("gui.actualgenerators.gear.module.slot");
@@ -105,12 +104,17 @@ public final class GearModules {
             if (there == module) {
                 return Component.translatable("message.actualgenerators.gear.module.twice", ModItems.gearModule(module).get().getDescription());
             }
-            if (there != null && (undoes(there, module) || undoes(module, there))) {
+            if (there != null && areAgainst(there, module)) {
                 return Component.translatable("message.actualgenerators.gear.module.against", ModItems.gearModule(module).get().getDescription(),
                         ModItems.gearModule(there).get().getDescription());
             }
         }
         return null;
+    }
+
+    /** Whether the two do not go into one tool. */
+    public static boolean areAgainst(GearModule one, GearModule other) {
+        return undoes(one, other) || undoes(other, one);
     }
 
     /** A Focus takes the jumps away that these two add to. */
@@ -137,7 +141,7 @@ public final class GearModules {
         int open = kind == null ? 0 : openSlots(kind, GearPower.grade(gear));
         int next = kind == null ? -1 : opensAt(kind, open + 1);
         return next < 0 ? Component.translatable("message.actualgenerators.gear.module.full", gear.getHoverName())
-                : Component.translatable("message.actualgenerators.gear.module.next_slot", gear.getHoverName(), crystalName(next));
+                : Component.translatable("message.actualgenerators.gear.module.next_slot", crystalName(next));
     }
 
     /** The crystal of this grade by its name. */

@@ -109,7 +109,7 @@ Two settings, for the two things a pool can be:
   It dries waterlogged blocks too.
 
 Its box is the hole under it until you set another. The tank holds 16 buckets, more with
-[Stack upgrades](upgrades.md), and one fluid at a time. The fluid comes out of every face. A bare one
+a [tier](tiers.md) and [Stack upgrades](upgrades.md), and one fluid at a time. The fluid comes out of every face. A bare one
 takes 18 ticks for a bucket and draws 20 FE/t.
 
 ## Harvester
@@ -145,7 +145,7 @@ as much as a carrot.
 
 Two blocks tall. It throws an arc at the nearest mob in its box: 10 damage, five hearts. From there the
 arc jumps to the next one, 80 % as strong with every jump, for up to 8 mobs. Walls do not stop it.
-**Stack upgrades** throw more arcs at a time.
+A **tier** and **Stack upgrades** throw more arcs at a time.
 
 Its button says whom it strikes:
 

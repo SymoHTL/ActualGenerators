@@ -129,10 +129,9 @@ public final class MachineSounds {
         if (place.near() <= 0) {
             return level.getBlockState(BlockPos.containing(place.at())).getBlock() instanceof MachineBlock;
         }
-        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers()) {
+        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {
             // The game sends a place in floats: millions of blocks out it is a fraction of a block off.
-            if (controller.getLevel() == level && controller.isFormed()
-                    && controller.soundPlace().at().distanceToSqr(place.at()) < 1) {
+            if (controller.isFormed() && controller.soundPlace().at().distanceToSqr(place.at()) < 1) {
                 return true;
             }
         }

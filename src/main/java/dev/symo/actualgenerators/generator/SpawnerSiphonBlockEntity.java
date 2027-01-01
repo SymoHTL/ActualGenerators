@@ -14,8 +14,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -42,6 +47,10 @@ import java.util.List;
  * another mod has tuned or a player has upgraded therefore pays more without this class knowing
  * such upgrades exist.
  *
+ * <p>A spawner of mobs that do not stay on Peaceful makes none there, so a siphon on it is paid nothing and says why.
+ * It holds the spawner all the same: one let go would throw out its first monsters in the tick somebody sets the
+ * world to Easy.
+ *
  * <p>The reading and the suppression happen together on a timer, so a siphon costs one look at
  * its neighbour every couple of seconds and nothing at all in between. It burns no fuel, so it
  * takes energy upgrades only, and its ramp is a warm-up: a siphon just attached pays a fraction of
@@ -58,6 +67,11 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     private static final String SPAWNER_MIN_DELAY = "MinSpawnDelay";
     private static final String SPAWNER_MAX_DELAY = "MaxSpawnDelay";
     private static final String SPAWNER_SPAWN_COUNT = "SpawnCount";
+    private static final String SPAWNER_NEXT = "SpawnData";
+    private static final String SPAWNER_CHOICES = "SpawnPotentials";
+    private static final String SPAWNER_CHOICE = "data";
+    private static final String SPAWNER_ENTITY = "entity";
+    private static final String SPAWNER_RULES = "custom_spawn_rules";
 
     /** The spawner stores its countdown as a short, so nothing above this can be written back. */
     private static final int MAX_SPAWNER_DELAY = Short.MAX_VALUE;
@@ -74,6 +88,9 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     private int averageDelay;
     @NotSaved("a load reads the spawner at once")
     private long nextSampleTick;
+    /** The world is set to peaceful and nothing its spawner makes stays in such a one. */
+    @NotSaved("a load reads the spawner at once")
+    private boolean atPeace;
 
     public SpawnerSiphonBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SPAWNER_SIPHON.get(),
@@ -120,7 +137,7 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         sampleIfDue(level, pos);
         if (ratePerTick <= 0 || energy.isFull()) {
-            return stop(ratePerTick <= 0 ? Halt.NO_SPAWNER : Halt.BUFFER_FULL);
+            return stop(ratePerTick > 0 ? Halt.BUFFER_FULL : atPeace ? Halt.PEACEFUL : Halt.NO_SPAWNER);
         }
         make(generatedEnergyPerTick());
         return true;
@@ -193,7 +210,8 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
         // Six siphons round one spawner each read the whole spawner and each held it shut, so a
         // spawner paid six times over. They share it: each takes its part of one spawner's worth.
         // A share is rounded down, or six of them would be more than the one; what is worth something pays at least 1.
-        int whole = rateFor(count, average);
+        atPeace = level.getDifficulty() == Difficulty.PEACEFUL && makesNothingInPeace(level, tag);
+        int whole = atPeace ? 0 : rateFor(count, average);
         List<SpawnerSiphonBlockEntity> others = othersOn(level, spawner.getBlockPos());
         int rate = whole <= 0 ? 0 : Math.max(1, whole / (others.size() + 1));
         for (SpawnerSiphonBlockEntity other : others) {
@@ -210,10 +228,53 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
             setChanged();
         }
 
-        if (rate > 0) {
+        if (rate > 0 || atPeace) {
             // One the config pays nothing for goes on spawning.
             setSpawnerDelay(spawner, base, tag, suppressedDelay());
         }
+    }
+
+    /**
+     * Whether nothing a spawner makes next is there on Peaceful, asked while the world is. One that has not chosen yet is asked for all
+     * it may choose, and one with no mob in it is no spawner of monsters.
+     */
+    private boolean makesNothingInPeace(ServerLevel level, CompoundTag spawner) {
+        List<CompoundTag> mobs = new ArrayList<>();
+        if (spawner.contains(SPAWNER_NEXT, Tag.TAG_COMPOUND)) {
+            mobs.add(spawner.getCompound(SPAWNER_NEXT));
+        } else {
+            for (Tag choice : spawner.getList(SPAWNER_CHOICES, Tag.TAG_COMPOUND)) {
+                mobs.add(((CompoundTag) choice).getCompound(SPAWNER_CHOICE));
+            }
+        }
+        return !mobs.isEmpty() && mobs.stream().allMatch(mob -> isGoneInPeace(level, mob));
+    }
+
+    /**
+     * Whether this mob does not come on Peaceful, or leaves in the tick it came. That it counts as a monster does not say so: a Hoglin, a
+     * Piglin and a Shulker do, and stay. So one is made, without a place in the world, and asked as the game asks each of them every tick.
+     * It is one of the bare kind, without what the spawner would give it: loading a team or a rider tells the whole world of it. A spawner
+     * with rules of its own is the exception, there the game goes by the kind of mob.
+     */
+    private boolean isGoneInPeace(ServerLevel level, CompoundTag mob) {
+        CompoundTag entity = mob.getCompound(SPAWNER_ENTITY);
+        EntityType<?> type = EntityType.by(entity).orElse(null);
+        if (type == null) {
+            return false;
+        }
+        if (mob.contains(SPAWNER_RULES) && !type.getCategory().isFriendly()) {
+            return true;
+        }
+        CompoundTag bare = new CompoundTag();
+        bare.putString(Entity.ID_TAG, entity.getString(Entity.ID_TAG));
+        if (!(EntityType.loadEntityRecursive(bare, level, made -> made) instanceof Mob made)) {
+            return false;
+        }
+        made.moveTo(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5, 0, 0);
+        // Or it may be taken away for being far from every player, which is another thing.
+        made.setPersistenceRequired();
+        made.checkDespawn();
+        return made.isRemoved();
     }
 
     /**
@@ -266,6 +327,7 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
             return;
         }
         spawnerSide = null;
+        atPeace = false;
         ratePerTick = 0;
         spawnCount = 0;
         averageDelay = 0;

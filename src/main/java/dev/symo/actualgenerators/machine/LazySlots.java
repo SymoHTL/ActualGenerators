@@ -1,6 +1,9 @@
 package dev.symo.actualgenerators.machine;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
@@ -15,6 +18,10 @@ import java.util.Collections;
 public class LazySlots extends ItemStackHandler {
     /** By size, as far as anything here has slots: a save says how many it had, and may say anything. */
     private static final Nothing[] BY_SIZE = new Nothing[128];
+
+    /** As the game's own slots call them, since those read them. */
+    private static final String KEY_ITEMS = "Items";
+    private static final String KEY_SIZE = "Size";
 
     public LazySlots(int size) {
         super(nothing(size));
@@ -69,6 +76,18 @@ public class LazySlots extends ItemStackHandler {
             makeOwn();
         }
         return super.insertItem(slot, stack, simulate);
+    }
+
+    /** Nothing is written of slots with nothing in them, and the game saves the chunks that changed every few seconds, a whole one in a tick. */
+    @Override
+    public CompoundTag serializeNBT(HolderLookup.Provider registries) {
+        if (!(stacks instanceof Nothing)) {
+            return super.serializeNBT(registries);
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.put(KEY_ITEMS, new ListTag());
+        tag.putInt(KEY_SIZE, stacks.size());
+        return tag;
     }
 
     /** They came out of a save. */

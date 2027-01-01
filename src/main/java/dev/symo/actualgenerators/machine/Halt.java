@@ -82,7 +82,9 @@ public enum Halt {
     /** The one hatch it has for something stands in a wall it shares, and works for the machine on the other side. */
     HATCH_TAKEN,
     /** A Pump that drains, while the block in its slot can not stand in the holes: it goes on, and they stay open. */
-    CANNOT_STAND;
+    CANNOT_STAND,
+    /** A Spawner Siphon in a world set to peaceful, on a spawner of mobs that do not stay there: it makes none, so there is nothing to deny. */
+    PEACEFUL;
 
     private static final Halt[] VALUES = values();
 

@@ -303,7 +303,8 @@ public final class ArcSuit {
         }
         double safe = player.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         int blocks = (int) Math.ceil(event.getDistance() - safe);
-        if (blocks <= 0 || event.getDamageMultiplier() <= 0 || !player.serverLevel().getGameRules().getBoolean(GameRules.RULE_FALL_DAMAGE)) {
+        if (blocks <= 0 || event.getDamageMultiplier() <= 0 || player.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER) <= 0
+                || !player.serverLevel().getGameRules().getBoolean(GameRules.RULE_FALL_DAMAGE)) {
             return;
         }
         ItemStack chest = chestOf(player);

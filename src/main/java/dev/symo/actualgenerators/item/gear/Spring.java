@@ -24,9 +24,13 @@ public final class Spring {
     /** What boots nobody has set jump. */
     static final int UNSAID = 20;
     private static final double OVER = 0.25;
-    /** What a tick does to whoever is in the air. */
+    /** What a tick does to whoever is in the air, in the Overworld. */
     private static final double GRAVITY = 0.08;
+    /** Where next to nothing pulls down a leap has no top. */
+    private static final double LEAST_GRAVITY = 0.005;
     private static final double DRAG = 0.98;
+    /** How fast the game's own jump leaves the ground, wherever that is. */
+    private static final double OWN_SPEED = speedFor(1 + OVER, GRAVITY);
 
     private Spring() {
     }
@@ -50,24 +54,30 @@ public final class Spring {
         if (more <= 0 || !GearPower.canPay(player, chest, fe)) {
             return;
         }
-        player.setDeltaMovement(player.getDeltaMovement().add(0, speedFor(1 + more + OVER) - speedFor(1 + OVER), 0));
+        double gravity = Math.max(player.getGravity(), LEAST_GRAVITY);
+        player.setDeltaMovement(player.getDeltaMovement().add(0, speedFor(rise(OWN_SPEED, gravity) + more, gravity) - OWN_SPEED, 0));
         if (player instanceof ServerPlayer server) {
             GearPower.pay(server, chest, fe);
             Wearer.of(server).leapt = more;
         }
     }
 
+    /** How many blocks one rises who leaves the ground as fast as that. */
+    private static double rise(double speed, double gravity) {
+        double rises = 0;
+        for (double now = speed; now > 0; now = (now - gravity) * DRAG) {
+            rises += now;
+        }
+        return rises;
+    }
+
     /** How fast one has to leave the ground to rise this many blocks. */
-    private static double speedFor(double blocks) {
+    private static double speedFor(double blocks, double gravity) {
         double slow = 0;
         double fast = 1 + blocks;
         for (int halving = 0; halving < 30; halving++) {
             double speed = (slow + fast) / 2;
-            double rises = 0;
-            for (double now = speed; now > 0; now = (now - GRAVITY) * DRAG) {
-                rises += now;
-            }
-            if (rises < blocks) {
+            if (rise(speed, gravity) < blocks) {
                 slow = speed;
             } else {
                 fast = speed;

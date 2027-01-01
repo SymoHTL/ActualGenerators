@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
@@ -69,6 +70,19 @@ public final class PatternAltarTests {
         @Override
         public boolean holds(FluidStack fluid) {
             return false;
+        }
+    };
+
+    /** The same pusher with a pattern that has water in it. */
+    private static final WholePush.Busy WATER_TOO = new WholePush.Busy() {
+        @Override
+        public boolean holds(ItemStack stack) {
+            return BLOCKING.holds(stack);
+        }
+
+        @Override
+        public boolean holds(FluidStack fluid) {
+            return fluid.is(Fluids.WATER);
         }
     };
 
@@ -169,6 +183,50 @@ public final class PatternAltarTests {
         helper.assertTrue(slotsAt(helper, CORE).getStackInSlot(0).is(Items.EMERALD), "the first item lies on the core: " + blocks(helper));
         helper.assertValueEqual(ROUND.stream().filter(pos -> slotsAt(helper, pos).getStackInSlot(0).is(Items.LAPIS_LAZULI)).count(), 1L,
                 "blocks round it with the second: " + blocks(helper));
+        helper.succeed();
+    }
+
+    /**
+     * An altar with a basin on its channel, and a blocking pusher with a pattern of items and one with water in it: what is left of the
+     * water in the basin keeps the pattern of items waiting, and nothing of it moves.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aBlockingPusherSeesTheBasinOfAnAltarThatItsPatternDoesNotFill(GameTestHelper helper) {
+        PadFace door = altar(helper, 1, 0);
+        BlockPos at = new BlockPos(1, 2, 7);
+        ForeignInventories.Tanks basin = ForeignInventories.install(helper, at, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY));
+        fluidsOnly(helper, door, at, CHANNEL);
+        helper.assertTrue(pushFluids(door, List.of(new FluidStack(Fluids.WATER, 1_000))), "the rig: a bucket of water goes into the basin");
+        helper.assertTrue(!push(door, RECIPE, WATER_TOO), "a pattern of items went in beside the water of the last one: " + blocks(helper));
+        assertEmpty(helper);
+        basin.drain(1_000, IFluidHandler.FluidAction.EXECUTE);
+        helper.assertTrue(push(door, RECIPE, WATER_TOO), "with the basin empty the pattern goes in: " + blocks(helper));
+        assertLaid(helper);
+        helper.succeed();
+    }
+
+    /**
+     * Water in a basin on another channel, and in a hatch of ours on the altar's own: neither is a block of the altar, and neither
+     * holds its pattern of items back.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aBlockingPusherIsNotHeldBackByWaterThatIsNotInTheAltar(GameTestHelper helper) {
+        PadFace door = altar(helper, 1, 0);
+        BlockPos beside = new BlockPos(1, 2, 7);
+        ForeignInventories.Tanks basin = ForeignInventories.install(helper, beside, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY));
+        fluidsOnly(helper, door, beside, CHANNEL + 1);
+        helper.assertValueEqual(basin.fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE), 1_000, "the rig: water in the basin");
+        helper.assertTrue(push(door, RECIPE, WATER_TOO), "a basin on another channel held the altar's pattern back: " + blocks(helper));
+        assertLaid(helper);
+        clear(helper);
+        basin.drain(1_000, IFluidHandler.FluidAction.EXECUTE);
+        BlockPos at = new BlockPos(1, 4, 7);
+        helper.setBlock(at, ModBlocks.FLUID_INPUT_HATCH.get());
+        IFluidHandler hatch = fluidsOnly(helper, door, at, CHANNEL).targetFluids();
+        helper.assertTrue(hatch != null && hatch.fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE) == 1_000,
+                "the rig: a bucket of water in the hatch");
+        helper.assertTrue(push(door, RECIPE, WATER_TOO), "a hatch of ours held the altar's pattern back: " + blocks(helper));
+        assertLaid(helper);
         helper.succeed();
     }
 
@@ -575,6 +633,14 @@ public final class PatternAltarTests {
             pad.link(CHANNEL + 1, kind).setPriority(5);
         }
         return store;
+    }
+
+    /** A pad on this block that takes fluids on a channel, and nothing else. */
+    private static PadFace fluidsOnly(GameTestHelper helper, PadFace door, BlockPos block, int channel) {
+        PadFace pad = padOn(helper, block);
+        LogicPadTests.manager(helper).join(pad, door.networkId());
+        onAChannel(helper, door, pad, channel, TransferKind.FLUID);
+        return pad;
     }
 
     private static List<BlockPos> all() {

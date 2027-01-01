@@ -63,10 +63,9 @@ public class HatchBlockItem extends BlockItem {
         MultiblockControllerBlockEntity noDoor = MultiblockControllerBlockEntity.whoTakesNoHatchAt(taker.serverLevel(), pos, held);
         if (noDoor != null) {
             // The heating coil, the glass wall, a fluid hatch in a vault: the swap would bring down what stands.
-            Component name = noDoor.getBlockState().getBlock().getName();
             player.displayClientMessage(noDoor.acceptsHatch(held.kind(), held.direction())
-                    ? Component.translatable("message.actualgenerators.hatch.not_here", name)
-                    : Component.translatable("message.actualgenerators.hatch.not_this_kind", name, held.getName()), true);
+                    ? Component.translatable("message.actualgenerators.hatch.not_here", noDoor.getBlockState().getBlock().getName())
+                    : Component.translatable("message.actualgenerators.hatch.not_this_kind", held.getName()), true);
             return InteractionResult.FAIL;
         }
         // A swap is a break and a place by this player, and a claim mod hears both: the break

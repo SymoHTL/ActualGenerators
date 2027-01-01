@@ -765,6 +765,18 @@ public final class ArcSuitTests {
         }).thenSucceed();
     }
 
+    /** Nor does one of a player whom falls do not hurt: an attribute of the game says so. */
+    @GameTest(template = EMPTY)
+    public static void aFallThatDoesNotHurtThisPlayerCostsNothing(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(LEAD), GearModule.DAMPER);
+        long before = GearPower.energy(chest(player));
+        player.getAttribute(Attributes.FALL_DAMAGE_MULTIPLIER).setBaseValue(0);
+        player.causeFallDamage(23, 1, player.damageSources().fall());
+        helper.assertValueEqual(before - GearPower.energy(chest(player)), 0L, "FE for a fall that does not hurt this player");
+        helper.assertValueEqual(player.getHealth(), 20.0F, "health after it");
+        helper.succeed();
+    }
+
     /** The game tells of a fall before it asks whether falls hurt in this world: the module was paid for damage nobody would have taken. */
     @GameTest(template = EMPTY)
     public static void aFallThatHurtsNobodyInThisWorldCostsNothing(GameTestHelper helper) {

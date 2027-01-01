@@ -234,6 +234,12 @@ public class GearMenu extends HeldItemMenu implements Turns {
         return gear().getItem() instanceof Gear gear && gear.host().isTool() ? panel(gear) : null;
     }
 
+    /** How far this window reaches past its left edge. */
+    public int besideLeft() {
+        MachineLayout.Box panel = panel();
+        return panel == null ? 0 : -panel.x();
+    }
+
     /** One of the three lines beside a slot of the panel; the two lower ones leave room for the switch. */
     private static MachineLayout.Box panelLine(int place, int line) {
         MachineLayout.Box whole = MachineLayout.upgradeLine(place, line);

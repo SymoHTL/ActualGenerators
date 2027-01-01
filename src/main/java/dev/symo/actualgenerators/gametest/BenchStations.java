@@ -321,7 +321,12 @@ public final class BenchStations {
             return null;
         }
 
-        /** What waits until the blocks of other mods have ticked once: run a few ticks after the build, for most stations nothing. */
+        /** Whether {@link #finish} has anything to do: nobody calls it otherwise, the showroom no more than the tests. */
+        public boolean finishes() {
+            return false;
+        }
+
+        /** What waits until the blocks of other mods have ticked once, or until a store stands: run a few ticks after the build. */
         public void finish() {
         }
 

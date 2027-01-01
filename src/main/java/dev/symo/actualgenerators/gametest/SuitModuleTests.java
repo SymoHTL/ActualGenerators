@@ -923,6 +923,32 @@ public final class SuitModuleTests {
         helper.succeed();
     }
 
+    /** Where less pulls down the game's own jump is higher, and the Spring's is so by the blocks it is set to and hurts nobody who jumps up and down. */
+    @GameTest(template = ARENA, batch = "spring")
+    public static void theSpringAddsItsBlocksUnderAnyGravity(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (double gravity : new double[]{0.04, 0.06, 0.12}) {
+            ServerPlayer plain = wearing(helper, full(LEAD));
+            ServerPlayer player = wearing(helper, full(LEAD), GearModule.SPRING);
+            ArcSuitItem.setSpringHeight(player.getItemBySlot(EquipmentSlot.FEET), 40);
+            double[] high = new double[2];
+            for (ServerPlayer one : List.of(plain, player)) {
+                one.getAttribute(Attributes.GRAVITY).setBaseValue(gravity);
+                stand(helper, one, new Vec3(4.5, 2, 4.5), new BlockPos(4, 2, 8));
+                one.doTick();
+                high[one == plain ? 0 : 1] = jump(one, false);
+            }
+            if (Math.abs(high[1] - high[0] - 3) > 0.05) {
+                wrong.add("under " + gravity + " it rises " + high[1] + " where the game's own jump rises " + high[0]);
+            }
+            if (player.getHealth() < 20) {
+                wrong.add("under " + gravity + " the landing hurts: " + player.getHealth());
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
+        helper.succeed();
+    }
+
     /** The slot of the boots that are worn. */
     private static int bootsSlot(Player player) {
         return player.getInventory().items.size() + EquipmentSlot.FEET.getIndex();

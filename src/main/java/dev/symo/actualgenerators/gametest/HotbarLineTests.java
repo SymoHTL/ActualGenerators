@@ -2,16 +2,18 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
-import dev.symo.actualgenerators.item.Fits;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
+import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -34,41 +36,47 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** What is said over the hotbar is one line, which the game neither breaks nor shortens. */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public class HotbarLineTests {
-    /** The narrowest screen the automatic GUI scale makes of a common one: 2560 x 1440 at 6. */
-    private static final int SCREEN = 426;
+    private static final int SCREEN = MachineLayout.NARROWEST_SCREEN;
+    /** The end of a key that is said of one thing. */
+    private static final String ONE = ".one";
     /** Said there by an item in a hand, under the item's own name. */
     private static final Set<String> BY_ITEMS = Set.of("config_card.empty", "config_card.corner.too_big", "link_upgrade.on_pad", "link_upgrade.full",
             "unbound_link_card.taken", "tier_upgrade.lower", "tier_upgrade.refused", "tier_upgrade.installed", "tier_upgrade.installed.label",
             "upgrade.full", "upgrade.refused", "upgrade.installed", "filter.took", "filter.pad_has_none", "filter.took_nothing", "filter.full", "filter.has_all", "filter.too_heavy",
             "thermal_probe.none", "thermal_probe.pocket", "config_card.pad.copied", "config_card.pad.machine");
 
-    private static final Predicate<Item> GEAR = Gear.class::isInstance;
-    private static final Predicate<Item> CRYSTAL = FluxCrystalItem.class::isInstance;
-    private static final Predicate<Item> MODULE = GearModuleItem.class::isInstance;
-    private static final Predicate<Item> UPGRADE = UpgradeItem.class::isInstance;
-    private static final Predicate<Item> HATCH = HatchBlockItem.class::isInstance;
-    private static final Predicate<Item> CONTROLLER = item -> item instanceof BlockItem block && block.getBlock() instanceof MultiblockControllerBlock;
+    private static final Supplier<Stream<Component>> GEAR = items(Gear.class::isInstance);
+    private static final Supplier<Stream<Component>> CRYSTAL = items(FluxCrystalItem.class::isInstance);
+    private static final Supplier<Stream<Component>> MODULE = items(GearModuleItem.class::isInstance);
+    private static final Supplier<Stream<Component>> UPGRADE = items(UpgradeItem.class::isInstance);
+    private static final Supplier<Stream<Component>> HATCH = items(HatchBlockItem.class::isInstance);
+    private static final Supplier<Stream<Component>> CONTROLLER = items(item -> item instanceof BlockItem block && block.getBlock() instanceof MultiblockControllerBlock);
+    private static final Supplier<Stream<Component>> TIER = () -> Arrays.stream(MachineTier.values()).map(MachineTier::displayName);
     /** Where a line has a name in it and not a number, whose names those are, place by place: the longest of ours is measured. */
-    private static final Map<String, List<Predicate<Item>>> NAMES = Map.ofEntries(
+    private static final Map<String, List<Supplier<Stream<Component>>>> NAMES = Map.ofEntries(
             Map.entry("message.actualgenerators.gear.empty", List.of(GEAR)),
             Map.entry("message.actualgenerators.gear.low", List.of(GEAR)),
             Map.entry("message.actualgenerators.gear.no_crystal", List.of(GEAR)),
             Map.entry("message.actualgenerators.gear.too_little", List.of(GEAR)),
-            Map.entry("message.actualgenerators.gear.module.against", List.of(MODULE, MODULE)),
             Map.entry("message.actualgenerators.gear.module.full", List.of(GEAR)),
-            Map.entry("message.actualgenerators.gear.module.next_slot", List.of(GEAR, CRYSTAL)),
-            Map.entry("message.actualgenerators.gear.module.other", List.of(GEAR)),
+            Map.entry("message.actualgenerators.gear.module.next_slot", List.of(CRYSTAL)),
+            Map.entry("message.actualgenerators.gear.module.other", List.of(MODULE)),
             Map.entry("message.actualgenerators.gear.module.twice", List.of(MODULE)),
             Map.entry("message.actualgenerators.hatch.not_here", List.of(CONTROLLER)),
-            Map.entry("message.actualgenerators.hatch.not_this_kind", List.of(CONTROLLER, HATCH)),
-            Map.entry("message.actualgenerators.crate.holds", List.of(item -> true)),
+            Map.entry("message.actualgenerators.hatch.not_this_kind", List.of(HATCH)),
+            Map.entry("message.actualgenerators.crate.holds", List.of(items(item -> true))),
+            Map.entry("item.actualgenerators.tier_upgrade.lower", List.of(TIER)),
+            Map.entry("item.actualgenerators.tier_upgrade.installed", List.of(TIER)),
+            Map.entry("item.actualgenerators.tier_upgrade.installed.label", List.of(TIER)),
             Map.entry("item.actualgenerators.upgrade.installed", List.of(UPGRADE)));
 
     /**
@@ -88,11 +96,13 @@ public class HotbarLineTests {
             BY_ITEMS.forEach(key -> said.add("item." + ActualGenerators.MODID + "." + key));
             Arrays.stream(WindowAnswer.values()).filter(answer -> answer != WindowAnswer.NONE)
                     .forEach(answer -> said.add(((TranslatableContents) answer.whole().getContents()).getKey()));
+            // What is said of one thing alone, where that is another line.
+            said.addAll(said.stream().map(key -> key + ONE).filter(lines::containsKey).toList());
             if (said.size() < 60) {
                 wrong.add("only " + said.size() + " lines were looked at in " + language);
             }
             for (String key : said) {
-                String line = filled(lines.getOrDefault(key, ""), NAMES.getOrDefault(key, List.of()), lines);
+                String line = filled(lines.getOrDefault(key, ""), NAMES.getOrDefault(key.endsWith(ONE) ? key.substring(0, key.length() - ONE.length()) : key, List.of()), lines);
                 int width = TextWidth.width(line);
                 if (line.isBlank() || width > SCREEN) {
                     wrong.add(language + " " + key + " is " + width + " wide: " + line);
@@ -109,7 +119,9 @@ public class HotbarLineTests {
     public static void whatIsJoinedOverTheHotbarFitsToo(GameTestHelper helper) {
         List<Component> said = new ArrayList<>();
         for (GearModule module : GearModule.values()) {
-            said.add(Component.translatable("message.actualgenerators.gear.module.other", Fits.names(module.into())));
+            Arrays.stream(GearModule.values()).filter(other -> GearModules.areAgainst(module, other))
+                    .forEach(other -> said.add(Component.translatable("message.actualgenerators.gear.module.against",
+                            ModItems.gearModule(module).get().getDescription(), ModItems.gearModule(other).get().getDescription())));
         }
         // Every ore of ours in its three forms, as a Crate names them.
         ModItems.ITEMS.getEntries().stream().filter(item -> item.getId().getPath().endsWith("_ingot")).forEach(ingot -> {
@@ -137,19 +149,23 @@ public class HotbarLineTests {
                 wrong.add(language + ", " + TextWidth.width(written) + " wide: " + written);
             }
         }));
-        helper.assertTrue(said.size() > 25, "only " + said.size() + " lines were put together");
+        helper.assertTrue(said.size() > 20, "only " + said.size() + " lines were put together");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " lines over the hotbar leave the screen: " + wrong.subList(0, Math.min(6, wrong.size())));
         helper.succeed();
     }
 
-    private static String filled(String line, List<Predicate<Item>> names, Map<String, String> lines) {
+    private static Supplier<Stream<Component>> items(Predicate<Item> which) {
+        return () -> ModItems.ITEMS.getEntries().stream().map(item -> (Item) item.get()).filter(which).map(Item::getDescription);
+    }
+
+    private static String filled(String line, List<Supplier<Stream<Component>>> names, Map<String, String> lines) {
         Matcher places = Pattern.compile("%(?:(\\d)\\$)?s").matcher(line);
         StringBuilder out = new StringBuilder();
         int next = 0;
         while (places.find()) {
             int place = places.group(1) == null ? next++ : Integer.parseInt(places.group(1)) - 1;
-            String what = place >= names.size() ? TextWidth.WIDEST_PAIRED_NUMBER : ModItems.ITEMS.getEntries().stream().map(item -> (Item) item.get())
-                    .filter(names.get(place)).map(item -> lines.getOrDefault(item.getDescriptionId(), "")).max(Comparator.comparingInt(TextWidth::width)).orElseThrow();
+            String what = place >= names.size() ? TextWidth.WIDEST_PAIRED_NUMBER : names.get(place).get()
+                    .map(name -> TextWidth.asWritten(name, lines)).max(Comparator.comparingInt(TextWidth::width)).orElseThrow();
             places.appendReplacement(out, Matcher.quoteReplacement(what));
         }
         return places.appendTail(out).toString();

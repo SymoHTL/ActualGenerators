@@ -49,6 +49,11 @@ public class GearScreen extends WindowScreen<GearMenu> {
     }
 
     @Override
+    protected int besideLeft() {
+        return menu.besideLeft();
+    }
+
+    @Override
     protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderWindow(graphics, mouseX, mouseY, partialTick);
         List<Component> tooltip = tooltipAt(mouseX, mouseY);

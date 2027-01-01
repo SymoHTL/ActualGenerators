@@ -6,12 +6,15 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.GearMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -20,6 +23,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -105,6 +110,77 @@ public class MachineLookTests {
         none(wrong.values());
         helper.assertTrue(slots[0] > 60, "only " + slots[0] + " slots were looked at");
         helper.succeed();
+    }
+
+    /** A window grows with its slots, and the smallest screen the game gives one is 320 by 240: a row it does not show can not be used. */
+    @GameTest(template = EMPTY)
+    public static void noMachinesWindowIsHigherThanTheSmallestScreen(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] windows = {0};
+        everyMachineWindow(helper, (name, menu) -> {
+            windows[0]++;
+            if (menu.windowHeight() > 240) {
+                wrong.add(name + " is " + menu.windowHeight() + " high");
+            }
+        });
+        none(wrong);
+        helper.assertTrue(windows[0] > 30, "the rig: only " + windows[0] + " windows");
+        helper.succeed();
+    }
+
+    /**
+     * The upgrade panel lay past the left edge of a screen of 384 (1920x1200 at the GUI scale the game picks), and of an upgrade in it no slot was
+     * left to click. A window moves aside for what stands open beside it, and of two panels that have no room one is shut.
+     */
+    @GameTest(template = EMPTY)
+    public static void whateverStandsOpenBesideAWindowIsOnTheScreen(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] seen = {0, 0};
+        List<Integer> screens = List.of(MachineLayout.NARROWEST_SCREEN, 347, 360, 376, 384, 400, 426, 480, 640);
+        everyMachineWindow(helper, (name, menu) -> {
+            for (boolean upgrades : new boolean[]{false, true}) {
+                for (boolean sides : new boolean[]{false, true}) {
+                    menu.setUpgradesOpen(upgrades);
+                    if (sides && !menu.hasSideConfig() || upgrades && !menu.hasUpgradeTab()) {
+                        continue;
+                    }
+                    seen[sides ? 1 : 0]++;
+                    if (upgrades && menu.besideLeft() != -menu.upgradePanel().x()) {
+                        wrong.add(name + " does not say how far its upgrade panel reaches");
+                    }
+                    for (int screen : screens) {
+                        if (MachineLayout.hasRoom(screen, MachineLayout.WIDTH, menu.besideLeft(), menu.besideRight(sides))) {
+                            onTheScreen(wrong, name, screen, MachineLayout.WIDTH, menu.besideLeft(), menu.besideRight(sides));
+                        } else if (!upgrades || !sides) {
+                            wrong.add(name + " has no room for one panel at " + screen);
+                        }
+                    }
+                }
+            }
+            menu.setUpgradesOpen(true);
+        });
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        for (Item tool : List.of(ModItems.TUNING_DRILL.get(), ModItems.ARC_CUTTER.get(), ModItems.ARC_CASTER.get(), ModItems.ARC_CHESTPLATE.get())) {
+            player.getInventory().setItem(0, new ItemStack(tool));
+            GearMenu menu = new GearMenu(1, player.getInventory(), 0);
+            helper.assertValueEqual(menu.besideLeft() > 0, tool != ModItems.ARC_CHESTPLATE.get(), "whether " + tool + " has its modules beside the window");
+            screens.forEach(screen -> onTheScreen(wrong, tool.toString(), screen, MachineLayout.WIDTH, menu.besideLeft(), MachineLayout.BAY_WIDTH));
+        }
+        player.getInventory().clearContent();
+        screens.forEach(screen -> onTheScreen(wrong, "the pad", screen, LogicPadMenu.WIDTH, 0, MachineLayout.BAY_WIDTH));
+        none(wrong);
+        helper.assertTrue(seen[0] > 60 && seen[1] > 20, "the rig: only " + seen[0] + " and " + seen[1] + " windows");
+        helper.succeed();
+    }
+
+    private static void onTheScreen(List<String> wrong, String name, int screen, int window, int left, int right) {
+        int x = MachineLayout.windowX(screen, window, left, right);
+        int middle = (screen - window) / 2;
+        if (x < left || x + window + right > screen) {
+            wrong.add(name + " at " + screen + " stands from " + (x - left) + " to " + (x + window + right));
+        } else if (x != middle && middle >= left && middle + window + right <= screen) {
+            wrong.add(name + " at " + screen + " is not in the middle");
+        }
     }
 
     /**

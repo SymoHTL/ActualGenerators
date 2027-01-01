@@ -940,10 +940,19 @@ public final class ShowroomStations {
                         "the other mods' rigs stand south of the base, on its power and stock; a sign at each says what to look at",
                         true),
                 new Site("extreme_farm", "the extreme farm", new ExtremeFarm(), ExtremeFarm::originBeside, 90,
-                        "the extreme farm stands west of the base; pull the lever at the top of its stairs", true)));
+                        "the extreme farm stands west of the base; pull the lever at the top of its stairs", true),
+                new Site("extreme_crushers", "the extreme Crushers", new ExtremeCrushers(), ExtremeCrushers::originBeside, 0,
+                        "a wall of Resonance Crushers stands west of the extreme farm; pull the lever beside it", false),
+                new Site("extreme_mob_farm", "the extreme mob farm", new ExtremeMobFarm(), ExtremeMobFarm::originBeside, 0,
+                        "the extreme mob farm stands west of the Crushers; pull its lever and the lamps in it go out", false),
+                new Site("extreme_lake", "the extreme lake", new ExtremeLake(), ExtremeLake::originBeside, 0,
+                        "a lake of lava stands west of the mob farm; pull its lever and one Pump drains it", false)));
         factory.halls().forEach(hall -> sites.add(Site.hall(hall)));
         return sites;
     }
+
+    /** On ground of their own: the extreme builds reach further west of the base than the next of the bench's stations stands. */
+    private static final int FAR_Z = 180_000;
 
     /**
      * Builds the base far from every test and the tap on the first chunk east of it that has a
@@ -969,7 +978,7 @@ public final class ShowroomStations {
         Tap tap = new Tap(base);
         ShowroomFactory factory = new ShowroomFactory();
         List<Site> sites = sites(base, factory).stream().filter(site -> (withMods || !site.amongMods()) && !site.station().digs()).toList();
-        int z = BenchStations.FAR_Z;
+        int z = FAR_Z;
         BlockPos baseColumn = new BlockPos(x, 0, z);
         ChunkPos pocket = null;
         int eastEdge = sites.stream().mapToInt(site -> site.beside().apply(baseColumn).getX() + site.station().claim().getX()).max()
@@ -1040,10 +1049,13 @@ public final class ShowroomStations {
                 });
         ShowroomMods mods = sites.stream().map(Site::station).filter(ShowroomMods.class::isInstance).map(ShowroomMods.class::cast)
                 .findFirst().orElse(null);
+        // A store stands a tick after it is laid.
+        sequence = sequence.thenIdle(5);
         if (mods != null) {
-            sequence = sequence.thenIdle(5).thenWaitUntil(mods::assertThePadsSentFirst);
+            sequence = sequence.thenWaitUntil(mods::assertThePadsSentFirst);
         }
-        sequence = sequence.thenExecute(() -> sites.forEach(site -> site.station().finish())).thenWaitUntil(() -> {
+        sequence = sequence.thenExecute(() -> sites.stream().map(Site::station).filter(BenchStations.Station::finishes)
+                .forEach(BenchStations.Station::finish)).thenWaitUntil(() -> {
             List<String> wrong = new ArrayList<>();
             stations.forEach((name, station) -> {
                 String missing = station.wrong();

@@ -43,6 +43,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -1083,6 +1084,34 @@ public final class PadAreaTests {
                     helper.assertValueEqual(ended(player).done(), 2, "pads the window says the run took off");
                     everyPadAndFilter(helper, player, 0, "after the taking off");
                     helper.assertValueEqual(onTheFloor(helper), 2, "things on the floor: the pad somebody else broke, and its Filter");
+                })
+                .thenSucceed();
+    }
+
+    /** A hand lays no pad into somebody who stands there, and a run passes the spot over: the pad and its Filter stay in the pockets. */
+    @GameTest(template = ARENA)
+    public static void whereSomebodyStandsNoPadIsPutIntoThem(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 5);
+        overTheRow(helper, player);
+        // Close to the machine, where the plate would be.
+        Vec3 there = helper.absoluteVec(Vec3.atBottomCenterOf(ROW.get(2).north()).add(0, 0, 0.24));
+        ArmorStand inTheWay = new ArmorStand(helper.getLevel(), there.x, there.y, there.z);
+        inTheWay.setNoGravity(true);
+        helper.getLevel().addFreshEntity(inTheWay);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper), List.of(ROW.get(0).north(), ROW.get(1).north(), ROW.get(3).north(), ROW.get(4).north()),
+                            "pads after a run with somebody standing at the third machine");
+                    helper.assertTrue(ended(player).done() == 4 && ended(player).passed() == 1, "what the window says: " + ended(player));
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left of five");
+                    helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 1, "Filters left of five");
+                    inTheWay.discard();
                 })
                 .thenSucceed();
     }

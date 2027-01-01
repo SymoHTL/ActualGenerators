@@ -98,7 +98,8 @@ Items and fluids go together in one pattern: switch both kinds on in the channel
 provider's pad and **In** at the machine's, each on both kinds. A machine of one block needs one
 pad. A multiblock needs a pad on every input hatch its recipe uses, and all the hatches of one
 standing multiblock count as one machine: ours, and those of Modern Industrialization, Immersive
-Engineering, Oritech, NuclearCraft and Advanced Rocketry.
+Engineering, Oritech, NuclearCraft and Advanced Rocketry. Every hatch of any other multiblock counts as a machine of its own, and
+blocking mode does not see what lies in the others.
 
 Crafting that is laid out over many single blocks, an altar with its pedestals or a fusion core with
 its injectors, works with any mod. Put a pad on every block of it, all on one channel, give the pad on the

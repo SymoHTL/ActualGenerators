@@ -224,6 +224,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return MachineLayout.upgradePanel(upgradeSlotCount + tierSlotCount);
     }
 
+    /** How far this window reaches past its left edge: the upgrade panel while it is out. */
+    public int besideLeft() {
+        return hasUpgradeTab() && upgradesOpen ? -upgradePanel().x() : 0;
+    }
+
+    /** And past its right one: the side panel with its border while that is out, or the tabs. */
+    public int besideRight(boolean sidesOut) {
+        return sidesOut ? sidePanel().x() + sidePanel().width() + 1 - MachineLayout.WIDTH : MachineLayout.BAY_WIDTH;
+    }
+
     /**
      * True when this machine is paid in FE rather than paying it, which flips what a worse number
      * looks like: a consumer's price for running hot is power drawn, a generator's is yield lost.

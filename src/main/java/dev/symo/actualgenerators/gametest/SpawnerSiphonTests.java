@@ -3,25 +3,34 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BaseSpawner;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.scores.PlayerTeam;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tests for the generator that repurposes a mob spawner.
@@ -46,7 +55,101 @@ public final class SpawnerSiphonTests {
     private static final int VANILLA_MIN_DELAY = 200;
     private static final int VANILLA_AVERAGE_DELAY = 500;
 
+    private static final String PEACE = "spawnerSiphonInPeace";
+
     private SpawnerSiphonTests() {
+    }
+
+    /**
+     * In a world set to peaceful a spawner of monsters makes nothing, and the siphon on it says so and is paid
+     * nothing; until 2027-01-01 it was paid in full. One of animals works there as anywhere, and so does one of
+     * Hoglins: the game counts them as monsters and lets them stay, unless the spawner has rules of its own.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400, batch = PEACE)
+    public static void onPeacefulASpawnerOfMonstersPaysNothingAndTheSiphonSaysWhy(GameTestHelper helper) {
+        BlockPos animals = new BlockPos(3, 1, 0);
+        BlockPos onAnimals = new BlockPos(2, 1, 0);
+        BlockPos undecided = new BlockPos(1, 1, 4);
+        BlockPos onUndecided = new BlockPos(0, 1, 4);
+        BlockPos hoglins = new BlockPos(3, 3, 0);
+        BlockPos onHoglins = new BlockPos(2, 3, 0);
+        BlockPos ruled = new BlockPos(1, 3, 4);
+        BlockPos onRuled = new BlockPos(0, 3, 4);
+        MinecraftServer server = helper.getLevel().getServer();
+        int whole = FE_PER_SPAWN * VANILLA_SPAWN_COUNT / VANILLA_AVERAGE_DELAY;
+        PlayerTeam team = server.getScoreboard().addPlayerTeam("siphon_peace");
+        helper.startSequence()
+                .thenExecute(() -> {
+                    server.setDifficulty(Difficulty.PEACEFUL, true);
+                    // As an adventure map lays one: its zombies are of a team.
+                    CompoundTag zombie = choices("minecraft:zombie").getCompound(0).getCompound("data");
+                    zombie.getCompound("entity").putString("Team", team.getName());
+                    CompoundTag zombies = new CompoundTag();
+                    zombies.put("SpawnData", zombie);
+                    spawner(helper, SPAWNER).loadWithComponents(zombies, helper.getLevel().registryAccess());
+                    spawner(helper, animals).setEntityId(EntityType.PIG, helper.getLevel().getRandom());
+                    // As a command lays one: a list to choose from, and nothing chosen before the first player comes near.
+                    SpawnerBlockEntity later = spawner(helper, undecided);
+                    CompoundTag tag = new CompoundTag();
+                    tag.put("SpawnPotentials", choices("minecraft:skeleton", "minecraft:creeper"));
+                    later.loadWithComponents(tag, helper.getLevel().registryAccess());
+                    spawner(helper, hoglins).setEntityId(EntityType.HOGLIN, helper.getLevel().getRandom());
+                    SpawnerBlockEntity ofItsOwn = spawner(helper, ruled);
+                    CompoundTag next = choices("minecraft:hoglin").getCompound(0).getCompound("data");
+                    next.put("custom_spawn_rules", new CompoundTag());
+                    CompoundTag rules = new CompoundTag();
+                    rules.put("SpawnData", next);
+                    ofItsOwn.loadWithComponents(rules, helper.getLevel().registryAccess());
+                    for (BlockPos at : List.of(SIPHON, onAnimals, onUndecided, onHoglins, onRuled)) {
+                        helper.setBlock(at, ModBlocks.SPAWNER_SIPHON.get());
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    for (BlockPos at : List.of(SIPHON, onUndecided, onRuled)) {
+                        SpawnerSiphonBlockEntity siphon = helper.getBlockEntity(at);
+                        helper.assertValueEqual(siphon.energyStorage().getEnergyStored(), 0, "FE of the siphon at " + at + ", on a spawner of monsters in peaceful");
+                        helper.assertValueEqual(siphon.halt(), Halt.PEACEFUL, "what the siphon at " + at + " says");
+                        helper.assertValueEqual(siphon.spawnCount(), VANILLA_SPAWN_COUNT, "mobs a spawn, in the window of the siphon at " + at);
+                    }
+                    helper.assertValueEqual(spawnerDelay(helper), siphon(helper).suppressedDelay(), "the countdown of a spawner held in peaceful");
+                    helper.assertValueEqual(team.getPlayers().size(), 0, "mobs in the zombies' team that were only asked about");
+                    server.getScoreboard().removePlayerTeam(team);
+                    Map.of("pigs", onAnimals, "Hoglins", onHoglins).forEach((mobs, at) -> {
+                        SpawnerSiphonBlockEntity paid = helper.getBlockEntity(at);
+                        helper.assertValueEqual(paid.ratedEnergyPerTick(), whole, "FE/t of a spawner of " + mobs + " in peaceful");
+                        helper.assertTrue(paid.energyStorage().getEnergyStored() > 0, "the siphon on a spawner of " + mobs + " made nothing in peaceful");
+                    });
+                    server.setDifficulty(Difficulty.EASY, true);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(siphon(helper).ratedEnergyPerTick(), whole, "FE/t once the world is set to easy"))
+                .thenWaitUntil(() -> helper.assertValueEqual(siphon(helper).halt(), Halt.NONE, "what it says once the world is set to easy"))
+                .thenSucceed();
+    }
+
+    @AfterBatch(batch = PEACE)
+    public static void afterThePeace(ServerLevel level) {
+        level.getServer().setDifficulty(Difficulty.NORMAL, true);
+    }
+
+    private static SpawnerBlockEntity spawner(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at, Blocks.SPAWNER);
+        return helper.getBlockEntity(at);
+    }
+
+    private static ListTag choices(String... mobs) {
+        ListTag choices = new ListTag();
+        for (String mob : mobs) {
+            CompoundTag entity = new CompoundTag();
+            entity.putString("id", mob);
+            CompoundTag data = new CompoundTag();
+            data.put("entity", entity);
+            CompoundTag choice = new CompoundTag();
+            choice.put("data", data);
+            choice.putInt("weight", 1);
+            choices.add(choice);
+        }
+        return choices;
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 200)

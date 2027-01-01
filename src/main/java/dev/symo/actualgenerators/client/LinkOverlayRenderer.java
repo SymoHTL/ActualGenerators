@@ -121,6 +121,7 @@ public final class LinkOverlayRenderer {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         HIGHLIGHTS.clear();
+        NAMES.clear();
     }
 
     /** Whether the block is still being flashed. */
@@ -255,10 +256,7 @@ public final class LinkOverlayRenderer {
                                     Map<UUID, Seen> networks, List<Tag> labels, List<Tag> reachLabels,
                                     boolean showPads, boolean showLines, boolean showReach) {
         List<Tag> arrows = new ArrayList<>();
-        for (LogicPadBlockEntity padBlock : LogicPadBlockEntity.clientPads()) {
-            if (padBlock.getLevel() != level || !padBlock.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)) {
-                continue;
-            }
+        for (LogicPadBlockEntity padBlock : LogicPadBlockEntity.clientPads(level, pos -> pos.closerToCenterThan(cam, DRAW_DISTANCE))) {
             // One behind the player counts for its network's lines and globe and is not drawn itself.
             boolean drawn = showPads && inSight(frustum, padBlock.getBlockPos());
             for (PadFace face : padBlock.faces()) {
@@ -301,11 +299,8 @@ public final class LinkOverlayRenderer {
         }
         // Injectors are drawn and named, but they are not pads: they take no part in the centre.
         if (showPads) {
-            for (EnergyInjectorBlockEntity injector : EnergyInjectorBlockEntity.clientInjectors()) {
-                if (injector.getLevel() != level || !injector.getBlockPos().closerToCenterThan(cam, DRAW_DISTANCE)
-                        || !inSight(frustum, injector.getBlockPos())) {
-                    continue;
-                }
+            for (EnergyInjectorBlockEntity injector : EnergyInjectorBlockEntity.clientInjectors(level,
+                    pos -> pos.closerToCenterThan(cam, DRAW_DISTANCE) && inSight(frustum, pos))) {
                 boolean linked = injector.isLinked();
                 int colour = linked ? Chrome.networkColour(injector.networkColour()) : UNLINKED;
                 AABB box = new AABB(injector.getBlockPos()).inflate(0.01);

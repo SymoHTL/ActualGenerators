@@ -71,16 +71,17 @@ def bare = providers.gradleProperty('bare').isPresent()
 // `-Pbench=cells:pads` runs gametest/CellsBenchmark: AE2 crafts a thousand cells on five hundred machines of Extended AE,
 // and our pads (or `cells:logisticsnetwork`, or the harness itself, `cells:byhand`) carry, as placed or with an iron upgrade
 // (`cells:padsiron`, `cells:logisticsnetworkiron`); `-Pbench=cells` all five.
-// `-Pbench=extremes:farm` runs gametest/ExtremesBenchmark: the showroom's extreme farm, with what its crops, soil and lily pads are of.
+// `-Pbench=extremes:farm` runs gametest/ExtremesBenchmark: the showroom's extreme farm, with what its crops, soil and lily pads are of;
+// `extremes:crushers`, `extremes:mobs` and `extremes:lake` its other builds, which need no mod but ours; `-Pbench=extremes` all four.
 def bench = providers.gradleProperty('bench').isPresent()
 def benchScenario = providers.gradleProperty('bench').getOrElse('') ?: 'movers'
 def benchMovers = ['pads', 'pipez', 'logisticsnetwork']
 def benchPairs = ['pads', 'padsShared', 'padTiers', 'pipez', 'enderio', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards', 'weight']
 def benchFields = ['pads', 'logisticsnetwork', 'enderio', 'pipez', 'nobody', 'backwards']
 def benchCells = ['pads', 'padsiron', 'logisticsnetwork', 'logisticsnetworkiron', 'byhand']
-def benchExtremes = ['farm']
+def benchExtremes = ['farm', 'crushers', 'mobs', 'lake']
 def benchOfCells = benchScenario == 'cells' || benchScenario.startsWith('cells:')
-def benchOfExtremes = benchScenario == 'extremes' || benchScenario.startsWith('extremes:')
+def benchOfTheFarm = benchScenario in ['extremes', 'extremes:farm']
 if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody', 'pairs', 'cells', 'extremes'] + benchMovers.collect { 'typical:' + it }
         + benchMovers.collect { 'movers:' + it } + benchPairs.collect { 'pairs:' + it } + benchCells.collect { 'cells:' + it }
         + benchExtremes.collect { 'extremes:' + it }
@@ -611,6 +612,22 @@ def checkWhatIsDrawnIsSeenThroughGlass = tasks.register('checkWhatIsDrawnIsSeenT
         }
         (after - before).each {
             offenders << "${it} is drawn after the game's glass and water and not before them: behind stained glass it is not seen"
+        }
+        // What is seen through walls is an overlay and no thing of the world, and F1 hides the game's overlay. The things of the world
+        // are named: whatever else is drawn outside the question stays on the screen with F1 on.
+        def things = ['TeslaStormRenderer', 'WorldLight', 'StratumTankRenderer'] as Set
+        ['beforeTheGlass', 'throughWalls', 'afterTheGlass'].each { method ->
+            def body = code =~ /(?s)void\s+${method}\(RenderLevelStageEvent \w+\)\s*\{(.*?)\n    \}/
+            body.find()
+            def asked = body.group(1) =~ /(?s)if \(overlaysShow\(\)\) \{(.*?)\n        \}/
+            def open = asked.find() ? body.group(1).replace(asked.group(0), '') : body.group(1)
+            def drawn = (open =~ /(\w+)\.\w+\(event/).collect { it[1] } as Set
+            (method == 'throughWalls' ? drawn : drawn - things).each {
+                offenders << "${it} is drawn in ${method} with F1 on too: put it under overlaysShow(), or name it among the things of the world"
+            }
+        }
+        if (!(code =~ /(?s)boolean overlaysShow\(\) \{\s*return !Minecraft\.getInstance\(\)\.options\.hideGui;/)) {
+            offenders << 'WorldStages.overlaysShow() does not ask options.hideGui'
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass:\n  " + offenders.join('\n  '))
@@ -2200,7 +2217,11 @@ dependencies {
 
         // spark: the dev client profiles every play session through it (client/SparkAutoProfiler) so
         // two playtests can be compared number for number. Never compiled against, never shipped.
-        localRuntime "maven.modrinth:spark:${spark_version}"
+        // Not on the benchmark's server: it profiles every server all the time, which stops the ticks being timed for a look at
+        // them, and what it gathers was weighed as the movers' (a megabyte and more by the end of a run, 2027-01-01).
+        if (!bench || gradle.startParameter.taskNames.any { it.toLowerCase().contains('client') }) {
+            localRuntime "maven.modrinth:spark:${spark_version}"
+        }
     }
 
     // The pack's mods: at run time only, and on no classpath without -Pcompat or -Pbench (AE2's
@@ -2222,7 +2243,7 @@ dependencies {
         }
         found.each { localRuntime "curse.maven:${it}" }
     }
-    if (bench ? benchOfExtremes : compat) {
+    if (bench ? benchOfTheFarm : compat) {
         project.extreme_mods.split(',').each { localRuntime it.trim() }
     }
 }

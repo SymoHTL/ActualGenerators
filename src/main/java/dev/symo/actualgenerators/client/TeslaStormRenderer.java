@@ -53,7 +53,7 @@ import java.util.List;
  * and nobody a hundred blocks away hears the thunder, which is the whole point of it.
  *
  * <p>Nothing is sent for any of this. The client already knows every loaded controller
- * ({@link MultiblockControllerBlockEntity#clientControllers()}) and the array's storm rides its
+ * ({@link MultiblockControllerBlockEntity#clientControllers}) and the array's storm rides its
  * update tag, so the cell is a game-time comparison; the bolts are rolled from the game time and
  * the array's position, so they need no state and no packet and every client sees its own.
  *
@@ -182,7 +182,7 @@ public final class TeslaStormRenderer {
             IN_SIGHT.add(array);
             if (ClientConfig.get(ClientConfig.STORM_CLOUD) && event.getFrustum().isVisible(slabBox(centre, array.stormRadius(), cloudFloor(array)))) {
                 Slab slab = SLABS.computeIfAbsent(array.getBlockPos(), Slab::new);
-                slab.refresh(centre, array.stormRadius(), cloudFloor(array), time(event, level), boltAge(array, level) >= 0, level.getGameTime());
+                slab.refresh(centre, array.stormRadius(), cloudFloor(array), time(event, level), isLit(array, level), level.getGameTime());
                 SLABS_IN_SIGHT.add(slab);
             }
         }
@@ -191,6 +191,11 @@ public final class TeslaStormRenderer {
     /** Round everything {@link #cloud} lays, and a tile more: one out of the picture is neither drawn nor laid anew every few ticks. */
     private static AABB slabBox(Vec3 centre, double radius, double floor) {
         return new AABB(centre.x - radius, floor, centre.z - radius, centre.x + radius, floor + CLOUD_THICKNESS, centre.z + radius).inflate(2 * TILE);
+    }
+
+    /** A cloud that lights up is a flash over the whole sky: none without bolts, and none for who has the game's own flashes of lightning hidden. */
+    private static boolean isLit(TeslaArrayBlockEntity array, ClientLevel level) {
+        return boltAge(array, level) >= 0 && ClientConfig.get(ClientConfig.STORM_BOLTS) && !Minecraft.getInstance().options.hideLightningFlash().get();
     }
 
     private static float time(RenderLevelStageEvent event, ClientLevel level) {
@@ -520,10 +525,8 @@ public final class TeslaStormRenderer {
     /** Every array on this client whose own storm is up. */
     private static List<TeslaArrayBlockEntity> cells(Level level) {
         List<TeslaArrayBlockEntity> found = new ArrayList<>();
-        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers()) {
+        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {
             if (controller instanceof TeslaArrayBlockEntity array
-                    && array.getLevel() == level
-                    && !array.isRemoved()
                     && array.hasLocalStorm()
                     && array.structure() != null) {
                 found.add(array);

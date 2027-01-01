@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.ClientBlocks;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -30,15 +31,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -56,7 +55,7 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
     private static final long[] NO_LOOKS = new long[Direction.values().length];
 
     /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
-    private static final Set<LogicPadBlockEntity> CLIENT_PADS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final ClientBlocks<LogicPadBlockEntity> CLIENT_PADS = new ClientBlocks<>();
 
     private final Map<Direction, PadFace> faces = new EnumMap<>(Direction.class);
     /**
@@ -78,8 +77,9 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
         super(ModBlockEntities.LOGIC_PAD.get(), pos, state);
     }
 
-    public static Collection<LogicPadBlockEntity> clientPads() {
-        return CLIENT_PADS;
+    /** The pad blocks that stand in the client's level, at the places asked for. */
+    public static List<LogicPadBlockEntity> clientPads(Level level, Predicate<BlockPos> where) {
+        return CLIENT_PADS.in(level, where);
     }
 
     // ------------------------------------------------------------------ faces

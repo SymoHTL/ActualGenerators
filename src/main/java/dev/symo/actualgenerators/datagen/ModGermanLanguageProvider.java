@@ -429,6 +429,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.pvp_off", "PvP ist aus");
         add("gui.actualgenerators.halt.hatch_taken", "Luke schon belegt");
         add("gui.actualgenerators.halt.cannot_stand", "Block hält dort nicht");
+        add("gui.actualgenerators.halt.peaceful", "Friedlich: kein Spawn");
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
         add("gui.actualgenerators.halt.redstone.help.with_signal", "Sie läuft nur mit einem Redstone-Signal. Gib ihr eins oder klick auf den Knopf mit dem Hebel.");
         add("gui.actualgenerators.halt.redstone.help.without_signal", "Sie steht still, solange sie ein Redstone-Signal bekommt. Nimm es weg oder klick auf den Knopf mit dem Hebel.");
@@ -479,6 +480,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.filtered.help", "Der Filter in jeder Ausgabeluke hält das zurück. Ändere einen oder setz eine Luke ohne Filter.");
         add("gui.actualgenerators.halt.pvp_off.help", "Auf diesem Server können Spieler einander nicht verletzen. Wähl mit dem Modus-Knopf ein anderes Ziel.");
         add("gui.actualgenerators.halt.cannot_stand.help", "Was in ihrem Slot liegt, hält in den Löchern nicht. Leg einen vollen Block hinein, etwa Erde oder Stein.");
+        add("gui.actualgenerators.halt.peaceful.help", "Dieser Spawner erzeugt Monster. Erhöhe die Schwierigkeit oder nimm einen Spawner für Tiere.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Ihre Luke steckt in einer geteilten Wand und arbeitet für die andere Maschine. Gib dieser eine eigene.");
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchsverlust");
         add("gui.actualgenerators.plant.drilling_down", "Tiefe: %s von %s");
@@ -627,7 +629,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.distribution.round_robin.word", "Reihum");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.done", "Pad-Setup in die Zwischenablage kopiert");
-        add("gui.actualgenerators.link.labels_full", "Die Filter deiner Labels sind zu groß: Dieses Pad hat sein Label verloren");
+        add("gui.actualgenerators.link.labels_full", "Label-Filter zu groß: Das Pad hat sein Label verloren");
         add("gui.actualgenerators.link.too_big", "Die Filter dieses Pads sind zu groß zum Kopieren");
         add("gui.actualgenerators.link.export.hint", "Klick: das Setup dieses Pads als Text in die Zwischenablage");
         add("gui.actualgenerators.link.extract", "Sendet: %s");
@@ -775,7 +777,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.answer.labels_full", "Filter zu groß: Label ab");
         add("gui.actualgenerators.link.answer.filter_busy", "Jemand hat ihn offen");
         add("gui.actualgenerators.link.answer.label_gone", "Label wurde gelöscht");
-        add("gui.actualgenerators.link.label_gone", "Jemand hat dieses Label gerade gelöscht, es hat also keine Einstellungen mehr");
+        add("gui.actualgenerators.link.label_gone", "Das Label wurde gerade gelöscht, samt Einstellungen");
         add("gui.actualgenerators.link.source", "Liest: %s");
         add("gui.actualgenerators.link.source.comparator", "den Komparatorwert des Blocks");
         add("gui.actualgenerators.link.source.signal", "das Signal am Block des Pads");
@@ -823,7 +825,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.crate", "Kiste");
         add("gui.actualgenerators.multiblock.either", "%s oder %s");
         add("message.actualgenerators.hatch.not_here", "%s: Hier passt keine Luke");
-        add("message.actualgenerators.hatch.not_this_kind", "%1$s nimmt diese Luke nicht: %2$s");
+        add("message.actualgenerators.hatch.not_this_kind", "Passt hier nicht: %s");
         add("message.actualgenerators.crate.empty", "Leer");
         add("message.actualgenerators.crate.no_filled_ones", "Eine Kiste mit Inhalt passt in keine Kiste");
         add("message.actualgenerators.crate.another_kind", "Diese Kiste nimmt nur %s");
@@ -858,7 +860,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.none_carried", "Du hast keinen");
         add("gui.actualgenerators.flux_vault.charge_needs", "Die Ladung braucht %1$s der %2$s");
         add("gui.actualgenerators.flux_vault.charge_needs_them", "Die Ladung braucht sie");
-        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Die Ladung braucht ihn. Verbrauch etwas oder bau das Regal ab: Der Rest ist weg.");
+        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Erst Ladung verbrauchen: Beim Abbau geht der Rest verloren");
         add("gui.actualgenerators.flux_vault.rebuild_smaller", "Ladung, die nicht mehr hineinpasst, geht verloren");
         add("gui.actualgenerators.flux_vault.only_crystals", "In die Regale kommen nur Fluxkristalle");
         add("gui.actualgenerators.flux_vault.free", "Freie Plätze: %s");
@@ -1127,9 +1129,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
         add("message.actualgenerators.network.no_such_player", "Es gibt keinen anderen Spieler mit diesem Namen");
-        add("message.actualgenerators.network.players_full", "Zu viele Spieler sind in dieses Netzwerk eingeladen: Entferne erst einen");
-        add("message.actualgenerators.network.heir_full", "Zu viele leere Netzwerke oder Labels: Der Spieler muss erst welche löschen");
-        add("message.actualgenerators.network.injector_not_yours", "Umhängen kann ihn nur, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
+        add("message.actualgenerators.network.players_full", "Zu viele Spieler im Netzwerk: Entferne erst einen");
+        add("message.actualgenerators.network.heir_full", "Der Spieler muss erst ein leeres Netzwerk oder Label löschen");
+        add("message.actualgenerators.network.injector_not_yours", "Umhängen darf nur, wer ihn gesetzt hat oder im Netzwerk ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele leere Netzwerke (%s). Lösche zuerst einige.");
         add("gui.actualgenerators.side.blocked", "In der Struktur");
         add("gui.actualgenerators.side.bottom", "Unten");
@@ -1219,7 +1221,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card", "Konfigurationskarte");
         add("item.actualgenerators.config_card.cleared", "Karte geleert");
         add("item.actualgenerators.config_card.copied", "Setup kopiert");
-        add("item.actualgenerators.config_card.empty", "Leere Karte. Schleichen und Rechtsklick kopiert eine Maschine oder ein Pad");
+        add("item.actualgenerators.config_card.empty", "Leer. Schleichen und Rechtsklick kopiert Maschine oder Pad");
         add("item.actualgenerators.config_card.corner", "Erste Ecke gesetzt. Benutze die Karte jetzt an der letzten Maschine.");
         add("item.actualgenerators.config_card.corner.too_big", "Zu groß: %s von %s Blöcken");
         add("item.actualgenerators.config_card.corners.cleared", "Ecken gelöscht");
@@ -1274,8 +1276,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.pad_area.cost.stored", "%s bei dir, %s im Lagersystem");
         add("item.actualgenerators.config_card.pad.copied", "Pad-Setup kopiert");
         add("item.actualgenerators.config_card.pad.machine", "Karte enthält ein Maschinen-Setup, kein Pad-Setup");
-        add("item.actualgenerators.config_card.pad.more", "Höchstens %s: auch bei den übrigen Pads verwenden");
-        add("item.actualgenerators.config_card.pad.missing", "%s ohne Filter oder Upgrade: keins im Inventar");
+        add("item.actualgenerators.config_card.pad.more", "Höchstens %s: Rest neu anklicken");
+        add("item.actualgenerators.config_card.pad.missing", "%s ohne Filter/Upgrade");
         add("item.actualgenerators.config_card.pad.pasted", "Auf %s Pads angewendet");
         add("item.actualgenerators.config_card.pad.pasted.one", "Auf %s Pad angewendet");
         add("item.actualgenerators.config_card.pad.refused", "%s in fremden Netzwerken");
@@ -1297,7 +1299,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.blank", "Leer: alles geht durch");
         add("item.actualgenerators.filter.full", "Der Filter ist voll: %s Einträge");
         add("item.actualgenerators.filter.full.one", "Der Filter ist voll: %s Eintrag");
-        add("item.actualgenerators.filter.too_heavy", "Nicht hinzugefügt: Die Daten der Items sind zu groß für einen Filter");
+        add("item.actualgenerators.filter.too_heavy", "Nicht hinzugefügt: zu viele Daten für einen Filter");
         add("item.actualgenerators.filter.has_all", "Alles darin steht schon auf der Liste");
         add("item.actualgenerators.filter.hint", "Rechtsklick zum Bearbeiten; schleichen und Rechtsklick auf Kiste, Tank oder Pad, um den Inhalt einzutragen; craften zum Kopieren oder Leeren");
         add("item.actualgenerators.filter.pad_has_none", "Dieses Pad hat keinen eingestellten Filter");
@@ -1346,7 +1348,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.takes.hint", "passende Module");
         add("gui.actualgenerators.gear.module.in", "%1$s: %2$s");
         add("message.actualgenerators.gear.empty", "%s: Der Fluxkristall ist leer");
-        add("message.actualgenerators.gear.too_little", "%1$s: zu wenig FE im Fluxkristall, %2$s FE benötigt");
+        add("message.actualgenerators.gear.too_little", "%1$s: zu wenig FE, %2$s FE benötigt");
         add("gui.actualgenerators.gear.costs.drill", "%s pro Block oder Schlag");
         add("gui.actualgenerators.gear.costs.cutter", "%s pro Block, Schlag oder Klick");
         add("gui.actualgenerators.gear.costs.caster", "%s pro Schuss");
@@ -1376,7 +1378,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.fed", "Strom vom Harnisch");
         add("key.categories.actualgenerators", "Actual Generators");
         add("key.actualgenerators.gear", "Lichtbogenanzug und Werkzeuge einstellen");
-        add("message.actualgenerators.gear.nothing_at_hand", "Nimm ein Werkzeug mit Fluxkristall in die Hand oder trage den Lichtbogenanzug");
+        add("message.actualgenerators.gear.nothing_at_hand", "Werkzeug mit Fluxkristall oder Lichtbogenanzug benötigt");
         add("gui.actualgenerators.gear.price", "%1$s FE (%2$s%%)");
         add("gui.actualgenerators.gear.price.share", "%s%% des Kristalls");
         add("gui.actualgenerators.gear.opens.held", "Einstellungen: %s oder schleichen und Rechtsklick in die Luft");
@@ -1504,7 +1506,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.undying.ready", "Unsterblich: bereit");
         add("gui.actualgenerators.gear.undying.rests", "Bereit in %s s");
         add("gui.actualgenerators.gear.undying.low", "Zu wenig FE");
-        add("message.actualgenerators.gear.undying", "Das Unsterblichkeitsmodul hat dich gerettet. Wieder bereit in %s s");
+        add("message.actualgenerators.gear.undying", "Unsterblichkeit hat dich gerettet. Wieder bereit in %s s");
         add("gui.actualgenerators.gear.module.long_reach.short", "Reichweite: +%s");
         add("gui.actualgenerators.gear.module.fins.short", "Ungebremst");
         add("gui.actualgenerators.gear.module.heat_guard.short", "Feuerresistenz");
@@ -1544,11 +1546,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.crystal.silver", "Silber");
         add("gui.actualgenerators.gear.crystal.lithium", "Lithium");
         add("gui.actualgenerators.gear.crystal.darmstadtium", "Darmstadtium");
-        add("message.actualgenerators.gear.module.other", "Passt nur in: %s");
+        add("message.actualgenerators.gear.module.other", "Passt hier nicht: %s");
         add("message.actualgenerators.gear.module.twice", "Bereits eingebaut: %s");
-        add("message.actualgenerators.gear.module.against", "Nicht miteinander kompatibel: %1$s, %2$s");
+        add("message.actualgenerators.gear.module.against", "Inkompatibel: %1$s, %2$s");
         add("message.actualgenerators.gear.module.full", "%s: alle Modulslots sind belegt");
-        add("message.actualgenerators.gear.module.next_slot", "%1$s: kein Slot frei. Der nächste benötigt: %2$s");
+        add("message.actualgenerators.gear.module.next_slot", "Kein Slot frei. Der nächste benötigt: %s");
         add("item.actualgenerators.gold_dust", "Goldstaub");
         add("item.actualgenerators.gold_tier_upgrade", "Goldstufen-Upgrade");
         add("item.actualgenerators.hammer", "Hammer");
@@ -1564,9 +1566,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.lead_ingot", "Bleibarren");
         add("item.actualgenerators.link_range_upgrade", "Reichweiten-Upgrade");
         add("item.actualgenerators.link_range_upgrade.tooltip", "Verdoppelt die Reichweite des Netzwerks. Ein voller Slot deckt die ganze Dimension ab");
-        add("item.actualgenerators.link_upgrade.full", "Dieser Injektor hat schon die maximale Anzahl dieser Upgrades");
+        add("item.actualgenerators.link_upgrade.full", "Dieser Injektor hat die maximale Anzahl dieser Upgrades");
         add("item.actualgenerators.link_upgrade.install_hint", "Schleichen und Rechtsklick auf einen Energieinjektor, um es einzubauen");
-        add("item.actualgenerators.link_upgrade.on_pad", "Reichweiten-Upgrades kommen in den Energieinjektor des Netzwerks");
+        add("item.actualgenerators.link_upgrade.on_pad", "Reichweiten-Upgrades gehören in den Energieinjektor");
         add("item.actualgenerators.linking_tool", "Linkwerkzeug");
         add("item.actualgenerators.linking_tool.hint", "An Pad oder Injektor benutzen, um sein Netzwerk zu wählen");
         add("item.actualgenerators.linking_tool.hint.air", "In der Luft benutzen: die Statistik des zuletzt gewählten Netzwerks");
@@ -1611,7 +1613,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.rig.now", "%s, kommt gerade hoch");
         add("gui.actualgenerators.rig.more", "Weitere Erze: %s");
         add("item.actualgenerators.thermal_probe.none", "Keine Hitzetasche unter diesem Chunk");
-        add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert ab y=%s abwärts");
+        add("item.actualgenerators.thermal_probe.pocket", "Hitze %s / %s FE (%s%%) · voll ab y=%s abwärts");
         add("item.actualgenerators.thermal_sludge_bucket", "Thermalschlamm-Eimer");
         add("item.actualgenerators.drilling_mud_bucket", "Bohrschlamm-Eimer");
         add("item.actualgenerators.liquid_experience_bucket", "Erfahrungs-Eimer");
@@ -1621,8 +1623,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.silver_flux_crystal", "Silber-Fluxkristall");
         add("item.actualgenerators.tier_upgrade.hint", "Schleichen und Rechtsklick auf eine Maschine oder ein Pad, um es einzubauen. Es ersetzt eine niedrigere Stufe");
         add("item.actualgenerators.tier_upgrade.installed", "Aufgewertet auf Stufe %s");
-        add("item.actualgenerators.tier_upgrade.installed.label", "Aufgewertet auf Stufe %s · %s Pads des Labels haben eine andere");
-        add("item.actualgenerators.tier_upgrade.installed.label.one", "Aufgewertet auf Stufe %s · %s Pad des Labels hat eine andere");
+        add("item.actualgenerators.tier_upgrade.installed.label", "Jetzt Stufe %s · %s Pads des Labels weichen ab");
+        add("item.actualgenerators.tier_upgrade.installed.label.one", "Jetzt Stufe %s · %s Pad des Labels weicht ab");
         add("item.actualgenerators.tier_upgrade.lower", "Hat bereits Stufe %s oder besser");
         add("item.actualgenerators.tier_upgrade.refused", "Dieser Block hat keine Stufen");
         add("item.actualgenerators.knows_kinds", "Kennt %s Arten von Blöcken");
@@ -1772,7 +1774,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.nothing", "Nichts mehr zu bauen");
         add("message.actualgenerators.build.rebuild", "Umbau: %s ab, %s auf");
         add("message.actualgenerators.build.refused", "Du darfst dort nicht bauen");
-        add("message.actualgenerators.build.outside", "Ein Teil läge außerhalb der Welt: Controller versetzen oder kleiner bauen");
+        add("message.actualgenerators.build.outside", "Außerhalb der Welt: Controller versetzen oder kleiner bauen");
         add("message.actualgenerators.build.standing", "Steht schon; die Größe änderst du im Reiter Größe");
         add("message.actualgenerators.build.started", "Baue %s Blöcke");
         add("message.actualgenerators.build.started.one", "Baue %s Block");
@@ -1785,7 +1787,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.on", "Auto-%s an");
         add("message.actualgenerators.wrench.standing", "Nicht gedreht: der Multiblock steht");
         add("message.actualgenerators.wrench.building", "Nicht gedreht: der Multiblock wird gerade gebaut");
-        add("message.actualgenerators.wrench.half_down", "Nicht gedreht: halb abgebaut, Bauen drücken schließt den Umbau ab");
+        add("message.actualgenerators.wrench.half_down", "Nicht gedreht: halb abgebaut, erst mit Bauen abschließen");
         add("message.actualgenerators.wrench.refused", "Du darfst hier keine Blöcke ändern");
         add("message.actualgenerators.break.gone", "Etwas anderes war schneller");
     }

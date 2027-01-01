@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,6 +19,9 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  *
  * <p>With Fabulous graphics the game puts its layers together by their depth at the end. There a light and the storm are drawn
  * once, into the weather's layer, with their depth.
+ *
+ * <p>What is no thing of the world but an overlay, the Linking Tool's names and lines, a machine's area and a
+ * hologram, goes with F1 as the rest of the game's overlay does.
  *
  * <p>Gate: {@code checkWhatIsDrawnIsSeenThroughGlass} in {@code ./gradlew build}.
  */
@@ -46,16 +50,26 @@ public final class WorldStages {
         TeslaStormRenderer.before(event);
         WorldLight.before(event);
         StratumTankRenderer.render(event);
-        LinkOverlayRenderer.before(event);
-        AreaPreviewRenderer.before(event);
-        MultiblockPreviewRenderer.before(event);
+        MultiblockPreviewRenderer.putAwayTheBuilt();
+        if (overlaysShow()) {
+            LinkOverlayRenderer.before(event);
+            AreaPreviewRenderer.before(event);
+            MultiblockPreviewRenderer.before(event);
+        }
     }
 
     /** What is seen through walls, and so through glass. */
     private static void throughWalls(RenderLevelStageEvent event) {
-        LinkOverlayRenderer.throughWalls(event);
-        AreaPreviewRenderer.throughWalls(event);
-        MultiblockPreviewRenderer.throughWalls(event);
+        if (overlaysShow()) {
+            LinkOverlayRenderer.throughWalls(event);
+            AreaPreviewRenderer.throughWalls(event);
+            MultiblockPreviewRenderer.throughWalls(event);
+        }
+    }
+
+    /** Not with F1. */
+    private static boolean overlaysShow() {
+        return !Minecraft.getInstance().options.hideGui;
     }
 
     /** The other half of the lights and the storm, over the game's clouds and rain, which would else be painted over them. */

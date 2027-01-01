@@ -83,6 +83,12 @@ public final class CellsBenchmark {
     private static final int ORDER = 1_000;
     /** The order nobody times, so that every piece of code has run before one is timed. */
     private static final int PRACTICE = 100;
+    /**
+     * Ticks into the practice at which the factory is saved once. What AE2 writes of a CPU at work is code that nobody has run before,
+     * and the game saves a factory in the very tick it starts in: loading that code stood with 5.6 ms in the longest tick of an order, once
+     * in the life of a server and whatever moved the items (2027-01-01).
+     */
+    private static final int SAVED_AFTER = 20;
     /** Of either machine: walls of twenty-five by ten. */
     private static final int WIDE = 25;
     private static final int HIGH = 10;
@@ -779,6 +785,10 @@ public final class CellsBenchmark {
                     ordered = true;
                     began = calls;
                     begin(at);
+                }
+                if (at == Phase.PRACTICE && ordered && calls == began + SAVED_AFTER) {
+                    // With "flush": without it a chunk saved less than ten seconds ago is passed over, and the order before began that long ago.
+                    factory.level.getChunkSource().save(true);
                 }
                 timed = at == Phase.THE_ORDER && ordered && finished < 0;
             } else if (at != Phase.SETTLE) {

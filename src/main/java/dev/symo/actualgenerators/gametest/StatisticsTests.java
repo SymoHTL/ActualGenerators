@@ -262,6 +262,21 @@ public final class StatisticsTests {
         helper.succeed();
     }
 
+    /** A client's chunk goes away on a thread of its own, and in a world of one's own the server's counts are in the same process. */
+    @GameTest(template = EMPTY)
+    public static void aBlockOfNoServerLeavesTheCountsAlone(GameTestHelper helper) {
+        Counting<Ledger> counting = Counting.ofBlock();
+        Ledger ledger = counting.watch(100);
+        BlockPos at = helper.absolutePos(SOURCE);
+        BlockEntity injector = new EnergyInjectorBlockEntity(at, ModBlocks.ENERGY_INJECTOR.get().defaultBlockState());
+        counting.unloaded(injector);
+        helper.assertTrue(counting.open(110) == ledger, "a block that is in no server's world ends no count when its chunk goes");
+        injector.setLevel(helper.getLevel());
+        counting.unloaded(injector);
+        helper.assertTrue(counting.open(110) == null, "one of the server's does");
+        helper.succeed();
+    }
+
     /**
      * With {@code alwaysCount} everything is counted from its first move on, a look that ends ends
      * nothing, and a block whose chunk goes away finds its count again when it comes back. The setting is

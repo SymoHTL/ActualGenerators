@@ -89,6 +89,10 @@ spawner another mod has upgraded pays more with no integration involved, and one
 as Apotheosis will take it — sixteen mobs every ten ticks — makes 80,000 FE/t, which is a
 generator worth building a room around. Break the siphon and the spawner goes back to work.
 
+On Peaceful a spawner of monsters makes none, so the siphon on it makes no FE and says so. One on a
+spawner of animals goes on, and so does one of mobs that stay on Peaceful: Hoglins, Piglins and
+Shulkers.
+
 Energy upgrades only: there is no fuel here to burn faster for less, and the spawner sets the
 rate. What they buy is the buffer and the face throughput, which a cranked-up spawner needs.
 

@@ -1,20 +1,13 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
-import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
@@ -24,7 +17,6 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
@@ -32,21 +24,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.LanternBlock;
-import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.phys.AABB;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * The showroom's extreme farm: the largest harvest area with Mystical Agriculture seeds, as many lilypads
@@ -64,14 +50,10 @@ import java.util.UUID;
  * <p>One lever: it lets the power into the accelerators and starts the Harvester. The lily pads know no lever. With it off every
  * crop is ripe and nothing of the field changes any more.
  */
-public final class ExtremeFarm extends BenchStations.Station {
+public final class ExtremeFarm extends ExtremeBuild {
     public static final String FARM = "extreme_farm";
-    /** What the network is called in the Linking Tool's list. */
-    public static final String NETWORK = "Extreme Farm";
-    private static final int COLOUR = 0x6FCB3F;
     private static final List<String> NEEDS = List.of("mysticalagriculture", "farmingforblockheads", "reliquary", "ae2");
 
-    private static final int POWER = 0;
     private static final int STORE = 1;
     private static final int LEVER_CHANNEL = 2;
 
@@ -121,34 +103,27 @@ public final class ExtremeFarm extends BenchStations.Station {
     private static final BlockPos DEPOT = new BlockPos(BASIN + 2, 2, 1);
     private static final int VAULT_SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(BASIN + 2, 2, 11);
-    /** Silver Flux Crystals, as in the Factory's vault. */
-    private static final int CRYSTALS = 2;
-    private static final BlockPos INJECTOR = VAULT.offset(VAULT_SIZE / 2, 0, VAULT_SIZE);
-    private static final int RANGE = 3;
     private static final Vec3i SIZE = new Vec3i(BASIN + 2 + DEPOT_SIZE + 1, 12, BASIN);
+
+    /** Past the machines that work an area. */
+    private static final int FROM_THE_BASE = 30;
 
     /** The way up, three wide, in the middle of the east side. */
     private static final int STAIRS = BASIN / 2;
     private static final BlockPos ACCEPTOR = new BlockPos(PAST_FIELD + 1, OVER_CROPS, STAIRS);
     private static final BlockPos LEVER = ACCEPTOR.north(2);
 
-    /** Nobody is told: what is laid first knows nothing yet of what belongs beside it. */
-    private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-
-    private final ShowroomStations.Watch watch = new ShowroomStations.Watch();
-    private final Map<PadFace, String> pads = new LinkedHashMap<>();
     private final List<BlockPos> crops = new ArrayList<>();
     private final List<BlockPos> ice = new ArrayList<>();
     private final List<BlockPos> lilyPads = new ArrayList<>();
-    private @Nullable UUID network;
 
     public ExtremeFarm() {
-        super(FARM, "running");
+        super(FARM, "Extreme Farm", 0x6FCB3F, "Power", "Into the Depot", "Lever");
     }
 
     /** Where its corner goes: west of the machines that work an area. */
     public static BlockPos originBeside(BlockPos baseOrigin) {
-        return baseOrigin.offset(-(SIZE.getX() + 30), 0, 0);
+        return westOf(baseOrigin, FROM_THE_BASE, SIZE);
     }
 
     @Override
@@ -179,6 +154,7 @@ public final class ExtremeFarm extends BenchStations.Station {
 
     // ------------------------------------------------------------------ what the gate and the benchmark ask
 
+    @Override
     BlockPos lever() {
         return LEVER;
     }
@@ -199,6 +175,7 @@ public final class ExtremeFarm extends BenchStations.Station {
         return StoreRigs.depot(helper(), DEPOT, DEPOT_SIZE);
     }
 
+    @Override
     StoreRigs.Store vault() {
         return StoreRigs.vault(helper(), VAULT, VAULT_SIZE);
     }
@@ -217,16 +194,7 @@ public final class ExtremeFarm extends BenchStations.Station {
     // ------------------------------------------------------------------ the build
 
     @Override
-    void raise(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        watch.start(level.getGameTime());
-        LinkNetworkManager manager = LogicPadTests.manager(helper);
-        network = manager.create(NETWORK, level.dimension());
-        manager.setColour(network, COLOUR);
-        manager.setChannelName(network, POWER, "Power");
-        manager.setChannelName(network, STORE, "Into the Depot");
-        manager.setChannelName(network, LEVER_CHANNEL, "Lever");
-
+    void lay(GameTestHelper helper) {
         basin(helper);
         field(helper);
         accelerators(helper);
@@ -236,12 +204,6 @@ public final class ExtremeFarm extends BenchStations.Station {
         stairs(helper);
         lights(helper);
         signs(helper);
-        pads.forEach((pad, label) -> manager.relabel(pad, label, true, null));
-        manager.wake(network);
-    }
-
-    private static void quietly(GameTestHelper helper, int x, int y, int z, BlockState state) {
-        helper.getLevel().setBlock(helper.absolutePos(new BlockPos(x, y, z)), state, QUIET);
     }
 
     /** Ice and lily pads, twice, glass on three sides of them, and the walk on top of them round the field. */
@@ -367,24 +329,9 @@ public final class ExtremeFarm extends BenchStations.Station {
 
     private void stores(GameTestHelper helper) {
         StoreRigs.Store depot = depot();
-        depot.inside().forEach(at -> helper.setBlock(at, ModBlocks.CRATE.get()));
-        ShowroomStores.fill(helper, depot, HatchSignal.ITEMS);
-        depot.lay(HatchKind.ITEM);
+        crates(helper, depot);
         ShowroomStations.take(pad("Depot in", depot.crown(), Direction.UP), STORE, TransferKind.ITEM, 0);
-
-        StoreRigs.Store vault = vault();
-        ShowroomMiner.fullRacks(helper, vault, CRYSTALS);
-        ShowroomStores.fill(helper, vault, HatchSignal.ENERGY);
-        vault.lay(HatchKind.ENERGY);
-        ShowroomStations.send(pad("Vault out", vault.floor(), Direction.EAST), POWER, TransferKind.ENERGY);
-        helper.setBlock(INJECTOR.north(), ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NONE).get());
-        vault.hatch(INJECTOR.north()).setAuto(true);
-        EnergyInjectorBlockEntity injector = ShowroomStations.machine(helper, INJECTOR, ModBlocks.ENERGY_INJECTOR.get(),
-                EnergyInjectorBlockEntity.class);
-        injector.linkUpgrades().setStackInSlot(EnergyInjectorBlockEntity.SLOT_RANGE, new ItemStack(ModItems.LINK_RANGE_UPGRADE.get(), RANGE));
-        if (LogicPadTests.manager(helper).joinInjector(injector, network) == null) {
-            throw new GameTestAssertException("the rig: the farm's injector could not join its network");
-        }
+        power(helper, SILVER);
     }
 
     /** Beside the pad at the Energy Acceptor, which hands its signal to the Harvester and takes power only while it has it. */
@@ -393,9 +340,7 @@ public final class ExtremeFarm extends BenchStations.Station {
         ShowroomStations.send(pad, LEVER_CHANNEL, TransferKind.REDSTONE);
         ShowroomStations.take(pad, POWER, TransferKind.ENERGY, 0);
         pad.link(POWER, TransferKind.ENERGY).setRedstoneMode(PadAction.IN, RedstoneMode.WITH_SIGNAL);
-        helper.setBlock(LEVER.below(), Blocks.CHISELED_STONE_BRICKS);
-        helper.setBlock(LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
-                .setValue(LeverBlock.FACING, Direction.WEST));
+        lever(helper, LEVER, Direction.WEST, false);
     }
 
     private static void stairs(GameTestHelper helper) {
@@ -436,38 +381,19 @@ public final class ExtremeFarm extends BenchStations.Station {
         ShowroomStations.sign(helper, new BlockPos(DEPOT.getX() + DEPOT_SIZE / 2, 2, DEPOT.getZ() + DEPOT_SIZE), 0, "Depot:", "all that was", "harvested", "");
     }
 
-    private PadFace pad(String label, BlockPos on, Direction side) {
-        PadFace pad = ShowroomStations.pad(helper(), on.relative(side), side.getOpposite(), network);
-        pads.put(pad, label);
-        return pad;
-    }
-
     // ------------------------------------------------------------------ what it shows
 
     @Override
     String report() {
-        return watch.report() + "; " + crops.size() + " crops, " + crops.stream().filter(this::isRipe).count() + " of them ripe, "
+        return super.report() + "; " + crops.size() + " crops, " + crops.stream().filter(this::isRipe).count() + " of them ripe, "
                 + lilyPads.size() + " lily pads";
     }
 
     /** That it stands whole, the lever off. What it does once somebody pulls that is {@link ExtremeFarmTests}'. */
     @Override
-    @Nullable String fault() {
-        GameTestHelper helper = helper();
+    void look(GameTestHelper helper, long now) {
         ServerLevel level = helper.getLevel();
-        long now = level.getGameTime();
-        watch.see("every pad of the farm in reach", !pads.isEmpty() && pads.keySet().stream().allMatch(PadFace::inReach), now,
-                ShowroomStations.outOfReach(helper, List.copyOf(pads.keySet())));
-        List<String> shut = new ArrayList<>();
-        pads.forEach((pad, label) -> {
-            String nothing = ShowroomMods.nothingBehind(pad);
-            if (nothing != null) {
-                shut.add(label + ": " + nothing);
-            }
-        });
-        watch.see("a block behind every pad of the farm that takes and gives what the pad moves", shut.isEmpty(), now, String.join(", ", shut));
         watch.stands("the farm's Depot", depot().depot(), now);
-        watch.stands("the farm's Flux Vault", vault().vault(), now);
         List<String> gone = crops.stream().filter(crop -> ageAt(crop) < 0).map(BlockPos::toShortString).toList();
         List<String> dark = crops.stream().filter(crop -> level.getBrightness(LightLayer.BLOCK, helper.absolutePos(crop)) < 9)
                 .map(BlockPos::toShortString).toList();
@@ -483,36 +409,13 @@ public final class ExtremeFarm extends BenchStations.Station {
         List<String> young = crops.stream().filter(crop -> !isRipe(crop)).map(crop -> SEEDS.get(crop.getZ() - FIELD) + " " + ageAt(crop)
                 + " at " + crop.toShortString()).toList();
         watch.see("the farm's crops ripe", young.isEmpty(), now, young.size() + " are not: " + young.stream().limit(12).toList());
-        BlockPos spot = darkSpot(helper);
-        watch.see("light on every spot of the farm", spot == null, now, spot == null ? "" : "none at " + spot.toShortString());
-        return watch.missing(now);
-    }
-
-    /** A spot a monster could appear on, or null. */
-    @Nullable BlockPos darkSpot(GameTestHelper helper) {
-        for (BlockPos at : BlockPos.betweenClosed(0, 2, 0, SIZE.getX() - 1, OVER_CROPS + 1, SIZE.getZ() - 1)) {
-            BlockPos below = at.below();
-            if (helper.getBlockState(at).isAir() && helper.getBlockState(below).isSolidRender(helper.getLevel(), helper.absolutePos(below))
-                    && helper.getLevel().getBrightness(LightLayer.BLOCK, helper.absolutePos(at)) == 0) {
-                return at.immutable();
-            }
-        }
-        return null;
     }
 
     @Override
     void clear() {
-        GameTestHelper helper = helper();
-        helper.getLevel().getEntitiesOfClass(ItemEntity.class, AABB.encapsulatingFullBlocks(helper.absolutePos(BlockPos.ZERO),
-                helper.absolutePos(new BlockPos(SIZE)))).forEach(ItemEntity::discard);
-        pads.clear();
+        super.clear();
         crops.clear();
         ice.clear();
         lilyPads.clear();
-        UUID gone = network;
-        network = null;
-        if (gone != null) {
-            LogicPadTests.manager(helper).delete(gone, LogicPadTests.testPlayer(helper, "showroom", 2));
-        }
     }
 }

@@ -92,11 +92,11 @@ import java.util.concurrent.CompletableFuture;
  * without asking anybody, which is why it builds only in a level the client made for it that same
  * launch and marked ({@link #MARKER}); in any other world its command refuses.
  *
- * <p>Cost: nothing a tick of its own once the sites that need other mods are finished; the machines
+ * <p>Cost: nothing a tick of its own once the sites with a last step are finished; the machines
  * cost what they cost in any base. Until then, a look a tick at whether the few chunks of each of
- * the two tick, which they do once the player is in the world, and five ticks later its last step
+ * the three tick, which they do once the player is near, and five ticks later its last step
  * ({@link BenchStations.Station#finish}). Once a launch the ground is flattened (every column of the
- * area cleared down to the floor, some 20,000 of them) and the tap's room cut, a few seconds of the
+ * area cleared down to the floor, some 54,000 of them) and the tap's room cut, a few seconds of the
  * "loading" screen.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
@@ -112,7 +112,7 @@ public final class Showroom {
 
     private static final String BASE = "base";
     private static final String TAP = "tap";
-    /** Ticks the chunks of a site tick before its last step: the other mods' blocks have ticked once. */
+    /** Ticks the chunks of a site tick before its last step: what was built has ticked once. */
     private static final int FINISH_AFTER = 5;
     /** Ticks from the player's arrival to the first place that is measured by itself. */
     private static final int BEFORE_FRAMES = 200;
@@ -151,7 +151,7 @@ public final class Showroom {
     /** Said to the first player who joins: what stands, where, and what could not be built. */
     private static final List<String> NEWS = new ArrayList<>();
     private static @Nullable Place landing;
-    /** The sites of other mods' blocks, built and waiting for their last step. */
+    /** The sites that have a last step, built and waiting for it. */
     private static final List<Unfinished> UNFINISHED = new ArrayList<>();
 
     private Showroom() {
@@ -357,9 +357,9 @@ public final class Showroom {
         if (!ON) {
             return;
         }
-        if (!UNFINISHED.isEmpty()) {
-            UNFINISHED.removeIf(waiting -> waiting.tick(event.getServer()));
-        } else if (measures != null && --untilFrames <= 0) {
+        UNFINISHED.removeIf(waiting -> waiting.tick(event.getServer()));
+        // A build of ours may stand where nothing ticks yet, and only waits for its ore.
+        if (measures != null && UNFINISHED.stream().noneMatch(waiting -> waiting.site.amongMods()) && --untilFrames <= 0) {
             ServerPlayer player = event.getServer().getPlayerList().getPlayer(measures);
             measures = null;
             if (player != null) {
@@ -411,7 +411,7 @@ public final class Showroom {
 
         int bottom = level.getMinBuildHeight() + 3;
         List<Area> dug = sites.stream().filter(site -> site.station().digs()).map(site -> areaOf(site, baseColumn)).toList();
-        ChunkPos pocket = pocket(level, built, dug, tap.claim(), spawn);
+        ChunkPos pocket = pocket(level, Area.of(baseColumn, baseSize), built, dug, tap.claim(), spawn);
         BlockPos tapOrigin = pocket == null ? null : ShowroomStations.tapOrigin(pocket, bottom);
         Area ground = built.with(spawn.getX(), spawn.getZ());
         if (tapOrigin != null) {
@@ -537,7 +537,7 @@ public final class Showroom {
         if (site.news() != null) {
             NEWS.add("showroom: " + site.news() + " (/showroom go " + site.place() + ").");
         }
-        if (site.amongMods()) {
+        if (site.station().finishes()) {
             UNFINISHED.add(new Unfinished(site, List.copyOf(chunks(areaOf(site, baseOrigin)))));
         }
         return null;
@@ -562,13 +562,13 @@ public final class Showroom {
 
     /**
      * The chunk nearest the base whose heat pocket the tap can stand on, and whose ladder comes up
-     * neither in the base nor on the spawn; never one whose room would lie under a site that digs.
+     * neither among the sites nor on the spawn; never one whose room would lie under a site that digs.
      */
-    private static @Nullable ChunkPos pocket(ServerLevel level, Area base, List<Area> dug, Vec3i tap, BlockPos spawn) {
+    private static @Nullable ChunkPos pocket(ServerLevel level, Area base, Area built, List<Area> dug, Vec3i tap, BlockPos spawn) {
         int middleX = (base.minX() + base.maxX()) / 2;
         int middleZ = (base.minZ() + base.maxZ()) / 2;
         ChunkPos centre = new ChunkPos(new BlockPos(middleX, 0, middleZ));
-        Area kept = base.grown(2).with(spawn.getX(), spawn.getZ());
+        Area kept = built.grown(2).with(spawn.getX(), spawn.getZ());
         List<ChunkPos> candidates = new ArrayList<>();
         for (int dx = -SEARCH; dx <= SEARCH; dx++) {
             for (int dz = -SEARCH; dz <= SEARCH; dz++) {

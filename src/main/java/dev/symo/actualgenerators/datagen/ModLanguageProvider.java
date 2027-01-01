@@ -132,14 +132,14 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.upgrade.stack", "Processes more items at once. Power use grows only in proportion, so this is the most efficient upgrade.");
         add("item.actualgenerators.upgrade.install_hint", "Sneak and right-click a machine to install it");
         add("item.actualgenerators.upgrade.installed", "Installed %s: %s / %s");
-        add("item.actualgenerators.upgrade.full", "This machine already has the maximum number of these upgrades");
+        add("item.actualgenerators.upgrade.full", "This machine has the maximum number of these upgrades");
         add("item.actualgenerators.upgrade.refused", "This upgrade does not work in this machine");
         add("item.actualgenerators.tier_upgrade.tooltip", "Machine: speed x%s, batch x%s \u00b7 Pad: %s items/t, %s mB/t, %s FE/t");
         add("item.actualgenerators.tier_upgrade.tooltip.area", "Machine with a work area: up to %s blocks per side, batch x%s");
         add("item.actualgenerators.tier_upgrade.hint", "Sneak and right-click a machine or pad to install it. It replaces a lower tier");
         add("item.actualgenerators.tier_upgrade.installed", "Upgraded to %s");
-        add("item.actualgenerators.tier_upgrade.installed.label", "Upgraded to %s · %s pads with its label have a different tier");
-        add("item.actualgenerators.tier_upgrade.installed.label.one", "Upgraded to %s · %s pad with its label has a different tier");
+        add("item.actualgenerators.tier_upgrade.installed.label", "Upgraded to %s · %s pads of its label have another");
+        add("item.actualgenerators.tier_upgrade.installed.label.one", "Upgraded to %s · %s pad of its label has another");
         add("item.actualgenerators.tier_upgrade.lower", "Already has the %s tier or better");
         add("item.actualgenerators.tier_upgrade.refused", "This block has no tiers");
         add(ModItems.IRON_DUST.get(), "Iron Dust");
@@ -201,7 +201,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.wrench.hint", "Rotates machines · Sneak and right-click picks them up; stored FE is lost");
         add("item.actualgenerators.wrench.hint.hatch", "Sneak and right-click a hatch to toggle its auto input or output");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
-        add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) · full rating at and below y=%s");
+        add("item.actualgenerators.thermal_probe.pocket", "Heat %s / %s FE (%s%%) · full rating up to y=%s");
         add("item.actualgenerators.linking_tool.hint.held", "While held, it shows every pad, its network, the center and the reach · Sneak and right-click to choose what it shows");
         add(ModItems.FILTER.get(), "Filter");
         add("item.actualgenerators.filter.blank", "Blank: anything passes");
@@ -258,7 +258,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.takes.hint", "compatible modules");
         add("gui.actualgenerators.gear.module.in", "%1$s: %2$s");
         add("message.actualgenerators.gear.empty", "%s: the Flux Crystal is empty");
-        add("message.actualgenerators.gear.too_little", "%1$s: not enough FE in the Flux Crystal, %2$s FE required");
+        add("message.actualgenerators.gear.too_little", "%1$s: not enough FE, %2$s FE required");
         add("gui.actualgenerators.gear.costs.drill", "%s per block or hit");
         add("gui.actualgenerators.gear.costs.cutter", "%s per block, hit or click");
         add("gui.actualgenerators.gear.costs.caster", "%s per shot");
@@ -456,11 +456,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.crystal.silver", "Silver");
         add("gui.actualgenerators.gear.crystal.lithium", "Lithium");
         add("gui.actualgenerators.gear.crystal.darmstadtium", "Darmstadtium");
-        add("message.actualgenerators.gear.module.other", "This module only fits into: %s");
+        add("message.actualgenerators.gear.module.other", "Does not go in here: %s");
         add("message.actualgenerators.gear.module.twice", "Already installed: %s");
-        add("message.actualgenerators.gear.module.against", "Incompatible with each other: %1$s, %2$s");
+        add("message.actualgenerators.gear.module.against", "Incompatible: %1$s, %2$s");
         add("message.actualgenerators.gear.module.full", "%s: all module slots are full");
-        add("message.actualgenerators.gear.module.next_slot", "%1$s: no free slot. The next one requires a %2$s");
+        add("message.actualgenerators.gear.module.next_slot", "No free slot. The next requires a %s");
         add("item.actualgenerators.flux_coupler.off", "Coupler off");
         add("item.actualgenerators.flux_coupler.hint", "Charges everything else you carry from the crystals in it. Use to open");
         add("item.actualgenerators.flux_coupler.worn", "Also works in its Curios slot. Right-click it there to open");
@@ -515,6 +515,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.pvp_off", "PvP is off");
         add("gui.actualgenerators.halt.hatch_taken", "Hatch already in use");
         add("gui.actualgenerators.halt.cannot_stand", "Cannot be placed");
+        add("gui.actualgenerators.halt.peaceful", "No mobs on Peaceful");
         add("gui.actualgenerators.halt.filtered", "Blocked by Filter");
         // What to do about it: the status line's tooltip.
         add("gui.actualgenerators.halt.redstone.help.with_signal", "It runs only with a redstone signal. Give it one, or click the button with the lever.");
@@ -566,6 +567,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.filtered.help", "The Filter in every output hatch blocks this. Change one, or add a hatch without a Filter.");
         add("gui.actualgenerators.halt.pvp_off.help", "Players cannot hurt each other on this server. Choose another target with the mode button.");
         add("gui.actualgenerators.halt.cannot_stand.help", "The block in its slot cannot be placed in the holes, so they stay open. Put in a full block, such as Dirt or Stone.");
+        add("gui.actualgenerators.halt.peaceful.help", "This spawner makes monsters. Raise the difficulty, or use a spawner of animals.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Its hatch is in a shared wall and works for the other machine. Give this one its own.");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
@@ -653,7 +655,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.CRATE.get(), "Crate");
         add("gui.actualgenerators.multiblock.either", "%s or %s");
         add("message.actualgenerators.hatch.not_here", "The %s takes no hatch here");
-        add("message.actualgenerators.hatch.not_this_kind", "The %1$s takes no %2$s");
+        add("message.actualgenerators.hatch.not_this_kind", "Does not go in here: %s");
         add("message.actualgenerators.crate.empty", "Empty");
         add("message.actualgenerators.crate.no_filled_ones", "A Crate with items in it can't go into a Crate");
         add("message.actualgenerators.crate.another_kind", "This Crate takes only %s");
@@ -679,7 +681,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.take.hint", "Click: a stack \u00b7 Right click: half \u00b7 Shift: into the inventory");
         add("gui.actualgenerators.flux_vault.charge_needs", "The charge needs %1$s of the %2$s");
         add("gui.actualgenerators.flux_vault.charge_needs_them", "The charge needs them");
-        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "The charge needs this crystal. Use charge, or break the rack and lose the rest.");
+        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Use some charge first, or break the rack and lose the rest");
         add("gui.actualgenerators.flux_vault.rebuild_smaller", "Charge that no longer fits is lost");
         add("gui.actualgenerators.flux_vault.put_all", "Put in all your Flux Crystals");
         add("gui.actualgenerators.flux_vault.none_carried", "You have none");
@@ -728,7 +730,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.build.blocked", "%s in the way");
         add("gui.actualgenerators.multiblock.build.refused", "%s where you can't build");
         add("message.actualgenerators.build.refused", "You may not build there");
-        add("message.actualgenerators.build.outside", "Part of it would be outside the world: move the controller or pick a smaller size");
+        add("message.actualgenerators.build.outside", "Outside the world: move the controller or make it smaller");
         add("message.actualgenerators.build.missing", "Out of %s");
         add("message.actualgenerators.build.nothing", "Nothing left to build");
         add("message.actualgenerators.build.started", "Building %s blocks");
@@ -889,8 +891,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.network.too_many_empty", "Too many empty networks (%s). Delete some first.");
         add("message.actualgenerators.network.no_such_player", "There is no other player with that name");
         add("message.actualgenerators.network.players_full", "Too many players are invited to this network: remove one first");
-        add("message.actualgenerators.network.heir_full", "Too many empty networks or labels: that player has to delete some first");
-        add("message.actualgenerators.network.injector_not_yours", "Only whoever placed the injector or is invited to its network can move it");
+        add("message.actualgenerators.network.heir_full", "That player has to delete an empty network or label first");
+        add("message.actualgenerators.network.injector_not_yours", "Only whoever placed it or is on its network can move it");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Signal: %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");
@@ -1005,7 +1007,7 @@ public class ModLanguageProvider extends LanguageProvider {
 
         add("item.actualgenerators.config_card.copied", "Setup copied");
         add("item.actualgenerators.config_card.pasted", "Setup applied");
-        add("item.actualgenerators.config_card.empty", "Blank card. Sneak and right-click a machine or a pad to copy its settings");
+        add("item.actualgenerators.config_card.empty", "Blank. Sneak and right-click a machine or pad to copy it");
         add("item.actualgenerators.config_card.tooltip.empty", "Blank. Sneak and right-click a machine or a pad to copy its settings.");
         add("item.actualgenerators.config_card.tooltip.stored", "Holds a machine setup. Use on a machine to apply.");
         add("item.actualgenerators.config_card.tooltip.pad", "Holds a pad setup, %s links. Use on a pad to apply.");
@@ -1015,8 +1017,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card.pad.copied", "Pad setup copied");
         add("item.actualgenerators.config_card.pad.pasted", "Applied to %s pads");
         add("item.actualgenerators.config_card.pad.pasted.one", "Applied to %s pad");
-        add("item.actualgenerators.config_card.pad.more", "%s at most: use it on the remaining pads too");
-        add("item.actualgenerators.config_card.pad.missing", "%s got no filter or upgrade: none in your inventory");
+        add("item.actualgenerators.config_card.pad.more", "%s is the limit: use it on the others too");
+        add("item.actualgenerators.config_card.pad.missing", "%s got no filter or upgrade");
         add("item.actualgenerators.config_card.pad.refused", "%s on others' networks");
         add("item.actualgenerators.config_card.pad.machine", "This card holds a machine setup, not a pad's");
         add("item.actualgenerators.config_card.corner", "First corner set. Use the card on the last machine.");
@@ -1082,7 +1084,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.unbound_link_card.tooltip", "Every dimension, no limit. One per network");
         add("item.actualgenerators.unbound_link_card.taken", "This network already has one");
         add("item.actualgenerators.link_upgrade.install_hint", "Sneak and right-click an Energy Injector to install it");
-        add("item.actualgenerators.link_upgrade.full", "This injector already has the maximum number of these upgrades");
+        add("item.actualgenerators.link_upgrade.full", "This injector has the maximum number of these upgrades");
         add("item.actualgenerators.link_upgrade.on_pad", "Link Range Upgrades go into the network's Energy Injector");
 
         add("gui.actualgenerators.link.unlinked", "No network");
@@ -1644,7 +1646,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.answer.labels_full", "Filters too big: label off");
         add("gui.actualgenerators.link.answer.filter_busy", "Somebody else has it open");
         add("gui.actualgenerators.link.answer.label_gone", "That label was deleted");
-        add("gui.actualgenerators.link.label_gone", "Somebody deleted that label a moment ago, so it has no settings to take");
+        add("gui.actualgenerators.link.label_gone", "Somebody just deleted this label and its settings");
         add("gui.actualgenerators.facing.short.north", "N");
         add("gui.actualgenerators.facing.short.south", "S");
         add("gui.actualgenerators.facing.short.east", "E");

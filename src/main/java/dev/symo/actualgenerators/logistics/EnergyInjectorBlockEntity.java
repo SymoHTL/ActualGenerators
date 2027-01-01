@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.ClientBlocks;
 import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LazySlots;
@@ -36,12 +37,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * What pays for a wireless network.
@@ -71,8 +70,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     public static final int SLOT_CARD = 1;
 
     /** Client side only: every loaded injector, for the overlay a held linking tool draws. */
-    private static final Set<EnergyInjectorBlockEntity> CLIENT_INJECTORS =
-            Collections.newSetFromMap(new WeakHashMap<>());
+    private static final ClientBlocks<EnergyInjectorBlockEntity> CLIENT_INJECTORS = new ClientBlocks<>();
 
     private @Nullable UUID networkId;
     private @Nullable UUID placer;
@@ -122,8 +120,9 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
                 defaultSides());
     }
 
-    public static Collection<EnergyInjectorBlockEntity> clientInjectors() {
-        return CLIENT_INJECTORS;
+    /** The injectors that stand in the client's level, at the places asked for. */
+    public static List<EnergyInjectorBlockEntity> clientInjectors(Level level, Predicate<BlockPos> where) {
+        return CLIENT_INJECTORS.in(level, where);
     }
 
     /**

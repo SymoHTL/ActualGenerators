@@ -36,6 +36,7 @@ import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * A pattern pushed into a pad whole: every part of it to ONE machine, or over the many blocks of a
@@ -117,6 +118,11 @@ public final class WholePush {
             return false;
         }
 
+        /** Whether it may wait for anything of this kind: of a pusher whose patterns bring no fluid no tank is looked into. */
+        default boolean waitsFor(TransferKind kind) {
+            return true;
+        }
+
         /** Whether a whole system holds one: asked of the system as it is now, where the pusher can name what it looks for. */
         default boolean isIn(SystemStore system) {
             return system.listed().items().stream().anyMatch(item -> holds(item) && system.held(item) > 0)
@@ -138,6 +144,8 @@ public final class WholePush {
         private final long changes;
         private final Map<Asked, Reached> reached = new HashMap<>();
         private final Set<Object> refused = new HashSet<>();
+        /** By what a pattern brings, the machines that had no room for it. */
+        private final Map<Object, Set<Machine>> hadNoRoom = new HashMap<>();
         private @Nullable Busy busy;
 
         Round(long changes) {
@@ -170,42 +178,63 @@ public final class WholePush {
             return busy;
         }
 
+        private Set<Machine> hadNoRoomFor(Object what) {
+            return hadNoRoom.computeIfAbsent(what, pattern -> new HashSet<>());
+        }
+
         /** The machines behind these doors, those of the highest priority first. */
-        private Reached reached(LinkNetworkManager manager, List<PadFace> doors, PatternParts parts) {
+        private Reached reached(LinkNetworkManager manager, List<PadFace> doors, PatternParts parts, @Nullable Busy busy) {
             int kinds = 0;
+            int waitedFor = 0;
             for (TransferKind kind : PatternParts.KINDS) {
-                kinds |= parts.has(kind) ? 1 << kind.ordinal() : 0;
+                if (parts.has(kind)) {
+                    kinds |= 1 << kind.ordinal();
+                } else if (busy != null && busy.waitsFor(kind)) {
+                    waitedFor |= 1 << kind.ordinal();
+                }
             }
-            return reached.computeIfAbsent(new Asked(doors, kinds), asked -> {
+            return reached.computeIfAbsent(new Asked(doors, kinds, waitedFor), asked -> {
                 Reached found = WholePush.reached(manager, doors, parts::has);
                 // Priority is the rule under every spread: the machines of the highest priority take
                 // their turns among themselves, and one of a lower priority gets a pattern only while
                 // every machine above it is busy or has no room for it.
                 found.machines.sort(Comparator.comparingInt((Machine machine) -> machine.priority).reversed());
+                if (asked.waitedFor != 0) {
+                    found.looksInto(WholePush.reached(manager, doors, kind -> (asked.waitedFor & 1 << kind.ordinal()) != 0).machines);
+                }
                 return found;
             });
         }
     }
 
-    /** Doors in the order they are asked, and the kinds of thing a pattern has, one bit a kind. */
-    private record Asked(List<PadFace> doors, int kinds) {
+    /** Doors in the order they are asked, the kinds of thing a pattern has, one bit a kind, and the others its pusher waits for. */
+    private record Asked(List<PadFace> doors, int kinds, int waitedFor) {
     }
 
     /** A block behind receiving pads, with every route that reaches it, in the order they were found. */
     private static final class Machine {
         private final GlobalPos at;
         private final List<Route> routes = new ArrayList<>();
-        /** {@link WholePush#isKnown}: it is never one block of a setup. */
-        private final boolean known;
+        /** The ways into it for what the pattern does not bring and its pusher waits for: a fluid hatch, of a pattern of items. */
+        private final List<Route> beside = new ArrayList<>();
+        private @Nullable List<Route> inOrder;
+        private @Nullable Boolean known;
         /** The highest priority among the pads that receive for it. */
         private int priority = Integer.MIN_VALUE;
-        /** What it said no to in this {@link Round}. */
+        /** Whether it said so in this {@link Round}. */
         private boolean foundBusy;
-        private final Set<Object> hadNoRoomFor = new HashSet<>();
 
-        private Machine(GlobalPos at, boolean known) {
+        private Machine(GlobalPos at) {
             this.at = at;
-            this.known = known;
+        }
+
+        /** {@link WholePush#isKnown}: it is never one block of a setup. Asked only where there may be one. */
+        private boolean known() {
+            if (known == null) {
+                PadFace receiver = routes.getFirst().receiver();
+                known = isKnown(receiver.level(), receiver.targetPos());
+            }
+            return known;
         }
 
         private boolean isOn(Line line) {
@@ -327,10 +356,12 @@ public final class WholePush {
 
         /** Its routes, the receiver of the highest priority first, and at one priority the structure's own block before its ports. */
         private List<Route> inOrder() {
-            List<Route> sorted = new ArrayList<>(routes);
-            sorted.sort(Comparator.comparingInt((Route route) -> route.receiving().priority()).reversed()
-                    .thenComparing(route -> !isItsOwnBlock(route)));
-            return sorted;
+            if (inOrder == null) {
+                inOrder = new ArrayList<>(routes);
+                inOrder.sort(Comparator.comparingInt((Route route) -> route.receiving().priority()).reversed()
+                        .thenComparing(route -> !isItsOwnBlock(route)));
+            }
+            return inOrder;
         }
 
         private boolean isItsOwnBlock(Route route) {
@@ -390,23 +421,20 @@ public final class WholePush {
             return foundBusy;
         }
 
-        /** How the pattern goes in here whole, or null where it does not; {@code what} says which pattern it is. */
-        private @Nullable PatternPlan takes(PatternParts parts, Object what) {
-            PatternPlan plan = hadNoRoomFor.contains(what) ? null : PatternPlan.of(inOrder(), parts, PatternPlan.Fit.WHOLE);
-            if (plan == null) {
-                hadNoRoomFor.add(what);
-            }
-            return plan;
-        }
-
-        /** Whether a receiver's block still holds an input of one of the pusher's patterns. */
+        /**
+         * Whether a receiver's block still holds an input of one of the pusher's patterns, be it one the pattern in hand does not bring:
+         * the fluid of the last one lies in a hatch that no item goes through.
+         */
         private boolean busy(Busy busy) {
             // One object may be a block's slots and its tanks at once, and is asked for each of them.
             Set<Object> systems = byIdentity();
             Set<Object> slots = byIdentity();
             Set<Object> tanks = byIdentity();
             Set<Object> flasks = byIdentity();
-            for (Route route : routes) {
+            boolean forItems = busy.waitsFor(TransferKind.ITEM);
+            boolean forFluids = busy.waitsFor(TransferKind.FLUID);
+            boolean forChemicals = busy.waitsFor(TransferKind.CHEMICAL);
+            for (Route route : beside.isEmpty() ? routes : Stream.concat(routes.stream(), beside.stream()).toList()) {
                 SystemStore system = route.receiver().targetSystem();
                 if (system != null) {
                     if (systems.add(system.identity()) && busy.isIn(system)) {
@@ -414,9 +442,9 @@ public final class WholePush {
                     }
                     continue;
                 }
-                IItemHandler items = route.receiver().targetItemsForAPattern();
-                IFluidHandler fluids = route.receiver().targetFluidsForAPattern();
-                ChemicalStore chemicals = route.receiver().targetChemicalsForAPattern();
+                IItemHandler items = forItems ? route.receiver().targetItemsForAPattern() : null;
+                IFluidHandler fluids = forFluids ? route.receiver().targetFluidsForAPattern() : null;
+                ChemicalStore chemicals = forChemicals ? route.receiver().targetChemicalsForAPattern() : null;
                 if (items != null && slots.add(items) && holds(items, busy::holds)
                         || fluids != null && tanks.add(fluids) && holds(fluids, busy::holds)
                         || chemicals != null && flasks.add(chemicals.handler()) && holds(chemicals, busy::holds)) {
@@ -426,13 +454,31 @@ public final class WholePush {
             return false;
         }
 
+        /** Small at first: nearly every machine has one store or two, and hundreds of them are asked a tick. */
         private static Set<Object> byIdentity() {
-            return Collections.newSetFromMap(new IdentityHashMap<>());
+            return Collections.newSetFromMap(new IdentityHashMap<>(2));
         }
     }
 
-    /** The machines behind the pads that receive what the doors push of these kinds, and the spread of the first door that has any. */
-    private record Reached(List<Machine> machines, @Nullable Distribution spread) {
+    /**
+     * The machines behind the pads that receive what the doors push of these kinds, and the spread of the first door that has any.
+     *
+     * @param others blocks that get nothing of the pattern and may hold what its pusher waits for: the basin of an altar, of a pattern of items
+     */
+    private record Reached(List<Machine> machines, List<Machine> others, @Nullable Distribution spread) {
+        /** Has each of these looked into for what the pusher waits for: as more ways into a machine that is here, or as one of the others. */
+        private void looksInto(List<Machine> holders) {
+            Map<GlobalPos, Machine> here = new HashMap<>();
+            machines.forEach(machine -> here.put(machine.at, machine));
+            for (Machine holder : holders) {
+                Machine machine = here.get(holder.at);
+                if (machine == null) {
+                    others.add(holder);
+                } else {
+                    machine.beside.addAll(holder.routes);
+                }
+            }
+        }
     }
 
     private static Reached reached(LinkNetworkManager manager, List<PadFace> doors, Predicate<TransferKind> kinds) {
@@ -458,7 +504,7 @@ public final class WholePush {
                     for (PadFace receiver : receivers) {
                         GlobalPos at = machineOf(receiver);
                         if (at != null) {
-                            found.computeIfAbsent(at, pos -> machineAt(receiver, pos))
+                            found.computeIfAbsent(at, Machine::new)
                                     .add(new Route(door, receiver, sending, receiver.link(channel, kind), kind,
                                             new Line(door.networkId(), channel)));
                         }
@@ -466,7 +512,7 @@ public final class WholePush {
                 }
             }
         }
-        return new Reached(new ArrayList<>(found.values()), spread);
+        return new Reached(new ArrayList<>(found.values()), new ArrayList<>(), spread);
     }
 
     /**
@@ -520,11 +566,12 @@ public final class WholePush {
      *     pattern, all over the blocks of one setup; null where it does not fit whole
      */
     static @Nullable Runnable plan(LinkNetworkManager manager, List<PadFace> doors, PatternParts parts, Object what, @Nullable Busy busy, Round round) {
-        Reached reached = round.reached(manager, doors, parts);
+        Reached reached = round.reached(manager, doors, parts, busy);
         List<Machine> machines = reached.machines;
         if (machines.isEmpty()) {
             return null;
         }
+        Set<Machine> hadNoRoom = round.hadNoRoomFor(what);
         for (int from = 0, to; from < machines.size(); from = to) {
             to = from + 1;
             while (to < machines.size() && machines.get(to).priority == machines.get(from).priority) {
@@ -535,10 +582,10 @@ public final class WholePush {
             for (int step = 0; step < run.size(); step++) {
                 int index = start + step;
                 Machine machine = run.get(index >= run.size() ? index - run.size() : index);
-                if (busy != null && machine.isBusy(busy)) {
+                if (busy != null && machine.isBusy(busy) || hadNoRoom.contains(machine)) {
                     continue;
                 }
-                PatternPlan plan = machine.takes(parts, what);
+                PatternPlan plan = PatternPlan.of(machine.inOrder(), parts, PatternPlan.Fit.WHOLE);
                 if (plan != null) {
                     return () -> {
                         plan.carryOut();
@@ -547,9 +594,10 @@ public final class WholePush {
                         }
                     };
                 }
+                hadNoRoom.add(machine);
             }
         }
-        return planASetup(machines, parts, busy);
+        return planASetup(reached, parts, busy);
     }
 
     // ------------------------------------------------------------------ a setup of many blocks
@@ -560,17 +608,18 @@ public final class WholePush {
      * the pattern waits for makes it wait, on whatever channel it is. A core on a channel of its own
      * is one setup with the blocks on the others, or the pattern waits.
      */
-    private static @Nullable Runnable planASetup(List<Machine> machines, PatternParts parts, @Nullable Busy busy) {
+    private static @Nullable Runnable planASetup(Reached reached, PatternParts parts, @Nullable Busy busy) {
+        List<Machine> machines = reached.machines;
         if (machines.stream().anyMatch(machine -> !machine.isEmpty(parts) && machine.mayTakeSomeOfEverythingOnceEmpty(parts))) {
             return null;
         }
         Set<Line> lines = new LinkedHashSet<>();
         machines.forEach(machine -> machine.routes.forEach(route -> lines.add(route.line())));
         if (isACoreByItself(machines, lines, parts)) {
-            return takesTogether(machines, null, parts, busy);
+            return takesTogether(reached, null, parts, busy);
         }
         for (Line line : lines) {
-            Runnable push = takesTogether(machines, line, parts, busy);
+            Runnable push = takesTogether(reached, line, parts, busy);
             if (push != null) {
                 return push;
             }
@@ -580,7 +629,7 @@ public final class WholePush {
 
     /** The blocks of a channel that may be of a setup, the highest priority first, as the machines are sorted. */
     private static List<Machine> blocksOn(List<Machine> machines, Line line) {
-        return machines.stream().filter(machine -> machine.isOn(line) && !machine.known).toList();
+        return machines.stream().filter(machine -> machine.isOn(line) && !machine.known()).toList();
     }
 
     /** Whether one block of this channel stands above the others there: a core, and nothing on another channel is it. */
@@ -596,22 +645,24 @@ public final class WholePush {
      */
     private static boolean isACoreByItself(List<Machine> machines, Set<Line> lines, PatternParts parts) {
         Machine first = machines.getFirst();
-        return machines.size() > 1 && !first.known && first.priority > machines.get(1).priority
+        return machines.size() > 1 && first.priority > machines.get(1).priority
                 && first.routes.stream().noneMatch(route -> machines.stream().anyMatch(other -> other != first && other.isOn(route.line())))
                 && lines.stream().anyMatch(line -> blocksOn(machines, line).size() > 1)
                 && lines.stream().noneMatch(line -> hasACore(machines, line))
-                && !first.takesSomeOfEverything(parts);
+                && !first.known() && !first.takesSomeOfEverything(parts);
     }
 
     /**
      * How the pattern spreads over the blocks of a channel, or of all of them, if those are one setup and
-     * it fits. A blocking pusher waits while any of them holds an input of its patterns.
+     * it fits. A blocking pusher waits while any of them holds an input of its patterns, and while a block beside them does that gets
+     * nothing of this one.
      */
-    private static @Nullable Runnable takesTogether(List<Machine> machines, @Nullable Line line, PatternParts parts, @Nullable Busy busy) {
-        List<Machine> there = machines.stream().filter(machine -> line == null || machine.isOn(line)).toList();
-        List<Machine> blocks = there.stream().filter(machine -> !machine.known).toList();
+    private static @Nullable Runnable takesTogether(Reached reached, @Nullable Line line, PatternParts parts, @Nullable Busy busy) {
+        List<Machine> there = reached.machines.stream().filter(machine -> line == null || machine.isOn(line)).toList();
+        List<Machine> blocks = there.stream().filter(machine -> !machine.known()).toList();
         if (blocks.size() < 2 || there.stream().anyMatch(machine -> machine.takesSomeOfEverything(parts))
-                || busy != null && blocks.stream().anyMatch(block -> block.isBusy(busy))) {
+                || busy != null && (blocks.stream().anyMatch(block -> block.isBusy(busy))
+                        || reached.others.stream().anyMatch(block -> (line == null || block.isOn(line)) && !block.known() && block.isBusy(busy)))) {
             return null;
         }
         List<Route> routes = blocks.stream().flatMap(block -> block.routes.stream()).filter(route -> line == null || route.line().equals(line)).toList();
@@ -656,10 +707,6 @@ public final class WholePush {
             }
         }
         return at;
-    }
-
-    private static Machine machineAt(PadFace receiver, GlobalPos at) {
-        return new Machine(at, isKnown(receiver.level(), receiver.targetPos()));
     }
 
     /** Whether the block is a machine of ours or a port of a mod we know, its structure standing or not: no block of a setup. */

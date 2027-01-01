@@ -263,6 +263,11 @@ public final class ShowroomWorkshop extends ShowroomFactory.Hall {
 
     // ------------------------------------------------------------------ what needs the other mods' blocks to have ticked
 
+    @Override
+    public boolean finishes() {
+        return true;
+    }
+
     /** The patterns, the Interface's stock and its card, and the pads on the smelter, whose faces are read off the machine. */
     @Override
     public void finish() {

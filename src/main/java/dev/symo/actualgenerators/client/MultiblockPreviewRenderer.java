@@ -154,6 +154,26 @@ public final class MultiblockPreviewRenderer {
         forget(null);
     }
 
+    /**
+     * Switches off each hologram whose box stands, built or rebuilt, or whose controller is gone. Asked every frame, with F1 on too: a
+     * hologram switched on and built while none is drawn would never be seen to have begun without its box, and one switched off would be
+     * taken for the next one at its place.
+     */
+    static void putAwayTheBuilt() {
+        Level level = Minecraft.getInstance().level;
+        if (level != null) {
+            forget(MultiblockPreview.all());
+            MultiblockPreview.all().keySet().removeIf(at -> {
+                if (!level.isLoaded(at) || level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller
+                        && !PICTURES.computeIfAbsent(at, Picture::new).done(controller)) {
+                    return false;
+                }
+                close(PICTURES.remove(at));
+                return true;
+            });
+        }
+    }
+
     /** Everything but what is in the way: a wall hides it, and glass and water are drawn over it ({@link WorldStages}). */
     static void before(RenderLevelStageEvent event) {
         // Its own slice of the Shift+F3 pie, under gameRenderer > level.
@@ -183,7 +203,6 @@ public final class MultiblockPreviewRenderer {
         HatchBlock held = heldHatch(player);
         boolean hatchInHand = held != null;
         Map<BlockPos, MultiblockPreview.Size> shown = MultiblockPreview.all();
-        forget(shown);
         if (shown.isEmpty() && !hatchInHand) {
             SHELLS.clear();
             return;
@@ -197,25 +216,12 @@ public final class MultiblockPreviewRenderer {
         // The world under every preview, re-read on its own clock rather than per frame.
         long now = level.getGameTime();
         List<Picture> pictures = new ArrayList<>();
-        Iterator<Map.Entry<BlockPos, MultiblockPreview.Size>> entries = shown.entrySet().iterator();
-        while (entries.hasNext()) {
-            Map.Entry<BlockPos, MultiblockPreview.Size> entry = entries.next();
+        for (Map.Entry<BlockPos, MultiblockPreview.Size> entry : shown.entrySet()) {
             BlockPos at = entry.getKey();
-            if (!level.isLoaded(at)) {
+            Picture picture = PICTURES.get(at);
+            if (picture == null || !level.isLoaded(at) || !(level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller)) {
                 // Out of sight, not gone: the hologram is there again when the player comes back, and still knows whether its box stood.
-                close(PICTURES.get(at));
-                continue;
-            }
-            if (!(level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller)) {
-                entries.remove();
-                close(PICTURES.remove(at));
-                continue;
-            }
-            Picture picture = PICTURES.computeIfAbsent(at, Picture::new);
-            if (picture.done(controller)) {
-                // Built, or rebuilt: the picture has done its job.
-                entries.remove();
-                close(PICTURES.remove(at));
+                close(picture);
                 continue;
             }
             picture.refresh(level, controller, entry.getValue(), now);
@@ -229,9 +235,9 @@ public final class MultiblockPreviewRenderer {
             picture.drawTiles(pose, buffers, camera, cam);
         }
         if (hatchInHand) {
-            for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers()) {
+            for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {
                 MultiblockControllerBlockEntity.Structure box = controller.structure();
-                if (box == null || controller.getLevel() != level || controller.isRemoved()) {
+                if (box == null) {
                     continue;
                 }
                 if (!controller.acceptsHatch(held.kind(), held.direction())) {

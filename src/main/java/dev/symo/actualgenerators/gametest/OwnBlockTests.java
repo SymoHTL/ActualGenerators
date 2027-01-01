@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.Movers;
@@ -17,6 +18,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -25,6 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -233,6 +236,50 @@ public final class OwnBlockTests {
         }
         helper.assertValueEqual(contents(shelves), rests, "what lies in the block, three sends later");
         helper.assertValueEqual(total(shelves), 84, "items in the block");
+        helper.succeed();
+    }
+
+    /**
+     * A block whose slots change in number (a storage with one more chest on it) is one store all the while: what its pads know
+     * of its slots does not pile up with every number it ever had.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whatAPadKnowsOfItsOwnBlockDoesNotPileUp(GameTestHelper helper) {
+        final class Growing extends ItemStackHandler {
+            private Growing() {
+                super(20);
+            }
+
+            private void grow() {
+                NonNullList<ItemStack> more = NonNullList.withSize(stacks.size() + 1, ItemStack.EMPTY);
+                for (int slot = 0; slot < stacks.size(); slot++) {
+                    more.set(slot, stacks.get(slot));
+                }
+                stacks = more;
+            }
+        }
+        Growing block = behindAPad(helper, SOURCE, new Growing());
+        List<Item> things = List.of(Items.TUFF, Items.DIRT, Items.STONE, Items.SAND, Items.GRAVEL, Items.COAL, Items.STICK, Items.CLAY, Items.FLINT, Items.BONE);
+        for (int slot = 0; slot < things.size(); slot++) {
+            block.setStackInSlot(slot, new ItemStack(things.get(slot), 5));
+        }
+        topTier(helper, SOURCE_PAD);
+        PadFace itself = topPad(helper);
+        PadChannel knows = itself.link(ITEMS, TransferKind.ITEM);
+        long nothing = MachineMemoryTests.bytesOf(knows);
+        int moved = 0;
+        long[] kept = new long[2];
+        for (int look = 0; look < kept.length; look++) {
+            for (int send = 0; send < 30; send++) {
+                moved += sendItems(helper, block, List.of(itself));
+                block.grow();
+            }
+            kept[look] = MachineMemoryTests.bytesOf(knows);
+        }
+        helper.assertValueEqual(moved, 0, "the rig: items moved within the block");
+        helper.assertTrue(kept[0] > nothing + 1_000, "the rig: the pad keeps " + kept[0] + " bytes, and " + nothing + " before it sent");
+        helper.assertTrue(kept[1] < kept[0] + 1_000, "a pad knew " + kept[0] + " bytes of its block after thirty numbers of slots and "
+                + kept[1] + " after sixty");
         helper.succeed();
     }
 

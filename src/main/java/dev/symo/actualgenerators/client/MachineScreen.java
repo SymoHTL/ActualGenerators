@@ -92,6 +92,34 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         this.imageHeight = menu.windowHeight();
     }
 
+    @Override
+    protected void init() {
+        shutWhatHasNoRoom(true);
+        super.init();
+    }
+
+    @Override
+    protected int besideLeft() {
+        return menu.besideLeft();
+    }
+
+    @Override
+    protected int besideRight() {
+        return menu.besideRight(sideConfigOpen);
+    }
+
+    /** On a screen too narrow for both panels one of them shuts: of a click the one that was out before. */
+    private void shutWhatHasNoRoom(boolean sides) {
+        if (MachineLayout.hasRoom(width, imageWidth, besideLeft(), besideRight())) {
+            return;
+        }
+        if (sides) {
+            sideConfigOpen = false;
+        } else {
+            menu.setUpgradesOpen(false);
+        }
+    }
+
     /**
      * The layers, fixed: the background and chrome ({@link #renderBg}), the slots and labels
      * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link Layers#OVERLAY}
@@ -806,6 +834,10 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             // The panel is this screen's own: nothing is sent, and the next window opens the same way.
             upgradesRemembered = !menu.upgradesOpen();
             menu.setUpgradesOpen(upgradesRemembered);
+            if (sideConfigOpen) {
+                shutWhatHasNoRoom(true);
+                sidesRemembered = sideConfigOpen;
+            }
             playClick();
             return true;
         }
@@ -819,6 +851,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.configButton())) {
             sideConfigOpen = !sideConfigOpen;
             sidesRemembered = sideConfigOpen;
+            shutWhatHasNoRoom(false);
+            upgradesRemembered = menu.upgradesOpen();
             playClick();
             return true;
         }

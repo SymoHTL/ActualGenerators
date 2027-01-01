@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.AreaWatch;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.ClientBlocks;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LiveChunks;
@@ -113,7 +114,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     private static final Map<ServerLevel, Map<BlockPos, MultiblockControllerBlockEntity>> LOADED = new HashMap<>();
     /** The client's controllers, registered on load like the pads are. */
-    private static final Set<MultiblockControllerBlockEntity> CLIENT = new HashSet<>();
+    private static final ClientBlocks<MultiblockControllerBlockEntity> CLIENT = new ClientBlocks<>();
 
     /** How much further than the structure's own reach a player may stand and still be building. */
     private static final int BUILD_REACH = 16;
@@ -1223,8 +1224,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         List<BlockPos> poured = new ArrayList<>();
         Structure last = structure != null ? structure : lastFloor != null ? lastFloor : halfDown;
         if (floorTakesFluid() && last != null) {
+            Collection<MultiblockControllerBlockEntity> all = controllersIn(level);
             for (BlockPos pos : last.floor()) {
-                if (!within(min, max, 0, pos) && isPoured(level.getFluidState(pos)) && !anotherHolds(level, pos)) {
+                if (!within(min, max, 0, pos) && isPoured(level.getFluidState(pos)) && !anotherHolds(all, pos)) {
                     poured.add(pos.immutable());
                 }
             }
@@ -1232,10 +1234,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return poured;
     }
 
-    private boolean anotherHolds(Level level, BlockPos pos) {
-        for (MultiblockControllerBlockEntity controller : level instanceof ServerLevel server ? loadedControllers(server) : CLIENT) {
+    private boolean anotherHolds(Collection<MultiblockControllerBlockEntity> all, BlockPos pos) {
+        for (MultiblockControllerBlockEntity controller : all) {
             Structure box = controller.structure;
-            if (controller != this && controller.level == level && box != null && box.contains(pos)) {
+            if (controller != this && box != null && box.contains(pos)) {
                 return true;
             }
         }
@@ -1250,8 +1252,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** The controllers of the boxes that stand where {@code box} is or reach into it: asked once a walk, not once a block. */
     public List<MultiblockControllerBlockEntity> standingIn(Level level, Structure box) {
         List<MultiblockControllerBlockEntity> beside = new ArrayList<>();
-        for (MultiblockControllerBlockEntity controller : level instanceof ServerLevel server ? loadedControllers(server) : CLIENT) {
-            if (controller != this && controller.level == level && controller.structure != null && controller.structure.touches(box)) {
+        for (MultiblockControllerBlockEntity controller : controllersIn(level)) {
+            if (controller != this && controller.structure != null && controller.structure.touches(box)) {
                 beside.add(controller);
             }
         }
@@ -1839,9 +1841,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return controllers == null ? List.of() : Collections.unmodifiableCollection(controllers.values());
     }
 
-    /** Every controller the client has loaded, for the overlay; never scan chunks for them. */
-    public static Collection<MultiblockControllerBlockEntity> clientControllers() {
-        return CLIENT;
+    /** Every controller that stands in the client's level, for what is drawn and heard of them; never scan chunks for them. */
+    public static List<MultiblockControllerBlockEntity> clientControllers(Level level) {
+        return CLIENT.in(level);
+    }
+
+    private static Collection<MultiblockControllerBlockEntity> controllersIn(Level level) {
+        return level instanceof ServerLevel server ? loadedControllers(server) : clientControllers(level);
     }
 
     @Override
@@ -1923,8 +1929,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     public static void levelUnloaded(LevelAccessor level) {
         if (level instanceof ServerLevel server) {
             LOADED.remove(server);
-        } else {
-            CLIENT.removeIf(controller -> controller.getLevel() == level);
         }
     }
 

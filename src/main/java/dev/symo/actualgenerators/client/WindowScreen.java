@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.Turns;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -46,6 +47,38 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
     /** Closes what is open inside the window: a popover, a page. The first press of Escape does. */
     protected boolean closeInner() {
         return false;
+    }
+
+    // ------------------------------------------------------------------ where it stands
+
+    /** How far what is drawn beside the window reaches past its left edge: a panel that is out. */
+    protected int besideLeft() {
+        return 0;
+    }
+
+    /** And past its right one, where every window has its tabs. */
+    protected int besideRight() {
+        return MachineLayout.BAY_WIDTH;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        standWhereAllIsSeen();
+    }
+
+    /** With the first frame and with whatever opens beside it: on a narrow screen the window moves aside for it. */
+    private void standWhereAllIsSeen() {
+        int moved = MachineLayout.windowX(width, imageWidth, besideLeft(), besideRight()) - leftPos;
+        if (moved == 0) {
+            return;
+        }
+        leftPos += moved;
+        for (GuiEventListener inside : children()) {
+            if (inside instanceof AbstractWidget box) {
+                box.setX(box.getX() + moved);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ keys and clicks
@@ -162,6 +195,7 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
 
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        standWhereAllIsSeen();
         mouse.frame();
         renderWindow(graphics, mouseX, mouseY, partialTick);
     }

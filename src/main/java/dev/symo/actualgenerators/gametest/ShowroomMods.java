@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -530,6 +531,11 @@ public final class ShowroomMods extends BenchStations.Station {
         sign(helper, new BlockPos(21, 3, 24), FROM_THE_SOUTH, "Powah + cube", "> infusers", "rest > base", "");
     }
 
+    @Override
+    public boolean finishes() {
+        return true;
+    }
+
     /**
      * What needs the other mods' blocks to have ticked: Flux's network and its two devices,
      * the laser link and its cards, both patterns, the pads on the infusers (whose faces are read
@@ -690,8 +696,8 @@ public final class ShowroomMods extends BenchStations.Station {
     static @Nullable String nothingBehind(PadFace pad) {
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY)) {
-                var link = pad.link(channel, kind);
-                if (!link.participates() && !link.pushEnabled()) {
+                PadChannel link = pad.linkIfSet(channel, kind);
+                if (link == null || !link.participates() && !link.pushEnabled()) {
                     continue;
                 }
                 IItemHandler items = kind == TransferKind.ITEM ? pad.targetItems() : null;

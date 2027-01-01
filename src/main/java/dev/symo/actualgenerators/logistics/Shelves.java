@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.logistics;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
@@ -19,33 +21,46 @@ final class Shelves {
     private record Shelf(ItemStack thing, FilterRule under) {
     }
 
+    /** A block has six sides, and each can show other slots of it. */
+    private static final int MOST_VIEWS = Direction.values().length;
+
     private @Nullable Object store;
-    /** By the slot as the sending pad counts it, and by how many slots that one sees: two sides of a block can show different ones. */
-    private final Long2ObjectMap<Shelf> shelves = new Long2ObjectOpenHashMap<>(0);
+    /**
+     * By how many slots the sending pad sees, and by the slot as that one counts it: two sides of a block can show different
+     * ones. A block whose slots change in number (a storage with one more chest on it) leaves the last number behind, and
+     * the oldest goes: what it still was good for is found out again with the next send.
+     */
+    private final Int2ObjectLinkedOpenHashMap<Int2ObjectMap<Shelf>> views = new Int2ObjectLinkedOpenHashMap<>(0);
     /** What came straight back, by how much of it the block showed then. */
     private final Map<Object, Long> cameBack = new HashMap<>(2);
 
     private void open(Object store) {
         if (this.store != store) {
             this.store = store;
-            shelves.clear();
+            views.clear();
             cameBack.clear();
         }
     }
 
-    private static long key(IItemHandler source, int slot) {
-        return (long) source.getSlots() << Integer.SIZE | slot;
-    }
-
     boolean has(IItemHandler store, IItemHandler source, int slot, ItemStack thing, FilterRule under) {
         open(store);
-        Shelf shelf = shelves.get(key(source, slot));
+        Int2ObjectMap<Shelf> view = views.get(source.getSlots());
+        Shelf shelf = view == null ? null : view.get(slot);
         return shelf != null && ItemStack.isSameItemSameComponents(shelf.thing(), thing) && shelf.under().equals(under);
     }
 
     void put(IItemHandler store, IItemHandler source, int slot, ItemStack thing, FilterRule under) {
         open(store);
-        shelves.put(key(source, slot), new Shelf(thing.copyWithCount(1), under));
+        int slots = source.getSlots();
+        Int2ObjectMap<Shelf> view = views.get(slots);
+        if (view == null) {
+            if (views.size() >= MOST_VIEWS) {
+                views.removeFirst();
+            }
+            view = new Int2ObjectOpenHashMap<>();
+            views.put(slots, view);
+        }
+        view.put(slot, new Shelf(thing.copyWithCount(1), under));
     }
 
     /** Whether this fluid or chemical came straight back the last time, and the block shows as much of it now as it did then. */

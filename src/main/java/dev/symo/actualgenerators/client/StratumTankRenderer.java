@@ -107,8 +107,8 @@ public final class StratumTankRenderer {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         RenderType type = Sheets.translucentCullBlockSheet();
         boolean any = false;
-        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers()) {
-            if (!(controller instanceof StratumTankBlockEntity tank) || tank.getLevel() != level) {
+        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {
+            if (!(controller instanceof StratumTankBlockEntity tank)) {
                 continue;
             }
             Structure box = tank.structure();

@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.TransferKind;
 import com.refinedmods.refinedstorage.api.autocrafting.task.ExternalPatternSink;
 import com.refinedmods.refinedstorage.api.core.Action;
 import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
@@ -65,6 +66,11 @@ final class PadPatternSink implements PlatformPatternProviderExternalPatternSink
         @Override
         public boolean holds(ResourceLocation chemical) {
             return false;
+        }
+
+        @Override
+        public boolean waitsFor(TransferKind kind) {
+            return kind != TransferKind.CHEMICAL;
         }
 
         @Override

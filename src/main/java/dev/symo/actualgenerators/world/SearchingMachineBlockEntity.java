@@ -42,6 +42,12 @@ import java.util.function.LongSupplier;
  * after {@value #SOON} ticks, or at once where looking is the small part of it ({@link #isRich}), and each that
  * finds none doubles the wait again.
  *
+ * <p>Cost: a tick of looking reads at most 1,024 positions, so the largest box (33 a side, 35,937
+ * positions) takes 36 ticks when every section of it might hold something and one or two when none
+ * does. A machine asleep costs one comparison every {@code idleRecheckTicks}. Between two passes nobody
+ * asked for it rests three times as long as the looking of the pass takes, or {@code lookAgainTicks} where those are fewer;
+ * only one that got a place to work for every {@value #POSITIONS_A_PLACE} positions does not rest, and those after it rest a
+ * little longer each ({@link #shortRest}).
  *
  * <p>An operation is a batch of positions. They are picked when it starts, worked all at once when its time is
  * up and paid for, and what turned out to be gone by then is left out. One that finds no room for
@@ -109,8 +115,12 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     /** Ticks from one pass to the next while they find what nobody told of; none where it is as many as the config says. */
     @NotSaved("the first pass after a load asks the config")
     private int lookAgainAfter;
+    /** What the pass cost, in positions, with no tick counted for more than it may read: a layer of a chunk is read whole, and may be more than that. */
     @NotSaved("a pass starts over after a load")
-    private int passTicks;
+    private int passTook;
+    /** Ticks the pass went on with looking once it was through with the blocks of the area: {@link #lookFurther}. */
+    @NotSaved("a pass starts over after a load")
+    private int passFurther;
     /**
      * How many times as long as it took a pass is rested from where that is less than usual: once behind a rich one, and each pass
      * that is not rich doubles it. The next crop of a small field may be a tick late, and a rest of {@value #SOON} ticks for that left
@@ -331,7 +341,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 refused.add(level.getGameTime(), at);
             }
             if (outcome == Outcome.DONE) {
-                workedUntil = level.getGameTime() + HALT_HOLD_TICKS + passTicks;
+                workedUntil = level.getGameTime() + HALT_HOLD_TICKS + ticksOfAPass();
             }
             if (passFound.remove(at.asLong()) && outcome == Outcome.DONE) {
                 passGave++;
@@ -434,8 +444,9 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             shortRest = isRich() ? 1 : Math.min(2 * shortRest, SOON);
             passing = true;
             passAgain = false;
-            passTicks = 0;
+            passFurther = 0;
             passRead = 0;
+            passTook = 0;
             passBegan = level.getGameTime();
             tile = 0;
             passFound.clear();
@@ -445,12 +456,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             stoodIn.clear();
             passBegins(level);
         }
-        passTicks++;
         BoundingBox box = box();
         int chunksX = SectionPos.blockToSectionCoord(box.maxX()) - SectionPos.blockToSectionCoord(box.minX()) + 1;
         int chunksZ = SectionPos.blockToSectionCoord(box.maxZ()) - SectionPos.blockToSectionCoord(box.minZ()) + 1;
         int tiles = chunksX * chunksZ * box.getYSpan();
-        int most = ServerConfig.valueOr(ServerConfig.AREA_POSITIONS_PER_TICK, 1024);
+        int most = positionsATick();
         int budget = most;
         while (tile < tiles && budget > 0 && found.size() < mostAtOnce()) {
             int layer = tile / (chunksX * chunksZ);
@@ -461,17 +471,19 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             tile++;
         }
         passRead += most - budget;
+        passTook += Math.min(most, most - budget);
         if (tile < tiles) {
             return;
         }
         if (budget > 0 && found.isEmpty() && lookFurther(level, budget)) {
+            passFurther++;
             return;
         }
         if (tile >= tiles && budget > 0) {
             passing = false;
             lookedOnce = true;
             if (isRich()) {
-                workedUntil = Math.max(workedUntil, level.getGameTime() + passTicks + 1);
+                workedUntil = Math.max(workedUntil, level.getGameTime() + ticksOfAPass() + 1);
             }
             lookAgainIn(level, isRich() || unasked && passGave > 0 ? soon() : unasked ? Math.max(soon(), 2 * betweenPasses()) : betweenPasses());
         }
@@ -489,8 +501,9 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     /** As soon as it may look again: a large area takes more ticks to go through, and then it rests for more of them. */
     private int soon() {
-        int usual = Math.max(SOON, 3 * passTicks);
-        return isRich() ? 1 : shortRest > 0 ? Math.min(usual, shortRest * passTicks) : usual;
+        int ticks = ticksOfAPass();
+        int usual = Math.max(SOON, 3 * ticks);
+        return isRich() ? 1 : shortRest > 0 ? Math.min(usual, shortRest * ticks) : usual;
     }
 
     /**
@@ -623,9 +636,16 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
     }
 
-    /** In how many ticks the last pass looked at blocks. */
+    /**
+     * How many ticks the looking of the last pass takes by itself, whatever work held it up: a lake drained in one pass of 600 ticks is
+     * looked through in 18, and the Pump at the dry lake said "Working" for as long as the draining had taken (2027-01-01).
+     */
     public int ticksOfAPass() {
-        return passTicks;
+        return Math.ceilDiv(passTook, positionsATick()) + passFurther;
+    }
+
+    private static int positionsATick() {
+        return Math.max(1, ServerConfig.valueOr(ServerConfig.AREA_POSITIONS_PER_TICK, 1024));
     }
 
     /** An operation that is paid for got only a part of it done: the rest waits, and is not paid for again. */

@@ -44,7 +44,7 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
     /** A window with a box to type in adds it after this. */
     @Override
     protected void init() {
-        left = (width - windowWidth) / 2;
+        left = MachineLayout.windowX(width, windowWidth, 0, MachineLayout.BAY_WIDTH);
         top = (height - windowHeight) / 2;
     }
 

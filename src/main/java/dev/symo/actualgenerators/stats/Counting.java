@@ -133,8 +133,11 @@ public final class Counting<L extends Ledger> {
         }
     }
 
-    /** The block's chunk goes away and the block entity with it. */
+    /** The block's chunk goes away and the block entity with it. A client counts nothing, and its thread stays out of what the server's goes through. */
     public void unloaded(BlockEntity block) {
+        if (!(block.getLevel() instanceof ServerLevel)) {
+            return;
+        }
         if (ledger != null && always()) {
             AWAY.put(Away.of(block), ledger);
             ledger = null;

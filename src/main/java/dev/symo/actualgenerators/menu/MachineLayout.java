@@ -51,12 +51,11 @@ public final class MachineLayout {
         }
 
         /**
-         * For what a window draws beside itself as well: inside the window's height, and no
-         * farther out on either side than {@link #ROOM_BESIDE}, the room the narrowest screen
-         * leaves there.
+         * For a panel a window draws beside itself as well: inside the window's height, and no farther out than {@link #NARROWEST_SCREEN}
+         * has room for with the window moved aside and its tabs in sight ({@link #windowX}).
          */
         public boolean fitsOnScreen(int windowHeight) {
-            return x >= -ROOM_BESIDE && x + width <= WIDTH + ROOM_BESIDE && y >= 0 && y + height <= windowHeight;
+            return x >= WIDTH + BAY_WIDTH - NARROWEST_SCREEN && x + width <= NARROWEST_SCREEN && y >= 0 && y + height <= windowHeight;
         }
 
         /** Whether {@code other} lies wholly inside this box. */
@@ -166,11 +165,23 @@ public final class MachineLayout {
     public static final Box SIDE_PANEL_UNDER_TAB = new Box("side panel", SIDE_PANEL.x(),
             UPGRADE_TAB.y() + UPGRADE_TAB.height() + 4, SIDE_PANEL.width(), SIDE_PANEL.height());
     /**
-     * How many pixels of screen stand beside a machine window at the smallest it is ever shown:
-     * auto GUI scale on a 2560x1440 or a 3840x2160 screen is a screen of 426, and (426 - 176) / 2
-     * is this. Whatever a window draws beside itself, a panel or a bay, ends inside it.
+     * The game takes the largest GUI scale that leaves this much, so "Auto" comes down to it: a game on half of a 1920 or a 2560 wide screen
+     * has it, a whole 1920x1200 has 384, a whole 2560x1440 or 3840x2160 has 426.
      */
-    public static final int ROOM_BESIDE = 125;
+    public static final int NARROWEST_SCREEN = 320;
+
+    /**
+     * Where a window begins on a screen this wide: in the middle, or as far off it as what reaches past its left and its right edge needs to
+     * be seen whole, as the game moves its own window for the recipe book.
+     */
+    public static int windowX(int screenWidth, int windowWidth, int left, int right) {
+        return Math.max(left, Math.min((screenWidth - windowWidth) / 2, screenWidth - windowWidth - right));
+    }
+
+    /** Whether a window has room there for both. */
+    public static boolean hasRoom(int screenWidth, int windowWidth, int left, int right) {
+        return left + windowWidth + right <= screenWidth;
+    }
 
     private static final int UPGRADE_PANEL_WIDTH = 116;
     private static final int UPGRADE_PANEL_GAP = 4;
