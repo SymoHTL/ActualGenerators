@@ -70,8 +70,8 @@ import java.util.function.Supplier;
  * every pad on the network as they change, which is what the client draws.
  *
  * <p>Pads do not tick; networks do, and only the ones with something to do. A network with no
- * sending pad never runs at all; one whose last pass moved nothing drops to a much longer interval
- * until an event wakes it. Placing, breaking, configuring or powering a pad, or a neighbour of one
+ * sending pad never runs at all; a sender that moved nothing is tried more and more seldom
+ * until an event wakes its network. Placing, breaking, configuring or powering a pad, or a neighbour of one
  * changing, is such an event.
  *
  * <p>A network is sixteen channels, XNet's way: each channel carries any set of items, fluids,
@@ -2222,7 +2222,7 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
-    /** How long a sender that moved nothing lies quiet, and how often a network with no sender looks. */
+    /** The longest a sender that moves nothing lies quiet, and how often a network with no sender looks. */
     private static int idle() {
         return Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40));
     }
@@ -2290,7 +2290,7 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         // A network comes back when the next of its senders is tried: one that moved something
-        // on its clock, one that moved nothing an idle interval later, each for itself. The
+        // on its clock, one that moved nothing after a longer wait each time, each for itself. The
         // whole network backing off after a pass that moved nothing put a sender with plenty
         // to move to sleep behind one with nothing, and behind every pass a wake brought
         // between two of its sends (the showroom's Tesla Array, 2026-12-19).
@@ -2375,7 +2375,7 @@ public class LinkNetworkManager extends SavedData {
         }
 
         boolean moved = false;
-        long quietUntil = time + idle();
+        int longest = idle();
         for (int channels = network.carrying(); channels != 0; channels &= channels - 1) {
             int channel = Integer.numberOfTrailingZeros(channels);
             int kinds = network.channel(channel).kinds();
@@ -2404,8 +2404,9 @@ public class LinkNetworkManager extends SavedData {
                                 && LinkTransfer.run(kind, channel, distribution, sender, receivers, power,
                                         refused, ledger)) {
                             moved = true;
+                            link.movedSomething();
                         } else {
-                            link.movedNothing(quietUntil, network.woken);
+                            link.movedNothing(longest, network.woken);
                         }
                     }
                     senders.triedAt(place, link.nextTryAt(network.woken));

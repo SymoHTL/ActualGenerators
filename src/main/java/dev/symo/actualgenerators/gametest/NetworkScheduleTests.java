@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -77,7 +78,8 @@ public final class NetworkScheduleTests {
         UUID network = face(helper, SOURCE_PAD).networkId();
         Set<Long> looks = new HashSet<>();
         helper.startSequence()
-                .thenIdle(60)
+                // So that the watched ticks end with the sender's Delay over and its next look still some way off: only a wake makes it send then.
+                .thenIdle(85)
                 .thenExecuteFor(WATCHED, () -> looks.add(manager.nextLookAt(network)))
                 .thenExecute(() -> {
                     helper.assertTrue(looks.size() <= WATCHED / idle + 2, "a network with nothing to move was looked at " + looks.size()
@@ -86,6 +88,8 @@ public final class NetworkScheduleTests {
                     if (helper.getBlockEntity(SOURCE) instanceof Container source) {
                         source.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
                     }
+                    long left = manager.nextLookAt(network) - helper.getLevel().getGameTime();
+                    helper.assertTrue(left > 3, "the rig: the network is looked at by itself in " + left + " ticks");
                     sender.setAmount(8);
                 })
                 .thenIdle(2)
@@ -190,7 +194,46 @@ public final class NetworkScheduleTests {
                 .thenSucceed();
     }
 
-    /** A sender that had nothing lies quiet for two seconds, unless its network is woken, as by any change to the block beside a pad. */
+    /**
+     * A machine that takes a whole stack at once and has room for no more was full at every other try of its pad, which then rested for
+     * forty ticks at any tier: it stood still for more than half of the time.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void aMachineThatTakesAStackAtATimeIsNeverShortOfOne(GameTestHelper helper) {
+        int every = 8;
+        int sets = 30;
+        Container from = barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        ItemStackHandler machine = ForeignInventories.install(helper, NEAR, new ItemStackHandler(1));
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        PadFace pad = face(helper, SOURCE_PAD);
+        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.NETHERITE_TIER_UPGRADE.get()));
+        PadChannel out = pad.link(0, TransferKind.ITEM);
+        out.setRole(false, true);
+        out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        face(helper, NEAR_PAD).link(0, TransferKind.ITEM).setRole(true, false);
+        int[] done = new int[1];
+        int[] atWork = new int[1];
+        from.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(machine.getStackInSlot(0).getCount(), 64, "the rig: what the machine has to begin with"))
+                .thenExecuteFor(every * sets, () -> {
+                    for (int slot = 0; slot < from.getContainerSize(); slot++) {
+                        from.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+                    }
+                    atWork[0]--;
+                    if (atWork[0] <= 0 && machine.getStackInSlot(0).getCount() == 64) {
+                        machine.extractItem(0, 64, false);
+                        atWork[0] = every;
+                        done[0]++;
+                    }
+                })
+                .thenExecute(() -> helper.assertTrue(done[0] >= sets * 9 / 10, "a machine that takes a stack every " + every + " ticks got "
+                        + done[0] + " of " + sets + " from a Netherite pad"))
+                .thenSucceed();
+    }
+
+    /** A sender that found nothing for a while lies quiet for two seconds, unless its network is woken, as by any change to the block beside a pad. */
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void aSenderThatLiesQuietIsTriedOnceItsNetworkIsWoken(GameTestHelper helper) {
         LinkNetworkManager manager = manager(helper);
@@ -203,7 +246,7 @@ public final class NetworkScheduleTests {
         face(helper, NEAR_PAD).link(0, TransferKind.ITEM).setRole(true, false);
         UUID network = face(helper, SOURCE_PAD).networkId();
         helper.startSequence()
-                .thenIdle(50)
+                .thenIdle(90)
                 .thenWaitUntil(() -> {
                     // It was tried more than its Delay of 20 ticks ago, and the 40 it lies quiet for are not over.
                     long left = manager.nextLookAt(network) - helper.getLevel().getGameTime();

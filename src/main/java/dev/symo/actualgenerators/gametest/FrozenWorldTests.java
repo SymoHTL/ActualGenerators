@@ -110,8 +110,8 @@ public final class FrozenWorldTests {
             }
         };
         helper.startSequence()
-                // The pads have looked at their blocks and lie quiet, and their Delay is over: from here on a wake makes them send.
-                .thenIdle(LogicPadTests.items(helper, LogicPadTests.SOURCE_PAD).delayTicks() + 5)
+                // The pads have looked at their blocks twice, a Delay apart, and lie quiet, and the Delay since is over: a wake makes them send.
+                .thenIdle(2 * LogicPadTests.items(helper, LogicPadTests.SOURCE_PAD).delayTicks() + 5)
                 .thenExecute(() -> {
                     server.tickRateManager().setFrozen(true);
                     NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, frozen);

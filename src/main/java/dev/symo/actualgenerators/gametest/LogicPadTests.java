@@ -466,7 +466,8 @@ public final class LogicPadTests {
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
-                .thenIdle(EnergyInjectorBlockEntity.USAGE_TICKS + 5)
+                // The pad was tried twice by then and lies quiet, and its Delay is over: the wake makes it send.
+                .thenIdle(EnergyInjectorBlockEntity.USAGE_TICKS + 25)
                 .thenExecute(() -> {
                     helper.assertValueEqual(injector(helper).paidOverTheLastSecond(), 0L,
                             "a network with nothing to move has paid nothing");

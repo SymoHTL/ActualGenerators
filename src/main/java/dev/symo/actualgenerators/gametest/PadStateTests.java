@@ -412,6 +412,45 @@ public final class PadStateTests {
                 .thenSucceed();
     }
 
+    /** Tried again after its own wait, then after twice as long each time up to the longest, and from the start once something went. */
+    @GameTest(template = PLATFORM)
+    public static void aPadThatMovesNothingLooksMoreAndMoreSeldom(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        PadChannel link = face(helper, at.south()).link(ITEMS, TransferKind.ITEM);
+        link.setDelay(20);
+        long now = 1000;
+        for (int wait : new int[]{20, 40, 80, 100, 100}) {
+            now = triedInVain(helper, link, now, 0, wait);
+        }
+        // Woken before its time, it found nothing again: that is no reason to begin anew.
+        now = triedInVain(helper, link, now - 50, 1, 100);
+        link.sentAt(now);
+        link.movedSomething();
+        helper.assertValueEqual(link.nextTryAt(1), now + 20, "the next send of a pad that moved something");
+        now = triedInVain(helper, link, now + 20, 1, 20);
+        triedInVain(helper, link, now, 1, 40);
+        link.setDelay(300);
+        triedInVain(helper, link, now, 1, 300);
+        // One that finds nothing all night looks as seldom at the end of it.
+        link.setDelay(20);
+        now += 300;
+        for (int tries = 0; tries < 70; tries++) {
+            now = triedInVain(helper, link, now, 1, 100);
+        }
+        helper.succeed();
+    }
+
+    /** A try that moves nothing, and the tick of the next one: {@code wait} ticks later, a hundred being the longest. */
+    private static long triedInVain(GameTestHelper helper, PadChannel link, long now, long wake, int wait) {
+        link.sentAt(now);
+        link.movedNothing(100, wake);
+        helper.assertValueEqual(link.nextTryAt(wake) - now, (long) wait, "ticks until a pad that moved nothing is tried again");
+        helper.assertTrue(!link.dueAt(now + wait - 1, wake) && link.dueAt(now + wait, wake), "the pad is not due exactly " + wait + " ticks later");
+        return now + wait;
+    }
+
     /** A wait set shorter went on for as long as it was when the last send went: a minute, at the longest one. */
     @GameTest(template = PLATFORM)
     public static void aShorterDelayCountsFromTheLastSend(GameTestHelper helper) {

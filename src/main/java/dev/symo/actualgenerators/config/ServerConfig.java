@@ -1646,10 +1646,12 @@ public final class ServerConfig {
         BUILDER.comment("Logic Pads: the wireless logistics network.").push("logic_pads");
 
         BUILDER.comment(
-                "Ticks a sending pad waits after a send that moved nothing, before it looks again.",
+                "The most ticks a sending pad waits after a send that moved nothing, before it looks again;",
+                "one whose own Delay is longer waits that.",
                 "Nothing tells a pad that somebody put an item in a chest six hundred blocks away,",
-                "so a pad with a source has to look. This is how slowly it looks while there is",
-                "nothing to find; the first thing it does move puts it back on its own Delay.",
+                "so a pad with a source has to look. It looks again after its own Delay first, then",
+                "after twice as long each time, up to this many ticks; the first thing it does move",
+                "puts it back on its own Delay.",
                 "Every sender waits for itself: one with nothing to move holds up no other.");
         LINK_IDLE_INTERVAL_TICKS = BUILDER.defineInRange("idleIntervalTicks", 40, 1, 1200);
 

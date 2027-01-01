@@ -78,9 +78,9 @@ go below their own wait: they send items every tick with Delay at 1.
 through. Left alone, a pad moves exactly its tier's rate: an untiered pad eight
 items every 20 ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
-next sender on it is due. A sender that had nothing to move looks again two seconds later, or as
-soon as something wakes its network, and holds up no other sender meanwhile; an idle network costs
-next to nothing.
+next sender on it is due. A sender that had nothing to move looks again after its own Delay, then
+after twice as long each time, up to 40 ticks, or as soon as something wakes its network. It holds up
+no other sender meanwhile, and an idle network costs next to nothing.
 
 Energy has an Amount and a Delay, and no keep. Redstone has one number, **Full**, on Out's card:
 what the stock source calls fifteen. See [Redstone over the network](redstone.md).

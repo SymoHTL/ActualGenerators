@@ -117,6 +117,11 @@ public class PadChannel {
     private long quietUntil;
     @NotSaved("goes with quietUntil")
     private long quietWake;
+    /** How many tries in a row moved nothing. */
+    @NotSaved("a pad that is loaded starts with its own wait")
+    private int inVain;
+    /** Past this many the wait doubles no more: twelve times over a tick is longer than any rest the config allows. */
+    private static final int MOST_DOUBLINGS = 12;
 
     /**
      * The wait and the most a send carries, as last worked out from the pad's tier, its numbers and the config, with the
@@ -548,14 +553,23 @@ public class PadChannel {
         quietUntil = 0;
     }
 
+    /** The attempt moved something: the next one that does not is tried again after the pad's own wait. */
+    public void movedSomething() {
+        inVain = 0;
+    }
+
     /**
-     * The attempt moved nothing: nothing tells a pad when a chest far away has something in it
-     * again, so it looks again at {@code until} and no sooner, unless its network is woken. The
-     * quiet is this pad's own; the other senders of its network keep their clocks.
+     * The attempt moved nothing. Nothing tells a pad when a chest far away has something in it again or a machine
+     * has room, so it looks again: first after its own wait, then after twice as long each time, and at most
+     * {@code longest} ticks later, or its own wait where that is longer. A pad that feeds a machine which takes a
+     * stack at a time is back in time, and one with nothing to do for long looks seldom. A network that is woken has
+     * it tried at once, and the doubling goes on from there. The quiet is this pad's own; the other senders of its
+     * network keep their clocks.
      */
-    public void movedNothing(long until, long wake) {
-        quietUntil = until;
+    public void movedNothing(int longest, long wake) {
+        quietUntil = lastSentAt + Math.min(longest, (long) delayTicks() << inVain);
         quietWake = wake;
+        inVain = Math.min(inVain + 1, MOST_DOUBLINGS);
     }
 
     // ------------------------------------------------------------------ filter
