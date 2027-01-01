@@ -2461,6 +2461,15 @@ public final class CompatTests {
         return (Long) call(AE2_ME_STORAGE, storageOf(grid), "insert", key(item), amount, ae2Enum(AE2_ACTIONABLE, "MODULATE"), nobody());
     }
 
+    /** How many of that many it would take. */
+    static long fitsIntoTheNetwork(Object grid, Item item, long amount) {
+        return (Long) call(AE2_ME_STORAGE, storageOf(grid), "insert", key(item), amount, ae2Enum(AE2_ACTIONABLE, "SIMULATE"), nobody());
+    }
+
+    static long outOfTheNetwork(Object grid, Item item, long amount) {
+        return (Long) call(AE2_ME_STORAGE, storageOf(grid), "extract", key(item), amount, ae2Enum(AE2_ACTIONABLE, "MODULATE"), nobody());
+    }
+
     static long inTheNetwork(Object grid, Item item) {
         return (Long) call(AE2_ME_STORAGE, storageOf(grid), "extract", key(item), Long.MAX_VALUE,
                 ae2Enum(AE2_ACTIONABLE, "SIMULATE"), nobody());

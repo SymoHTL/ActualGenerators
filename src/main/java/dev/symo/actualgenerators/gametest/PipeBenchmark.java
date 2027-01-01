@@ -213,6 +213,8 @@ public final class PipeBenchmark {
         void report();
     }
 
+    private static final int MOST_LETTERS = 900;
+
     static void drive(GameTestHelper helper, Timed run) {
         Consumer<ServerTickEvent.Pre> listener = event -> run.tick();
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerTickEvent.Pre.class, listener);
@@ -223,7 +225,10 @@ public final class PipeBenchmark {
                 helper.fail(run.mover() + ": the run was not over when its last tick had passed");
             }
             if (!run.wrong().isEmpty()) {
-                helper.fail(run.mover() + ": " + String.join("; ", run.wrong()));
+                run.wrong().forEach(why -> LOGGER.error("[bench-wrong] {}: {}", run.mover(), why));
+                String all = run.mover() + ": " + run.wrong().size() + " times no measurement: " + String.join("; ", run.wrong());
+                // The game writes a failure into a book, and a page over its length ends the server.
+                helper.fail(all.length() <= MOST_LETTERS ? all : all.substring(0, MOST_LETTERS) + " ... (all of it stands in the log)");
             }
             helper.succeed();
         });
