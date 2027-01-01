@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -46,8 +47,8 @@ public final class PumpTests {
     private static final BlockPos MACHINE = FLOOR.above();
     /** Over a hole in the floor's stead: what it drains is two below it. */
     private static final BlockPos RAISED = MACHINE.above(2);
-    /** Three buckets at a bucket a second, and the look before them. */
-    private static final int THREE = 75;
+    /** Three buckets at eighteen ticks each, and the look before them. */
+    private static final int THREE = 68;
 
     private PumpTests() {
     }
@@ -568,6 +569,36 @@ public final class PumpTests {
                     helper.assertValueEqual(pumped[0], 0, "the mB it still gets out of a pool of 576 sources");
                     helper.assertValueEqual(halt, Halt.NOT_ENDLESS, "what it says over it");
                 })
+                .thenSucceed();
+    }
+
+    /** Its Tier Upgrade is taken out while it pumps, and the batch it has paid for no longer fits its tank: the rest of it waits for room. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aBatchThatIsPaidForIsPumpedWhole(GameTestHelper helper) {
+        int[] batch = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, MACHINE, List.of(MACHINE.north().west(), MACHINE.north(), MACHINE.north().east()), Blocks.WATER);
+                    stand(helper, MACHINE, "pump", WorldMachineRigs.sheet(0)).tierSlot()
+                            .setStackInSlot(0, AreaMachineTests.upgradeTo(MachineTier.ULTIMATE));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(pump(helper, MACHINE).batch() > 1, "the rig: it pumps more than one bucket at once"))
+                .thenExecute(() -> {
+                    PumpBlockEntity pump = pump(helper, MACHINE);
+                    batch[0] = pump.batch();
+                    pump.tierSlot().setStackInSlot(0, ItemStack.EMPTY);
+                    int room = batch[0] / 2;
+                    pump.tank().setFluid(new FluidStack(Fluids.WATER, pump.tank().getCapacity() - room * 1_000));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(pump(helper, MACHINE).tank().room(), 0, "room in its tank"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(pump(helper, MACHINE).batch(), batch[0] - batch[0] / 2, "buckets it has paid for and not pumped yet");
+                    WorldMachineRigs.assertHalt(helper, pump(helper, MACHINE), Halt.NO_ROOM, "with a full tank");
+                    pump(helper, MACHINE).tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> assertHolds(helper, pump(helper, MACHINE), Fluids.WATER, (batch[0] - batch[0] / 2) * 1_000))
                 .thenSucceed();
     }
 

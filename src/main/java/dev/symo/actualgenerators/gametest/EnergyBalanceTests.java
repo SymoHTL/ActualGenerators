@@ -598,28 +598,28 @@ public final class EnergyBalanceTests {
     public static void blockShifterRate(GameTestHelper helper) {
         Supplier<BlockShifterBlockEntity> shifter = () -> at(helper, MACHINE, BlockShifterBlockEntity.class);
         spendsOnAnArea(helper, "block_shifter", WorldMachineRigs.blockShifter(helper, MACHINE),
-                () -> "stone it knows, " + everySecond(shifter.get(), shifter.get().baseTicks()) + " blocks a second");
+                () -> "stone it knows, " + everyTick(shifter.get(), shifter.get().baseTicks(), 25) + " blocks a tick");
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 600)
     public static void harvesterRate(GameTestHelper helper) {
         Supplier<HarvesterBlockEntity> harvester = () -> at(helper, MACHINE, HarvesterBlockEntity.class);
         spendsOnAnArea(helper, "harvester", WorldMachineRigs.harvester(helper, MACHINE, true),
-                () -> "ripe wheat, " + everySecond(harvester.get(), harvester.get().baseTicks()) + " plants a second");
+                () -> "ripe wheat, " + everyTick(harvester.get(), harvester.get().baseTicks(), 24) + " plants a tick");
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 600)
     public static void pumpRate(GameTestHelper helper) {
         Supplier<PumpBlockEntity> pump = () -> at(helper, MACHINE, PumpBlockEntity.class);
         spendsOnAnArea(helper, "pump", WorldMachineRigs.pump(helper, MACHINE, true),
-                () -> "three sources in a row, " + everySecond(pump.get(), pump.get().baseTicks()) + " buckets a second");
+                () -> "three sources in a row, " + everyTick(pump.get(), pump.get().baseTicks(), Integer.MAX_VALUE) + " buckets a tick");
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 600)
     public static void arcPylonRate(GameTestHelper helper) {
         Supplier<ArcPylonBlockEntity> pylon = () -> at(helper, MACHINE, ArcPylonBlockEntity.class);
         spendsOnAnArea(helper, "arc_pylon", WorldMachineRigs.arcPylon(helper, MACHINE),
-                () -> "a dozen mobs, " + everySecond(pylon.get(), pylon.get().baseTicks()) + " arcs a second");
+                () -> "a dozen mobs, " + everyTick(pylon.get(), pylon.get().baseTicks(), WorldMachineRigs.HERD) + " arcs a tick");
     }
 
     private static void spendsOnAnArea(GameTestHelper helper, String name, Rig rig, Supplier<String> note) {
@@ -628,9 +628,9 @@ public final class EnergyBalanceTests {
                 .thenSucceed();
     }
 
-    /** What a machine at this speed and batch gets through in a second. */
-    private static String everySecond(MachineBlockEntity machine, int baseTicks) {
-        return String.format(Locale.ROOT, "%.1f", 20.0 * machine.maxBatch() / machine.ticksForOperation(baseTicks));
+    /** What a machine at this speed and batch gets through in a tick out of a rig with so many places. The last tier takes more at once than most have. */
+    private static String everyTick(MachineBlockEntity machine, int baseTicks, int places) {
+        return String.format(Locale.ROOT, "%.2f", (double) Math.min(machine.maxBatch(), places) / machine.ticksForOperation(baseTicks));
     }
 
     // ------------------------------------------------------------------ multiblocks

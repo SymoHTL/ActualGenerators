@@ -119,6 +119,12 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         return true;
     }
 
+    /** Warm is not at work: between two landings it makes nothing, and its window says so. */
+    @Override
+    public boolean seemsAtWork() {
+        return false;
+    }
+
     /** What it turned down lies on top of it, and is what its slots have no room for. */
     private Halt whyNothing(ServerLevel level, BlockPos pos) {
         if (energy.isFull()) {

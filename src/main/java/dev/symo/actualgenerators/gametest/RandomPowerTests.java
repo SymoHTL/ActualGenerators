@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
@@ -41,6 +40,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -138,14 +138,15 @@ public final class RandomPowerTests {
         private long seed;
         /** FE that is in nobody's block or crystal: carried by hand from one to the other. */
         private long purse;
-        private long all;
+        /** Exact, and no long: a config at its edge fills several machines with the most a long can say, and a tick may leak two of them. */
+        private BigInteger all = BigInteger.ZERO;
         private long worked;
         /** Which machine holds how much, but for the banks: at rest it is every one's the same on every tick. */
         private List<Long> lay = List.of();
         private List<String> looked = List.of();
         private long stood;
-        private long mayLeak;
-        private long mostBefore;
+        private BigInteger mayLeak;
+        private BigInteger mostBefore;
         private int moved;
         /** How often an upgrade that came out left more FE in a machine than it holds without. */
         private int over;
@@ -178,8 +179,8 @@ public final class RandomPowerTests {
             over = 0;
             atRest = false;
             purse = 0;
-            mayLeak = 0;
-            mostBefore = 0;
+            mayLeak = BigInteger.ZERO;
+            mostBefore = BigInteger.ZERO;
             seed = round * 7919L + number * 104_729L;
             random = RandomSource.create(seed);
             hurry = RandomSource.create(seed + 1);
@@ -222,9 +223,9 @@ public final class RandomPowerTests {
                         last.removeFirst();
                     }
                     sweep();
-                    check("tick " + now + ", at once", 0);
+                    check("tick " + now + ", at once", BigInteger.ZERO);
                     // What the hand has just put in may be gone by the next look.
-                    mostBefore = ConfigAtItsEdge.inUse() ? Math.max(mostBefore, share()) : mostBefore;
+                    mostBefore = ConfigAtItsEdge.inUse() ? mostBefore.max(share()) : mostBefore;
                 }
                 for (BlockPos at : now % WindowSays.EVERY == 0 ? places : List.<BlockPos>of()) {
                     if (WindowSays.wrong(level, at) instanceof String says) {
@@ -271,12 +272,13 @@ public final class RandomPowerTests {
          * before the tick is over, so it is their word on neither side of it: what they may lose grows by a twentieth of
          * that a tick, to no more than all of them three times over: what one has leaked from may be the next one's at once.
          */
-        private long leak() {
-            long most = share();
-            long whole = Math.max(most, mostBefore);
+        private BigInteger leak() {
+            BigInteger most = share();
+            BigInteger whole = most.max(mostBefore);
             mostBefore = most;
             // A config may let a bank leak a whole second's share the tick after it was used.
-            mayLeak = ConfigAtItsEdge.inUse() ? LongMath.saturatedMultiply(3, whole) : Math.min(3 * whole, mayLeak + whole / 20 + 1);
+            BigInteger threeTimes = whole.multiply(BigInteger.valueOf(3));
+            mayLeak = ConfigAtItsEdge.inUse() ? threeTimes : threeTimes.min(mayLeak.add(whole.divide(BigInteger.valueOf(20))).add(BigInteger.ONE));
             return mayLeak;
         }
 
@@ -284,13 +286,13 @@ public final class RandomPowerTests {
          * What the banks would lose at once of what they hold. A config at its edge has a machine push all it holds into a bank and the bank
          * leak it whole, in one tick between two looks: there what any machine holds counts.
          */
-        private long share() {
+        private BigInteger share() {
             int permille = ServerConfig.SURGE_BANK_LEAK_PERMILLE.get();
-            long most = 0;
+            BigInteger most = BigInteger.ZERO;
             for (BlockPos at : places) {
                 if (permille > 0 && level.getBlockEntity(at) instanceof MachineBlockEntity machine
                         && (machine instanceof SurgeBankBlockEntity || ConfigAtItsEdge.inUse())) {
-                    most = LongMath.saturatedAdd(most, LongMath.saturatedAdd(machine.energyStorage().stored() / 1000 * permille, permille));
+                    most = most.add(BigInteger.valueOf(machine.energyStorage().stored() / 1000 * permille)).add(BigInteger.valueOf(permille));
                 }
             }
             return most;
@@ -357,15 +359,13 @@ public final class RandomPowerTests {
         }
 
         /** Fails the rig when FE was made or lost; true when some of it lies elsewhere than at the last look. */
-        private boolean check(String when, long mayFall) {
-            long now = total();
-            // By what is gone and not by the two sums: a config at its edge fills several machines with the most a long can say, and
-            // a sum that runs over is still right about the difference.
-            long gone = all - now;
-            if (gone < 0 || gone > mayFall) {
+        private boolean check(String when, BigInteger mayFall) {
+            BigInteger now = total();
+            BigInteger gone = all.subtract(now);
+            if (gone.signum() < 0 || gone.compareTo(mayFall) > 0) {
                 fail(when + ": there were " + all + " FE and there are " + now + ", with at most " + mayFall + " to leak");
             }
-            mayLeak -= gone;
+            mayLeak = mayLeak.subtract(gone);
             all = now;
             long there = lies();
             boolean went = there != stood;
@@ -377,7 +377,7 @@ public final class RandomPowerTests {
         private long lies() {
             long there = 0;
             for (BlockPos at : places) {
-                there = 31 * there + (level.getBlockEntity(at) instanceof MachineBlockEntity machine ? machine.energyStorage().stored() + inCrystals(machine) : 0L);
+                there = 31 * there + (level.getBlockEntity(at) instanceof MachineBlockEntity machine ? machine.energyStorage().stored() + inCrystals(machine).longValue() : 0L);
             }
             return there;
         }
@@ -443,7 +443,7 @@ public final class RandomPowerTests {
             long held = machine.energyStorage().stored();
             level.destroyBlock(at, true);
             // What was in its buffer goes with it.
-            all -= held;
+            all = all.subtract(BigInteger.valueOf(held));
             return what;
         }
 
@@ -458,7 +458,7 @@ public final class RandomPowerTests {
             if (random.nextInt(3) == 0 && level.getBlockEntity(at) instanceof MachineBlockEntity machine) {
                 // Full, and with upgrades somebody can take out of it: two full ones side by side hardly ever came about by play.
                 machine.upgradeInventory().insertItem(UpgradeType.ENERGY.ordinal(), ModItems.ENERGY_UPGRADE.toStack(1 + random.nextInt(8)), false);
-                all += machine.energyStorage().generate(machine.energyStorage().room());
+                all = all.add(BigInteger.valueOf(machine.energyStorage().generate(machine.energyStorage().room())));
             }
         }
 
@@ -518,7 +518,7 @@ public final class RandomPowerTests {
             }
             if (!coupler && chance < 3) {
                 long paid = GearPower.pay(player, holder, random.nextInt(100_000));
-                all -= paid;
+                all = all.subtract(BigInteger.valueOf(paid));
                 return holder + " pays " + paid;
             }
             IItemHandlerModifiable slots = coupler ? FluxCouplerItem.slots(holder) : GearPower.slots(holder);
@@ -576,22 +576,23 @@ public final class RandomPowerTests {
 
         // -------------------------------------------------------------- what there is
 
-        private long total() {
-            long fe = purse;
+        private BigInteger total() {
+            BigInteger fe = BigInteger.valueOf(purse);
             for (ItemStack stack : bag) {
-                fe += in(stack);
+                fe = fe.add(in(stack));
             }
             for (BlockPos at : places) {
                 if (level.getBlockEntity(at) instanceof MachineBlockEntity machine) {
-                    fe += machine.energyStorage().stored() + inCrystals(machine);
+                    fe = fe.add(BigInteger.valueOf(machine.energyStorage().stored())).add(inCrystals(machine));
                 }
             }
             return fe;
         }
 
-        private static long inCrystals(MachineBlockEntity machine) {
+        private static BigInteger inCrystals(MachineBlockEntity machine) {
             return machine instanceof CrystalChargerBlockEntity charger
-                    ? in(charger.inputHandler().getStackInSlot(0)) + in(charger.outputHandler().getStackInSlot(0)) + in(charger.processing()) : 0;
+                    ? in(charger.inputHandler().getStackInSlot(0)).add(in(charger.outputHandler().getStackInSlot(0))).add(in(charger.processing()))
+                    : BigInteger.ZERO;
         }
 
         /** FE in all that no bank holds: what a machine at rest would go on with. */
@@ -599,7 +600,7 @@ public final class RandomPowerTests {
             long fe = 0;
             for (BlockPos at : places) {
                 if (level.getBlockEntity(at) instanceof MachineBlockEntity machine && !(machine instanceof SurgeBankBlockEntity)) {
-                    fe += machine.energyStorage().stored() + inCrystals(machine);
+                    fe += machine.energyStorage().stored() + inCrystals(machine).longValue();
                 }
             }
             return fe;
@@ -610,17 +611,17 @@ public final class RandomPowerTests {
             List<Long> each = new ArrayList<>();
             for (BlockPos at : places) {
                 each.add(level.getBlockEntity(at) instanceof MachineBlockEntity machine && !(machine instanceof SurgeBankBlockEntity)
-                        ? machine.energyStorage().stored() + inCrystals(machine) : 0L);
+                        ? machine.energyStorage().stored() + inCrystals(machine).longValue() : 0L);
             }
             return each;
         }
 
-        private static long in(ItemStack stack) {
-            long fe = FluxCrystalItem.energyOf(stack);
+        private static BigInteger in(ItemStack stack) {
+            BigInteger fe = BigInteger.valueOf(FluxCrystalItem.energyOf(stack));
             for (ItemStack inside : stack.getOrDefault(ModDataComponents.SLOTS.get(), ItemContainerContents.EMPTY).nonEmptyItems()) {
-                fe += in(inside);
+                fe = fe.add(in(inside));
             }
-            return fe * stack.getCount();
+            return fe.multiply(BigInteger.valueOf(stack.getCount()));
         }
 
         private void fail(String what) {

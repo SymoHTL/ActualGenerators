@@ -17,6 +17,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -216,6 +217,30 @@ public final class ImpactDynamoTests {
                 "and a fully warmed one pays exactly the rating, never more");
 
         helper.succeed();
+    }
+
+    /** It makes what a landing is worth at once: while it is only warm from it, its window says "Idle" and its lamp is dark. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aDynamoThatIsOnlyWarmIsNotSaidToWork(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(DYNAMO, ModBlocks.IMPACT_DYNAMO.get());
+                    FallingBlockEntity falling = FallingBlockEntity.fall(
+                            helper.getLevel(), helper.absolutePos(new BlockPos(2, 3, 2)),
+                            Blocks.SAND.defaultBlockState());
+                    falling.discard();
+                    helper.assertTrue(dynamo(helper).absorb(falling, 10.0F), "it should take the drop");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                    ImpactDynamoMenu window = (ImpactDynamoMenu) dynamo(helper).createMenu(1, player.getInventory(), player);
+                    helper.assertTrue(dynamo(helper).isWorking(), "the rig: it is not warm any more");
+                    helper.assertValueEqual(((TranslatableContents) window.rateLine().getContents()).getKey(),
+                            "gui.actualgenerators.rate.idle", "what the energy bar of a dynamo says that is only warm");
+                    helper.assertFalse(window.isWorking(), "the lamp of a dynamo that is only warm is lit");
+                })
+                .thenSucceed();
     }
 
     /** A landing counts as work for a while, so a shaft that keeps feeding keeps the dynamo warm. */

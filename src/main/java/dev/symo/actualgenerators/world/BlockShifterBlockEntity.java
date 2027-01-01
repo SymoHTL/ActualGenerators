@@ -70,7 +70,7 @@ import java.util.function.Consumer;
  * stays on its item and a Config Card carries it on.
  *
  * <p>A Silk Touch or Fortune book in its slot is what it breaks with, and wears out over
- * {@code blocksPerBook} blocks; what is left of it stays written on the book. On the last tier it is not used up. Books come in
+ * {@code blocksOfABook} blocks; what is left of it stays written on the book. On the last tier it is not used up. Books come in
  * from outside as the blocks do. Blocks that hold
  * something of their own (a chest, a machine), blocks nothing breaks and fluids it leaves alone.
  */
@@ -141,7 +141,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         super(ModBlockEntities.BLOCK_SHIFTER.get(), pos, state,
                 () -> ServerConfig.valueOr(ServerConfig.SHIFTER_CAPACITY, 100_000),
                 () -> ServerConfig.valueOr(ServerConfig.SHIFTER_TRANSFER, 1_000),
-                defaultSides(), 9, false);
+                defaultSides(), GATHERED, false);
     }
 
     /** Blocks to place in from the top, what it broke out of the bottom, power in from every face. */
@@ -159,7 +159,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     /** Longer only for a first block that counts as more than the machine takes at once: it is alone then. */
     @Override
     public int baseTicks() {
-        int ticks = ServerConfig.valueOr(ServerConfig.SHIFTER_TICKS, 10);
+        int ticks = ServerConfig.valueOr(ServerConfig.SHIFTER_BASE_TICKS, 9);
         return learning ? Math.max(ticks, Math.ceilDiv(ticks * firstCountsAs(), Math.max(1, batch()))) : ticks;
     }
 
@@ -464,7 +464,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     /** How many blocks a book is still good for: written on it once it has been used. */
     public static int blocksLeft(ItemStack stack) {
         return stack.getOrDefault(ModDataComponents.BLOCKS_LEFT.get(),
-                ServerConfig.valueOr(ServerConfig.SHIFTER_BLOCKS_PER_BOOK, 1024));
+                ServerConfig.valueOr(ServerConfig.SHIFTER_BLOCKS_OF_A_BOOK, 14_336));
     }
 
     /** True at the last tier, where the Block Shifter does not consume its enchanted book. */

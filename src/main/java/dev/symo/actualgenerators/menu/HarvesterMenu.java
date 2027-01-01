@@ -14,6 +14,9 @@ import java.util.List;
 
 /** The Harvester's window: what it cut, and nothing to set but the area. */
 public class HarvesterMenu extends AreaMachineMenu<HarvesterBlockEntity> {
+    /** Two names with their numbers under them, one pair over the bar and one under it. */
+    private static final int[] LINES_Y = {25, 36, 70, 81};
+
     public HarvesterMenu(int containerId, Inventory playerInventory, HarvesterBlockEntity machine) {
         this(containerId, playerInventory, machine, new AreaData<>(machine));
     }
@@ -29,7 +32,7 @@ public class HarvesterMenu extends AreaMachineMenu<HarvesterBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addOutputGrid(98, 23);
+        addOutputGrid(80, 23);
     }
 
     @Override
@@ -49,11 +52,17 @@ public class HarvesterMenu extends AreaMachineMenu<HarvesterBlockEntity> {
 
     @Override
     public List<Component> readoutLines() {
-        return List.of(areaLine(), Component.empty(), drawLine());
+        return List.of(named("area"), Component.literal(lengths(area())),
+                named("draw"), Component.translatable("gui.actualgenerators.draw.number", draws()));
+    }
+
+    @Override
+    protected int[] lineTops() {
+        return LINES_Y;
     }
 
     @Override
     public MachineLayout.Box progressBox() {
-        return MachineLayout.progressInTheMiddleRow(8, 93);
+        return MachineLayout.progressBesideFourRows(8, 75);
     }
 }

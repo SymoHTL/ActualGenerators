@@ -454,11 +454,13 @@ public final class ShowroomMiner extends BenchStations.Station {
         shifter.setArea(area(digger));
         shifter.applyLearned(kinds);
         shifter.sideConfig().set(TransferKind.ITEM, RelativeSide.BACK, IoMode.OUTPUT);
+        shifter.sideConfig().setAuto(TransferKind.ITEM, true, true);
         shifter.invalidateCapabilitiesOnSideChange();
         int floor = floorOf(shifters.indexOf(digger));
         PadFace pad = pad("Shifters, floor " + (floor + 1), digger.at(), Direction.EAST);
         ShowroomStations.take(pad, POWER, TransferKind.ENERGY, 0);
-        ShowroomStations.send(pad, STORE, TransferKind.ITEM);
+        // Push, so that what it digs is in the Depot in the same tick, the colour too.
+        pad.link(STORE, TransferKind.ITEM).setPush(true);
         ShowroomStations.take(pad, LEVER_CHANNEL + floor, TransferKind.REDSTONE, 0);
     }
 

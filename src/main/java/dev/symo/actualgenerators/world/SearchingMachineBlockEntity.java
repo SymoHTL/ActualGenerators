@@ -39,12 +39,14 @@ import java.util.function.LongSupplier;
  * found a batch. After a pass that found nothing it does not look again until the game says that
  * something in the box changed ({@link AreaWatch}), or {@code lookAgainTicks} later for what the
  * game tells nobody. Where such a pass does find work, more of it is on its way: the next one comes
- * after {@value #SOON} ticks, and each that finds none doubles the wait again.
+ * after {@value #SOON} ticks, or at once where looking is the small part of it ({@link #isRich}), and each that
+ * finds none doubles the wait again.
  *
  *
  * <p>An operation is a batch of positions. They are picked when it starts, worked all at once when its time is
  * up and paid for, and what turned out to be gone by then is left out. One that finds no room for
- * what it yields waits asleep and goes on with the next free slot.
+ * what it yields hands over what it has and goes on, and once nobody takes that either it waits asleep for the
+ * next free slot.
  */
 public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity implements AreaWatch.Watcher {
     private static final String KEY_JOB = "Job";
@@ -57,6 +59,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private static final int MOST_NOTED = 1024;
     /** Ticks from one unasked pass to the next while they find what nobody told of. */
     private static final int SOON = 20;
+    /** To read so many positions costs next to nothing beside taking one block and setting another in its place. */
+    private static final int POSITIONS_A_PLACE = 64;
     /** What asking a section whether it holds anything of use costs, in positions. */
     private static final int A_SECTION = 16;
 
@@ -86,7 +90,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private final LongLinkedOpenHashSet stoodIn = new LongLinkedOpenHashSet();
     /** The positions of the operation under way, the ones not worked yet. */
     private final LongArrayList job = new LongArrayList();
-    /** How many the operation started with: its size, and what a tick of it costs. */
+    /** How many the operation started with, or what {@link #leaveOfBatch} left of them: what a tick of it costs. */
     private int batch;
     private int progress;
 
@@ -107,16 +111,37 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private int lookAgainAfter;
     @NotSaved("a pass starts over after a load")
     private int passTicks;
+    /**
+     * How many times as long as it took a pass is rested from where that is less than usual: once behind a rich one, and each pass
+     * that is not rich doubles it. The next crop of a small field may be a tick late, and a rest of {@value #SOON} ticks for that left
+     * it ripe for half of the time. Nought until the first rich pass.
+     */
+    @NotSaved("a pass starts over after a load")
+    private int shortRest;
+    /** What the pass cost, in positions. */
+    @NotSaved("a pass starts over after a load")
+    private int passRead;
     /** Whether the pass came by time alone: what it finds, nobody told of. */
     @NotSaved("a pass starts over after a load")
     private boolean unasked;
-    /** Found by such a pass and not worked yet. */
+    /** Found by the last pass and not worked yet. */
     @NotSaved("found again by the first pass after a load")
-    private final LongOpenHashSet unheardOf = new LongOpenHashSet();
+    private final LongOpenHashSet passFound = new LongOpenHashSet();
+    /** How many of those it has worked. */
     @NotSaved("found again by the first pass after a load")
-    private boolean workedUnheardOf;
-    @NotSaved("whether the last tick ended in the middle of a pass")
-    private boolean lookOn;
+    private int passGave;
+    /** Ticks until the last look that found nothing goes on, or the next one begins. */
+    @NotSaved("the first pass after a load starts at once")
+    private int looksIn;
+    /**
+     * Until when its last work counts as going on while it finds no more: the next crop is a tick or two away, or under a layer that
+     * holds none. As long as a reason is held and as the pass had looked by then, and through the next pass behind a rich one.
+     */
+    @NotSaved("nothing has been worked yet after a load")
+    private long workedUntil;
+    /** Whether it stands still right behind work, and says neither why nor "Idle". */
+    @NotSaved("nothing has been worked yet after a load")
+    private boolean goesOn;
     @NotSaved("a claim is asked again after a load")
     private final RefusedPlaces refused = new RefusedPlaces();
     @NotSaved("told to AreaWatch again as it loads")
@@ -130,7 +155,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     // ------------------------------------------------------------------ what each machine says
 
     /** Ticks the operation under way takes at base speed. */
-    protected abstract int baseTicks();
+    public abstract int baseTicks();
 
     /** Whether a block might be of use, by its state alone: asked of a section's whole palette at once. */
     protected abstract boolean wanted(BlockState state);
@@ -198,66 +223,98 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     // ------------------------------------------------------------------ a tick
 
+    /**
+     * What an operation left over comes first, and the next one begins in the same tick: with five machines at work a tick has no room
+     * for a whole batch, and the few places that were left took a tick by themselves. Paid for is one operation a tick at most.
+     */
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
-        lookOn = false;
+        looksIn = Integer.MAX_VALUE;
+        goesOn = false;
         watch(level);
+        boolean did = false;
+        if (!job.isEmpty() && progress >= WHOLE_OPERATION) {
+            did = finish(level);
+            if (!job.isEmpty() || isRemoved()) {
+                return did || stop(Halt.NO_ROOM);
+            }
+        }
         if (job.isEmpty()) {
             progress = 0;
             Halt whyNot = whyNotStart();
             if (whyNot != Halt.NONE) {
-                return stop(whyNot);
+                return did || stop(whyNot);
             }
             look(level);
             if (!start(level)) {
-                lookOn = passing || passAgain;
-                return stop(whyIdle());
+                return did || stop(whyIdle(level.getGameTime()));
             }
         }
-        boolean paid = false;
-        if (progress < WHOLE_OPERATION) {
-            if (!pay(currentEnergyPerTick(batch))) {
-                return false;
-            }
-            paid = true;
-            progress += tickOf(baseTicks());
-            changedWithin();
-            if (progress < WHOLE_OPERATION) {
-                return true;
-            }
+        if (!pay(currentEnergyPerTick(batch))) {
+            return did;
         }
-        return finish(level) || paid || stop(Halt.NO_ROOM);
+        progress += tickOf(baseTicks());
+        changedWithin();
+        if (progress >= WHOLE_OPERATION) {
+            // The whole batch in this one tick: a batch operation does all of its places at a time.
+            finish(level);
+        }
+        return true;
     }
 
-    /** In the middle of a pass it goes on with it the next tick. */
+    /** In the middle of a pass it goes on with it the next tick, and it does not sleep past the beginning of the next one. */
     @Override
     protected int idleTicks() {
-        return lookOn ? 0 : super.idleTicks();
+        return Math.min(looksIn, super.idleTicks());
     }
 
-    private Halt whyIdle() {
-        if (!lookedOnce) {
+    /** Why it finds no work, and when it looks up again: in the middle of a pass at once, else for the next one or when its last work is over. */
+    private Halt whyIdle(long now) {
+        boolean midPass = passing || passAgain;
+        goesOn = now < workedUntil || passing && passGave > 0;
+        looksIn = midPass ? 0 : (int) Math.clamp((goesOn ? Math.min(nextLook, workedUntil) : nextLook) - now - 1, 0, Integer.MAX_VALUE);
+        if (!lookedOnce && !goesOn) {
             return Halt.LOOKING;
         }
-        return refused.isEmpty() ? nothingToDo() : Halt.CLAIMED;
+        return !refused.isEmpty() ? Halt.CLAIMED : goesOn ? Halt.NONE : nothingToDo();
     }
 
-    /** The operation's work, and what it gave handed over at its end. */
+    /** Also where a claim keeps it from a part of its area: the reason says that, and what it may work it does. */
+    @Override
+    public boolean seemsAtWork() {
+        return super.seemsAtWork() || goesOn && halt() != Halt.REDSTONE;
+    }
+
+    /**
+     * The operation's work, and what it gave handed over at its end. Where the slots had no room for all of it and
+     * somebody took what was in them, the rest goes on in this same tick: a field of more kinds than slots cost it a
+     * tick without work every time, and it showed as idle for that moment. Each round leaves less of the job or
+     * of its batch, and {@link #hasWorkLeft} ends them all where the world changes. False when nothing was done and
+     * what is left waits for room.
+     */
     private boolean finish(ServerLevel level) {
-        boolean did = workThrough(level);
-        handOver();
+        boolean did = false;
+        boolean again;
+        do {
+            int before = job.size();
+            Outcome end = workThrough(level);
+            boolean gave = !made.isEmpty() || !madeFluid.isEmpty();
+            handOver();
+            did |= gave || end != Outcome.NO_ROOM || job.size() < before;
+            again = gave && end == Outcome.NO_ROOM && !job.isEmpty() && !isRemoved();
+        } while (again);
         return did;
     }
 
-    /** True when it did something or is through, false when what is left waits for room. */
-    private boolean workThrough(ServerLevel level) {
+    /** {@code DONE} when the operation is through, {@code MORE} when the tick is, {@code NO_ROOM} when what is left waits for room. */
+    private Outcome workThrough(ServerLevel level) {
         int done = 0;
         boolean waits = false;
         while (done < job.size()) {
             if (!hasWorkLeft(level)) {
                 job.removeElements(0, done);
                 setChanged();
-                return true;
+                return Outcome.MORE;
             }
             BlockPos at = BlockPos.of(job.getLong(done));
             Outcome outcome = LiveChunks.isThereAround(level, at) ? work(level, at, level.getBlockState(at)) : Outcome.GONE;
@@ -268,14 +325,17 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             if (outcome == Outcome.MORE) {
                 job.removeElements(0, done);
                 setChanged();
-                return true;
+                return Outcome.MORE;
             }
             if (outcome == Outcome.REFUSED) {
                 refused.add(level.getGameTime(), at);
             }
-            if (unheardOf.remove(at.asLong()) && outcome == Outcome.DONE) {
-                workedUnheardOf = true;
-                if (!passing) {
+            if (outcome == Outcome.DONE) {
+                workedUntil = level.getGameTime() + HALT_HOLD_TICKS + passTicks;
+            }
+            if (passFound.remove(at.asLong()) && outcome == Outcome.DONE) {
+                passGave++;
+                if (!passing && (unasked || isRich())) {
                     lookAgainIn(level, soon());
                 }
             }
@@ -284,12 +344,12 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         job.removeElements(0, done);
         setChanged();
         if (waits) {
-            return done > 0;
+            return Outcome.NO_ROOM;
         }
         progress = 0;
         batch = 0;
         operationOver(level);
-        return true;
+        return Outcome.DONE;
     }
 
     /** Picks the next operation out of what was found. */
@@ -371,13 +431,15 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 return;
             }
             unasked = lookedOnce && !passAgain;
+            shortRest = isRich() ? 1 : Math.min(2 * shortRest, SOON);
             passing = true;
             passAgain = false;
             passTicks = 0;
+            passRead = 0;
             passBegan = level.getGameTime();
             tile = 0;
-            unheardOf.clear();
-            workedUnheardOf = false;
+            passFound.clear();
+            passGave = 0;
             refused.forgetOld(level.getGameTime());
             leaning.clear();
             stoodIn.clear();
@@ -388,7 +450,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         int chunksX = SectionPos.blockToSectionCoord(box.maxX()) - SectionPos.blockToSectionCoord(box.minX()) + 1;
         int chunksZ = SectionPos.blockToSectionCoord(box.maxZ()) - SectionPos.blockToSectionCoord(box.minZ()) + 1;
         int tiles = chunksX * chunksZ * box.getYSpan();
-        int budget = ServerConfig.valueOr(ServerConfig.AREA_POSITIONS_PER_TICK, 1024);
+        int most = ServerConfig.valueOr(ServerConfig.AREA_POSITIONS_PER_TICK, 1024);
+        int budget = most;
         while (tile < tiles && budget > 0 && found.size() < mostAtOnce()) {
             int layer = tile / (chunksX * chunksZ);
             int chunk = tile % (chunksX * chunksZ);
@@ -397,6 +460,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                     SectionPos.blockToSectionCoord(box.minZ()) + chunk / chunksX, y);
             tile++;
         }
+        passRead += most - budget;
         if (tile < tiles) {
             return;
         }
@@ -406,13 +470,16 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         if (tile >= tiles && budget > 0) {
             passing = false;
             lookedOnce = true;
-            lookAgainIn(level, workedUnheardOf ? soon() : unasked ? 2 * betweenPasses() : betweenPasses());
+            if (isRich()) {
+                workedUntil = Math.max(workedUntil, level.getGameTime() + passTicks + 1);
+            }
+            lookAgainIn(level, isRich() || unasked && passGave > 0 ? soon() : unasked ? Math.max(soon(), 2 * betweenPasses()) : betweenPasses());
         }
     }
 
     /**
      * The next pass nobody asks for comes this many ticks after the last one began, and no later than the config says: what a
-     * long one has gone past meanwhile need not wait as long again. A rest it has in any case.
+     * long one has gone past meanwhile need not wait as long again. A rest it has as well, but after a rich one.
      */
     private void lookAgainIn(ServerLevel level, int ticks) {
         int most = mostBetweenPasses();
@@ -422,7 +489,16 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     /** As soon as it may look again: a large area takes more ticks to go through, and then it rests for more of them. */
     private int soon() {
-        return Math.max(SOON, 3 * passTicks);
+        int usual = Math.max(SOON, 3 * passTicks);
+        return isRich() ? 1 : shortRest > 0 ? Math.min(usual, shortRest * passTicks) : usual;
+    }
+
+    /**
+     * Whether the last pass gave so much work that the looking hardly counts beside it: in a field that grows this fast more is ripe
+     * by the next tick.
+     */
+    private boolean isRich() {
+        return passGave > 0 && (long) passGave * POSITIONS_A_PLACE >= passRead;
     }
 
     /** One layer of the box inside one chunk; what it cost, in positions. */
@@ -451,8 +527,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                     continue;
                 }
                 BlockPos target = target(level, at.immutable(), state);
-                if (target != null && found.add(target.asLong()) && unasked) {
-                    unheardOf.add(target.asLong());
+                if (target != null && found.add(target.asLong())) {
+                    passFound.add(target.asLong());
                 }
             }
         }
@@ -523,8 +599,10 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         progress = 0;
         passing = false;
         passAgain = true;
-        unheardOf.clear();
+        passFound.clear();
         lookedOnce = false;
+        goesOn = false;
+        workedUntil = 0;
         refused.clear();
     }
 
@@ -550,14 +628,19 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return passTicks;
     }
 
-    /** How many positions the operation under way started with; nought between two of them. */
+    /** An operation that is paid for got only a part of it done: the rest waits, and is not paid for again. */
+    protected final void leaveOfBatch(int rest) {
+        batch = rest;
+    }
+
+    /** How many positions the operation under way started with, or what {@link #leaveOfBatch} left of them; nought between two of them. */
     public int batch() {
         return job.isEmpty() ? 0 : batch;
     }
 
     @Override
     public double progressFraction() {
-        return shareDone(progress);
+        return shareShown(progress);
     }
 
     // ------------------------------------------------------------------ persistence

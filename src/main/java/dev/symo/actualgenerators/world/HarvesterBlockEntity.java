@@ -116,7 +116,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         super(ModBlockEntities.HARVESTER.get(), pos, state,
                 () -> ServerConfig.valueOr(ServerConfig.HARVESTER_CAPACITY, 100_000),
                 () -> ServerConfig.valueOr(ServerConfig.HARVESTER_TRANSFER, 1_000),
-                defaultSides(), 9, false);
+                defaultSides(), GATHERED, false);
     }
 
     private static SideConfig defaultSides() {
@@ -134,7 +134,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     public int baseTicks() {
-        return ServerConfig.valueOr(ServerConfig.HARVESTER_TICKS, 10);
+        return ServerConfig.valueOr(ServerConfig.HARVESTER_BASE_TICKS, 9);
     }
 
     // ------------------------------------------------------------------ the area

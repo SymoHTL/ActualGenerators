@@ -97,7 +97,7 @@ Every machine in the mod ships with the same chassis:
   linearly with the tier the way it does with batching, never the way it does
   with speed upgrades. Processing machines only; a generator has no fuel to
   trade for it, and on a machine that works in the world a tier buys a larger
-  area and no speed. A higher tier, used on the block while sneaking, swaps in and hands the
+  area and a larger batch, no speed. A higher tier, used on the block while sneaking, swaps in and hands the
   old one back. Each rung up to netherite is four of its material round the rung
   below, plus a gate item from gold up; ultimate is a netherite tier, a Nether
   Star and a Darmstadtium Ingot.
@@ -297,13 +297,14 @@ own frame again the same tick.
 - **Block Shifter**, **Pump**, **Harvester** and **Arc Pylon** — **Built.** Four machines
   that work in a box of the world: a size and an offset for each axis, drawn in the
   world by an eye in the window. The tier sets the longest edge (5 blocks bare, 33 on
-  ultimate), the upgrades the speed. They look through their box a slice a tick and then
+  ultimate) and how much one takes at once (14 times as much on ultimate), the upgrades the speed: a Harvester
+  or Block Shifter with everything in takes 126 blocks in every tick. They look through their box a slice a tick and then
   sleep until the game says that something in it changed, and they do everything as the
   player who placed them, so a claim keeps them out as it keeps the player out. A Pump that
   draws from an endless pool leaves it as it is and asks nobody.
   - The **Block Shifter** breaks, places or swaps blocks. The first of a kind is as
     much work as four, after that it knows the kind and keeps it when it is taken down. An
-    enchanted book with Silk Touch or Fortune works in it for 1,024 blocks, and a hopper,
+    enchanted book with Silk Touch or Fortune works in it for 14,336 blocks, and a hopper,
     a pipe or a pad can bring the next one; with an Ultimate Tier Upgrade it lasts forever.
   - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
     three in a row of water, or at least 10,000 sources of anything) and leaves it as it is,

@@ -30,6 +30,11 @@ public final class MachineLayout {
             return pixels == 0 ? this : new Box(name, x, y + pixels, width, height);
         }
 
+        /** The same box, that much higher from its top down. */
+        public Box taller(int pixels) {
+            return pixels == 0 ? this : new Box(name, x, y, width, height + pixels);
+        }
+
         /** Touching edge to edge is fine — adjacent slot frames share their border pixel. */
         public boolean overlaps(Box other) {
             return x < other.x + other.width && other.x < x + width
@@ -93,7 +98,7 @@ public final class MachineLayout {
     private static final Box PLAYER_GLASS = new Box("player's slots", 5, 110, 166, 80);
 
     public static Box content(int windowHeight) {
-        return new Box(CONTENT.name(), CONTENT.x(), CONTENT.y(), CONTENT.width(), CONTENT.height() + windowHeight - HEIGHT);
+        return CONTENT.taller(windowHeight - HEIGHT);
     }
 
     public static Box playerGlass(int windowHeight) {
@@ -112,6 +117,10 @@ public final class MachineLayout {
     /** The progress bar of a window with a square of results at its right: in the middle row, between two edges. */
     public static Box progressInTheMiddleRow(int left, int right) {
         return new Box("progress arrow", left, ROW_Y + PITCH + 2, right - left, 14);
+    }
+    /** The same beside four rows of results: between the second and the third of them. */
+    public static Box progressBesideFourRows(int left, int right) {
+        return new Box("progress arrow", left, ROW_Y + 2 * PITCH - 7, right - left, 14);
     }
     /** The progress bar of a multiblock's window: under its lines, and how long it still takes beside it. */
     public static final Box PROGRESS_UNDER_THE_LINES = new Box("progress arrow", 8, 59, 74, 13);
@@ -271,19 +280,9 @@ public final class MachineLayout {
     public static final Box STATISTICS_TAB = new Box("statistics tab", WIDTH, BUILD_TAB.y(), BAY_WIDTH, 22);
     public static final Box STATISTICS_TAB_UNDER_TWO = STATISTICS_TAB.down(24);
 
-    /** The ramp bar, drawn only by machines that have a speed to ramp. */
-    public static Box ramp() {
-        return OVERCLOCK_FILL.grow(1);
-    }
-
     /** The tall gauge, drawn only by generator windows that have a level worth showing. */
     public static Box gauge() {
         return GAUGE_FILL.grow(1);
-    }
-
-    /** The tank, drawn only by machines that hold a fluid. */
-    public static Box tank() {
-        return TANK_FILL.grow(1);
     }
 
     /** The room an arrow of a stepper takes at its end: down at the left, up at the right, the number between them. */

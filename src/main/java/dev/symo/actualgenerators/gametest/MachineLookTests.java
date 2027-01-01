@@ -108,6 +108,29 @@ public class MachineLookTests {
     }
 
     /**
+     * A machine that gathers more kinds than it has recipes for has sixteen slots for them, 4x4 and
+     * not 3x3. A hatch's are its grade's.
+     */
+    @GameTest(template = EMPTY)
+    public static void whatAMachineGathersLiesInFourByFourSlots(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        List<String> gather = new ArrayList<>();
+        everyMachineWindow(helper, (name, menu) -> {
+            long results = menu.slots.stream().filter(slot -> !(slot.container instanceof Inventory) && slot.x >= 0
+                    && slot.x < MachineLayout.WIDTH && slot.getClass().getSimpleName().equals("ResultSlot")).count();
+            if (results > 4 && !name.endsWith("_hatch")) {
+                gather.add(name);
+                if (results < 16) {
+                    wrong.add(name + " has " + results);
+                }
+            }
+        });
+        none(wrong);
+        helper.assertTrue(gather.size() >= 3, "the rig: only " + gather + " gather");
+        helper.succeed();
+    }
+
+    /**
      * The left edge of whatever else a machine's window draws beside its slots stands on a column too: bars, keys, tanks and
      * gauges by their frame, a line by its first letter. What is not on one has the window's middle in its own, or stands
      * between two slots, or a slot and the tank, with as much air before it as after it. The Energy Injector's window has a grid of its own.
@@ -133,13 +156,13 @@ public class MachineLookTests {
                 boxes.add(menu.modeButton());
             }
             if (menu.hasRamp()) {
-                boxes.add(MachineLayout.ramp());
+                boxes.add(menu.rampFill().grow(1));
             }
             if (menu.hasGauge()) {
                 boxes.add(MachineLayout.gauge());
             }
             if (menu.hasTank()) {
-                boxes.add(MachineLayout.tank());
+                boxes.add(menu.tankFill().grow(1));
             }
             for (MachineLayout.Box box : boxes) {
                 boolean middle = Math.abs(2 * box.x() + box.width() - MachineLayout.WIDTH) <= 1;
@@ -168,7 +191,7 @@ public class MachineLookTests {
     /** Whether a box is as far from what stands before it in its row as from what stands after it: slots, those of another mode too, and the tank. */
     private static boolean evenlyBetween(MachineMenu<?> menu, MachineLayout.Box box) {
         int before = Integer.MIN_VALUE;
-        int after = menu.hasTank() ? MachineLayout.tank().x() : Integer.MAX_VALUE;
+        int after = menu.hasTank() ? menu.tankFill().grow(1).x() : Integer.MAX_VALUE;
         for (Slot slot : menu.slots) {
             if (slot.x >= 0 && slot.y < box.y() + box.height() && box.y() < slot.y + 16) {
                 before = slot.x < box.x() ? Math.max(before, slot.x + 17) : before;

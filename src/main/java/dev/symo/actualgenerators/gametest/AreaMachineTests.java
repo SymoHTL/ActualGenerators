@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlock;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.machine.AreaWatch;
@@ -17,6 +18,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -50,6 +53,7 @@ public final class AreaMachineTests {
     private static final BlockPos MACHINE = new BlockPos(2, 2, 2);
     /** The longest edge by tier. */
     private static final int[] EDGES = {5, 9, 13, 17, 25, 33};
+    private static final int[] AT_ONCE = {1, 2, 4, 6, 10, 14};
 
     private AreaMachineTests() {
     }
@@ -108,11 +112,12 @@ public final class AreaMachineTests {
 
     /**
      * The size of an area goes with the upgrade tier and its range can be set on x, y and z; speed
-     * comes from the upgrades. So a tier makes the area larger and nothing faster, on every one of
-     * them.
+     * comes from the upgrades. The largest area works at the pace of the smallest, or a tier would be
+     * no more than a range upgrade. So a tier makes the area and the batch larger and no operation
+     * shorter, on every one of them.
      */
     @GameTest(template = PLATFORM)
-    public static void aTierMakesTheAreaLargerAndNothingFaster(GameTestHelper helper) {
+    public static void aTierMakesTheAreaAndTheBatchLargerAndNothingFaster(GameTestHelper helper) {
         for (Block block : machines(helper)) {
             AreaMachineBlockEntity machine = WorldMachineRigs.stand(helper, MACHINE, block, AreaMachineBlockEntity.class);
             int batch = machine.maxBatch();
@@ -127,11 +132,60 @@ public final class AreaMachineTests {
                     machine.setAreaNumber(index, -999);
                     helper.assertValueEqual(machine.area().number(index), index < 3 ? 1 : -edge, of + ", the least of number " + index);
                 }
-                helper.assertValueEqual(machine.maxBatch(), batch, of + ", its batch");
+                helper.assertValueEqual(machine.maxBatch(), batch * AT_ONCE[tier.ordinal()], of + ", its batch");
                 helper.assertValueEqual(machine.ticksForOperation(100), ticks, of + ", its ticks an operation");
             }
             helper.setBlock(MACHINE, Blocks.AIR);
         }
+        helper.succeed();
+    }
+
+    /** With every upgrade in, each of them ends an operation in a whole number of ticks: rounded up, a tick of two was half wasted. */
+    @GameTest(template = PLATFORM)
+    public static void everyUpgradeInWastesNoTickToRounding(GameTestHelper helper) {
+        for (Block block : machines(helper)) {
+            AreaMachineBlockEntity machine = WorldMachineRigs.stand(helper, MACHINE, block, AreaMachineBlockEntity.class);
+            EnergyBalanceTests.fit(machine, true);
+            EnergyBalanceTests.prime(machine);
+            int ticks = machine instanceof SearchingMachineBlockEntity searching ? searching.baseTicks() : ((ArcPylonBlockEntity) machine).baseTicks();
+            helper.assertValueEqual(machine.ticksForOperation(ticks) * 9, ticks, nameOf(machine) + ", ticks at nine times the speed, nine times over");
+            helper.assertValueEqual(machine.maxBatch(), 9 * 14, nameOf(machine) + ", what it takes at once");
+            helper.setBlock(MACHINE, Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
+    /** They had nine slots before 2027-01-01: what lay in those of a world of before lies there, and the rest is open. */
+    @GameTest(template = PLATFORM)
+    public static void whatLayInNineSlotsIsThereInSixteen(GameTestHelper helper) {
+        List<String> gather = new ArrayList<>();
+        for (Block block : machines(helper)) {
+            AreaMachineBlockEntity machine = WorldMachineRigs.stand(helper, MACHINE, block, AreaMachineBlockEntity.class);
+            if (machine.outputHandler().getSlots() == 1) {
+                helper.setBlock(MACHINE, Blocks.AIR);
+                continue;
+            }
+            gather.add(nameOf(machine));
+            ListTag items = new ListTag();
+            for (int slot = 0; slot < 9; slot++) {
+                CompoundTag item = (CompoundTag) new ItemStack(Items.DIAMOND, slot + 1).save(helper.getLevel().registryAccess());
+                item.putInt("Slot", slot);
+                items.add(item);
+            }
+            CompoundTag nine = new CompoundTag();
+            nine.putInt("Size", 9);
+            nine.put("Items", items);
+            AreaMachineBlockEntity back = (AreaMachineBlockEntity) Saves.reload(helper, MACHINE, saved -> {
+                helper.assertTrue(saved.contains("Outputs"), "the rig: " + nameOf(machine) + " saves its results as " + saved.getAllKeys());
+                saved.put("Outputs", nine);
+            });
+            helper.assertValueEqual(back.outputHandler().getSlots(), 16, nameOf(back) + ", its slots");
+            for (int slot = 0; slot < 16; slot++) {
+                helper.assertValueEqual(back.outputHandler().getStackInSlot(slot).getCount(), slot < 9 ? slot + 1 : 0, nameOf(back) + ", slot " + slot);
+            }
+            helper.setBlock(MACHINE, Blocks.AIR);
+        }
+        helper.assertValueEqual(gather.size(), 3, "the machines that gather, of " + gather);
         helper.succeed();
     }
 

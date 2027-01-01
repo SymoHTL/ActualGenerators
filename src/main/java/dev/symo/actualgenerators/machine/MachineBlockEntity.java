@@ -268,7 +268,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /**
      * The tier the machine's speed and batch come from: the one in its slot. A machine that works
-     * an area answers {@link MachineTier#NONE}: its tier buys reach and nothing else.
+     * an area answers {@link MachineTier#NONE}: its tier buys reach and a batch of its own count, and
+     * no speed.
      */
     protected MachineTier workTier() {
         return tier();
@@ -559,6 +560,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return Math.clamp(progress / (double) WHOLE_OPERATION, 0.0, 1.0);
     }
 
+    /** The same for a bar: whole in the tick an operation ends in, or one that takes a single tick would never be seen at all. */
+    protected final double shareShown(int progress) {
+        return progress == 0 && isWorking() ? 1 : shareDone(progress);
+    }
+
     public MachineEnergyStorage energyStorage() {
         return energy;
     }
@@ -591,6 +597,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     public boolean isWorking() {
+        return working;
+    }
+
+    /** Whether its window says that it works: a pause too short for anybody to do something about is none. */
+    public boolean seemsAtWork() {
         return working;
     }
 

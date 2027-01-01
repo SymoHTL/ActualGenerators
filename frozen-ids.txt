@@ -26,6 +26,7 @@ config server annihilation_furnace.maxSize int
 config server annihilation_furnace.minEnergyPerBlock long
 config server annihilation_furnace.minHeight int
 config server annihilation_furnace.ticksPerOperation int
+config server arc_pylon.baseTicks int
 config server arc_pylon.capacity long
 config server arc_pylon.damage int
 config server arc_pylon.energyTier int
@@ -35,6 +36,8 @@ config server arc_pylon.mobsPerArc int
 config server arc_pylon.tank int
 config server arc_pylon.ticksPerOperation int
 config server arc_pylon.transferRate int
+config server block_shifter.baseTicks int
+config server block_shifter.blocksOfABook int
 config server block_shifter.blocksPerBook int
 config server block_shifter.capacity long
 config server block_shifter.energyTier int
@@ -176,6 +179,7 @@ config server growth_chamber.energyTier int
 config server growth_chamber.quietRadius int
 config server growth_chamber.shakeIntervalTicks int
 config server growth_chamber.shakePercent int
+config server harvester.baseTicks int
 config server harvester.capacity long
 config server harvester.energyTier int
 config server harvester.mostLogs int
@@ -251,6 +255,7 @@ config server photovore.radius int
 config server photovore.richPermille int
 config server photovore.scanIntervalTicks int
 config server photovore.transferRate int
+config server pump.baseTicks int
 config server pump.capacity long
 config server pump.endlessPoolSources int
 config server pump.energyTier int
@@ -295,6 +300,7 @@ config server tesla_array.stormSeedSize int
 config server tesla_array.stormSeedWater int
 config server tesla_array.stormTicks int
 config server world_machines.areaEdgePerTier list
+config server world_machines.atOncePerTier list
 config server world_machines.collectTicks int
 config server world_machines.lookAgainTicks int
 config server world_machines.maxWorkPerTick int

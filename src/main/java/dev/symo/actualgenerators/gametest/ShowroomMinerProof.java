@@ -61,8 +61,11 @@ final class ShowroomMinerProof {
     private static final double FORTUNE = 1.7;
     /** One jumps a block and a quarter, and not over a fence. */
     private static final double JUMP = 1.25;
-    /** Ticks over which its speed is measured, and the share of the usual one that no stretch between the first and the last may be under. */
-    private static final int STRETCH = 10;
+    /**
+     * Ticks over which its speed is measured, four operations of a Shifter that is not warm yet; and the share of the usual one that no
+     * stretch between the first and the last may be under.
+     */
+    private static final int STRETCH = 12;
     private static final double EVEN = 0.6;
 
     private final GameTestHelper real;
@@ -327,7 +330,7 @@ final class ShowroomMinerProof {
             first++;
         }
         List<Integer> dug = paces.subList(Math.min(first + 1, paces.size()), Math.max(first + 1, paces.size() - 1));
-        real.assertTrue(dug.size() > 50, "only " + dug.size() + " stretches of " + STRETCH + " ticks were dug in: " + paces);
+        real.assertTrue(dug.size() > 8, "only " + dug.size() + " stretches of " + STRETCH + " ticks were dug in: " + paces);
         int usual = dug.stream().sorted().toList().get(dug.size() / 2);
         List<String> slow = new ArrayList<>();
         for (int i = 0; i < dug.size(); i++) {

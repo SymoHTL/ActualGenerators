@@ -6,8 +6,8 @@ import dev.symo.actualgenerators.config.ServerConfig;
  * How much of the world the machines that work an area may change in one tick: one of them {@code maxWorkPerTick}
  * places or mobs, all of them together {@code maxWorkPerTickOfAll}, and what is over waits for the next tick. Both
  * are settings, to be tuned to the upgrades and to what the server can carry.
- * The first is more than the best upgrades get through, so as shipped it holds back only a Harvester at plants many
- * blocks tall (bamboo), and else a pack that raises them.
+ * The first is a little more than the best upgrades and the last tier take at once, so as shipped it holds back only
+ * a Harvester at plants many blocks tall (bamboo) and an Arc Pylon in a crowd, and else a pack that raises them.
  *
  * <p>Nobody is served first: where there is too little for all, each gets the same share, by how many had something to do in
  * the tick before. Else the machines that tick last would wait for ever. Server thread only.

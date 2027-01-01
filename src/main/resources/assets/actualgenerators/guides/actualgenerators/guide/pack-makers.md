@@ -45,10 +45,10 @@ group, gives the unit. The server file's sections:
   number for each ore a chunk has, and `oreMapBonus`, how many times its ore's own share an Ore Map adds (1; 0 switches the maps off, and the rig's window says so). `particle_collider`: `topBeam`, the three rings' speed in TeV (the game shows n TeV as n/(n+1) of the speed of light: 14 are 0.933 c),
   `climbTicks` and `fallFactor`.
 - `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
-  (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`), how many blocks or mobs one may
+  (`areaEdgePerTier`), how many times its batch a tier takes at once (`atOncePerTier`), how many blocks one looks at in a tick (`positionsPerTick`), how many blocks or mobs one may
   work in a tick (`maxWorkPerTick`, 128) and all of them together (`maxWorkPerTickOfAll`, 512), and the waits.
-  `block_shifter`, `pump`, `harvester` and `arc_pylon`: the ticks of one operation, the energy tier
-  (1, 1, 1 and 2) and what each has of its own, such as `blocksPerBook`, `endlessPoolSources`,
+  `block_shifter`, `pump`, `harvester` and `arc_pylon`: the ticks of one operation (`baseTicks`), the energy tier
+  (1, 1, 1 and 2) and what each has of its own, such as `blocksOfABook`, `endlessPoolSources`,
   `mostLogs`, `damage`, `mobsPerArc` and `experienceMillibuckets`.
 - `surge_bank`, `crystal_charger`, `flux_coupler`: storage. `lead_flux_crystal`,
   `nickel_flux_crystal`, `silver_flux_crystal`, `lithium_flux_crystal` and

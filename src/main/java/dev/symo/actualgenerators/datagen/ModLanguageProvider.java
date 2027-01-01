@@ -135,7 +135,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.upgrade.full", "This machine already has the maximum number of these upgrades");
         add("item.actualgenerators.upgrade.refused", "This upgrade does not work in this machine");
         add("item.actualgenerators.tier_upgrade.tooltip", "Machine: speed x%s, batch x%s \u00b7 Pad: %s items/t, %s mB/t, %s FE/t");
-        add("item.actualgenerators.tier_upgrade.tooltip.area", "Machine with a work area: up to %s blocks per side");
+        add("item.actualgenerators.tier_upgrade.tooltip.area", "Machine with a work area: up to %s blocks per side, batch x%s");
         add("item.actualgenerators.tier_upgrade.hint", "Sneak and right-click a machine or pad to install it. It replaces a lower tier");
         add("item.actualgenerators.tier_upgrade.installed", "Upgraded to %s");
         add("item.actualgenerators.tier_upgrade.installed.label", "Upgraded to %s · %s pads with its label have a different tier");
@@ -603,6 +603,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.spawn_delay", "Every %s t");
         add("gui.actualgenerators.levels", "Levels: %s");
         add("gui.actualgenerators.draw", "Draws: %s FE/t");
+        add("gui.actualgenerators.draw.name", "Draws:");
+        add("gui.actualgenerators.draw.number", "%s FE/t");
         add("gui.actualgenerators.frequency", "Frequency: %s Hz");
         add("gui.actualgenerators.frequency.none", "Frequency: -");
         add("gui.actualgenerators.crusher.tuned", "Material: Tuned");
@@ -611,6 +613,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.crusher.batch", "Crushing %s at a time");
         // The machines that work in a box of the world: the box, what each does, their slots.
         add("gui.actualgenerators.area", "Area: %s");
+        add("gui.actualgenerators.area.name", "Area:");
         add("gui.actualgenerators.area.hint", "Click: set size and position");
         add("gui.actualgenerators.area.title", "Area \u00b7 edges up to %s");
         add("gui.actualgenerators.area.length", "Size");

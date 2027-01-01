@@ -163,6 +163,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue CRUSHER_TRANSFER;
 
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> AREA_EDGE_PER_TIER;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> AREA_AT_ONCE_PER_TIER;
     public static final ModConfigSpec.IntValue AREA_POSITIONS_PER_TICK;
     public static final ModConfigSpec.IntValue AREA_LOOK_AGAIN_TICKS;
     public static final ModConfigSpec.IntValue AREA_REFUSED_TICKS;
@@ -172,13 +173,16 @@ public final class ServerConfig {
 
     public static final ModConfigSpec.IntValue SHIFTER_ENERGY_TIER;
     public static final ModConfigSpec.IntValue SHIFTER_TICKS;
+    public static final ModConfigSpec.IntValue SHIFTER_BASE_TICKS;
     public static final ModConfigSpec.IntValue SHIFTER_LEARN_MULTIPLIER;
     public static final ModConfigSpec.IntValue SHIFTER_BLOCKS_PER_BOOK;
+    public static final ModConfigSpec.IntValue SHIFTER_BLOCKS_OF_A_BOOK;
     public static final ModConfigSpec.LongValue SHIFTER_CAPACITY;
     public static final ModConfigSpec.IntValue SHIFTER_TRANSFER;
 
     public static final ModConfigSpec.IntValue HARVESTER_ENERGY_TIER;
     public static final ModConfigSpec.IntValue HARVESTER_TICKS;
+    public static final ModConfigSpec.IntValue HARVESTER_BASE_TICKS;
     public static final ModConfigSpec.IntValue HARVESTER_TREE_BLOCKS_PER_TICK;
     public static final ModConfigSpec.IntValue HARVESTER_MOST_LOGS;
     public static final ModConfigSpec.LongValue HARVESTER_CAPACITY;
@@ -186,6 +190,7 @@ public final class ServerConfig {
 
     public static final ModConfigSpec.IntValue PUMP_ENERGY_TIER;
     public static final ModConfigSpec.IntValue PUMP_TICKS;
+    public static final ModConfigSpec.IntValue PUMP_BASE_TICKS;
     public static final ModConfigSpec.IntValue PUMP_TANK;
     public static final ModConfigSpec.IntValue PUMP_ENDLESS_SOURCES;
     public static final ModConfigSpec.LongValue PUMP_CAPACITY;
@@ -193,6 +198,7 @@ public final class ServerConfig {
 
     public static final ModConfigSpec.IntValue PYLON_ENERGY_TIER;
     public static final ModConfigSpec.IntValue PYLON_TICKS;
+    public static final ModConfigSpec.IntValue PYLON_BASE_TICKS;
     public static final ModConfigSpec.IntValue PYLON_DAMAGE;
     public static final ModConfigSpec.IntValue PYLON_KEPT_PER_JUMP;
     public static final ModConfigSpec.IntValue PYLON_MOBS_PER_ARC;
@@ -967,8 +973,8 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "What the machines that work in the world around them have in common: the Block Shifter,",
-                "the Harvester, the Pump and the Arc Pylon. Their tier upgrade buys reach and nothing",
-                "else; speed and batch come from the other upgrades.").push("world_machines");
+                "the Harvester, the Pump and the Arc Pylon. Their tier upgrade buys reach and a larger batch;",
+                "speed comes from the other upgrades alone.").push("world_machines");
 
         BUILDER.comment(
                 "The longest edge of the area by tier (none, iron, gold, diamond, netherite, ultimate), and",
@@ -977,14 +983,21 @@ public final class ServerConfig {
         AREA_EDGE_PER_TIER = BUILDER.<Number>defineList("areaEdgePerTier",
                 List.of(5, 9, 13, 17, 25, 33), entry -> entry instanceof Number);
 
+        BUILDER.comment(
+                "How much one operation takes by tier (none, iron, gold, diamond, netherite, ultimate): so many",
+                "blocks, plants, buckets or arcs, times what the Stack Upgrades make of it. Each of them is paid",
+                "for, so twice as many draw twice the FE.");
+        AREA_AT_ONCE_PER_TIER = BUILDER.<Number>defineList("atOncePerTier",
+                List.of(1, 2, 4, 6, 10, 14), entry -> entry instanceof Number);
+
         BUILDER.comment("Blocks one machine may look at in a tick while it goes through its area.");
         AREA_POSITIONS_PER_TICK = BUILDER.defineInRange("positionsPerTick", 1024, 16, 65_536);
 
         BUILDER.comment(
                 "Ticks before a machine that found nothing goes through its area again unasked. The game",
                 "tells it about every block that changes and every plant that grows, so this is only for",
-                "what a mod changes without a word. While that gives it work it looks sooner, every 20 ticks",
-                "at best.");
+                "what a mod changes without a word. While that gives it work it looks sooner, every 20 ticks,",
+                "and without a rest where one place in 64 it looks at gives it some.");
         AREA_LOOK_AGAIN_TICKS = BUILDER.defineInRange("lookAgainTicks", 600, 20, 72_000);
 
         BUILDER.comment("Ticks before a block a claim kept the machine from is asked about again.");
@@ -997,8 +1010,8 @@ public final class ServerConfig {
                 "Places one machine may change in one tick, and mobs a pylon may strike, whatever its",
                 "upgrades; the rest of what it is at follows in the next ticks. A block taken, set or swapped,",
                 "a crop cut and sown, a sapling, a source drained and its hole filled: one place each. The best",
-                "upgrades come to 9 places a tick, 64 blocks of a tree or 72 mobs, so as shipped this only",
-                "spreads tall plants.",
+                "upgrades come to 126 places a tick and 64 blocks of a tree, so as shipped this only spreads tall",
+                "plants and the arcs over a crowd of mobs.",
                 "Lower it for a server that lags, raise it with the upgrades.");
         AREA_MAX_WORK_PER_TICK = BUILDER.defineInRange("maxWorkPerTick", 128, 1, 65_536);
 
@@ -1015,14 +1028,22 @@ public final class ServerConfig {
         BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick while it works, before speed and batch.");
         SHIFTER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
 
-        BUILDER.comment("Ticks one block takes at base speed, once the machine knows its kind.");
+        BUILDER.comment("No longer read: baseTicks took its place.");
         SHIFTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
+
+        BUILDER.comment(
+                "Ticks one batch takes at base speed, once the machine knows its kind. The best upgrades are 9",
+                "times as fast, so a number that 9 goes into loses nothing to rounding.");
+        SHIFTER_BASE_TICKS = BUILDER.defineInRange("baseTicks", 9, 1, 72_000);
 
         BUILDER.comment("As how many blocks the first one of a kind counts: alone it takes that much longer.");
         SHIFTER_LEARN_MULTIPLIER = BUILDER.defineInRange("learnMultiplier", 4, 1, 64);
 
-        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for. With an Ultimate Tier Upgrade a book never wears out.");
+        BUILDER.comment("No longer read: blocksOfABook took its place.");
         SHIFTER_BLOCKS_PER_BOOK = BUILDER.defineInRange("blocksPerBook", 1024, 1, Integer.MAX_VALUE);
+
+        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for. With an Ultimate Tier Upgrade a book never wears out.");
+        SHIFTER_BLOCKS_OF_A_BOOK = BUILDER.defineInRange("blocksOfABook", 14_336, 1, Integer.MAX_VALUE);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");
         SHIFTER_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
@@ -1037,8 +1058,13 @@ public final class ServerConfig {
         BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick while it works, before speed and batch.");
         HARVESTER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
 
-        BUILDER.comment("Ticks one plant takes at base speed, a whole tree as much as a carrot.");
+        BUILDER.comment("No longer read: baseTicks took its place.");
         HARVESTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
+
+        BUILDER.comment(
+                "Ticks one cut takes at base speed, a whole tree as much as a carrot. The best upgrades are 9",
+                "times as fast, so a number that 9 goes into loses nothing to rounding.");
+        HARVESTER_BASE_TICKS = BUILDER.defineInRange("baseTicks", 9, 1, 72_000);
 
         BUILDER.comment(
                 "Blocks of a tree that come down in one tick, so a large one is spread over several. Never",
@@ -1061,8 +1087,13 @@ public final class ServerConfig {
         BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick while it works, before speed and batch.");
         PUMP_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
 
-        BUILDER.comment("Ticks one bucket takes at base speed.");
+        BUILDER.comment("No longer read: baseTicks took its place.");
         PUMP_TICKS = BUILDER.defineInRange("ticksPerOperation", 20, 1, 72_000);
+
+        BUILDER.comment(
+                "Ticks one batch of buckets takes at base speed. The best upgrades are 9 times as fast, so a",
+                "number that 9 goes into loses nothing to rounding.");
+        PUMP_BASE_TICKS = BUILDER.defineInRange("baseTicks", 18, 1, 72_000);
 
         BUILDER.comment("Millibuckets its tank holds, times its batch.");
         PUMP_TANK = BUILDER.defineInRange("tank", 16_000, 1_000, 16_000_000);
@@ -1086,8 +1117,13 @@ public final class ServerConfig {
         BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick for every arc, before speed.");
         PYLON_ENERGY_TIER = BUILDER.defineInRange("energyTier", 2, 1, 5);
 
-        BUILDER.comment("Ticks one arc takes at base speed.");
+        BUILDER.comment("No longer read: baseTicks took its place.");
         PYLON_TICKS = BUILDER.defineInRange("ticksPerOperation", 20, 1, 72_000);
+
+        BUILDER.comment(
+                "Ticks one arc takes at base speed. The best upgrades are 9 times as fast, so a number that 9",
+                "goes into loses nothing to rounding.");
+        PYLON_BASE_TICKS = BUILDER.defineInRange("baseTicks", 18, 1, 72_000);
 
         BUILDER.comment("What an arc does to the first mob it strikes; 2 is one heart.");
         PYLON_DAMAGE = BUILDER.defineInRange("damage", 10, 1, 1_000_000);

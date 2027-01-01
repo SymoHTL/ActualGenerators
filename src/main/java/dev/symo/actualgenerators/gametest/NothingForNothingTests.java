@@ -726,14 +726,14 @@ public final class NothingForNothingTests {
     @GameTest(template = ARENA, timeoutTicks = 500, batch = "an arc that keeps nothing")
     public static void anArcThatIsSpentSparesNobody(GameTestHelper helper) {
         int shipped = ServerConfig.PYLON_KEPT_PER_JUMP.get();
-        int ticks = ServerConfig.PYLON_TICKS.get();
+        int ticks = ServerConfig.PYLON_BASE_TICKS.get();
         List<Mob> mobs = new ArrayList<>();
         List<String> spared = new ArrayList<>();
         GameTestSequence sequence = helper.startSequence();
         for (int kept : new int[]{0, 1}) {
             sequence.thenExecute(() -> {
                 ServerConfig.PYLON_KEPT_PER_JUMP.set(kept);
-                ServerConfig.PYLON_TICKS.set(5);
+                ServerConfig.PYLON_BASE_TICKS.set(5);
                 ServerConfig.invalidate();
                 for (int x = 0; x < 4; x++) {
                     mobs.add(WorldMachineRigs.creeper(helper, new BlockPos(2 + x, 2, 2), false));
@@ -752,7 +752,7 @@ public final class NothingForNothingTests {
         }
         sequence.thenExecute(() -> {
             ServerConfig.PYLON_KEPT_PER_JUMP.set(shipped);
-            ServerConfig.PYLON_TICKS.set(ticks);
+            ServerConfig.PYLON_BASE_TICKS.set(ticks);
             ServerConfig.invalidate();
             helper.assertTrue(spared.isEmpty(), "creepers that stand before a pylon with power after four seconds: " + spared);
         }).thenSucceed();

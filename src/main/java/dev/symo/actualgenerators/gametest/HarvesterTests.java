@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.TreeFeller;
@@ -18,6 +19,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,6 +72,7 @@ public final class HarvesterTests {
     private static final BlockState RIPE = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE);
     private static final String WITHOUT_A_WORD = "crops that ripen without a word";
     private static final String A_LITTLE_A_TICK = "an area looked through a little a tick";
+    private static final String A_LONG_PASS = "an area that takes long to look through";
     /** Ticks from one look nobody asks for to the next, in both of these. */
     private static final int LOOK_AGAIN = 100;
     /** The rest of 20 ticks, an idle machine's look up every 21, the cut, and the tick the test sees it in. */
@@ -299,8 +302,8 @@ public final class HarvesterTests {
                     helper.assertValueEqual(held(helper, Items.CACTUS), 2, "the cacti it got");
                     helper.assertValueEqual(held(helper, Items.BAMBOO), 4, "the bamboo it got");
                     WorldMachineRigs.assertNothingLies(helper, MACHINE, 7, "three columns cut");
-                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "with one block left of each");
                 })
+                .thenWaitUntil(() -> WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NOTHING_RIPE, "with one block left of each"))
                 .thenSucceed();
     }
 
@@ -599,6 +602,268 @@ public final class HarvesterTests {
                 .thenSucceed();
     }
 
+    /**
+     * The harvester keeps up with its field and never shows idle for a moment in between. Every crop
+     * of a field is ripe again a tick after it was cut, without a word; there are more kinds than
+     * free slots, and somebody takes all it gives. So with every upgrade in it cuts the whole field
+     * in every tick and draws FE in every tick, and its bar is never empty.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aFieldThatIsRipeInEveryTickIsCutInEveryTick(GameTestHelper helper) {
+        List<BlockState> kinds = List.of(RIPE, Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE),
+                Blocks.POTATOES.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE),
+                Blocks.BEETROOTS.defaultBlockState().setValue(BeetrootBlock.AGE, BeetrootBlock.MAX_AGE));
+        List<BlockPos> field = WorldMachineRigs.around(MACHINE);
+        ItemStackHandler taker = new ItemStackHandler(27) {
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return !stack.is(Items.DIRT);
+            }
+        };
+        Runnable ripen = () -> IntStream.range(0, field.size()).forEach(index -> helper.getLevel().setBlock(
+                helper.absolutePos(field.get(index)), kinds.get(index % kinds.size()), Block.UPDATE_CLIENTS));
+        int[] ticks = new int[1];
+        List<String> wrong = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    field.forEach(pos -> helper.setBlock(pos.below(), Blocks.FARMLAND));
+                    ripen.run();
+                    ForeignInventories.install(helper, FLOOR, taker);
+                    HarvesterBlockEntity harvester = stand(helper, MACHINE);
+                    EnergyBalanceTests.fit(harvester, true);
+                    EnergyBalanceTests.prime(harvester);
+                    harvester.setArea(WorldMachineRigs.sheet(0));
+                    harvester.sideConfig().setAuto(TransferKind.ITEM, true, true);
+                    IntStream.range(2, harvester.outputHandler().getSlots()).forEach(slot ->
+                            harvester.outputHandler().insertItem(slot, new ItemStack(Items.DIRT), false));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(field.stream().noneMatch(pos -> kinds.contains(helper.getBlockState(pos))),
+                        "the field is cut a first time"))
+                .thenExecuteFor(60, () -> {
+                    HarvesterBlockEntity harvester = harvester(helper, MACHINE);
+                    long left = field.stream().filter(pos -> kinds.contains(helper.getBlockState(pos))).count();
+                    if (left > 0 || harvester.displayedEnergyRate() >= 0 || harvester.progressFraction() < 1 || harvester.halt() != Halt.NONE) {
+                        wrong.add("tick " + ticks[0] + ": " + left + " left, " + harvester.displayedEnergyRate() + " FE, its bar at "
+                                + harvester.progressFraction() + ", " + harvester.halt());
+                    }
+                    ticks[0]++;
+                    ripen.run();
+                    WorldMachineRigs.power(harvester);
+                    IntStream.range(0, taker.getSlots()).forEach(slot -> taker.setStackInSlot(slot, ItemStack.EMPTY));
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(wrong.isEmpty(), "of " + ticks[0] + " ticks " + wrong.size() + " were not whole: "
+                            + wrong.subList(0, Math.min(4, wrong.size())));
+                    WorldMachineRigs.assertNothingLies(helper, MACHINE, 6, "a harvest somebody takes");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Two layers that hold nothing stand over the crops of its area, and each takes it a tick to read. Every crop is ripe again a tick
+     * after it was cut, so in between it looks, and its window says "Working", neither that nothing is ripe nor "Idle".
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400, batch = A_LITTLE_A_TICK)
+    public static void aFieldUnderEmptyLayersIsNeverCalledDone(GameTestHelper helper) {
+        List<BlockPos> field = WorldMachineRigs.around(MACHINE);
+        Runnable ripen = () -> field.forEach(crop -> ripenWithoutAWord(helper, crop));
+        List<String> said = new ArrayList<>();
+        int[] looked = new int[1];
+        MachineMenu<?>[] window = new MachineMenu<?>[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.AREA_POSITIONS_PER_TICK.set(16);
+                    ServerConfig.invalidate();
+                    window[0] = quickIn(helper, field, new WorkArea(5, 3, 5, 0, 1, 0));
+                    ripen.run();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(field.stream().noneMatch(pos -> helper.getBlockState(pos).equals(RIPE)),
+                        "the field is cut a first time"))
+                .thenExecuteFor(60, () -> {
+                    HarvesterBlockEntity harvester = harvester(helper, MACHINE);
+                    looked[0] += window[0].energyRate() == 0 ? 1 : 0;
+                    if (harvester.halt() != Halt.NONE) {
+                        said.add(harvester.halt().name());
+                    }
+                    String bar = ((TranslatableContents) window[0].rateLine().getContents()).getKey();
+                    if (bar.equals("gui.actualgenerators.rate.idle")) {
+                        said.add(bar);
+                    }
+                    if (!harvester.isWorking() && window[0].progress() > 0) {
+                        said.add("a bar of " + window[0].progress() + " without work");
+                    }
+                    WorldMachineRigs.power(harvester);
+                    EnergyBalanceTests.empty(harvester.outputHandler());
+                    ripen.run();
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(looked[0] > 10, "the rig: it looked in " + looked[0] + " ticks of 60");
+                    helper.assertValueEqual(said.stream().distinct().toList(), List.of(), "what it says over a field that is ripe in every tick");
+                })
+                .thenSucceed();
+    }
+
+    /** A field that is ripe again five ticks after it was cut, without a word, is cut again a few ticks later and not every twenty. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aFieldThatIsRipeAFewTicksLaterIsNotSleptPast(GameTestHelper helper) {
+        List<BlockPos> field = WorldMachineRigs.around(MACHINE);
+        int ripensIn = 5;
+        int ticks = 200;
+        int[] young = new int[1];
+        int[] cut = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    quickIn(helper, field, WorldMachineRigs.sheet(0));
+                    field.forEach(crop -> ripenWithoutAWord(helper, crop));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(field.stream().noneMatch(pos -> helper.getBlockState(pos).equals(RIPE)),
+                        "the field is cut a first time"))
+                .thenExecuteFor(ticks, () -> {
+                    WorldMachineRigs.power(harvester(helper, MACHINE));
+                    EnergyBalanceTests.empty(harvester(helper, MACHINE).outputHandler());
+                    if (field.stream().noneMatch(pos -> helper.getBlockState(pos).equals(RIPE)) && ++young[0] == ripensIn) {
+                        young[0] = 0;
+                        cut[0]++;
+                        field.forEach(crop -> ripenWithoutAWord(helper, crop));
+                    }
+                })
+                .thenExecute(() -> helper.assertTrue(cut[0] >= ticks / 10, "a field ripe again after " + ripensIn + " ticks was cut " + cut[0]
+                        + " times in " + ticks + " ticks"))
+                .thenSucceed();
+    }
+
+    /** A Harvester over young wheat with every upgrade in and warm, and its window. */
+    private static MachineMenu<?> quickIn(GameTestHelper helper, List<BlockPos> field, WorkArea area) {
+        field.forEach(crop -> plant(helper, crop, Blocks.FARMLAND, Blocks.WHEAT.defaultBlockState()));
+        HarvesterBlockEntity harvester = stand(helper, MACHINE);
+        EnergyBalanceTests.fit(harvester, true);
+        EnergyBalanceTests.prime(harvester);
+        harvester.setArea(area);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        return (MachineMenu<?>) harvester.createMenu(1, player.getInventory(), player);
+    }
+
+    /**
+     * One crop in the top layer of an area that takes some forty ticks to look through, ripe without a word: while the rest of that pass
+     * goes on it is at work, and no longer. What it says then is that nothing is ripe. In its very first pass it is the same.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 900, batch = A_LONG_PASS)
+    public static void whatItLastDidIsOverWithThePassThatFoundIt(GameTestHelper helper) {
+        BlockPos machine = new BlockPos(11, 2, 11);
+        BlockPos crop = machine.offset(-7, 10, -7);
+        int[] ticks = new int[1];
+        int[] pass = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.AREA_POSITIONS_PER_TICK.set(16);
+                    lookAgainEvery(LOOK_AGAIN);
+                    plant(helper, crop, Blocks.FARMLAND, RIPE);
+                    HarvesterBlockEntity harvester = stand(helper, machine);
+                    EnergyBalanceTests.fit(harvester, true);
+                    harvester.setArea(new WorkArea(17, 11, 17, 0, 5, 0));
+                })
+                .thenWaitUntil(() -> young(helper, crop, Blocks.WHEAT.defaultBlockState()))
+                .thenExecuteFor(30, () -> WorldMachineRigs.assertHalt(helper, harvester(helper, machine), Halt.NONE, "in its first round, behind the crop it cut"))
+                .thenWaitUntil(() -> WorldMachineRigs.assertHalt(helper, harvester(helper, machine), Halt.NOTHING_RIPE, "over a young crop"))
+                .thenExecute(() -> {
+                    pass[0] = harvester(helper, machine).ticksOfAPass();
+                    helper.assertTrue(pass[0] >= 40, "the rig: it looked through all of it in " + pass[0] + " ticks");
+                    ripenWithoutAWord(helper, crop);
+                })
+                .thenWaitUntil(() -> young(helper, crop, Blocks.WHEAT.defaultBlockState()))
+                .thenWaitUntil(() -> {
+                    ticks[0]++;
+                    helper.assertTrue(harvester(helper, machine).halt() != Halt.NONE, "it goes on after the pass that found the crop");
+                })
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, machine), Halt.NOTHING_RIPE, "with the one crop cut");
+                    helper.assertTrue(ticks[0] > pass[0] - 8 && ticks[0] < pass[0] + 5, "ticks it was at work for one crop, in a pass of " + pass[0] + ": " + ticks[0]);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The whole top layer of that area is ripe again a tick after it was cut. A pass finds it in its first ticks and reads on for some
+     * forty, and right behind it the next one begins: neither the end of a pass nor the beginning of one says that nothing is ripe.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 900, batch = A_LONG_PASS)
+    public static void aFieldOnTopOfALongPassIsNeverCalledDone(GameTestHelper helper) {
+        BlockPos machine = new BlockPos(11, 2, 11);
+        List<BlockPos> field = BlockPos.betweenClosedStream(machine.offset(-8, 10, -8), machine.offset(8, 10, 8)).map(BlockPos::immutable).toList();
+        List<String> said = new ArrayList<>();
+        int[] pass = new int[1];
+        int[] passes = new int[1];
+        MachineMenu<?>[] window = new MachineMenu<?>[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.AREA_POSITIONS_PER_TICK.set(16);
+                    lookAgainEvery(LOOK_AGAIN);
+                    field.forEach(crop -> plant(helper, crop, Blocks.FARMLAND, RIPE));
+                    HarvesterBlockEntity harvester = stand(helper, machine);
+                    EnergyBalanceTests.fit(harvester, true);
+                    harvester.setArea(new WorkArea(17, 11, 17, 0, 5, 0));
+                    EnergyBalanceTests.prime(harvester);
+                    ServerPlayer player = LogicPadTests.testPlayer(helper);
+                    window[0] = (MachineMenu<?>) harvester.createMenu(1, player.getInventory(), player);
+                })
+                .thenWaitUntil(() -> {
+                    HarvesterBlockEntity harvester = harvester(helper, machine);
+                    WorldMachineRigs.power(harvester);
+                    EnergyBalanceTests.empty(harvester.outputHandler());
+                    helper.assertTrue(field.stream().noneMatch(pos -> helper.getBlockState(pos).equals(RIPE)), "the field is cut a first time");
+                })
+                .thenExecuteFor(200, () -> {
+                    HarvesterBlockEntity harvester = harvester(helper, machine);
+                    passes[0] += harvester.ticksOfAPass() < pass[0] ? 1 : 0;
+                    pass[0] = harvester.ticksOfAPass();
+                    String bar = ((TranslatableContents) window[0].rateLine().getContents()).getKey();
+                    if (harvester.halt() != Halt.NONE || bar.equals("gui.actualgenerators.rate.idle")) {
+                        said.add(harvester.halt() + ", " + bar + " in tick " + pass[0] + " of a pass");
+                    }
+                    WorldMachineRigs.power(harvester);
+                    EnergyBalanceTests.empty(harvester.outputHandler());
+                    field.forEach(crop -> ripenWithoutAWord(helper, crop));
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(passes[0] >= 3 && passes[0] <= 6, "the rig: passes that began in 200 ticks: " + passes[0]);
+                    helper.assertValueEqual(said.stream().distinct().limit(6).toList(), List.of(), "what it says over a field that is ripe in every tick");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A tree of more blocks than a tick may fell is paid for once: the ticks after that one are work, its last one and the one behind
+     * that too, and its window says so.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aTreeThatTakesLongerThanItIsPaidForIsNotIdle(GameTestHelper helper) {
+        List<String> said = new ArrayList<>();
+        int[] gone = new int[1];
+        MachineMenu<?>[] window = new MachineMenu<?>[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    darkOak(helper, new BlockPos(10, 2, 9));
+                    int blocks = standing(helper, true) + standing(helper, false);
+                    helper.assertTrue(blocks > ServerConfig.valueOr(ServerConfig.HARVESTER_TREE_BLOCKS_PER_TICK, 64), "the rig: the tree comes down in one tick: " + blocks);
+                    HarvesterBlockEntity harvester = stand(helper, BESIDE_THE_TREE);
+                    ServerPlayer player = LogicPadTests.testPlayer(helper);
+                    window[0] = (MachineMenu<?>) harvester.createMenu(1, player.getInventory(), player);
+                })
+                .thenExecuteFor(150, () -> {
+                    gone[0] += standing(helper, true) + standing(helper, false) == 0 ? 1 : 0;
+                    if (gone[0] <= 10 && (!said.isEmpty() || window[0].energyRate() != 0)) {
+                        said.add(((TranslatableContents) window[0].rateLine().getContents()).getKey());
+                        helper.assertTrue(window[0].isWorking(), "its lamp is dark " + gone[0] + " ticks after the tree was gone, with " + window[0].halt());
+                    }
+                })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true) + standing(helper, false), 0, "blocks of the tree that stand");
+                    helper.assertValueEqual(said.stream().distinct().toList(), List.of("gui.actualgenerators.rate.consuming",
+                            "gui.actualgenerators.working"), "what the energy bar says while the tree comes down");
+                })
+                .thenSucceed();
+    }
+
     private static void cutAndBackSoon(GameTestHelper helper, BlockPos crop) {
         young(helper, crop, Blocks.WHEAT.defaultBlockState());
         helper.assertValueEqual(harvester(helper, MACHINE).betweenPasses(), 20, "ticks to the next round after one nobody told of");
@@ -620,6 +885,11 @@ public final class HarvesterTests {
     @AfterBatch(batch = WITHOUT_A_WORD)
     public static void everyFieldIsLookedAtAsBefore(ServerLevel level) {
         lookAgainEvery(ServerConfig.AREA_LOOK_AGAIN_TICKS.getDefault());
+    }
+
+    @AfterBatch(batch = A_LONG_PASS)
+    public static void everyAreaIsLookedThroughAndAgainAsBefore(ServerLevel level) {
+        everyAreaIsLookedThroughAsBefore(level);
     }
 
     @AfterBatch(batch = A_LITTLE_A_TICK)
@@ -782,10 +1052,7 @@ public final class HarvesterTests {
         List<BlockPos> feet = List.of(foot, foot.east(), foot.south(), foot.south().east());
         helper.startSequence()
                 .thenExecute(() -> {
-                    ServerLevel level = helper.getLevel();
-                    feet.forEach(at -> plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_SAPLING.defaultBlockState()));
-                    helper.assertTrue(TreeGrower.DARK_OAK.growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(foot),
-                            Blocks.DARK_OAK_SAPLING.defaultBlockState(), RandomSource.create(3)), "the rig: the tree grows");
+                    darkOak(helper, foot);
                     stand(helper, BESIDE_THE_TREE);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(standing(helper, true) == 4 && standing(helper, false) > 0,
@@ -801,6 +1068,16 @@ public final class HarvesterTests {
                     feet.forEach(at -> helper.assertBlockPresent(Blocks.DARK_OAK_SAPLING, at));
                 })
                 .thenSucceed();
+    }
+
+    /** One grown out of four saplings, this the first of them. */
+    private static void darkOak(GameTestHelper helper, BlockPos foot) {
+        ServerLevel level = helper.getLevel();
+        for (BlockPos at : List.of(foot, foot.east(), foot.south(), foot.south().east())) {
+            plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_SAPLING.defaultBlockState());
+        }
+        helper.assertTrue(TreeGrower.DARK_OAK.growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(foot),
+                Blocks.DARK_OAK_SAPLING.defaultBlockState(), RandomSource.create(3)), "the rig: the tree grows");
     }
 
     /** Three logs high, with five leaves at its top. */

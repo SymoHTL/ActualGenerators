@@ -39,8 +39,10 @@ public final class ShifterPaceTests {
     private static final int WIDE = 16;
     /** The stretch an eye sees as one: a second. */
     private static final int SECOND = 20;
-    /** What a machine takes at once with four Stack Upgrades. */
+    /** What a machine takes at once with four Stack Upgrades, with three, and with four and the Ultimate Tier Upgrade. */
     private static final int FOUR_STACKS = 9;
+    private static final int THREE_STACKS = 7;
+    private static final int ULTIMATE = 14 * FOUR_STACKS;
 
     private ShifterPaceTests() {
     }
@@ -53,7 +55,7 @@ public final class ShifterPaceTests {
                 : y < tall / 2 ? Blocks.DEEPSLATE : Blocks.STONE;
     }
 
-    /** With every upgrade: nine blocks at a time, and hardly a tick between two batches. */
+    /** With every upgrade: 126 blocks at a time, and hardly a tick between two batches. */
     @GameTest(template = FIELD, timeoutTicks = 1200, batch = "pace")
     public static void aFittedShifterDigsEvenlyFromItsFirstBlock(GameTestHelper helper) {
         digs(helper, Map.of(UpgradeType.SPEED, 4, UpgradeType.OVERCLOCK, 4, UpgradeType.STACK, 4, UpgradeType.ENERGY, 16), 6);
@@ -64,6 +66,7 @@ public final class ShifterPaceTests {
         digs(helper, Map.of(UpgradeType.SPEED, 4, UpgradeType.STACK, 4, UpgradeType.ENERGY, 16), 6);
     }
 
+    /** The work is a batch operation: 126 blocks in one go, and then the next. */
     @GameTest(template = FIELD, timeoutTicks = 1200, batch = "pace")
     public static void aBatchGoesAllAtOnce(GameTestHelper helper) {
         digs(helper, Map.of(UpgradeType.STACK, 4), 3);
@@ -78,7 +81,7 @@ public final class ShifterPaceTests {
         shifter.setArea(new WorkArea(WIDE, tall, WIDE, ROCK.getX() - MACHINE.getX() + (WIDE - 1) / 2,
                 ROCK.getY() - MACHINE.getY() + (tall - 1) / 2, ROCK.getZ() - MACHINE.getZ() + (WIDE - 1) / 2));
         WorldMachineRigs.setMode(shifter, "break");
-        watch(helper, shifter, MACHINE, upgrades, hill, state -> !state.isAir(), FOUR_STACKS, machine -> EnergyBalanceTests.empty(machine.outputHandler()));
+        watch(helper, shifter, MACHINE, upgrades, hill, state -> !state.isAir(), ULTIMATE, machine -> EnergyBalanceTests.empty(machine.outputHandler()));
     }
 
     /** Its siblings share the way they work: a Harvester cuts its batch and a Pump drains its own in one go as well. */
@@ -90,7 +93,7 @@ public final class ShifterPaceTests {
         plants.forEach(pos -> helper.setBlock(pos.below(), Blocks.FARMLAND));
         plants.forEach(pos -> helper.setBlock(pos, ripe));
         HarvesterBlockEntity harvester = WorldMachineRigs.stand(helper, at, ModBlocks.HARVESTER.get(), HarvesterBlockEntity.class);
-        watch(helper, harvester, at, Map.of(UpgradeType.STACK, 4), plants, ripe::equals, FOUR_STACKS,
+        watch(helper, harvester, at, Map.of(UpgradeType.STACK, 3), plants, ripe::equals, THREE_STACKS,
                 machine -> EnergyBalanceTests.empty(machine.outputHandler()));
     }
 

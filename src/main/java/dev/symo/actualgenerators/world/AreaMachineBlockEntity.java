@@ -42,9 +42,9 @@ import java.util.stream.Collectors;
  * A machine that works in the world around it, inside a box its owner sets: the Block Shifter,
  * the Harvester, the Pump and the Arc Pylon.
  *
- * <p><b>The tier buys reach and nothing else</b>, the upgrades speed and batch. Within its reach
- * the range is set for each axis (x, y, z). A box larger than the tier allows is kept as it was
- * set and worked as far as the tier goes, so the tier put back gives the old box back.
+ * <p><b>The tier buys reach and a larger batch</b> ({@link #AT_ONCE}), the upgrades speed and batch. Within its
+ * reach the range is set for each axis (x, y, z). A box larger than the tier allows is kept as it was set and
+ * worked as far as the tier goes, so the tier put back gives the old box back.
  *
  * <p><b>It acts as whoever placed it</b>: every block it takes or sets is asked about as that
  * player, through a stand-in with their id, so a claim that keeps them out keeps the machine out.
@@ -56,13 +56,19 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     private static final String KEY_OUTPUTS = "Outputs";
     private static final String KEY_TANK = "Tank";
 
-
     /** How a card says the area and the mode; anything else on it belongs to another machine. */
     private static final String CARD_AREA = "area=";
     private static final String CARD_MODE = "mode=";
 
     /** The longest edge of an area by tier, before the config has loaded; design note, section 5. */
     private static final int[] EDGE = {5, 9, 13, 17, 25, 33};
+    /**
+     * How much one operation takes by tier, before the config has loaded. Until 2027-01-01 a tier bought reach alone,
+     * and the largest area had the pace of the smallest: too slow for its size even with every upgrade in, and the
+     * tier no more than a range upgrade. More at once and not faster: an operation a tick is as fast as a machine
+     * gets.
+     */
+    private static final int[] AT_ONCE = {1, 2, 4, 6, 10, 14};
 
     /** What it took, one grid of slots whose size follows the batch; none in a Pump. */
     protected final MachineItemHandler outputs;
@@ -93,6 +99,9 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         outputs = new MachineItemHandler(outputSlots, this::outputSlotLimit, this::contentsChanged);
         tank = hasTank ? new MachineTank(this::tankSize, this::contentsChanged) : null;
     }
+
+    /** What a machine that gathers many kinds keeps them in: more slots than a grid of 3 by 3, which is too few. */
+    protected static final int GATHERED = 16;
 
     // ------------------------------------------------------------------ what each machine says
 
@@ -138,10 +147,20 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         return true;
     }
 
-    /** Speed and batch come from the upgrades alone. */
+    /** Speed comes from the upgrades alone, and the batch from them and {@link #atOnce}. */
     @Override
     protected MachineTier workTier() {
         return MachineTier.NONE;
+    }
+
+    @Override
+    public int maxBatch() {
+        return super.maxBatch() * atOnce(tier());
+    }
+
+    /** How many times the batch of its upgrades a machine with this tier takes. */
+    public static int atOnce(MachineTier tier) {
+        return Math.clamp(ServerConfig.tierValue(ServerConfig.AREA_AT_ONCE_PER_TIER, tier.ordinal(), AT_ONCE), 1, 1024);
     }
 
     /** The longest edge the area may have, and how far from the machine its middle may be. */

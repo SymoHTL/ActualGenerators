@@ -154,8 +154,10 @@ public final class WrenchOnMachinesTests {
             helper.assertBlockPresent(Blocks.AIR, SPOT);
             helper.assertTrue(player.containerMenu == player.inventoryMenu, "no window of " + block + " opened");
             List<ItemStack> dropped = floor(helper);
-            helper.assertTrue(dropped.isEmpty(), "a wrench left on the floor of " + block + ": " + dropped);
-            assertSame(block + " taken down with a wrench", carried(player), pickaxe);
+            // A machine may hold more than there are slots in an inventory, and only then does something fall.
+            helper.assertTrue(dropped.isEmpty() || player.getInventory().getFreeSlot() < 0, "a wrench left on the floor of " + block + ": " + dropped);
+            dropped.addAll(carried(player));
+            assertSame(block + " taken down with a wrench", dropped, pickaxe);
             held += pickaxe.size();
         }
         helper.assertTrue(held > 60, "the rig: the machines held things: " + held);

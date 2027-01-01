@@ -56,8 +56,6 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     public static final int BIG_STEP = 4;
 
     // --- the popover the tab opens ---
-    /** Over the slots and the bottom row, clear of the window's name and of the status line. */
-    public static final MachineLayout.Box AREA_PANEL = MachineLayout.CONTENT;
     public static final MachineLayout.Box AREA_EYE_BUTTON = new MachineLayout.Box("area eye button", 9, 23, 17, 17);
     private static final MachineLayout.Box AREA_TITLE = new MachineLayout.Box("area title", 30, 24, 136, 9);
     private static final int ROW_TOP = 43;
@@ -68,6 +66,9 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     private static final int OFFSET_WIDTH = 42;
     private static final int HEADER_Y = 34;
     private static final String[] AXES = {"x", "y", "z"};
+    /** Slots side by side in the square of what the machine took, and the rows a window of the usual height has room for. */
+    private static final int COLUMNS = 4;
+    private static final int USUAL_ROWS = 3;
 
     protected AreaMachineMenu(MenuType<?> type, int containerId, Inventory playerInventory, T machine, ContainerData data) {
         super(type, containerId, playerInventory, machine, data);
@@ -77,6 +78,49 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     protected static <M extends AreaMachineBlockEntity> M read(Class<M> type, Inventory playerInventory,
                                                               RegistryFriendlyByteBuf extraData) {
         return WindowBlock.read(playerInventory, extraData, type);
+    }
+
+    // ------------------------------------------------------------------ how tall it is
+
+    /** The output is at least 4x4 slots: a fourth row of them, and all that stands under it that much lower. */
+    private int taller() {
+        int rows = Math.ceilDiv(machine.outputHandler().getSlots(), COLUMNS);
+        return Math.max(0, rows - USUAL_ROWS) * MachineLayout.PITCH;
+    }
+
+    @Override
+    public int windowHeight() {
+        return MachineLayout.HEIGHT + taller();
+    }
+
+    @Override
+    public MachineLayout.Box redstoneButton() {
+        return super.redstoneButton().down(taller());
+    }
+
+    @Override
+    public MachineLayout.Box configButton() {
+        return super.configButton().down(taller());
+    }
+
+    @Override
+    public MachineLayout.Box energyFill() {
+        return super.energyFill().taller(taller());
+    }
+
+    @Override
+    public MachineLayout.Box tankFill() {
+        return super.tankFill().taller(taller());
+    }
+
+    @Override
+    public MachineLayout.Box rampFill() {
+        return super.rampFill().down(taller());
+    }
+
+    /** The popover an area is set in: over the slots and the bottom row, clear of the window's name and of the status line. */
+    public MachineLayout.Box areaPanel() {
+        return MachineLayout.content(windowHeight());
     }
 
     // ------------------------------------------------------------------ the area
@@ -140,7 +184,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     @Override
     public MachineLayout.Box modeButton() {
-        return MachineLayout.MODE_BUTTON_BY_THE_RAMP;
+        return MachineLayout.MODE_BUTTON_BY_THE_RAMP.down(taller());
     }
 
     @Override
@@ -199,19 +243,21 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     // ------------------------------------------------------------------ the tier
 
-    /** A tier buys these machines a larger area and nothing else. */
+    /** A tier buys these machines a larger area and more of it at once. */
     @Override
     public List<Component> tierLines(MachineTier tier) {
         Component area = Component.translatable("gui.actualgenerators.upgrades.buys.area", Numbers.grouped(AreaMachineBlockEntity.edge(tier)))
                 .withStyle(style -> style.withColor(tier == MachineTier.NONE ? MUTED_COLOUR : BUYS_COLOUR));
         return tier == MachineTier.NONE
                 ? List.of(Component.translatable("gui.actualgenerators.upgrades.tier"), nothingFitted(), area)
-                : List.of(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()), area);
+                : List.of(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()), area,
+                        buys("batch", AreaMachineBlockEntity.atOnce(tier)));
     }
 
     @Override
     public List<Component> tierEffects(MachineTier tier) {
-        return List.of(Component.translatable("gui.actualgenerators.tier.area", Numbers.grouped(AreaMachineBlockEntity.edge(tier))));
+        return List.of(Component.translatable("gui.actualgenerators.tier.area", Numbers.grouped(AreaMachineBlockEntity.edge(tier))),
+                Component.translatable("gui.actualgenerators.tier.batch", Numbers.grouped(AreaMachineBlockEntity.atOnce(tier))));
     }
 
     // ------------------------------------------------------------------ slots
@@ -226,10 +272,10 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
         return null;
     }
 
-    /** Three by three of what the machine took, from its top left slot. */
+    /** Four by four of what the machine took, from its top left slot. */
     protected void addOutputGrid(int left, int top) {
         for (int index = 0; index < machine.outputHandler().getSlots(); index++) {
-            addSlot(new ResultSlot(machine.outputHandler(), index, left + index % 3 * 18, top + index / 3 * 18));
+            addSlot(new ResultSlot(machine.outputHandler(), index, left + index % COLUMNS * 18, top + index / COLUMNS * 18));
         }
     }
 
@@ -279,11 +325,20 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     }
 
     /**
-     * What the machine draws, on the line in the row of slots at the bottom. The Harvester's slots leave that line
-     * little room, so from 1,000 on it is written short; the energy bar's tooltip has every digit.
+     * What the machine draws, on the line in the row of slots at the bottom. Slots leave that line little room, so from
+     * 1,000 on it is written short; the energy bar's tooltip has every digit.
      */
     protected final Component drawLine() {
-        return Component.translatable("gui.actualgenerators.draw", new Numbers.Brief(Math.abs((long) energyRate())));
+        return Component.translatable("gui.actualgenerators.draw", draws());
+    }
+
+    protected final Numbers.Brief draws() {
+        return new Numbers.Brief(Math.abs((long) energyRate()));
+    }
+
+    /** A line that names the number on the line under it, for a window with no room for both on one. */
+    protected static Component named(String key) {
+        return Component.translatable("gui.actualgenerators." + key + ".name").withStyle(style -> style.withColor(MUTED_COLOUR));
     }
 
     /** Where one of the six numbers stands in the popover: a row for each axis, the length and then the offset. */

@@ -235,7 +235,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /** The tank beside the gauge: the fluid's own sprite, filled from the bottom, in the gauge's frame. */
     protected void renderTank(GuiGraphics graphics) {
-        MachineLayout.Box tank = MachineLayout.TANK_FILL;
+        MachineLayout.Box tank = menu.tankFill();
         Chrome.tank(graphics, leftPos, topPos, tank, menu.tankFluid(), menu.tankAmount(), menu.tankCapacity());
     }
 
@@ -275,10 +275,10 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         } else if (menu.hasEnergyBar()
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.energyFill())) {
             Chrome.tooltip(graphics, font, energyTooltip(), mouseX, mouseY);
-        } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
+        } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.tankFill())) {
             Chrome.tooltip(graphics, font, tankTooltip(), mouseX, mouseY);
         } else if (menu.hasRamp()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.OVERCLOCK_FILL)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.rampFill())) {
             Chrome.tooltip(graphics, font, rampTooltip(), mouseX, mouseY);
         } else if (menu.hasRedstoneButton()
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.redstoneButton())) {
@@ -348,18 +348,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.actualgenerators.energy",
                 formatNumber(menu.energyStored()), formatNumber(menu.energyCapacity())));
-
-        int rate = menu.energyRate();
-        if (rate > 0) {
-            lines.add(Component.translatable("gui.actualgenerators.rate.generating", formatNumber(rate))
-                    .withStyle(ChatFormatting.GREEN));
-        } else if (rate < 0) {
-            lines.add(Component.translatable("gui.actualgenerators.rate.consuming", formatNumber(-rate))
-                    .withStyle(ChatFormatting.RED));
-        } else {
-            lines.add(Component.translatable("gui.actualgenerators.rate.idle")
-                    .withStyle(ChatFormatting.GRAY));
-        }
+        lines.add(menu.rateLine());
         return lines;
     }
 
@@ -628,7 +617,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
      * it. It is the one reading that changes while you watch, so it is worth the space.
      */
     private void renderOverclockBar(GuiGraphics graphics) {
-        MachineLayout.Box bar = MachineLayout.OVERCLOCK_FILL;
+        MachineLayout.Box bar = menu.rampFill();
         Paint.bar(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(),
                 warmth.at(menu.overclockProgress(), Util.getMillis()), WindowColours.WAY_OUT);
         Chrome.drawLine(graphics, font, leftPos, topPos, menu.rampLine());
@@ -821,7 +810,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             return true;
         }
         if (menu.hasTank() && (!menu.getCarried().isEmpty() || menu.emptyHandOnTheTank())
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.tankFill())) {
             // A container on the cursor, on the tank: the server fills or empties it.
             pressButton(MachineMenu.BUTTON_TANK);
             return true;

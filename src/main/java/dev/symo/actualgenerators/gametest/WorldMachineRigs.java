@@ -43,8 +43,8 @@ import java.util.function.Supplier;
  * took away by its own pass, and that is what is read of it.
  */
 final class WorldMachineRigs {
-    /** As many of anything as the largest batch takes, and more. */
-    private static final int HERD = 12;
+    /** A dozen mobs: more than a batch without a tier, and a tenth of the largest. */
+    static final int HERD = 12;
     /** The most health the game lets an entity have. */
     private static final double TOUGH = 1024;
 
@@ -109,7 +109,7 @@ final class WorldMachineRigs {
                 });
     }
 
-    /** More mobs round it than it strikes at once, healed every tick, so that none of them ever falls. */
+    /** {@link #HERD} mobs round it, healed every tick, so that none of them ever falls. */
     static Rig arcPylon(GameTestHelper helper, BlockPos at) {
         Supplier<ArcPylonBlockEntity> pylon = () -> EnergyBalanceTests.at(helper, at, ArcPylonBlockEntity.class);
         List<Mob> herd = new ArrayList<>();
@@ -124,7 +124,7 @@ final class WorldMachineRigs {
         }, () -> herd.forEach(mob -> mob.setHealth(mob.getMaxHealth())));
     }
 
-    /** As many creepers as it strikes at once, and another in the place of each that fell. */
+    /** {@link #HERD} creepers round it, and another in the place of each that fell. */
     static Rig arcPylonThatKills(GameTestHelper helper, BlockPos at) {
         Supplier<ArcPylonBlockEntity> pylon = () -> EnergyBalanceTests.at(helper, at, ArcPylonBlockEntity.class);
         Mob[] herd = new Mob[HERD];

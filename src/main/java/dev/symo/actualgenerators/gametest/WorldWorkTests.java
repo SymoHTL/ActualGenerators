@@ -8,10 +8,13 @@ import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
+import dev.symo.actualgenerators.world.WorkArea;
 import dev.symo.actualgenerators.world.WorldWork;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -57,6 +60,7 @@ public final class WorldWorkTests {
     /** More than the most all of them may do together, so that a share is less than one. */
     private static final int OTHERS = 600;
     private static final int TICKS = 40;
+    private static final String WHAT_IS_LEFT = "what a batch left over";
 
     private WorldWorkTests() {
     }
@@ -272,11 +276,13 @@ public final class WorldWorkTests {
         IntSupplier set = () -> (int) SQUARE.stream().filter(foot -> helper.getBlockState(foot).is(Blocks.DARK_OAK_SAPLING)).count();
         List<Integer> each = new ArrayList<>(List.of(0));
         helper.startSequence()
+                .thenExecute(() -> NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, others))
+                // What a tick shares out goes by how many asked in the one before.
+                .thenIdle(2)
                 .thenExecute(() -> {
                     squareTree(helper);
                     WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
                     EnergyBalanceTests.fit(EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class), true);
-                    NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, others);
                 })
                 .thenExecuteFor(80, () -> {
                     int now = set.getAsInt();
@@ -457,6 +463,49 @@ public final class WorldWorkTests {
             }
         }
         helper.succeed();
+    }
+
+    /** Two batches of wheat where a tick has room for fifty places: what the first one left over takes no tick of its own. */
+    @GameTest(template = FIELD, timeoutTicks = 200, batch = WHAT_IS_LEFT)
+    public static void whatABatchLeftOverTakesNoTickOfItsOwn(GameTestHelper helper) {
+        List<BlockPos> field = BlockPos.betweenClosedStream(AT.offset(-6, 0, -6), AT.offset(6, 0, 6)).map(BlockPos::immutable)
+                .filter(pos -> !pos.equals(AT)).toList();
+        BlockState ripe = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE);
+        List<Integer> cut = new ArrayList<>();
+        int[] stood = {field.size()};
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.AREA_MAX_WORK_PER_TICK.set(50);
+                    ServerConfig.invalidate();
+                    field.forEach(pos -> {
+                        helper.setBlock(pos.below(), Blocks.FARMLAND);
+                        helper.setBlock(pos, ripe);
+                    });
+                    HarvesterBlockEntity machine = WorldMachineRigs.stand(helper, AT, ModBlocks.HARVESTER.get(), HarvesterBlockEntity.class);
+                    EnergyBalanceTests.fit(machine, true);
+                    EnergyBalanceTests.prime(machine);
+                    machine.setArea(new WorkArea(13, 1, 13, 0, 0, 0));
+                    helper.assertValueEqual(machine.maxBatch(), 126, "the rig: places in a batch");
+                })
+                .thenExecuteFor(20, () -> {
+                    int stands = (int) field.stream().filter(pos -> helper.getBlockState(pos).equals(ripe)).count();
+                    if (stands < stood[0]) {
+                        cut.add(stood[0] - stands);
+                    }
+                    stood[0] = stands;
+                    EnergyBalanceTests.prime(EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class));
+                })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(cut, List.of(50, 50, 50, 18), "crops cut, tick after tick");
+                    clear(helper);
+                })
+                .thenSucceed();
+    }
+
+    @AfterBatch(batch = WHAT_IS_LEFT)
+    public static void aTickHasRoomForAsMuchAsBefore(ServerLevel level) {
+        ServerConfig.AREA_MAX_WORK_PER_TICK.set(ServerConfig.AREA_MAX_WORK_PER_TICK.getDefault());
+        ServerConfig.invalidate();
     }
 
     private static int columns(GameTestHelper helper, BlockPos machine) {

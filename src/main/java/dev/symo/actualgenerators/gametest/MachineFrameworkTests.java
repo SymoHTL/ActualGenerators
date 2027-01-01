@@ -1204,7 +1204,7 @@ public final class MachineFrameworkTests {
         helper.assertTrue(chrome.containsAll(List.of(WindowText.TITLE, WindowText.inventoryBox(menu.windowHeight()))),
                 name + ": the title and the inventory's label are not among what is looked at: " + chrome);
         if (menu.hasRamp()) {
-            chrome.add(MachineLayout.ramp());
+            chrome.add(menu.rampFill().grow(1));
         }
         if (menu.hasGauge()) {
             chrome.add(MachineLayout.gauge());
@@ -1216,7 +1216,7 @@ public final class MachineFrameworkTests {
             chrome.add(menu.progressBox());
         }
         if (menu.hasTank()) {
-            chrome.add(MachineLayout.tank());
+            chrome.add(menu.tankFill().grow(1));
         }
         chrome.addAll(menu.extraChrome());
         for (MachineMenu.TextLine line : menu.textLines()) {
@@ -2884,10 +2884,10 @@ public final class MachineFrameworkTests {
                     }
                 }
             }
-            if (player.containerMenu instanceof AreaMachineMenu<?>) {
+            if (player.containerMenu instanceof AreaMachineMenu<?> window) {
                 seen.merge("area popovers", 1, Integer::sum);
                 for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
-                    areaPopover(name, language, failures, measured);
+                    areaPopover(name, window.areaPanel(), language, failures, measured);
                 }
             }
             return 0;
@@ -3055,14 +3055,14 @@ public final class MachineFrameworkTests {
      * The popover an area is set in: every word and every number inside it, no two controls in one
      * place, and no number under the arrows that move it.
      */
-    private static void areaPopover(String name, Map.Entry<String, Map<String, String>> language,
+    private static void areaPopover(String name, MachineLayout.Box panel, Map.Entry<String, Map<String, String>> language,
                                     Map<String, String> failures, int[] measured) {
         List<MachineLayout.Box> cells = new ArrayList<>(List.of(AreaMachineMenu.AREA_EYE_BUTTON));
         for (int index = 0; index < WorkArea.NUMBERS; index++) {
             cells.add(AreaMachineMenu.stepperBox(index));
         }
         List<MachineLayout.Box> steppers = List.copyOf(cells.subList(1, cells.size()));
-        PadWindowTests.LineCheck check = words(language, failures, measured, AreaMachineMenu.AREA_PANEL);
+        PadWindowTests.LineCheck check = words(language, failures, measured, panel);
         for (PadWindowText.Line line : AreaMachineMenu.areaLines(new WorkArea(64, 64, 64, -64, -64, -64), 64)) {
             check.fitsAsWritten(name + ", " + line.box().name(), line);
             if (steppers.stream().noneMatch(stepper -> PadWindowTests.inside(line.box(), stepper))) {
@@ -3079,8 +3079,8 @@ public final class MachineFrameworkTests {
             }
         }
         for (MachineLayout.Box cell : cells) {
-            if (!PadWindowTests.inside(cell, AreaMachineMenu.AREA_PANEL)) {
-                failures.putIfAbsent(name + " popover", name + ": " + cell + " leaves " + AreaMachineMenu.AREA_PANEL);
+            if (!PadWindowTests.inside(cell, panel)) {
+                failures.putIfAbsent(name + " popover", name + ": " + cell + " leaves " + panel);
             }
         }
         apart(name + "'s area", cells, failures);
@@ -3096,10 +3096,10 @@ public final class MachineFrameworkTests {
                 .fitsAsWritten(name + " inventory", WindowText.inventory(inventory));
         if (menu.hasRamp()) {
             seen.merge("ramp bars", 1, Integer::sum);
-            PadWindowTests.LineCheck bar = words(language, failures, measured, MachineLayout.OVERCLOCK_FILL);
+            PadWindowTests.LineCheck bar = words(language, failures, measured, menu.rampFill());
             bar.fitsAsWritten(name + " ramp", menu.rampLine());
             for (int percent : new int[] {0, 50, 100}) {
-                bar.fitsAsWritten(name + " ramp at " + percent, WindowText.barPercent(MachineLayout.OVERCLOCK_FILL, percent));
+                bar.fitsAsWritten(name + " ramp at " + percent, WindowText.barPercent(menu.rampFill(), percent));
             }
         }
         if (!menu.hasSideConfig()) {

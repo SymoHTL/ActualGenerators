@@ -142,7 +142,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     public int baseTicks() {
-        return ServerConfig.valueOr(ServerConfig.PUMP_TICKS, 20);
+        return ServerConfig.valueOr(ServerConfig.PUMP_BASE_TICKS, 18);
     }
 
     @Override
@@ -332,7 +332,13 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
                 lookAgain();
                 return Outcome.GONE;
             }
-            collect(bucket.copyWithAmount(FluidType.BUCKET_VOLUME * batch()));
+            // Its tank may be smaller than when it was picked: a tier taken out meanwhile.
+            int buckets = Math.min(batch(), (tank.roomFor(bucket) - madeFluid.getAmount()) / FluidType.BUCKET_VOLUME);
+            collect(bucket.copyWithAmount(FluidType.BUCKET_VOLUME * buckets));
+            if (buckets < batch()) {
+                leaveOfBatch(batch() - buckets);
+                return Outcome.NO_ROOM;
+            }
             again(pos);
             return Outcome.DONE;
         }

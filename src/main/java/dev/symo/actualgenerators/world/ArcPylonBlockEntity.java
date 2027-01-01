@@ -150,7 +150,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         super(ModBlockEntities.ARC_PYLON.get(), pos, state,
                 () -> ServerConfig.valueOr(ServerConfig.PYLON_CAPACITY, 400_000),
                 () -> ServerConfig.valueOr(ServerConfig.PYLON_TRANSFER, 5_000),
-                SideConfig.of(IoMode.OUTPUT, IoMode.OUTPUT, IoMode.INPUT), 9, true);
+                SideConfig.of(IoMode.OUTPUT, IoMode.OUTPUT, IoMode.INPUT), GATHERED, true);
         tank.setValidator(stack -> stack.is(ModFluids.LIQUID_EXPERIENCE.source().get()));
     }
 
@@ -163,7 +163,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     /** Ticks an arc takes at base speed. */
     public int baseTicks() {
-        return ServerConfig.valueOr(ServerConfig.PYLON_TICKS, 20);
+        return ServerConfig.valueOr(ServerConfig.PYLON_BASE_TICKS, 18);
     }
 
     /** Millibuckets a point of experience is. */

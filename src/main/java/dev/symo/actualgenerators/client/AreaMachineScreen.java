@@ -48,7 +48,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     }
 
     private boolean isOverArea(double mouseX, double mouseY) {
-        return isAreaOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, AreaMachineMenu.AREA_PANEL);
+        return isAreaOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.areaPanel());
     }
 
     // ------------------------------------------------------------------ drawing
@@ -80,7 +80,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         if (!isAreaOpen()) {
             return;
         }
-        MachineLayout.Box panel = AreaMachineMenu.AREA_PANEL;
+        MachineLayout.Box panel = menu.areaPanel();
         Paint.together(graphics, () -> {
             Chrome.panel(graphics, leftPos + panel.x(), topPos + panel.y(), panel.width(), panel.height());
             Chrome.iconButton(graphics, leftPos, topPos, AreaMachineMenu.AREA_EYE_BUTTON,

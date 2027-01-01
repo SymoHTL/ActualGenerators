@@ -81,7 +81,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int DATA_AUTO = DATA_SIDES_START + DATA_SIDES_COUNT;
     /** Why the machine is not working, a {@link Halt} by ordinal. */
     public static final int DATA_HALT = DATA_AUTO + 1;
-    public static final int BASE_DATA_SIZE = DATA_HALT + 1;
+    /** Whether it is at work, which neither the FE nor the reason says: work that was paid for ticks ago moves none. */
+    public static final int DATA_AT_WORK = DATA_HALT + 1;
+    public static final int BASE_DATA_SIZE = DATA_AT_WORK + 1;
     /** The status line is bad news, in the red the furnace's cold line has. */
     static final int HALT_COLOUR = WindowColours.rgb(WindowColours.WRONG);
     static final int WAITS_COLOUR = WindowColours.rgb(WindowColours.WAITS);
@@ -336,7 +338,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Component.translatable("gui.actualgenerators.upgrades.none").withStyle(style -> style.withColor(MUTED_COLOUR));
     }
 
-    private static Component buys(String what, double factor) {
+    protected static Component buys(String what, double factor) {
         return Component.translatable("gui.actualgenerators.upgrades.buys." + what, Numbers.multiplier(factor))
                 .withStyle(style -> style.withColor(BUYS_COLOUR));
     }
@@ -612,6 +614,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return MachineLayout.ENERGY_FILL;
     }
 
+    /** The coloured part of the tank, in a window that has one. */
+    public MachineLayout.Box tankFill() {
+        return MachineLayout.TANK_FILL;
+    }
+
+    /** The coloured part of the ramp bar, in a window that has one. */
+    public MachineLayout.Box rampFill() {
+        return MachineLayout.OVERCLOCK_FILL;
+    }
+
     /** What of all this the window draws, each at its full extent. */
     public List<MachineLayout.Box> sharedChrome() {
         List<MachineLayout.Box> boxes = new ArrayList<>(List.of(WindowText.TITLE, WindowText.inventoryBox(windowHeight())));
@@ -841,9 +853,26 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return new TextLine(MachineLayout.status(windowHeight()), words.withStyle(style -> style.withColor(colour)), true);
     }
 
+    /**
+     * The energy bar's word for what the machine does to the FE. Idle is one that stands: a tree that takes it longer than it paid
+     * for is work, and so it says.
+     */
+    public Component rateLine() {
+        int rate = energyRate();
+        if (rate == 0) {
+            return Component.translatable(atWork() || halt() == Halt.LOOKING ? "gui.actualgenerators.working" : "gui.actualgenerators.rate.idle").withStyle(ChatFormatting.GRAY);
+        }
+        return rate > 0 ? Component.translatable("gui.actualgenerators.rate.generating", Numbers.grouped(rate)).withStyle(ChatFormatting.GREEN)
+                : Component.translatable("gui.actualgenerators.rate.consuming", Numbers.grouped(-(long) rate)).withStyle(ChatFormatting.RED);
+    }
+
     /** Whether something goes on: FE moves, or what the machine does is on its way. Its lamp breathes and its bars run. */
     public boolean isWorking() {
-        return halt() == Halt.NONE && (energyRate() != 0 || hasProgressArrow() && progress() > 0);
+        return halt() == Halt.NONE && (energyRate() != 0 || atWork() || hasProgressArrow() && progress() > 0);
+    }
+
+    private boolean atWork() {
+        return data.get(DATA_AT_WORK) != 0;
     }
 
     /** What the status line says when it is pointed at: the reason, and what to do about it. Empty while it works. */
@@ -862,7 +891,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * than spilling.
      */
     public MachineLayout.Box readoutBox(int line) {
-        int right = (hasTank() ? MachineLayout.TANK_FILL : hasGauge() ? MachineLayout.GAUGE_FILL : energyFill()).x() - 4;
+        int right = (hasTank() ? tankFill() : hasGauge() ? MachineLayout.GAUGE_FILL : energyFill()).x() - 4;
         MachineLayout.Box bar = progressBox();
         int top = lineTops()[line];
         if (hasProgressArrow() && bar.y() < top + MachineLayout.LINE_HEIGHT && top < bar.y() + bar.height()) {
@@ -939,7 +968,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     /** The figure written on the ramp bar. */
     public PadWindowText.Line rampLine() {
-        return WindowText.barPercent(MachineLayout.OVERCLOCK_FILL, (int) Math.round(overclockProgress() * 100));
+        return WindowText.barPercent(rampFill(), (int) Math.round(overclockProgress() * 100));
     }
 
     public IoMode sideMode(TransferKind kind, RelativeSide side) {
@@ -1226,6 +1255,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                 case DATA_REDSTONE_MODE -> machine.redstoneMode().ordinal();
                 case DATA_AUTO -> machine.sideConfig().autoMask();
                 case DATA_HALT -> machine.halt().ordinal();
+                case DATA_AT_WORK -> machine.seemsAtWork() ? 1 : 0;
                 default -> index >= DATA_SIDES_START && index < DATA_SIDES_START + DATA_SIDES_COUNT
                         ? sideMode(index)
                         : extra(index);

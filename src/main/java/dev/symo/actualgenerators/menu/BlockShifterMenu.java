@@ -43,12 +43,12 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new WorkSlot(machine.bookHandler(), 0, 8, 41, () -> mode() != BlockShifterBlockEntity.PLACE));
+        addSlot(new WorkSlot(machine.bookHandler(), 0, 8, 23, () -> mode() != BlockShifterBlockEntity.PLACE));
         for (int index = 0; index < BlockShifterBlockEntity.INPUTS; index++) {
-            addSlot(new WorkSlot(machine.inputHandler(), index, 26, 23 + index * 18,
+            addSlot(new WorkSlot(machine.inputHandler(), index, 8, 41 + index * 18,
                     () -> mode() != BlockShifterBlockEntity.BREAK));
         }
-        addOutputGrid(98, 23);
+        addOutputGrid(80, 23);
     }
 
     @Override
@@ -69,6 +69,11 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
     @Override
     public boolean hasProgressArrow() {
         return true;
+    }
+
+    @Override
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.progressBesideFourRows(30, 74);
     }
 
     @Override

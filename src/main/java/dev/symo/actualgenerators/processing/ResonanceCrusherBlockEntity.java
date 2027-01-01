@@ -373,7 +373,7 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
 
     @Override
     public double progressFraction() {
-        return shareDone(progress);
+        return shareShown(progress);
     }
 
     /** Recipes this crusher has calibrated. Exposed so a config card can copy them. */

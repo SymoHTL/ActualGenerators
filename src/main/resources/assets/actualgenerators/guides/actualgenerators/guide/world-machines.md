@@ -30,17 +30,19 @@ in the world. A click on an arrow is one block, a right click or a shift-click f
 anything the box is a small one at the machine: the block in front of a Block Shifter, 5×5×5 under a
 Pump, 5×3×5 round a Harvester and 5×5×5 round an Arc Pylon.
 
-**A [tier](tiers.md) makes the largest area larger and nothing faster**; the upgrades do the rest,
-as on any machine.
+**A [tier](tiers.md) makes the largest area larger and lets the machine take more of it at once**; the
+upgrades do the rest, as on any machine. It pays for each block it takes, so a bigger batch draws more FE.
 
-| Tier | Longest edge, in blocks |
-|------|------|
-| none | 5 |
-| iron | 9 |
-| gold | 13 |
-| diamond | 17 |
-| netherite | 25 |
-| ultimate | 33 |
+| Tier | Longest edge, in blocks | Batch | With every upgrade in, a Harvester or Block Shifter takes |
+|------|------|------|------|
+| none | 5 | x1 | 9 a tick |
+| iron | 9 | x2 | 18 a tick |
+| gold | 13 | x4 | 36 a tick |
+| diamond | 17 | x6 | 54 a tick |
+| netherite | 25 | x10 | 90 a tick |
+| ultimate | 33 | x14 | 126 a tick, for 204,120 FE/t |
+
+A Pump moves half as many buckets, an Arc Pylon throws half as many arcs, but never more than there are mobs.
 
 The offset goes as far as the edge does. Take the tier out and the machine works the part it
 still can; put it back and the old box is back.
@@ -56,8 +58,9 @@ setting and the kinds of block a Block Shifter knows.
 A server can limit how many blocks they work in a tick, one machine and all together. What does not fit into one tick
 follows in the next.
 
-What they take goes into their own slots or tank. With those full they stand still and leave what
-is left where it is.
+With **Auto-output** on what they take goes straight into the store, the pipe or the [Logic Pad](logic-pads.md)
+at an output face, and only what finds no room there into their own slots (sixteen, a Pump has one) or their tank.
+With those full they stand still and leave what is left where it is.
 
 ## Block Shifter
 
@@ -77,7 +80,7 @@ kind and takes it at full speed. What it knows stays with it when it is broken o
 down, and a Config Card adds it to what the next one knows.
 
 It breaks like a netherite pickaxe. An enchanted book with **Silk Touch** or **Fortune** in its book
-slot counts for every block it breaks, and is used up after 1,024 of them; the tooltip says how many
+slot counts for every block it breaks, and is used up after 14,336 of them; the tooltip says how many
 are left. Hoppers, pipes and pads fill the book slot as well, so with a chest of books it runs on
 by itself. With an Ultimate Tier Upgrade a book never wears out.
 
@@ -85,7 +88,7 @@ It never takes a fluid, a block that cannot be broken, or one that holds somethi
 machines are safe in its box. In Swap it leaves doors and other things two blocks tall alone.
 
 Blocks to place go in at the top and what it broke comes out at the bottom, until you set the faces
-otherwise. A bare one works 2 blocks a second for 20 FE/t.
+otherwise. A bare one takes 9 ticks for a block and draws 20 FE/t.
 
 ## Pump
 
@@ -107,7 +110,7 @@ Two settings, for the two things a pool can be:
 
 Its box is the hole under it until you set another. The tank holds 16 buckets, more with
 [Stack upgrades](upgrades.md), and one fluid at a time. The fluid comes out of every face. A bare one
-takes a bucket a second for 20 FE/t.
+takes 18 ticks for a bucket and draws 20 FE/t.
 
 ## Harvester
 
@@ -131,7 +134,7 @@ Items that lie in its box are not its harvest and stay where they are. A plant t
 to a hand and drops nothing when it is cut is left alone. What a pack's other plants
 need to be cut is a [tag](pack-makers.md).
 
-The huge fungi of the Nether are left alone. So are trees that lean more than four logs to the side. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
+The huge fungi of the Nether are left alone. So are trees that lean more than four logs to the side. What it cuts comes out at the bottom. A bare one takes 9 ticks for a plant and draws 20 FE/t, a tree
 as much as a carrot.
 
 ## Arc Pylon
@@ -161,4 +164,4 @@ strikes no mob until there is room and says "Output is full", on **Everything** 
 players. A mob that an arc does not hurt is left alone for five seconds. It never takes an item that somebody dropped, and what a
 player loses stays on the ground where they died.
 
-A bare one throws an arc a second for 100 FE/t.
+A bare one takes 18 ticks for an arc and draws 100 FE/t.

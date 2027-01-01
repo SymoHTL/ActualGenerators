@@ -126,7 +126,7 @@ public final class BlockShifterTests {
                     helper.assertTrue(shifter(helper).knows(Blocks.STONE), "it knows stone now");
                     helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1,
                             "the cobblestone it got out of it");
-                    helper.assertValueEqual(before[0] - shifter(helper).energyStorage().stored(), 800L, "the FE the first stone took");
+                    helper.assertValueEqual(before[0] - shifter(helper).energyStorage().stored(), 720L, "the FE the first stone took");
                     before[0] = shifter(helper).energyStorage().stored();
                     helper.setBlock(SPOT, Blocks.STONE);
                 })
@@ -135,7 +135,7 @@ public final class BlockShifterTests {
                 .thenIdle(9)
                 .thenExecute(() -> {
                     helper.assertBlockPresent(Blocks.AIR, SPOT);
-                    helper.assertValueEqual(before[0] - shifter(helper).energyStorage().stored(), 200L, "the FE the second stone took");
+                    helper.assertValueEqual(before[0] - shifter(helper).energyStorage().stored(), 180L, "the FE the second stone took");
                 })
                 .thenSucceed();
     }
@@ -449,7 +449,7 @@ public final class BlockShifterTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 1, "stone, whole");
                     ItemStack worn = shifter(helper).bookHandler().getStackInSlot(0);
-                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(worn), 1023, "the blocks the book is good for");
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(worn), 14_335, "the blocks the book is good for");
                     worn.set(ModDataComponents.BLOCKS_LEFT.get(), 1);
                     helper.setBlock(SPOT, Blocks.STONE);
                 })
@@ -534,7 +534,7 @@ public final class BlockShifterTests {
                 .thenIdle(40)
                 .thenExecute(() -> {
                     helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 2, "stone out of the hopper's book too");
-                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 1023,
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 14_335,
                             "the blocks the hopper's book is good for");
                 })
                 .thenSucceed();
@@ -560,7 +560,7 @@ public final class BlockShifterTests {
                             .forEach(pos -> helper.assertBlockPresent(Blocks.AIR, pos));
                     int coal = WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COAL);
                     helper.assertTrue(coal >= 40, "25 ores gave " + coal + " coal with Fortune III");
-                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 999,
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 14_311,
                             "the blocks the book is good for");
                 })
                 .thenSucceed();

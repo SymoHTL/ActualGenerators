@@ -173,6 +173,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.coupler.toggle", "Klick: umschalten");
         add("gui.actualgenerators.crusher.batch", "Mahlt %s auf einmal");
         add("gui.actualgenerators.area", "Zone: %s");
+        add("gui.actualgenerators.area.name", "Zone:");
         add("gui.actualgenerators.area.hint", "Klick: Größe und Lage einstellen");
         add("gui.actualgenerators.area.title", "Zone · Kanten bis %s");
         add("gui.actualgenerators.area.length", "Größe");
@@ -217,6 +218,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depth_factor", "Tiefe: %s%%");
         add("gui.actualgenerators.depth_factor.none", "Tiefe: Zu weit oben");
         add("gui.actualgenerators.draw", "Zieht: %s FE/t");
+        add("gui.actualgenerators.draw.name", "Zieht:");
+        add("gui.actualgenerators.draw.number", "%s FE/t");
         add("gui.actualgenerators.ebf.heat", "Hitze: %s");
         add("gui.actualgenerators.ebf.preview.label", "Größe %s · %s · %s innen");
         add("gui.actualgenerators.ebf.size", "Größe %s");
@@ -1626,7 +1629,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.knows_kinds.one", "Kennt %s Art von Blöcken");
         add("item.actualgenerators.blocks_left", "Reicht im Blockversetzer noch für %s Blöcke");
         add("item.actualgenerators.blocks_left.one", "Reicht im Blockversetzer noch für %s Block");
-        add("item.actualgenerators.tier_upgrade.tooltip.area", "Maschine mit Zone: bis zu %s Blöcke pro Seite");
+        add("item.actualgenerators.tier_upgrade.tooltip.area", "Maschine mit Zone: bis zu %s Blöcke pro Seite, Charge x%s");
         add("item.actualgenerators.tier_upgrade.tooltip", "Maschine: Geschwindigkeit x%s, Charge x%s · Pad: %s Items/t, %s mB/t, %s FE/t");
         add("item.actualgenerators.tungsten_dust", "Wolframstaub");
         add("item.actualgenerators.tungsten_ingot", "Wolframbarren");

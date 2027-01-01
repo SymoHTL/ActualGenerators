@@ -132,8 +132,10 @@ public final class SavesOfBeforeTests {
                 compare(name, at, was.get(index), is.get(index), wrong);
             }
         } else if (old instanceof NumericTag was && now instanceof NumericTag is) {
-            // One kept in more room than before reads the old one as well: only the number counts.
-            if (was.getAsLong() != is.getAsLong() || was.getAsDouble() != is.getAsDouble()) {
+            // One kept in more room than before reads the old one as well: only the number counts. And with more slots than before
+            // a store holds what it held, which its items say by themselves.
+            boolean grown = at.endsWith("/Outputs/Size") && is.getAsLong() > was.getAsLong();
+            if (!grown && (was.getAsLong() != is.getAsLong() || was.getAsDouble() != is.getAsDouble())) {
                 wrong(name, at, "was " + old + " and is " + now, wrong);
             }
         } else if (!old.equals(now)) {

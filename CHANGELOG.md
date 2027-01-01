@@ -43,7 +43,8 @@ guide is in English.
   tick, fells whole trees, mangroves with their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
   mobs, everything or players only). A tier makes their area
-  larger, up to 33 blocks an edge; the upgrades make them faster, and the config limits how many blocks they work in a tick.
+  larger, up to 33 blocks an edge, and has them take up to 14 times as much at once; the upgrades make them faster, up to 126 blocks or
+  plants a tick, and the config limits how many blocks they work in a tick. What they gather lies in sixteen slots.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
   Racks**, four Flux Crystals of any metal to a rack), the **Stratum Tank** (up to eight fluids in layers behind its
   glass) and the **Depot** (items in **Crates**, an ingot, its block and its nuggets counted as one). What they hold

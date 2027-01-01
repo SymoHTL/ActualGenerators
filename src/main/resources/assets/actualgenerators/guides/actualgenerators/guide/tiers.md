@@ -56,17 +56,17 @@ and the tier's speed together, so a fitted machine holds the same seconds of wor
 ## On a machine that works in the world
 
 The Block Shifter, the Pump, the Harvester and the Arc Pylon are the exception: on these four
-[World Machines](world-machines.md) a tier makes the largest area larger and nothing faster. Their
-speed comes from the upgrades alone.
+[World Machines](world-machines.md) a tier makes the largest area larger and the batch bigger. An operation
+takes as long as without one; only the upgrades shorten it.
 
-| Tier | Longest edge of the area |
-|------|------|
-| none | 5 blocks |
-| iron | 9 |
-| gold | 13 |
-| diamond | 17 |
-| netherite | 25 |
-| ultimate | 33 |
+| Tier | Longest edge of the area | Batch |
+|------|------|------|
+| none | 5 blocks | x1 |
+| iron | 9 | x2 |
+| gold | 13 | x4 |
+| diamond | 17 | x6 |
+| netherite | 25 | x10 |
+| ultimate | 33 | x14 |
 
 ## What refuses a tier
 
