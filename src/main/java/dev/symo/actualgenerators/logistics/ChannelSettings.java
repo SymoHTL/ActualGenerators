@@ -48,7 +48,9 @@ public final class ChannelSettings {
     /** What the network calls this channel; empty shows the dye's name. */
     private String name = "";
     /** The pads sending on it by kind, out of the loaded ones, each list kept until a pad changes; made as the first is asked for. */
-    private @Nullable List<PadFace> @Nullable [] senders;
+    private @Nullable Senders @Nullable [] senders;
+    /** The pads that take from it by kind, out of the loaded ones and kept as long as the senders: each sender sorts them for itself. */
+    private @Nullable List<PadFace> @Nullable [] takers;
 
     public static int bit(TransferKind kind) {
         return 1 << kind.ordinal();
@@ -92,20 +94,42 @@ public final class ChannelSettings {
         }
     }
 
-    @Nullable List<PadFace> senders(TransferKind kind) {
+    @Nullable Senders senders(TransferKind kind) {
         return senders == null ? null : senders[kind.ordinal()];
     }
 
-    @SuppressWarnings("unchecked")
-    void setSenders(TransferKind kind, @Nullable List<PadFace> pads) {
+    void setSenders(TransferKind kind, Senders pads) {
         if (senders == null) {
-            senders = new List[TransferKind.all().length];
+            senders = new Senders[TransferKind.all().length];
         }
         senders[kind.ordinal()] = pads;
     }
 
-    void forgetSenders() {
+    @Nullable List<PadFace> takers(TransferKind kind) {
+        return takers == null ? null : takers[kind.ordinal()];
+    }
+
+    @SuppressWarnings("unchecked")
+    void setTakers(TransferKind kind, List<PadFace> pads) {
+        if (takers == null) {
+            takers = new List[TransferKind.all().length];
+        }
+        takers[kind.ordinal()] = pads;
+    }
+
+    /** What a pad is set to has changed: who sends and who takes is asked of the pads anew. */
+    void forgetPads() {
         senders = null;
+        takers = null;
+    }
+
+    void forgetPads(TransferKind kind) {
+        if (senders != null) {
+            senders[kind.ordinal()] = null;
+        }
+        if (takers != null) {
+            takers[kind.ordinal()] = null;
+        }
     }
 
     /** What an older save let the channel carry, for the pads it does not know the cards of. */

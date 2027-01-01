@@ -36,9 +36,11 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -237,6 +239,132 @@ public final class PatternPushTests {
         helper.assertValueEqual(countOf(container(helper, far).getItem(FUEL), Items.COAL), 3,
                 "round robin: with their coal: " + furnaces(helper));
         helper.succeed();
+    }
+
+    /**
+     * An autocrafter tries many patterns in one tick, and what the first found out about the machines is kept for the rest of them. Each goes
+     * where it would have gone by itself: with every spread, blocking or not, one furnace nearly full and one a priority above the others.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void theManyPushesOfATickGoWhereEachWouldByItself(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        List<String> wrong = new ArrayList<>();
+        for (boolean favoured : new boolean[]{false, true}) {
+            if (favoured) {
+                favourTheFarFurnace(helper);
+            }
+            for (Distribution spread : List.of(Distribution.NEAREST_FIRST, Distribution.ROUND_ROBIN, Distribution.EVEN_SPLIT)) {
+                door.link(CHANNEL, TransferKind.ITEM).setDistribution(PadAction.PUSH, spread);
+                for (WholePush.Busy busy : Arrays.asList(null, BLOCKING)) {
+                    // Each series starts with what the one before it ended with as the last machine served, so both are after the same one.
+                    series(helper, door, busy, false);
+                    List<String> alone = series(helper, door, busy, false);
+                    series(helper, door, busy, false);
+                    List<String> together = series(helper, door, busy, true);
+                    if (!alone.equals(together)) {
+                        wrong.add(spread + (busy == null ? "" : ", blocking") + (favoured ? ", the far one first" : "") + ": alone " + alone + ", in one tick " + together);
+                    }
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), "pushes that go elsewhere for being many: " + wrong);
+        helper.succeed();
+    }
+
+    /** Six pushes into three furnaces, the nearest with room for one more, and what the furnaces hold after each. */
+    private static List<String> series(GameTestHelper helper, PadFace door, WholePush.@Nullable Busy busy, boolean inOneRound) {
+        for (BlockPos furnace : FURNACES) {
+            container(helper, furnace).clearContent();
+        }
+        if (busy == null) {
+            container(helper, FURNACES.getFirst()).setItem(INPUT, new ItemStack(Items.RAW_IRON, 63));
+        }
+        WholePush.Round round = WholePush.Round.alone();
+        List<String> after = new ArrayList<>();
+        for (int pattern = 0; pattern < 6; pattern++) {
+            boolean went = push(door, busy, inOneRound ? round : WholePush.Round.alone());
+            after.add(went + " " + furnaces(helper));
+        }
+        return after;
+    }
+
+    /** What a machine said no to in a tick it is not asked again in that tick: a thousand crafts for 250 machines looked into every one for each. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aMachineThatIsBusyOrFullIsAskedOnceATick(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        int[] asked = {0};
+        ItemStackHandler full = new ItemStackHandler(1) {
+            @Override
+            public ItemStack getStackInSlot(int slot) {
+                asked[0]++;
+                return super.getStackInSlot(slot);
+            }
+
+            @Override
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                asked[0]++;
+                return super.insertItem(slot, stack, simulate);
+            }
+        };
+        full.setStackInSlot(0, new ItemStack(Items.RAW_IRON, 64));
+        ForeignInventories.install(helper, FURNACES.getFirst(), full);
+        for (WholePush.Busy busy : Arrays.asList(null, BLOCKING)) {
+            container(helper, FURNACES.get(1)).clearContent();
+            container(helper, FURNACES.get(2)).clearContent();
+            String how = busy == null ? "" : ", blocking";
+            asked[0] = 0;
+            WholePush.Round round = WholePush.Round.alone();
+            helper.assertTrue(push(door, busy, round), "the rig: the first pattern goes past the full one" + how);
+            int once = asked[0];
+            helper.assertTrue(once > 0, "the rig: the full machine is the nearest and is asked" + how);
+            helper.assertTrue(push(door, busy, round), "the rig: the second goes past it too" + how);
+            helper.assertValueEqual(asked[0], once, "how often the full machine was asked after a second pattern in the same tick" + how);
+        }
+        helper.succeed();
+    }
+
+    /** A machine with no room for one pattern has it for another, also in the same tick: what has no place is the pattern, not the machine. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aMachineFullForOnePatternGetsAnotherInTheSameTick(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        container(helper, FURNACES.getFirst()).setItem(INPUT, new ItemStack(Items.RAW_IRON, 64));
+        WholePush.Round round = WholePush.Round.alone();
+        helper.assertTrue(push(door, null, round), "the rig: a pattern goes past the furnace that is full of iron");
+        helper.assertValueEqual(countOf(container(helper, FURNACES.get(1)).getItem(INPUT), Items.RAW_IRON), 1, "the rig: what the second furnace got");
+        helper.assertTrue(door.pushWhole(new PatternParts(List.of(new ItemStack(Items.COAL)), List.of(), List.of()), "coal", BOTH_DOORS, null, round),
+                "a pattern of coal alone goes in the same tick");
+        helper.assertValueEqual(countOf(container(helper, FURNACES.getFirst()).getItem(FUEL), Items.COAL), 1,
+                "coal in the nearest furnace, which had no room for iron: " + furnaces(helper));
+        helper.succeed();
+    }
+
+    /**
+     * What was found out holds for one tick and until a pad changes, and is the same for whichever pad of the pusher is asked. In a batch of
+     * its own: a pad that changes in any other test ends it as well.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100, batch = "pushes_of_a_tick")
+    public static void whatATicksPushesFoundOutEndsWithTheTickAndWithAnyChangeOfAPad(GameTestHelper helper) {
+        PadFace south = twoNetworks(helper);
+        PadFace top = LogicPadTests.face(helper, TOP_DOOR, Direction.DOWN);
+        WholePush.Round round = south.pushesOfThisTick(null);
+        helper.assertTrue(top.pushesOfThisTick(null) == round, "two pads on one pusher have one round");
+        helper.assertTrue(south.pushesOfThisTick(Direction.UP) != round, "a part on another side of a cable has its own");
+        round.refuse("a pattern");
+        helper.assertTrue(south.pushesOfThisTick(null).hasRefused("a pattern"), "a refusal holds for the tick");
+        helper.assertFalse(south.pushesOfThisTick(null).hasRefused("another"), "and for that pattern alone");
+        LogicPadTests.face(helper, FURNACES.getFirst().above(), Direction.DOWN).link(CHANNEL, TransferKind.ITEM).setPriority(3);
+        helper.assertFalse(south.pushesOfThisTick(null).hasRefused("a pattern"), "a receiving pad's priority was changed, and the refusal still stands");
+        WholePush.Round[] last = new WholePush.Round[1];
+        helper.startSequence()
+                // Until the pads that were laid just now have been looked at once more, which ends a round as well.
+                .thenIdle(10)
+                // Twenty ticks: a pad that changes anywhere in the world ends a round too, and hides one that outlives its tick.
+                .thenExecuteFor(20, () -> {
+                    WholePush.Round now = south.pushesOfThisTick(null);
+                    helper.assertTrue(now != last[0], "the next tick goes by what the last one found out");
+                    last[0] = now;
+                })
+                .thenSucceed();
     }
 
     /** The same with a random door: twelve rolls, none below the highest priority. */
@@ -734,7 +862,12 @@ public final class PatternPushTests {
     }
 
     private static boolean push(PadFace door, WholePush.Busy busy) {
-        return door.pushWhole(new PatternParts(List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL)), List.of(), List.of()), BOTH_DOORS, busy);
+        return push(door, busy, WholePush.Round.alone());
+    }
+
+    private static boolean push(PadFace door, WholePush.@Nullable Busy busy, WholePush.Round round) {
+        return door.pushWhole(new PatternParts(List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL)), List.of(), List.of()), "iron and coal",
+                BOTH_DOORS, busy, round);
     }
 
     /** The barrel and the three furnaces, a pad on each furnace's top and south face; returns the top pads, then the fuel pads. */

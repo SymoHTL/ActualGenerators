@@ -742,7 +742,12 @@ public class PadFace {
      * @return whether the whole pattern went
      */
     public boolean pushWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
-        Runnable push = planWhole(parts, pusherSides, busy);
+        return pushWhole(parts, parts, pusherSides, busy, WholePush.Round.alone());
+    }
+
+    /** The same as one of many pushes in a tick: {@code what} tells one pattern from another, by {@code equals}. */
+    public boolean pushWhole(PatternParts parts, Object what, Set<Direction> pusherSides, @Nullable WholePush.Busy busy, WholePush.Round round) {
+        Runnable push = planWhole(parts, what, pusherSides, busy, round);
         if (push != null) {
             push.run();
         }
@@ -755,6 +760,10 @@ public class PadFace {
      * @return what pushes the pattern where it was found to fit, to be run before anything there changes, or null where it does not fit
      */
     public @Nullable Runnable planWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
+        return planWhole(parts, parts, pusherSides, busy, WholePush.Round.alone());
+    }
+
+    private @Nullable Runnable planWhole(PatternParts parts, Object what, Set<Direction> pusherSides, @Nullable WholePush.Busy busy, WholePush.Round round) {
         LinkNetworkManager manager = manager();
         List<PadFace> doors = manager == null || pushing > 0 || parts.isEmpty() ? List.of() : doors(pusherSides);
         if (doors.isEmpty()) {
@@ -762,11 +771,21 @@ public class PadFace {
         }
         pushing++;
         try {
-            Runnable push = WholePush.plan(manager, doors, parts, busy);
+            Runnable push = WholePush.plan(manager, doors, parts, what, busy, round);
             return push == null ? null : () -> carryOut(push);
         } finally {
             pushing--;
         }
+    }
+
+    /**
+     * What the pushes of the block behind this pad have found out in this tick, whichever pad on it was asked; {@code through} is the one
+     * side it asks through, for a part on a cable and whatever else has no other.
+     */
+    public WholePush.Round pushesOfThisTick(@Nullable Direction through) {
+        LinkNetworkManager manager = manager();
+        Level level = level();
+        return manager == null || level == null ? WholePush.Round.alone() : manager.roundOf(level, targetPos(), through);
     }
 
     private void carryOut(Runnable push) {

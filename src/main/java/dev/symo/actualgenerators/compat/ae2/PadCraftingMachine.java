@@ -18,7 +18,6 @@ import appeng.helpers.patternprovider.PatternProviderLogic;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -64,18 +63,6 @@ final class PadCraftingMachine implements ICraftingMachine {
 
     private final PadFace pad;
 
-    /**
-     * The last refusal: AE2 asks every pad on a provider in turn for the same pattern, and the
-     * pads of one provider are one door, so the answer of the first stands for the rest of the
-     * tick. A provider that is a part on a cable, or whatever else pushes, is asked through one side
-     * only, and that is part of the question. Server thread only; nothing here holds a level.
-     */
-    private static @Nullable ResourceKey<Level> refusedIn;
-    private static long refusedAt;
-    private static long refusedTick = Long.MIN_VALUE;
-    private static @Nullable IPatternDetails refusedPattern;
-    private static @Nullable Direction refusedThrough;
-
     PadCraftingMachine(PadFace pad) {
         this.pad = pad;
     }
@@ -102,20 +89,21 @@ final class PadCraftingMachine implements ICraftingMachine {
             return false;
         }
         BlockPos pusherPos = pad.targetPos();
-        long tick = level.getGameTime();
-        Direction through = level.getBlockEntity(pusherPos) instanceof PatternProviderLogicHost ? null : pad.direction();
-        if (refusedTick == tick && refusedAt == pusherPos.asLong() && refusedPattern == pattern && refusedThrough == through
-                && level.dimension().equals(refusedIn)) {
+        // AE2 asks every pad on a provider in turn for the same pattern, and the pads of one provider are one door, so the answer of
+        // the first stands for the rest of the tick. A provider that is a part on a cable, or whatever else pushes, is asked through
+        // one side only.
+        WholePush.Round round = pad.pushesOfThisTick(level.getBlockEntity(pusherPos) instanceof PatternProviderLogicHost ? null : pad.direction());
+        // By what it brings and not by which pattern it is: an add-on's may bring now this and now that.
+        Map<AEKey, Long> brought = new LinkedHashMap<>();
+        pattern.pushInputsToExternalInventory(inputs, (key, amount) -> brought.merge(key, amount, Long::sum));
+        Object what = List.copyOf(brought.entrySet());
+        if (round.hasRefused(what)) {
             return false;
         }
-        PatternParts parts = partsOf(pattern, inputs);
-        boolean went = parts != null && pushThrough(level, pusherPos, parts);
+        PatternParts parts = partsOf(brought);
+        boolean went = parts != null && pushThrough(level, pusherPos, parts, what, round);
         if (!went) {
-            refusedIn = level.dimension();
-            refusedAt = pusherPos.asLong();
-            refusedTick = tick;
-            refusedPattern = pattern;
-            refusedThrough = through;
+            round.refuse(what);
         }
         return went;
     }
@@ -129,15 +117,16 @@ final class PadCraftingMachine implements ICraftingMachine {
         return pusher instanceof IPartHost cable && cable.getPart(side) instanceof PatternProviderLogicHost part ? part : null;
     }
 
-    private boolean pushThrough(Level level, BlockPos pusherPos, PatternParts parts) {
+    private boolean pushThrough(Level level, BlockPos pusherPos, PatternParts parts, Object what, WholePush.Round round) {
         Direction towardsThePad = pad.direction().getOpposite();
         PatternProviderLogicHost host = hostAt(level, pusherPos, towardsThePad);
         if (host == null) {
             // something else that pushes patterns: this pad alone, and no switch to read
-            return pad.pushWhole(parts, EnumSet.of(towardsThePad), null);
+            return pad.pushWhole(parts, what, EnumSet.of(towardsThePad), null, round);
         }
         PatternProviderLogic logic = host.getLogic();
-        return pad.pushWhole(parts, host.getTargets(), logic.isBlocking() ? busyWith(logic.getAvailablePatterns()) : null);
+        WholePush.Busy busy = logic.isBlocking() ? round.busy(() -> busyWith(logic.getAvailablePatterns())) : null;
+        return pad.pushWhole(parts, what, host.getTargets(), busy, round);
     }
 
     /**
@@ -145,13 +134,11 @@ final class PadCraftingMachine implements ICraftingMachine {
      * lists them. Null for anything a pad does not carry (energy, or whatever else an add-on has
      * AE2 store) and for an amount past an int, which no machine takes in one go.
      */
-    private static @Nullable PatternParts partsOf(IPatternDetails pattern, KeyCounter[] inputs) {
+    private static @Nullable PatternParts partsOf(Map<AEKey, Long> brought) {
         List<ItemStack> items = new ArrayList<>();
         List<FluidStack> fluids = new ArrayList<>();
         List<PatternParts.Dose> chemicals = new ArrayList<>();
-        Map<AEKey, Long> merged = new LinkedHashMap<>();
-        pattern.pushInputsToExternalInventory(inputs, (what, amount) -> merged.merge(what, amount, Long::sum));
-        for (Map.Entry<AEKey, Long> part : merged.entrySet()) {
+        for (Map.Entry<AEKey, Long> part : brought.entrySet()) {
             long amount = part.getValue();
             if (amount <= 0) {
                 continue;

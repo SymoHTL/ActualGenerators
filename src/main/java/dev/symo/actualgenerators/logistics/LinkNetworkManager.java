@@ -157,6 +157,14 @@ public class LinkNetworkManager extends SavedData {
     private long lastTick;
     /** What the settings of labels say that were read in this tick, by the very same settings ({@link #partsOf}). Never saved. */
     private final Map<CompoundTag, PadSnapshot.Parts> labelsRead = new IdentityHashMap<>();
+    /** What the pushes of this tick have found out, by who pushes; emptied every tick, which is what ends them. */
+    private final Map<Pusher, WholePush.Round> rounds = new HashMap<>();
+    /** How often a pad of any network has changed since the game was started: whatever was found before is out of date. */
+    private static long touches;
+
+    /** A block that hands patterns to the pads on it, or one side of it. */
+    private record Pusher(GlobalPos at, @Nullable Direction through) {
+    }
     /** The {@link ServerConfig#generation()} the kept lists were sorted by. Never saved. */
     private int sortedBy = -1;
     /** Whether pads are coming and going in {@link #quietly}. Never saved, and never left on. */
@@ -482,9 +490,10 @@ public class LinkNetworkManager extends SavedData {
 
         /** A pad's switches, numbers, upgrades or redstone moved: every list sorted from them is stale. */
         void touch() {
+            touches++;
             for (ChannelSettings settings : channels) {
                 if (settings != null) {
-                    settings.forgetSenders();
+                    settings.forgetPads();
                 }
             }
             for (PadChannel link : cachers) {
@@ -495,9 +504,8 @@ public class LinkNetworkManager extends SavedData {
 
         /** Whether one pad may send or receive on one channel moved: the lists of that channel and kind are stale, no other. */
         void touch(int channel, TransferKind kind) {
-            if (channel(channel).senders(kind) != null) {
-                used(channel).setSenders(kind, null);
-            }
+            touches++;
+            channel(channel).forgetPads(kind);
             cachers.removeIf(link -> {
                 if (link.index() != channel || link.kind() != kind) {
                     return false;
@@ -2207,6 +2215,7 @@ public class LinkNetworkManager extends SavedData {
         }
         manager.writeDownWhatIsNew(server);
         manager.labelsRead.clear();
+        manager.rounds.clear();
         // In a frozen world a pad stands still as a hopper does, also where a player's hand has woken it.
         if (!manager.networks.isEmpty() && server.tickRateManager().runsNormally()) {
             manager.tick(server.overworld().getGameTime());
@@ -2297,7 +2306,7 @@ public class LinkNetworkManager extends SavedData {
 
     /**
      * What is wrong with who waits for which tick, or null; for tests. Every network waits for one tick, no later than there is
-     * something for it to do, and nothing else is looked at: one that fell out would never send again.
+     * something for it to do, and nothing else is looked at: one that fell out would never send again. The same of every sender on it.
      */
     public @Nullable String wrongSchedule() {
         // One that was put forward and then waits for its old time again stands there twice, and is looked at once.
@@ -2316,6 +2325,15 @@ public class LinkNetworkManager extends SavedData {
             long wanted = Math.max(lastTick + 1, network.settleAt == 0 ? network.nextPassAt : Math.min(network.settleAt, network.nextPassAt));
             if (network.waitsFor > wanted) {
                 return "a network waits for tick " + network.waitsFor + ", and has something to do in tick " + wanted;
+            }
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+                for (TransferKind kind : TransferKind.moved()) {
+                    Senders senders = network.channel(channel).senders(kind);
+                    String late = senders == null ? null : senders.late(channel, kind, network.woken);
+                    if (late != null) {
+                        return late;
+                    }
+                }
             }
         }
         return waiting.size() == networks.size() ? null : waiting.size() + " of " + networks.size() + " networks are due for a look";
@@ -2367,7 +2385,13 @@ public class LinkNetworkManager extends SavedData {
                 }
                 // These sends come one after the other: nothing else of the pass moves anything between two of them.
                 LinkTransfer.PassRefusals refused = new LinkTransfer.PassRefusals();
-                for (PadFace sender : sendersFor(network, channel, kind, pads)) {
+                Senders senders = sendersFor(network, channel, kind, pads);
+                for (int place = 0; place < senders.size(); place++) {
+                    if (senders.waits(place, time, network.woken)) {
+                        network.nextDueAt = Math.min(network.nextDueAt, senders.triedAt(place));
+                        continue;
+                    }
+                    PadFace sender = senders.pads().get(place);
                     PadChannel link = sender.link(channel, kind);
                     // The spread is the sending pad's own: two senders on a channel may each go their way.
                     Distribution distribution = link.distribution(PadAction.OUT);
@@ -2384,7 +2408,8 @@ public class LinkNetworkManager extends SavedData {
                             link.movedNothing(quietUntil, network.woken);
                         }
                     }
-                    network.nextDueAt = Math.min(network.nextDueAt, link.nextTryAt(network.woken));
+                    senders.triedAt(place, link.nextTryAt(network.woken));
+                    network.nextDueAt = Math.min(network.nextDueAt, senders.triedAt(place));
                 }
             }
         }
@@ -2412,7 +2437,7 @@ public class LinkNetworkManager extends SavedData {
         int[] levels = new int[PadFace.CHANNELS];
         for (int left = signals; left != 0; left &= left - 1) {
             int channel = Integer.numberOfTrailingZeros(left);
-            for (PadFace sender : sendersFor(network, channel, TransferKind.REDSTONE, pads)) {
+            for (PadFace sender : sendersFor(network, channel, TransferKind.REDSTONE, pads).pads()) {
                 levels[channel] = Math.max(levels[channel], sender.readSignal(channel));
             }
         }
@@ -2643,7 +2668,13 @@ public class LinkNetworkManager extends SavedData {
     /** Whether any pad sends on a channel by itself right now. */
     boolean sends(@Nullable UUID id, int channel, TransferKind kind) {
         Network network = of(id);
-        return network != null && !sendersFor(network, channel, kind, loadedPads(network)).isEmpty();
+        return network != null && sendersFor(network, channel, kind, loadedPads(network)).size() > 0;
+    }
+
+    /** What the pushes of this pusher have found out in this tick, or nothing yet; see {@link WholePush.Round}. */
+    WholePush.Round roundOf(Level level, BlockPos pusher, @Nullable Direction through) {
+        return rounds.compute(new Pusher(GlobalPos.of(level.dimension(), pusher.immutable()), through),
+                (by, round) -> round != null && round.isOf(touches) ? round : new WholePush.Round(touches));
     }
 
     /** Who a pad's next send would try, for looking at: no turn is taken. */
@@ -2654,19 +2685,36 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
-    private static List<PadFace> sendersFor(Network network, int channel, TransferKind kind, List<PadFace> pads) {
-        List<PadFace> senders = network.channel(channel).senders(kind);
+    private static Senders sendersFor(Network network, int channel, TransferKind kind, List<PadFace> pads) {
+        Senders senders = network.channel(channel).senders(kind);
         if (senders == null) {
-            senders = new ArrayList<>();
+            List<PadFace> sending = new ArrayList<>();
             for (PadFace face : pads) {
                 PadChannel link = face.linkIfSet(channel, kind);
                 if (link != null && link.extractEnabled() && link.canRun(PadAction.OUT) && face.inReach()) {
-                    senders.add(face);
+                    sending.add(face);
                 }
             }
+            senders = new Senders(sending);
             network.used(channel).setSenders(kind, senders);
         }
         return senders;
+    }
+
+    /** The pads taking from a channel and kind: In on, In's redstone allowing, in reach. Kept as the senders are. */
+    private List<PadFace> takersFor(Network network, int channel, TransferKind kind) {
+        List<PadFace> takers = network.channel(channel).takers(kind);
+        if (takers == null) {
+            takers = new ArrayList<>();
+            for (PadFace face : loadedPads(network)) {
+                PadChannel link = face.linkIfSet(channel, kind);
+                if (link != null && link.insertEnabled() && link.canRun(PadAction.IN) && face.inReach()) {
+                    takers.add(face);
+                }
+            }
+            network.used(channel).setTakers(kind, takers);
+        }
+        return takers;
     }
 
     /**
@@ -2685,7 +2733,7 @@ public class LinkNetworkManager extends SavedData {
         Distribution distribution = link.distribution(action);
         Receivers sorted = link.receivers();
         if (sorted == null) {
-            sorted = sortReceivers(sender, channel, kind, loadedPads(network));
+            sorted = sortReceivers(sender, channel, kind, takersFor(network, channel, kind));
             link.setReceivers(sorted);
             network.cachers.add(link);
         }
@@ -2718,17 +2766,16 @@ public class LinkNetworkManager extends SavedData {
      * settles ties. Round-robin does that by moving the front of the queue along one place every
      * pass, so a sender with more to give than any one receiver can take still spreads it around.
      */
-    private static Receivers sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> pads) {
-        List<Ranked> ranked = new ArrayList<>(pads.size());
-        for (PadFace face : pads) {
-            PadChannel link = face.linkIfSet(channel, kind);
-            if (link == null || face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()) {
+    private static Receivers sortReceivers(PadFace sender, int channel, TransferKind kind, List<PadFace> takers) {
+        List<Ranked> ranked = new ArrayList<>(takers.size());
+        for (PadFace face : takers) {
+            if (face == sender) {
                 continue;
             }
             boolean own = OneStore.areOnOneBlock(sender, face);
             // One block's energy is one number, and out of it into itself changes nothing.
             if (!own || kind != TransferKind.ENERGY) {
-                ranked.add(new Ranked(face, link.priority(), own, distanceBetween(sender, face)));
+                ranked.add(new Ranked(face, face.link(channel, kind).priority(), own, distanceBetween(sender, face)));
             }
         }
         ranked.sort(Ranked.ORDER);

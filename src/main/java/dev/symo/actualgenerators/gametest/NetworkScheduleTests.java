@@ -5,9 +5,12 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -28,6 +31,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static dev.symo.actualgenerators.gametest.LogicPadTests.FAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.FAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
@@ -144,6 +149,118 @@ public final class NetworkScheduleTests {
                             + " for the middle, which is its own place, " + left);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A pass goes to the senders whose time has come and looks at no other: a thousand that wait cost it a thousand looks in every tick. The
+     * clock of one that waits is set back here behind the network's back, which would have it send at once if it were asked. In a batch of its
+     * own, since {@code wrongSchedule} finds just that, whoever asks.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400, batch = "a_clock_set_back")
+    public static void aSenderThatWaitsIsNotLookedAt(GameTestHelper helper) {
+        Container waits = barrel(helper, SOURCE);
+        Container busy = barrel(helper, FAR);
+        Container into = barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
+        PadChannel waiting = face(helper, SOURCE_PAD).link(0, TransferKind.ITEM);
+        PadChannel sending = face(helper, FAR_PAD).link(0, TransferKind.ITEM);
+        for (PadChannel link : List.of(waiting, sending)) {
+            link.setRole(false, true);
+            link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+            link.setAmount(1);
+        }
+        waiting.setDelay(300);
+        face(helper, NEAR_PAD).link(0, TransferKind.ITEM).setRole(true, false);
+        waits.setItem(0, new ItemStack(Items.DIAMOND, 64));
+        busy.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        int[] seen = {0};
+        helper.startSequence()
+                // In the tick after they were laid the pads are looked at once more, and the pass that comes next asks everybody anew: the second send of the busy one.
+                .thenWaitUntil(() -> helper.assertTrue(into.countItem(Items.DIAMOND) == 1 && into.countItem(Items.COBBLESTONE) >= 2, "the rig: both have sent"))
+                .thenExecute(() -> {
+                    seen[0] = into.countItem(Items.COBBLESTONE);
+                    waiting.sentAt(helper.getLevel().getGameTime() - 1_000);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(into.countItem(Items.COBBLESTONE) >= seen[0] + 2, "the rig: the network goes on sending"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(into.countItem(Items.DIAMOND), 1, "what came from the sender that waits for 300 ticks, and was looked at before");
+                    waiting.setDelay(299);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(into.countItem(Items.DIAMOND), 2, "what came once a setting of it was changed"))
+                .thenSucceed();
+    }
+
+    /** A sender that had nothing lies quiet for two seconds, unless its network is woken, as by any change to the block beside a pad. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void aSenderThatLiesQuietIsTriedOnceItsNetworkIsWoken(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        Container from = barrel(helper, SOURCE);
+        Container into = barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        PadChannel sending = face(helper, SOURCE_PAD).link(0, TransferKind.ITEM);
+        sending.setRole(false, true);
+        sending.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        face(helper, NEAR_PAD).link(0, TransferKind.ITEM).setRole(true, false);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        helper.startSequence()
+                .thenIdle(50)
+                .thenWaitUntil(() -> {
+                    // It was tried more than its Delay of 20 ticks ago, and the 40 it lies quiet for are not over.
+                    long left = manager.nextLookAt(network) - helper.getLevel().getGameTime();
+                    helper.assertTrue(left > 5 && left < 18, "the rig: the network lies quiet, and is looked at in " + left);
+                })
+                .thenExecute(() -> {
+                    from.setItem(0, new ItemStack(Items.DIAMOND));
+                    face(helper, SOURCE_PAD).wakeNetwork();
+                })
+                .thenIdle(3)
+                .thenExecute(() -> helper.assertValueEqual(into.countItem(Items.DIAMOND), 1, "what came of a sender that lay quiet, three ticks after the network was woken"))
+                .thenSucceed();
+    }
+
+    /**
+     * A time wand, a tick torch or a bottle of time calls a machine's own tick many times within one tick of the world. A pad has no tick
+     * of its own: it moves what its tier moves, and a machine that is hurried and uses no more than that is never short of work, nor full.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void aFurnaceHurriedByATimeWandIsKeptFedAndEmptied(GameTestHelper helper) {
+        BlockPos furnace = new BlockPos(3, 2, 3);
+        Container ore = barrel(helper, SOURCE);
+        Container into = barrel(helper, FAR);
+        helper.setBlock(furnace, Blocks.FURNACE);
+        pad(helper, furnace.above(), Direction.DOWN);
+        pad(helper, furnace.below(), Direction.UP);
+        linkAll(helper, face(helper, SOURCE_PAD), face(helper, FAR_PAD), face(helper, furnace.above(), Direction.DOWN), face(helper, furnace.below(), Direction.UP));
+        for (int slot = 0; slot < ore.getContainerSize(); slot++) {
+            ore.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        ((Container) helper.getBlockEntity(furnace)).setItem(1, new ItemStack(Items.COAL_BLOCK, 64));
+        joins(face(helper, SOURCE_PAD), 0, false, true);
+        joins(face(helper, furnace.above(), Direction.DOWN), 0, true, false);
+        joins(face(helper, furnace.below(), Direction.UP), 1, false, true);
+        joins(face(helper, FAR_PAD), 1, true, false);
+        int[] ticks = {0};
+        helper.onEachTick(() -> {
+            if (++ticks[0] <= 400) {
+                // With the tick of the world 256: 1.28 items a tick, where a pad with an Iron Upgrade moves 2.
+                Hurried.tick(helper.getLevel(), helper.absolutePos(furnace), 255, () -> { });
+            }
+        });
+        helper.startSequence()
+                .thenIdle(400)
+                .thenExecute(() -> {
+                    int made = into.countItem(Items.STONE);
+                    helper.assertTrue(made >= 440, "a furnace that could smelt 512 in 400 ticks got " + made + " into the chest");
+                })
+                .thenSucceed();
+    }
+
+    /** A pad with an Iron Upgrade that puts in or takes out on a channel, whatever the redstone. */
+    private static void joins(PadFace pad, int channel, boolean in, boolean out) {
+        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.IRON_TIER_UPGRADE.get()));
+        PadChannel link = pad.link(channel, TransferKind.ITEM);
+        link.setRole(in, out);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
     private static void isNotDueFor(GameTestHelper helper, UUID network, int ticks) {

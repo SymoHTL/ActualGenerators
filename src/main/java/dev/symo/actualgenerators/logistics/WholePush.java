@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -33,6 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * A pattern pushed into a pad whole: every part of it to ONE machine, or over the many blocks of a
@@ -122,6 +125,72 @@ public final class WholePush {
         }
     }
 
+    /**
+     * What the pushes of one pusher have found out within a tick, for the next one in the same tick. An autocrafter with a big job tries
+     * dozens of patterns in one, and each of them walked the network and looked into every machine: with 250 machines up to 99 ms a tick
+     * (2026-12-31). The network hands it out and has another as soon as the tick is over or a pad changes ({@link LinkNetworkManager#roundOf}).
+     *
+     * <p>Of a machine only a no is kept, that it is busy or has no room for a pattern: nothing but these pushes changes it meanwhile, and they
+     * fill it. One that said yes is asked again. That is so for AE2, which hands over all of a tick at its end. The Autocrafters of Refined
+     * Storage take turns with the machines within a tick, so each of their pushes stands {@link #alone()}.
+     */
+    public static final class Round {
+        private final long changes;
+        private final Map<Asked, Reached> reached = new HashMap<>();
+        private final Set<Object> refused = new HashSet<>();
+        private @Nullable Busy busy;
+
+        Round(long changes) {
+            this.changes = changes;
+        }
+
+        /** For a push by itself. */
+        public static Round alone() {
+            return new Round(0);
+        }
+
+        boolean isOf(long changes) {
+            return this.changes == changes;
+        }
+
+        /** Whether these very things had no place anywhere a moment ago: a pusher asks at every pad on it, and all of them are one door. */
+        public boolean hasRefused(Object what) {
+            return refused.contains(what);
+        }
+
+        public void refuse(Object what) {
+            refused.add(what);
+        }
+
+        /** What the pusher counts as busy, read from its patterns once. */
+        public Busy busy(Supplier<Busy> read) {
+            if (busy == null) {
+                busy = read.get();
+            }
+            return busy;
+        }
+
+        /** The machines behind these doors, those of the highest priority first. */
+        private Reached reached(LinkNetworkManager manager, List<PadFace> doors, PatternParts parts) {
+            int kinds = 0;
+            for (TransferKind kind : PatternParts.KINDS) {
+                kinds |= parts.has(kind) ? 1 << kind.ordinal() : 0;
+            }
+            return reached.computeIfAbsent(new Asked(doors, kinds), asked -> {
+                Reached found = WholePush.reached(manager, doors, parts::has);
+                // Priority is the rule under every spread: the machines of the highest priority take
+                // their turns among themselves, and one of a lower priority gets a pattern only while
+                // every machine above it is busy or has no room for it.
+                found.machines.sort(Comparator.comparingInt((Machine machine) -> machine.priority).reversed());
+                return found;
+            });
+        }
+    }
+
+    /** Doors in the order they are asked, and the kinds of thing a pattern has, one bit a kind. */
+    private record Asked(List<PadFace> doors, int kinds) {
+    }
+
     /** A block behind receiving pads, with every route that reaches it, in the order they were found. */
     private static final class Machine {
         private final GlobalPos at;
@@ -130,6 +199,9 @@ public final class WholePush {
         private final boolean known;
         /** The highest priority among the pads that receive for it. */
         private int priority = Integer.MIN_VALUE;
+        /** What it said no to in this {@link Round}. */
+        private boolean foundBusy;
+        private final Set<Object> hadNoRoomFor = new HashSet<>();
 
         private Machine(GlobalPos at, boolean known) {
             this.at = at;
@@ -312,6 +384,21 @@ public final class WholePush {
             priority = Math.max(priority, route.receiving().priority());
         }
 
+        /** {@link #busy}, for the pushes of one round: one that was busy still is. */
+        private boolean isBusy(Busy busy) {
+            foundBusy = foundBusy || busy(busy);
+            return foundBusy;
+        }
+
+        /** How the pattern goes in here whole, or null where it does not; {@code what} says which pattern it is. */
+        private @Nullable PatternPlan takes(PatternParts parts, Object what) {
+            PatternPlan plan = hadNoRoomFor.contains(what) ? null : PatternPlan.of(inOrder(), parts, PatternPlan.Fit.WHOLE);
+            if (plan == null) {
+                hadNoRoomFor.add(what);
+            }
+            return plan;
+        }
+
         /** Whether a receiver's block still holds an input of one of the pusher's patterns. */
         private boolean busy(Busy busy) {
             // One object may be a block's slots and its tanks at once, and is asked for each of them.
@@ -428,19 +515,16 @@ public final class WholePush {
     /**
      * Plans how the pattern goes through the doors, the asked one first.
      *
+     * @param what what it is made of, as the pusher tells one pattern of a round from another
      * @return what pushes every part, all into one machine or, where no block is a machine for the
      *     pattern, all over the blocks of one setup; null where it does not fit whole
      */
-    static @Nullable Runnable plan(LinkNetworkManager manager, List<PadFace> doors, PatternParts parts, @Nullable Busy busy) {
-        Reached reached = reached(manager, doors, parts::has);
+    static @Nullable Runnable plan(LinkNetworkManager manager, List<PadFace> doors, PatternParts parts, Object what, @Nullable Busy busy, Round round) {
+        Reached reached = round.reached(manager, doors, parts);
         List<Machine> machines = reached.machines;
         if (machines.isEmpty()) {
             return null;
         }
-        // Priority is the rule under every spread: the machines of the highest priority take
-        // their turns among themselves, and one of a lower priority gets a pattern only while
-        // every machine above it is busy or has no room for it.
-        machines.sort(Comparator.comparingInt((Machine machine) -> machine.priority).reversed());
         for (int from = 0, to; from < machines.size(); from = to) {
             to = from + 1;
             while (to < machines.size() && machines.get(to).priority == machines.get(from).priority) {
@@ -451,10 +535,10 @@ public final class WholePush {
             for (int step = 0; step < run.size(); step++) {
                 int index = start + step;
                 Machine machine = run.get(index >= run.size() ? index - run.size() : index);
-                if (busy != null && machine.busy(busy)) {
+                if (busy != null && machine.isBusy(busy)) {
                     continue;
                 }
-                PatternPlan plan = PatternPlan.of(machine.inOrder(), parts, PatternPlan.Fit.WHOLE);
+                PatternPlan plan = machine.takes(parts, what);
                 if (plan != null) {
                     return () -> {
                         plan.carryOut();
@@ -527,7 +611,7 @@ public final class WholePush {
         List<Machine> there = machines.stream().filter(machine -> line == null || machine.isOn(line)).toList();
         List<Machine> blocks = there.stream().filter(machine -> !machine.known).toList();
         if (blocks.size() < 2 || there.stream().anyMatch(machine -> machine.takesSomeOfEverything(parts))
-                || busy != null && blocks.stream().anyMatch(block -> block.busy(busy))) {
+                || busy != null && blocks.stream().anyMatch(block -> block.isBusy(busy))) {
             return null;
         }
         List<Route> routes = blocks.stream().flatMap(block -> block.routes.stream()).filter(route -> line == null || route.line().equals(line)).toList();

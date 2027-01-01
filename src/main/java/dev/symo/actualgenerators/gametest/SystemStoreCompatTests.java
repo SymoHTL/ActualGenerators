@@ -415,6 +415,8 @@ public final class SystemStoreCompatTests {
     public static void anAe2PatternGoesIntoAnotherNetworkAndBlockingLooksIntoIt(GameTestHelper helper) {
         List<ItemStack> recipe = List.of(new ItemStack(Items.IRON_INGOT, 4), new ItemStack(Items.GOLD_INGOT, 2));
         PadFace[] pad = new PadFace[1];
+        Object[] provider = new Object[1];
+        Object[] other = new Object[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     place(helper, SOURCE, "ae2:pattern_provider", Direction.SOUTH);
@@ -433,20 +435,25 @@ public final class SystemStoreCompatTests {
                 .thenIdle(80)
                 .thenExecute(() -> {
                     helper.assertTrue(pad[0].inReach(), "the rig: the pad is in the network's reach");
-                    Object provider = CompatTests.providerAt(helper, SOURCE);
-                    call(CompatTests.AE2_CONFIG, call(CompatTests.AE2_PROVIDER_LOGIC, provider, "getConfigManager"), "putSetting",
+                    provider[0] = CompatTests.providerAt(helper, SOURCE);
+                    call(CompatTests.AE2_CONFIG, call(CompatTests.AE2_PROVIDER_LOGIC, provider[0], "getConfigManager"), "putSetting",
                             CompatTests.ae2Field(CompatTests.AE2_SETTINGS, "BLOCKING_MODE"), CompatTests.ae2Enum(CompatTests.AE2_YES_NO, "YES"));
-                    helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)), "the pattern goes into the other network");
-                    Object other = gridOf(helper, ELSEWHERE);
-                    helper.assertValueEqual(inTheNetwork(other, Items.IRON_INGOT), 4L, "its iron in the other network");
-                    helper.assertValueEqual(inTheNetwork(other, Items.GOLD_INGOT), 2L, "its gold in the other network");
-                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
+                    helper.assertTrue(CompatTests.pushAPattern(helper, provider[0], CompatTests.ae2Stacks(recipe)), "the pattern goes into the other network");
+                    other[0] = gridOf(helper, ELSEWHERE);
+                    helper.assertValueEqual(inTheNetwork(other[0], Items.IRON_INGOT), 4L, "its iron in the other network");
+                    helper.assertValueEqual(inTheNetwork(other[0], Items.GOLD_INGOT), 2L, "its gold in the other network");
+                    helper.assertFalse(CompatTests.pushAPattern(helper, provider[0], CompatTests.ae2Stacks(recipe)),
                             "a blocking provider waits while the other network holds the first pattern's things");
-                    takeOut(other, Items.IRON_INGOT, 4);
-                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)), "and while it holds a part of them");
-                    takeOut(other, Items.GOLD_INGOT, 2);
-                    helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)), "the next goes in once they are gone");
+                    takeOut(other[0], Items.IRON_INGOT, 4);
                 })
+                // All of a tick's pushes come at its end: what a network gives away in one is seen by the pushes of the next.
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    helper.assertFalse(CompatTests.pushAPattern(helper, provider[0], CompatTests.ae2Stacks(recipe)), "and while it holds a part of them");
+                    takeOut(other[0], Items.GOLD_INGOT, 2);
+                })
+                .thenIdle(1)
+                .thenExecute(() -> helper.assertTrue(CompatTests.pushAPattern(helper, provider[0], CompatTests.ae2Stacks(recipe)), "the next goes in once they are gone"))
                 .thenSucceed();
     }
 
