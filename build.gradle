@@ -66,16 +66,20 @@ def bare = providers.gradleProperty('bare').isPresent()
 // mover of either on a server of its own, `-Pbench=all` those two benchmarks.
 // `-Pbench=pairs` runs gametest/PairsBenchmark: a thousand times two chests with a mover between them, all
 // five movers in turn (`pairs:backwards` in the other order), `-Pbench=pairs:pads` one of them on a server of its own.
+// `-Pbench=interface:pads` runs gametest/InterfaceBenchmark, a thousand chests into one ME Interface, and
+// `-Pbench=machines:pads` gametest/MachinesBenchmark, a thousand machines fed and emptied (`interface`, `machines`: all four movers in turn).
 def bench = providers.gradleProperty('bench').isPresent()
 def benchScenario = providers.gradleProperty('bench').getOrElse('') ?: 'movers'
 def benchMovers = ['pads', 'pipez', 'logisticsnetwork']
 def benchPairs = ['pads', 'padsShared', 'padTiers', 'pipez', 'enderio', 'translocators', 'logisticsnetwork', 'logisticsnetworkShared', 'nobody', 'backwards']
+def benchFields = ['pads', 'logisticsnetwork', 'enderio', 'pipez', 'nobody', 'backwards']
 def benchOfPairs = benchScenario == 'pairs' || benchScenario.startsWith('pairs:')
 if (!(benchScenario in ['movers', 'typical', 'all', 'typical:nobody', 'pairs'] + benchMovers.collect { 'typical:' + it }
-        + benchMovers.collect { 'movers:' + it } + benchPairs.collect { 'pairs:' + it })) {
-    throw new GradleException("-Pbench=${benchScenario}: there is -Pbench (or -Pbench=movers), -Pbench=typical, -Pbench=all, -Pbench=pairs, "
-            + "and one mover alone: -Pbench=movers:pads or typical:pads (or pipez, logisticsnetwork), typical:nobody, and pairs: with one of "
-            + benchPairs.join(', '))
+        + benchMovers.collect { 'movers:' + it } + benchPairs.collect { 'pairs:' + it }
+        + ['interface', 'machines'].collectMany { field -> [field] + benchFields.collect { field + ':' + it } })) {
+    throw new GradleException("-Pbench=${benchScenario}: there is -Pbench (or -Pbench=movers), -Pbench=typical, -Pbench=all, -Pbench=pairs, -Pbench=interface, -Pbench=machines, "
+            + "and one mover alone: -Pbench=movers:pads or typical:pads (or pipez, logisticsnetwork), typical:nobody, pairs: with one of "
+            + benchPairs.join(', ') + ", and interface: or machines: with one of " + benchFields.join(', '))
 }
 // -Pwriteids: the gametest run writes frozen-ids.txt from what is registered instead of checking
 // it, and fails for it (gametest/FrozenIdTests).
@@ -142,7 +146,8 @@ neoForge {
             gameDirectory = file(gametestDirectory)
             systemProperty 'neoforge.enabledGameTestNamespaces', bench ? "${project.mod_id}_bench" : project.mod_id
             if (bench) {
-                // Registers gametest/PipeBenchmark, TypicalBaseBenchmark or PairsBenchmark; no other test is in their namespace.
+                // Registers gametest/PipeBenchmark, TypicalBaseBenchmark, PairsBenchmark, InterfaceBenchmark or MachinesBenchmark;
+                // no other test is in their namespace.
                 systemProperty 'actualgenerators.bench', 'true'
                 systemProperty 'actualgenerators.benchScenario', benchScenario
             }
