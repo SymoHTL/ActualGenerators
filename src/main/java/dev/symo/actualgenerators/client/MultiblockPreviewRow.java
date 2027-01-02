@@ -30,10 +30,10 @@ import java.util.List;
  * and going. Only the switch is the client's: the hologram is drawn from {@link
  * MultiblockPreview}, which follows the synced size while the window is open.
  *
- * <p>A press that starts a build, and the resize popover coming up, switch the hologram ON: what is
- * in the way is marked red on it, and a player told "3 blocks in the way" with the hologram off had
- * nothing to dig by. Cancel switches it off again only while nothing is in the way: with something
- * there the player leaves the window to dig, and digs by the marks.
+ * <p>A press that starts a build, and the resize popover coming up, switch the hologram ON: what
+ * is in the way is marked red on it, and a player told "3 blocks in the way" with the hologram
+ * off had nothing to dig by. Cancel switches it off again only while nothing
+ * is in the way: with something there the player leaves the window to dig, and digs by the marks.
  */
 final class MultiblockPreviewRow {
     /** The eye that shows the hologram: the client's own. */

@@ -1708,6 +1708,10 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * The receiver's rate is per tick too, and the capability enforces it per call. A pass that
+     * offered ten ticks' worth in one call moved a tenth of it into any machine whose rate was
+     * below the lump: a 1,000 FE/t cell fed a 1,000 FE/t crusher at 100 FE/t, which looked
+     * in the world like one transfer a second. The bank above hid it with a 20,000 FE/t face.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
     public static void aMachineRatedBelowThePassIsStillFedAtItsOwnRate(GameTestHelper helper) {

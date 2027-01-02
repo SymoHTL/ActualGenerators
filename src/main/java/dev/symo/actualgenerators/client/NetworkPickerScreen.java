@@ -359,8 +359,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     }
 
     /**
-     * The network the block is on. The palette, the switch and the invite box are the owner's: nobody else is shown
-     * a control that a click does nothing on.
+     * The network the block is on. The palette, the switch and the invite box are the owner's: nobody else is shown a
+     * control that a click does nothing on.
      */
     private void groundCurrent(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean owns = menu.owns();

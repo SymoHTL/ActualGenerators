@@ -1049,6 +1049,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     /**
      * Offers the budget in one capability call per tick the pass covers, not all at once.
      *
+     * <p>Every {@code receiveEnergy} call is capped at the receiver's own per-tick rate, so a
+     * single call carrying ten ticks' worth moves a tenth of it: a 1,000 FE/t generator fed a
+     * 1,000 FE/t crusher at 100 FE/t, and looked in the world like one transfer a second.
+     * As many calls as ticks is what a cable ticking beside the machine would have made; the loop
+     * ends at the first call that moves nothing, so a full neighbour costs one call. A neighbour
+     * that took some and then nothing with more on offer takes a tick's worth a tick, and its face
+     * gets one call every tick from then on ({@link PerTickDoors}).
      */
     private void pushEnergy(IEnergyStorage neighbour, Direction side, int ticks) {
         int calls = perTick.calls(side, true, ticks);

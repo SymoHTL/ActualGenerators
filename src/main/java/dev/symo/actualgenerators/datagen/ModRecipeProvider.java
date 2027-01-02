@@ -112,10 +112,10 @@ public class ModRecipeProvider extends RecipeProvider {
     }
 
     /**
-     * What the blast furnaces make: steel, two iron dust and a calcite blend. Nothing else -- the
-     * frame, the casing, the magnet and the graded hatches are CRAFTED, from that steel, in the
-     * grid, never in a blast furnace; the furnace is the progression's first machine because steel
-     * comes from it and nowhere else.
+     * What the blast furnaces make: steel, two iron dust and a calcite blend.
+     * Nothing else -- the frame, the casing, the magnet and the graded hatches are CRAFTED, from
+     * that steel, in the grid, never in a blast furnace; the
+     * furnace is the progression's first machine because steel comes from it and nowhere else.
      */
     private void blastSmelting(RecipeOutput output) {
         blast(output, "steel_ingot", List.of(SizedIngredient.of(ModTags.Items.DUSTS_IRON, 2),
@@ -217,7 +217,8 @@ public class ModRecipeProvider extends RecipeProvider {
     /**
      * The Drilling Rig's, one file an ore so a pack adds one or takes one out: how often a chunk
      * has it against the others, and under which dimensions. No diamonds, no emeralds, no ancient
-     * debris. Redstone and lapis come up four at a time, as an ore of theirs drops several.
+     * debris. Redstone and lapis come up four at a time, as an ore of theirs drops
+     * several.
      */
     private static void drilling(RecipeOutput output) {
         ResourceLocation overworld = Level.OVERWORLD.location();
@@ -1000,10 +1001,11 @@ public class ModRecipeProvider extends RecipeProvider {
         SpecialRecipeBuilder.special(category -> new OreMapRecipe(category, Ingredient.of(Items.MAP)))
                 .save(output, ActualGenerators.MODID + ":ore_map");
 
-        // The Flux Crystals are a chain of five: the first is amethyst round a redstone block with
-        // lead in the corners, and each one above is two of the one below, its own metal and its
-        // rung's product. The Silver and the Darmstadtium one take one thing besides: Silicon and a
-        // Scintillator Crystal. The crystals that go in are used up with whatever charge they hold.
+        // The Flux Crystals are a chain of five: the first is
+        // amethyst round a redstone block with lead in the corners, and each one above is two of the
+        // one below, its own metal and its rung's product. The Silver and the Darmstadtium one
+        // take one thing besides: Silicon and a Scintillator Crystal. The crystals that go in are
+        // used up with whatever charge they hold.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.LEAD_FLUX_CRYSTAL.get())
                 .pattern("LAL")
                 .pattern("ARA")

@@ -143,8 +143,8 @@ public final class ArcPylonTests {
      * Everything is everything: a pet, a named and a young mob and both players, the one who placed
      * the pylon like the other. Players only is them and no mob. The first two modes spare every
      * player, and none strikes one in creative. With PvP off no player is struck in any mode, and a
-     * pylon set to players says why it stands still. PvP is the whole server's, so this runs in a
-     * batch of its own, as the next one does.
+     * pylon set to players says why it stands still.
+     * PvP is the whole server's, so this runs in a batch of its own, as the next one does.
      */
     @GameTest(template = ARENA, batch = "pylonModes", timeoutTicks = 600)
     public static void everythingStrikesWhateverLivesAndPlayersOnlyPlayers(GameTestHelper helper) {

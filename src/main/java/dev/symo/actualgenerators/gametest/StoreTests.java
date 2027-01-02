@@ -717,6 +717,7 @@ public class StoreTests {
                 .thenSucceed();
     }
 
+    /** The glass first, casing where it runs out, and the Crates carried go inside. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void buildLaysTheGlassCarriedThenCasingAndTheCrates(GameTestHelper helper) {
         // A block higher than the others: Build lays nothing where the template's floor is in the way.
@@ -1117,6 +1118,9 @@ public class StoreTests {
     }
 
     /**
+     * What a kind is counted in, and what a door shows, is the item people work with: a mod that packs dirt nine times over
+     * does not make a Crate of dirt one of packed dirt with nothing in it (seen among a pack's mods, 2026-12-28). An ingot and its block
+     * are one kind by their tags where no recipe takes the block apart.
      */
     @GameTest(template = PLATFORM)
     public static void aKindIsCountedInTheItemPeopleWorkWith(GameTestHelper helper) {

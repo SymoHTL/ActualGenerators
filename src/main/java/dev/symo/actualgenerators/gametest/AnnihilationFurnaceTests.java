@@ -1131,12 +1131,12 @@ public final class AnnihilationFurnaceTests {
     }
 
     /**
-     * A standing structure grows or shrinks from the slider, the window says what that would do
-     * before anything happens, and the rebuild takes down only what is its own. A 3x7x3 box becomes
-     * 5x7x5 round the same controller. With a stone left where the new interior goes the plan
-     * counts it and Rebuild is refused, and nothing has moved; with it gone the old side and back
-     * walls come back to the player, the new walls go up out of the inventory, and the bigger box
-     * stands. Every press is the window's own button.
+     * A standing structure grows or shrinks from the slider, the window
+     * says what that would do before anything happens, and the rebuild takes down only what is
+     * its own. A 3x7x3 box becomes 5x7x5 round the same controller. With a stone left where the
+     * new interior goes the plan counts it and Rebuild is refused, and nothing has moved; with
+     * it gone the old side and back walls come back to the player, the new walls go up out of
+     * the inventory, and the bigger box stands. Every press is the window's own button.
      */
     /**
      * A press that walks the box cannot be sent faster than the controller answers it: a client

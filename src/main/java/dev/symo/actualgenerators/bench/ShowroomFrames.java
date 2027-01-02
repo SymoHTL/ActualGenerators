@@ -19,8 +19,8 @@ import java.util.UUID;
 /**
  * How many frames a second the client draws at each place of the showroom. Every {@code /showroom go} is a
  * measurement for a player who then stands still, and {@code /showroom frames} goes to every place in
- * turn: a while for the chunks to be drawn, then five seconds of frames, from the same spot and with the
- * same view each launch, so two launches compare. A row in the log, a line in the chat.
+ * turn: a while for the chunks to be drawn, then five seconds of frames, from the same spot and with
+ * the same view each launch, so two launches compare. A row in the log, a line in the chat.
  *
  * <p>The frames come over {@link BenchBridge}, as the bench world's do. spark samples the session
  * beside it and costs the client a little of each figure, the same at every place.

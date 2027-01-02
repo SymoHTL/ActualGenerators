@@ -20,6 +20,8 @@ public class ResonanceCrusherScreen extends MachineScreen<ResonanceCrusherMenu> 
     }
 
     /**
+     * The arrow explains the calibration too: a first run that takes four times as long looks
+     * broken otherwise, and hovering it says why it is slow.
      */
     @Override
     protected List<Component> progressTooltip() {

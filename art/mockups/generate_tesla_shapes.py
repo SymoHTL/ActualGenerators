@@ -1,5 +1,8 @@
 """The Tesla Array's shape.
 
+One size slider, five stops. The whole bottom layer is Polymer Decking. In the middle a coil that
+gets wider and taller with the slider, standing on a plinth two blocks wider than itself; from the
+second stop, six satellites round it on a hexagon -- the smallest build is the middle coil alone.
 
 Every tower is a ROD, not a post: the corners are cut, so a three-across tower is a plus and a
 nine-across one is very nearly a circle.

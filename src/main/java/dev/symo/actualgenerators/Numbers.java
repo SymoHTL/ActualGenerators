@@ -8,9 +8,9 @@ import java.util.Locale;
 
 /**
  * How a number is written for a player, in one place, with the two marks of the language the game
- * is in: "1,234.5" in English, "1.234,5" in German. The marks are two lines of the language file.
- * They are the GAME's language and never the computer's: a German computer once wrote 1,000 FE as
- * "1.000" into an English window, which reads as one.
+ * is in: "1,234.5" in English, "1.234,5" in German. The
+ * marks are two lines of the language file. They are the GAME's language and never the computer's:
+ * a German computer once wrote 1,000 FE as "1.000" into an English window, which reads as one.
  *
  * <p>Everything here but {@link #sent} is for text put together on the reader's own client: a
  * window, a tooltip, a recipe page. A line the server puts together and sends (over the hotbar, in

@@ -9,11 +9,11 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 /**
  * When everything we draw into the world is drawn. The one class that knows the stages of a frame.
  *
- * <p>The game draws stained glass and water (its translucent layer) with their depth: whatever is drawn after them
- * and tests depth is gone behind them. That is why the Arc Pylon's arc was not seen through glass, and it was so
- * for all of ours. So a thing the world can hide is drawn BEFORE that layer, which then lies over it as it lies
- * over a block. What does not write its own depth would be painted over by the glass and the clouds BEHIND it as
- * well: a light is therefore drawn twice, half before and half after everything ({@link WorldLight}). Only what is
+ * <p>The game draws stained glass and water (its translucent layer) with their depth: whatever is drawn after them and
+ * tests depth is gone behind them. That is why the Arc Pylon's arc was not seen through glass, and it was so for all of
+ * ours. So a thing the world can hide is drawn BEFORE that layer, which then lies
+ * over it as it lies over a block. What does not write its own depth would be painted over by the glass and the clouds BEHIND
+ * it as well: a light is therefore drawn twice, half before and half after everything ({@link WorldLight}). Only what is
  * meant to be seen through walls waits for the layer to be done.
  *
  * <p>With Fabulous graphics the game puts its layers together by their depth at the end. There a light and the storm are drawn

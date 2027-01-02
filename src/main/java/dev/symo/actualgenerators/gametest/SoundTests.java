@@ -186,6 +186,10 @@ public final class SoundTests {
     // ------------------------------------------------------------------ which machine says what
 
     /**
+     * Every machine of the registry sounds like something while it works but the three kinds that
+     * only hold what passes; a multiblock never sounds like a one-block machine nor like another
+     * multiblock (the Refinery and the Chemical Reactor share theirs), and
+     * what is said stays inside what the game plays.
      */
     @GameTest(template = PLATFORM)
     public static void everyMachineSoundsLikeSomethingWhileItWorks(GameTestHelper helper) {
