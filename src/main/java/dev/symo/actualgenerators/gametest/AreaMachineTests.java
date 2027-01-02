@@ -1,32 +1,45 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlock;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.machine.AreaWatch;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
 import dev.symo.actualgenerators.world.SearchingMachineBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -40,6 +53,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -108,6 +122,175 @@ public final class AreaMachineTests {
             });
         }
         steps.thenSucceed();
+    }
+
+    /** Ticks a machine has to do something about what a hand put into its area: a look, the first block of a kind, and some to spare. */
+    private static final int AT_ONCE_BY_HAND = 60;
+    /** And within so many it is at it: the tick it hears of a change, and the next. */
+    private static final int HEARS_WITHIN = 2;
+
+    /** The Arc Pylon hears of no mob, it asks who is there each time an idle machine looks up. */
+    private static int hearsWithin(AreaMachineBlockEntity machine) {
+        return machine instanceof ArcPylonBlockEntity ? ServerConfig.idleRecheckTicks() + 1 : HEARS_WITHIN;
+    }
+
+    /**
+     * A machine a player has set down and left alone, which found nothing and sleeps, takes at once what a player then puts into the area
+     * it has by itself: a block before the face of the Block Shifter, a bucket of lava under the Pump, bone meal on a crop beside the
+     * Harvester, a mob beside the Arc Pylon. All of it by hand, and the machine facing each way. While it is at that it does not say that
+     * there is nothing, not even for the block it has to learn first.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 2400)
+    public static void whatAHandPutsIntoItsFirstAreaIsTakenAtOnce(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(4, 3, 4);
+        BlockPos at = floor.above();
+        List<String> wrong = new ArrayList<>();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        GameTestSequence steps = helper.startSequence();
+        for (Block block : machines(helper)) {
+            for (Direction looks : Direction.Plane.HORIZONTAL) {
+                AreaMachineBlockEntity[] machine = new AreaMachineBlockEntity[1];
+                BooleanSupplier[] taken = new BooleanSupplier[1];
+                long[] put = new long[1];
+                long[] emptyFor = new long[1];
+                steps.thenExecute(() -> {
+                    clear(helper);
+                    helper.setBlock(floor, Blocks.STONE);
+                    player.setYRot(looks.toYRot());
+                    machine[0] = WorldMachineRigs.placedBy(helper, player, block, floor, AreaMachineBlockEntity.class);
+                }).thenIdle(AT_ONCE_BY_HAND).thenExecute(() -> {
+                    String who = nameOf(machine[0]) + ", its player looking " + looks;
+                    Halt idle = machine[0].halt();
+                    if (!EnumSet.of(Halt.NOTHING_TO_BREAK, Halt.NO_SOURCE, Halt.NOTHING_RIPE, Halt.NO_TARGET).contains(idle)) {
+                        wrong.add(who + " says " + idle + " with nothing there");
+                    }
+                    WorldMachineRigs.power(machine[0]);
+                    taken[0] = byHand(helper, player, machine[0], at);
+                    helper.assertTrue(!taken[0].getAsBoolean(), "the rig: what was put there by hand is there, for the " + who);
+                    put[0] = helper.getLevel().getGameTime();
+                    emptyFor[0] = 0;
+                }).thenExecuteFor(AT_ONCE_BY_HAND, () -> {
+                    if (!taken[0].getAsBoolean() && machine[0].halt() != Halt.NONE) {
+                        emptyFor[0] = helper.getLevel().getGameTime() - put[0];
+                    }
+                }).thenExecute(() -> {
+                    if (emptyFor[0] > hearsWithin(machine[0])) {
+                        wrong.add(nameOf(machine[0]) + ", its player looking " + looks + ", says nothing is there for " + emptyFor[0] + " ticks");
+                    }
+                    if (!taken[0].getAsBoolean()) {
+                        wrong.add(nameOf(machine[0]) + ", its player looking " + looks + ", left it there and says " + machine[0].halt());
+                    }
+                });
+            }
+        }
+        steps.thenExecute(() -> {
+            clear(helper);
+            helper.assertTrue(wrong.isEmpty(), "put there by hand " + AT_ONCE_BY_HAND + " ticks ago: " + wrong);
+        }).thenSucceed();
+    }
+
+    /**
+     * A machine that finds nothing says beside it on which side of itself its area lies and how far away, as it is seen from before its
+     * face: a block put down on another side is none of its business. On every side, near and far, and facing each way.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 1200)
+    public static void aMachineThatFindsNothingSaysWhereItsAreaLies(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(4, 1, 4);
+        List<String> wrong = new ArrayList<>();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        GameTestSequence steps = helper.startSequence();
+        Map<Class<?>, String> first = Map.of(BlockShifterBlockEntity.class, "Area: 1×1×1, 1 block in front of the machine",
+                PumpBlockEntity.class, "Area: 5×5×5, 1 to 5 blocks below the machine", HarvesterBlockEntity.class, "Area: 5×3×5, around the machine",
+                ArcPylonBlockEntity.class, "Area: 5×5×5, around the machine");
+        Map<RelativeSide, String> sides = Map.of(RelativeSide.FRONT, " in front of the machine", RelativeSide.BACK, " behind the machine",
+                RelativeSide.LEFT, " to the left", RelativeSide.RIGHT, " to the right", RelativeSide.TOP, " above the machine",
+                RelativeSide.BOTTOM, " below the machine");
+        for (Block block : machines(helper)) {
+            for (Direction looks : Direction.Plane.HORIZONTAL) {
+                steps.thenExecute(() -> {
+                    clear(helper);
+                    player.setYRot(looks.toYRot());
+                    WorldMachineRigs.placedBy(helper, player, block, floor, AreaMachineBlockEntity.class);
+                }).thenIdle(AT_ONCE_BY_HAND).thenExecute(() -> {
+                    LogicPadTests.rightClick(helper, player, floor.above(), false);
+                    if (!(player.containerMenu instanceof AreaMachineMenu<?> window)) {
+                        throw new GameTestAssertException("the rig: no window of " + block + " is open");
+                    }
+                    AreaMachineBlockEntity machine = EnergyBalanceTests.at(helper, floor.above(), AreaMachineBlockEntity.class);
+                    String who = nameOf(machine) + ", its player looking " + looks;
+                    List<String> said = window.statusTooltip().stream().map(Component::getString).toList();
+                    if (said.size() != 3 || !said.getLast().equals(first.get(machine.getClass()))) {
+                        wrong.add(who + " says " + said + " and not " + first.get(machine.getClass()));
+                    }
+                    for (RelativeSide side : RelativeSide.all()) {
+                        // Whoever placed it stands before its face and looks the other way: their left is what the side panel calls its left.
+                        Direction way = side.toDirection(looks.getOpposite());
+                        machine.setArea(new WorkArea(1, 1, 1, 2 * way.getStepX(), 2 * way.getStepY(), 2 * way.getStepZ()));
+                        String near = window.whereItLies().getString();
+                        machine.setArea(new WorkArea(3, 3, 3, 3 * way.getStepX(), 3 * way.getStepY(), 3 * way.getStepZ()));
+                        String far = window.whereItLies().getString();
+                        if (!near.equals("Area: 1×1×1, 2 blocks" + sides.get(side)) || !far.equals("Area: 3×3×3, 2 to 4 blocks" + sides.get(side))) {
+                            wrong.add(who + ", its area on the side " + side + ": " + near + "; " + far);
+                        }
+                    }
+                    machine.setArea(new WorkArea(1, 1, 1, 0, 3, 0).with(3, 4));
+                    if (!window.whereItLies().getString().matches("Area: 1×1×1, 4 blocks[a-z ]+, 3 blocks above the machine")) {
+                        wrong.add(who + ", its area on two sides: " + window.whereItLies().getString());
+                    }
+                    player.closeContainer();
+                });
+            }
+        }
+        steps.thenExecute(() -> {
+            clear(helper);
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " windows say wrongly where the area lies: " + wrong);
+        }).thenSucceed();
+    }
+
+    private static void clear(GameTestHelper helper) {
+        Plot.all(helper, Mob.class).forEach(Entity::discard);
+        Plot.all(helper, ItemEntity.class).forEach(Entity::discard);
+        for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(1, 2, 1), new BlockPos(7, 7, 7))) {
+            helper.setBlock(pos.immutable(), Blocks.AIR);
+        }
+    }
+
+    /** Puts there by hand what this machine is for, and says how to tell that it was taken. */
+    private static BooleanSupplier byHand(GameTestHelper helper, ServerPlayer player, AreaMachineBlockEntity machine, BlockPos at) {
+        if (machine instanceof BlockShifterBlockEntity) {
+            BlockPos before = at.relative(machine.getBlockState().getValue(MachineBlock.FACING));
+            helper.setBlock(before.below(), Blocks.STONE);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.MACHINE_CASING.get()));
+            LogicPadTests.rightClick(helper, player, before.below(), false);
+            return () -> helper.getBlockState(before).isAir();
+        }
+        if (machine instanceof PumpBlockEntity) {
+            WorldMachineRigs.setMode(machine, "drain"); // a single block of lava is no endless pool, which is all that the other mode takes
+            BlockPos hole = at.offset(2, -2, 0);
+            Direction.Plane.HORIZONTAL.forEach(side -> helper.setBlock(hole.relative(side), Blocks.STONE));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+            GearRigs.stand(helper, player, hole.above(2).getBottomCenter(), hole.below());
+            GearRigs.useInTheAir(helper, player, false);
+            return () -> !helper.getBlockState(hole).getFluidState().isSource();
+        }
+        if (machine instanceof HarvesterBlockEntity) {
+            BlockPos crop = at.east();
+            helper.setBlock(crop.below(), Blocks.FARMLAND);
+            helper.setBlock(crop, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE - 1));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BONE_MEAL));
+            LogicPadTests.rightClick(helper, player, crop, false);
+            return () -> helper.getBlockState(crop).getValue(CropBlock.AGE) < CropBlock.MAX_AGE - 1;
+        }
+        if (machine instanceof ArcPylonBlockEntity) {
+            BlockPos ground = at.offset(2, -1, 0);
+            helper.setBlock(ground, Blocks.STONE);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ZOMBIE_SPAWN_EGG));
+            LogicPadTests.rightClick(helper, player, ground, false);
+            List<Mob> mobs = Plot.all(helper, Mob.class);
+            helper.assertValueEqual(mobs.size(), 1, "the rig: mobs out of the egg");
+            return () -> mobs.getFirst().getHealth() < mobs.getFirst().getMaxHealth();
+        }
+        throw new GameTestAssertException("nothing here puts by hand what the " + nameOf(machine) + " is for");
     }
 
     /**

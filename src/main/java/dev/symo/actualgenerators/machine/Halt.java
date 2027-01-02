@@ -118,6 +118,9 @@ public enum Halt {
 
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
     public MutableComponent line(int number) {
+        if (this == NOT_ENDLESS && number > 0) {
+            return Component.translatable(key() + ".counted", Numbers.sent(number));
+        }
         return Component.translatable(key(), this == RING_TOO_SMALL ? BeamSpeed.textOf(number) : Numbers.sent(number));
     }
 }

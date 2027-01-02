@@ -57,10 +57,19 @@ public final class ItemFamily {
         this.main = workedWith(forms);
     }
 
-    /** The ingot or the gem where there is one, what comes after a nugget, and the smallest of everything else. */
-    private static int workedWith(List<ItemStack> forms) {
+    /**
+     * Which of these forms, the smallest first, is the one people work with: the ingot or the gem where there is
+     * one, the dust where there is one (a mod may make nine tiny dusts of one redstone), what comes after a nugget,
+     * and the smallest of everything else.
+     */
+    public static int workedWith(List<ItemStack> forms) {
         for (int form = 0; form < forms.size(); form++) {
             if (forms.get(form).is(Tags.Items.INGOTS) || forms.get(form).is(Tags.Items.GEMS)) {
+                return form;
+            }
+        }
+        for (int form = 0; form < forms.size(); form++) {
+            if (forms.get(form).is(Tags.Items.DUSTS)) {
                 return form;
             }
         }
@@ -91,8 +100,13 @@ public final class ItemFamily {
      * them so, and a door shows the first of them that may pass.
      */
     public int formAt(int slot) {
-        int larger = forms.size() - 1 - main();
-        return slot <= larger ? main() + slot : forms.size() - 1 - slot;
+        return formAt(slot, main(), forms.size());
+    }
+
+    /** The same for a kind of which only its forms are known, as a window knows it. */
+    public static int formAt(int slot, int main, int forms) {
+        int larger = forms - 1 - main;
+        return slot <= larger ? main + slot : forms - 1 - slot;
     }
 
     /** The first of them in that order that may pass, or -1 for none. */

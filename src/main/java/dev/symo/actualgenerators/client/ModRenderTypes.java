@@ -56,6 +56,20 @@ public final class ModRenderTypes extends RenderType {
                     .createCompositeState(false));
 
     /**
+     * The dark plate behind words and marks in the world, hidden by what stands before it. The game's own writes depth, and the plate lies
+     * a hair nearer to the eye than what is on it: the words came out black.
+     */
+    static final RenderType PLATE = create(ActualGenerators.MODID + "_plate",
+            DefaultVertexFormat.POSITION_COLOR_LIGHTMAP, VertexFormat.Mode.QUADS, 1536, false, true,
+            CompositeState.builder()
+                    .setShaderState(RENDERTYPE_TEXT_BACKGROUND_SHADER)
+                    .setTextureState(NO_TEXTURE)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setLightmapState(LIGHTMAP)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
+
+    /**
      * The Tesla Array's storm and every light ({@link WorldLight}): flat translucent quads the world hides like anything
      * else, drawn in one batch. No depth write, so the cloud, the rain and a bolt do not fight each other.
      */

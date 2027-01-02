@@ -526,6 +526,12 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
         return 0xFF000000 | PadLook.unpacked(shown[direction.get3DDataValue()]).tint(PadLook.partOf(tintIndex));
     }
 
+    /** A pad on this side that looks like this, for a picture of pads that stand in no world: the guide's scenes. */
+    public void showInAPicture(Direction side, PadLook look) {
+        faces.computeIfAbsent(side, direction -> new PadFace(this, direction)).looksLike(look);
+        shown = looks();
+    }
+
     /** Every face's look as one number; a face with no pad looks like a pad that does nothing. */
     private long[] looks() {
         long[] looks = new long[Direction.values().length];

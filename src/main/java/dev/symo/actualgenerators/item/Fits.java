@@ -53,6 +53,27 @@ public final class Fits {
         });
     }
 
+    /**
+     * What goes into the upgrade slots of this machine: for a tier the cheapest stands for all of them, and the injector's own
+     * two cards come last. Empty for what takes none.
+     */
+    public static List<Item> upgradesOf(Item machine) {
+        List<Item> all = new ArrayList<>();
+        for (UpgradeType type : UpgradeType.values()) {
+            if (of(type).contains(machine)) {
+                all.add(ModItems.upgradeItem(type).get());
+            }
+        }
+        if (ofTiers().contains(machine)) {
+            all.add(ModItems.IRON_TIER_UPGRADE.get());
+        }
+        if (ofReach().contains(machine)) {
+            all.add(ModItems.LINK_RANGE_UPGRADE.get());
+            all.add(ModItems.UNBOUND_LINK_CARD.get());
+        }
+        return all;
+    }
+
     /** What takes a tier: some of the machines, and every pad. */
     public static synchronized List<Item> ofTiers() {
         if (takeATier.isEmpty()) {

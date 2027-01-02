@@ -31,6 +31,10 @@ import java.util.stream.Stream;
 /**
  * What the three stores share: the Stratum Tank, the Flux Vault and the Depot.
  *
+ * <p>A cube of three, five, seven or nine. The floor and the crown are casing, and that is where
+ * the hatches go; the four walls between them are Flux Glass or the same casing, mixed as the
+ * player likes. The controller stands where every controller does, in
+ * the middle of the front of the lowest course, which is the floor's front edge.
  *
  * <p>A store makes nothing and pays for nothing, so it takes no upgrade and never works. Its
  * doors are its hatches and the front of the controller itself, both ways: the one controller
@@ -117,6 +121,7 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         return state.is(ModBlocks.FLUX_GLASS.get()) || state.is(shellCasing());
     }
 
+    /** Flux Glass first, and the casing once the glass has run out. */
     @Override
     public final List<Block> layable(BlockPos min, BlockPos max, BlockPos pos) {
         return requirementAt(min, max, pos) == Requirement.SPECIAL
@@ -231,6 +236,12 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
     @Override
     public final boolean hasWork() {
         return false;
+    }
+
+    /** With its box whole; without one there is no block of it to shine ({@link #shines}). */
+    @Override
+    public final boolean isAlwaysLit() {
+        return true;
     }
 
     @Override

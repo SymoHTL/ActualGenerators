@@ -1,0 +1,66 @@
+---
+navigation:
+  title: Arc Pylon
+  parent: world/index.md
+  icon: actualgenerators:arc_pylon
+  position: 40
+item_ids:
+  - actualgenerators:arc_pylon
+  - actualgenerators:liquid_experience_bucket
+---
+
+# Arc Pylon
+
+The Arc Pylon kills mobs in its [area](index.md) with electric arcs. It collects their drops and experience.
+
+<Row>
+<GameScene zoom="4" interactive={true}>
+  <Block id="actualgenerators:arc_pylon" x="0" y="0" z="0" p:facing="north" p:half="lower" />
+  <Block id="actualgenerators:arc_pylon" x="0" y="1" z="0" p:facing="north" p:half="upper" />
+  <IsometricCamera yaw="225" pitch="30" />
+</GameScene>
+<Facts id="arc_pylon">
+  <Fact label="Default area" text="5×5×5 around it" />
+  <Fact label="Damage" of="arc_pylon.damage" />
+  <Fact label="Mobs per arc" of="arc_pylon.mobsPerArc" />
+  <Fact label="Time per arc" of="arc_pylon.baseTicks" unit="ticks" />
+  <Fact label="Energy use" of="energy_tiers.energyPerTick[1]" unit="FE/t" />
+  <Fact label="Tank" of="arc_pylon.tank / 1000" unit="buckets" />
+</Facts>
+</Row>
+
+An arc hits the nearest mob and then jumps to other mobs in the area. Each jump deals
+<Number of="arc_pylon.keptPerJumpPermille / 10" />% of the previous damage. Arcs pass through walls.
+
+Stack and Tier Upgrades create several arcs at the same time.
+
+## Targets
+
+Click the mode button to choose the targets. The default mode is **Hostile mobs only**.
+
+**The modes "Everything" and "Players only" also hit you.** Players in Creative Mode take no damage.
+
+## Drops and Experience
+
+Mobs drop the same items as if a player had killed them. The items go into the slots of the Arc Pylon. It stops
+attacking mobs when the slots are full.
+
+The experience goes into the tank as Liquid Experience. Each experience point gives
+<Number of="arc_pylon.experienceMillibuckets" unit="mB" />. Click the tank with an empty hand to receive the
+experience.
+
+Pipes and [Logic Pads](../logic-pads/index.md) can move the Liquid Experience into other tanks. It also works with
+other mods that support liquid experience.
+
+## Troubleshooting
+
+<Status ids="no_target, no_power, no_room, pvp_off, claimed" />
+
+## Crafting
+
+<RecipeFor id="arc_pylon" />
+
+## See also
+
+- [Mob Farm](../tutorials/mob-farm.md)
+- [World Machines](index.md)

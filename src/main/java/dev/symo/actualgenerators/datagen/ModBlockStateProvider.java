@@ -59,9 +59,13 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
     /** Clamp, lead, thermocouple; while the furnace works all of them glow, and these are not seen. */
     private static final int[] HEATING_COIL_SHARES = {70, 12, 10, 8};
+    /** Standoff, arc burn, corona, clamp band: few, the tower is forty courses of one block. */
     private static final int[] TESLA_COIL_SHARES = {90, 3, 3, 1, 3};
+    /** Vent slots, inspection hatch, brine pipe, salt crust. */
     private static final int[] PLATE_SHARES = {70, 10, 8, 7, 5};
+    /** Gauge, handwheel, draw-off nozzle, thermometer: on the lowest tray course only. */
     private static final int[] TRAY_SHARES = {40, 15, 15, 15, 15};
+    /** A double glint, graduations, a short glint, and rarely a sensor port. */
     private static final int[] GLASS_SHARES = {55, 18, 13, 12, 2};
     /** The Growth Chamber's drum: gauge, valve wheel, patched plate, pilot light. */
     private static final int[] DRUM_SHARES = {62, 12, 10, 10, 6};

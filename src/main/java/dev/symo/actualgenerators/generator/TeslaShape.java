@@ -93,7 +93,10 @@ public final class TeslaShape {
             return size;
         }
 
-        /** Blocks from the middle to a corner of the hexagon; the box round it is this wide either way. */
+        /**
+         * Blocks from the middle to the point of the hexagon, and to the side of the square an array is kept and found by. No block of
+         * the deck stands on the point itself: it would stick out alone ({@link TeslaShape#inHexagon}).
+         */
         public int radius() {
             return radius;
         }
@@ -103,8 +106,14 @@ public final class TeslaShape {
             return apothemOf(radius);
         }
 
+        /** The side of that square. Arrays that stand in a world are saved with it and told apart by it, so it never changes. */
         public int across() {
             return 2 * radius + 1;
+        }
+
+        /** How wide the deck is, from tip to tip: what a player is told. */
+        public int wide() {
+            return across() - 2;
         }
 
         /** Floor, coils and the cage ring: the whole thing from the decking up. */
@@ -195,7 +204,7 @@ public final class TeslaShape {
         return (int) Math.floor(radius * Math.sqrt(3) / 2);
     }
 
-    /** The size whose floor is this many blocks across, or 0 for none: every size has its own. */
+    /** The size whose square is this many blocks across, or 0 for none: every size has its own. */
     public static int sizeAcross(int across) {
         for (int size = MIN_SIZE; size <= MAX_SIZE; size++) {
             if (layout(size).across() == across) {
@@ -299,10 +308,13 @@ public final class TeslaShape {
                 || !cells.contains(key(x, z + 1)) || !cells.contains(key(x, z - 1));
     }
 
-    /** A flat-top hexagon: corners east and west, flat walls north and south. */
+    /**
+     * A flat-top hexagon: corners east and west, flat walls north and south. Each corner ends in the three blocks beside its point; on
+     * the point there would be one by itself. Gate: {@code TeslaArrayTests.noBlockOfTheDeckSticksOutAlone}.
+     */
     private static boolean inHexagon(int x, int z, int radius) {
         double apothem = radius * Math.sqrt(3) / 2;
-        if (Math.abs(z) > apothem) {
+        if (Math.abs(x) >= radius || Math.abs(z) > apothem) {
             return false;
         }
         if (Math.abs(x) <= radius / 2.0) {

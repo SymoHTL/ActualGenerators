@@ -337,13 +337,14 @@ public class ModGuideStructureProvider implements DataProvider {
 
     /**
      * The smallest array, laid out by {@link TeslaShape} itself rather than by hand: a hexagon of
-     * decking nine across, one rod standing in the middle of it, the controller in the near flat
+     * decking seven across, one rod standing in the middle of it, the controller in the near flat
      * wall and an energy hatch and a fluid hatch beside it.
      */
     private static Structure array() {
         TeslaShape.Layout layout = TeslaShape.layout(TeslaShape.MIN_SIZE);
-        int radius = layout.radius();
-        Structure field = new Structure(layout.across(), layout.height(), layout.across());
+        int side = layout.wide() / 2;
+        int deep = layout.apothem();
+        Structure field = new Structure(layout.wide(), layout.height(), 2 * deep + 1);
         // In order: the shape keeps its cells in a set that hands them out differently in every
         // JVM, and the palette is written in the order its blocks are first put.
         List<Long> cells = new ArrayList<>();
@@ -361,15 +362,14 @@ public class ModGuideStructureProvider implements DataProvider {
                     case NONE -> null;
                 };
                 if (state != null) {
-                    field.put(radius + x, y, radius + z, state);
+                    field.put(side + x, y, deep + z, state);
                 }
             }
         }
         // The controller stands in the flat wall nearest the reader, facing out of it.
-        int front = radius - layout.apothem();
-        field.put(radius, 0, front, controller(ModBlocks.TESLA_ARRAY.get()));
-        field.put(radius - 1, 0, front, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
-        field.put(radius + 1, 0, front, formed(ModBlocks.FLUID_INPUT_HATCH.get()));
+        field.put(side, 0, 0, controller(ModBlocks.TESLA_ARRAY.get()));
+        field.put(side - 1, 0, 0, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
+        field.put(side + 1, 0, 0, formed(ModBlocks.FLUID_INPUT_HATCH.get()));
         return field;
     }
 

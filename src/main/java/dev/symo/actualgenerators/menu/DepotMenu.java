@@ -29,6 +29,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -225,33 +226,31 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     /** Every item there is at least one of, by name, a metal's forms side by side with the ingot first. */
     public List<Cell> cells() {
         if (cells == null) {
-            List<Cell> all = new ArrayList<>();
-            List<Named> byName = new ArrayList<>(rows.size());
-            for (Row row : rows.values()) {
-                byName.add(new Named(name(row.forms.get(mainOf(row))), row));
-            }
-            byName.sort(Comparator.comparing(Named::name).thenComparing(named -> named.row.id));
-            for (Named named : byName) {
-                Row row = named.row;
-                int main = mainOf(row);
-                addCell(all, row, main);
-                for (int form = row.forms.size() - 1; form >= 0; form--) {
-                    if (form != main) {
-                        addCell(all, row, form);
-                    }
-                }
-            }
-            cells = List.copyOf(all);
+            cells = cellsOf(rows.values());
         }
         return cells;
     }
 
-    /** A row with its name worked out: a sort asks for it some twenty times. */
-    private record Named(String name, Row row) {
+    /** The cells of these kinds, each kind's forms in the order every other window and every door has them. */
+    public static List<Cell> cellsOf(Collection<Row> rows) {
+        List<Cell> all = new ArrayList<>();
+        List<Named> byName = new ArrayList<>(rows.size());
+        for (Row row : rows) {
+            int main = ItemFamily.workedWith(row.forms);
+            byName.add(new Named(name(row.forms.get(main)), row, main));
+        }
+        byName.sort(Comparator.comparing(Named::name).thenComparing(named -> named.row.id));
+        for (Named named : byName) {
+            int forms = named.row.forms.size();
+            for (int slot = 0; slot < forms; slot++) {
+                addCell(all, named.row, ItemFamily.formAt(slot, named.main, forms));
+            }
+        }
+        return List.copyOf(all);
     }
 
-    private static int mainOf(Row row) {
-        return Math.max(0, row.forms.size() - 2);
+    /** A row with its name worked out: a sort asks for it some twenty times. */
+    private record Named(String name, Row row, int main) {
     }
 
     private static void addCell(List<Cell> cells, Row row, int form) {

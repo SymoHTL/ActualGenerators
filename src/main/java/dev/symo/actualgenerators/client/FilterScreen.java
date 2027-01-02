@@ -977,13 +977,13 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             return tip(tr(entry.matchComponents() ? "entry.match.on" : "entry.match.off"), "switch.hint");
         }
         if (FilterMenu.canMatch(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_DATA_BUTTON)) {
-            return tip(tr("entry.data.tip"), drawer == Drawer.DATA ? "entry.close" : "entry.data.hint");
+            return tip(tr("entry.data.tip"), "entry.data.hint");
         }
         if (FilterMenu.canLookElsewhere(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_WRITTEN_BUTTON)) {
             return tip(tr(entry.terms().written() ? "entry.written.on" : "entry.written.off"), "switch.hint");
         }
         if (FilterMenu.hasKey(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_KEY_BUTTON)) {
-            return tip(FilterWindowText.keyWhole(entry), drawer == Drawer.PICK ? "entry.close" : switch (entry.kind()) {
+            return tip(FilterWindowText.keyWhole(entry), switch (entry.kind()) {
                 case MOD -> "entry.key.mod";
                 case NAME -> "entry.key.name";
                 case TAG, EXACT, DAMAGED, ENCHANTED -> "entry.key.tag";
@@ -1129,12 +1129,12 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         }
         if (FilterMenu.hasKey(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_KEY_BUTTON)) {
             click();
-            toggle(Drawer.PICK);
+            edit(Drawer.PICK);
             return true;
         }
         if (FilterMenu.canMatch(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_DATA_BUTTON)) {
             click();
-            toggle(Drawer.DATA);
+            edit(Drawer.DATA);
             return true;
         }
         return false;
@@ -1211,10 +1211,26 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         show(Drawer.NONE);
     }
 
+    /** A pencil: opens the box to type in, and pressed again goes on typing there. The way back is the tab, Escape or Enter. */
+    private void edit(Drawer which) {
+        if (drawer != which) {
+            toggle(which);
+        } else if (which == Drawer.DATA) {
+            setFocused(dataEditor);
+        } else {
+            typeInLine();
+        }
+    }
+
     private void show(Drawer which) {
         drawer = which;
         scroll = 0;
         refreshEditors();
+        typeInLine();
+    }
+
+    /** The cursor into the one line, with all of it marked. */
+    private void typeInLine() {
         if (lineEditor != null) {
             setFocused(lineEditor);
             lineEditor.moveCursorToEnd(false);

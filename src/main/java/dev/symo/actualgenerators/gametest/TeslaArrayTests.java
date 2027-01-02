@@ -42,6 +42,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 
 /**
@@ -187,6 +188,70 @@ public final class TeslaArrayTests {
             throw new GameTestAssertException(String.join("; ", wrong));
         }
         helper.succeed();
+    }
+
+    /** Every block of the deck has two others of it beside it: one with a single neighbour sticks out of the hexagon by itself. */
+    @GameTest(template = ARENA)
+    public static void noBlockOfTheDeckSticksOutAlone(GameTestHelper helper) {
+        List<String> alone = new ArrayList<>();
+        for (int size = TeslaShape.MIN_SIZE; size <= TeslaShape.MAX_SIZE; size++) {
+            TeslaShape.Layout layout = TeslaShape.layout(size);
+            for (long cell : layout.floorCells()) {
+                int x = TeslaShape.keyX(cell);
+                int z = TeslaShape.keyZ(cell);
+                long beside = Direction.Plane.HORIZONTAL.stream().filter(side -> layout.isFloor(x + side.getStepX(), z + side.getStepZ())).count();
+                if (beside < 2) {
+                    alone.add("size " + size + " at " + x + ", " + z);
+                }
+            }
+        }
+        helper.assertTrue(alone.isEmpty(), alone.size() + " blocks of the deck stick out alone: " + alone);
+        helper.succeed();
+    }
+
+    /** The preview's line tells the width of the deck as it is laid, at every size. */
+    @GameTest(template = ARENA)
+    public static void thePreviewTellsTheWidthThatIsLaid(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(2, 2, 2), ModBlocks.TESLA_ARRAY.get());
+        TeslaArrayBlockEntity array = array(helper, new BlockPos(2, 2, 2));
+        List<String> wrong = new ArrayList<>();
+        for (int size = TeslaShape.MIN_SIZE; size <= TeslaShape.MAX_SIZE; size++) {
+            IntSummaryStatistics laid = new IntSummaryStatistics();
+            TeslaShape.layout(size).floorCells().forEach(cell -> laid.accept(TeslaShape.keyX(cell)));
+            String said = array.previewLabel(size, size, size).getString();
+            String across = (laid.getMax() - laid.getMin() + 1) + " across";
+            if (!said.contains(across)) {
+                wrong.add("size " + size + " says \"" + said + "\" and is " + across);
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), "the preview tells another width than the deck has: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     * An array built while the deck had one block more at its far left and far right still stands: the two are not part of it any more,
+     * and nothing says that the place has to be empty.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
+    public static void anArrayWithTheTwoOldBlocksOnItsSidesStillStands(GameTestHelper helper) {
+        int size = TeslaShape.MIN_SIZE;
+        int old = TeslaShape.layout(size).radius();
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos side : List.of(CENTRE.east(old), CENTRE.west(old))) {
+                        helper.setBlock(side, ModBlocks.POLYMER_DECKING.get());
+                    }
+                    MultiblockRigs.buildArray(helper, CENTRE, size, pos -> true);
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(array(helper, controller).isFormed(), "an array with a block of decking beside each tip of its deck does not form");
+                    helper.assertValueEqual(array(helper, controller).size(), size, "its size");
+                    helper.setBlock(CENTRE.east(old), Blocks.AIR);
+                })
+                .thenExecuteAfter(5, () -> helper.assertTrue(array(helper, controller).isFormed(),
+                        "an array falls apart when the block beside the tip of its deck is taken away"))
+                .thenSucceed();
     }
 
     @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)

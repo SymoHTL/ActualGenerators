@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.compat.Doors;
+import dev.symo.actualgenerators.compat.guideme.GuideCompat;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.StackedBar;
@@ -43,6 +45,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
@@ -60,6 +63,12 @@ import net.neoforged.neoforge.registries.DeferredItem;
 public final class ModClientEvents {
 
     private ModClientEvents() {
+    }
+
+    /** The guide, where GuideME is there to show it. By now every mod is made, and nothing has read the game's resources yet. */
+    @SubscribeEvent
+    public static void registerTheGuide(RegisterClientReloadListenersEvent event) {
+        Doors.ask("guideme", () -> GuideCompat.register());
     }
 
     @SubscribeEvent

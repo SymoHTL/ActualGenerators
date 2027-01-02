@@ -52,7 +52,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -64,11 +63,9 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -96,38 +93,19 @@ public final class DenseStoreTests {
     public static void theGuidesTablesSayWhatAStoreHolds(GameTestHelper helper) {
         List<Long> buckets = new ArrayList<>();
         List<Long> items = new ArrayList<>();
-        List<String> missing = new ArrayList<>();
-        String page = guidePage();
+        List<Double> told = new ArrayList<>();
         for (int size : new int[] {3, 5, 7, 9}) {
             int inside = (size - 2) * (size - 2) * (size - 2);
             buckets.add(StratumTankBlockEntity.capacityOf(inside) / MB_PER_BUCKET);
             items.add(DepotStock.itemsIn(inside));
-            String together = said(StratumTankBlockEntity.together(inside));
-            for (String row : List.of(String.format(Locale.ROOT, "| %d | %s | %,d buckets |", size, together, buckets.getLast()),
-                    String.format(Locale.ROOT, "| %d | %d | %s | %,d |", size, inside, together, items.getLast()))) {
-                if (!page.contains(row)) {
-                    missing.add(row);
-                }
-            }
+            String row = Numbers.sides(size, size, size);
+            told.add(Math.rint(GuideTests.sumsOfRow("storage/stratum-tank.md", row).getFirst()) - buckets.getLast());
+            told.add(GuideTests.sumsOfRow("storage/depot.md", row).getFirst() - items.getLast());
         }
         helper.assertValueEqual(buckets, List.of(256L, 10_050L, 181_019L, 10_199_993L), "buckets in a tank 3, 5, 7 and 9 long");
         helper.assertValueEqual(items, List.of(65_536L, 2_572_776L, 46_341_000L, 2_611_197_946L), "items in a Depot 3, 5, 7 and 9 long");
-        helper.assertValueEqual(missing, List.of(), "rows the guide's page on the stores has not");
+        helper.assertValueEqual(told, Collections.nCopies(8, 0.0), "how far the guide's two tables are off, a tank's buckets and a Depot's items by size");
         helper.succeed();
-    }
-
-    /** The factor as the guide's tables write it: whole from a hundred on. */
-    private static String said(double together) {
-        return "×" + (together >= 100 ? Numbers.grouped(Math.round(together)) : Numbers.multiplier(Math.round(together * 100) / 100.0));
-    }
-
-    private static String guidePage() {
-        try {
-            return Files.readString(ModList.get().getModFileById(ActualGenerators.MODID).getFile()
-                    .findResource("assets", ActualGenerators.MODID, "guides", ActualGenerators.MODID, "guide", "stores.md"));
-        } catch (IOException e) {
-            throw new GameTestAssertException("the guide has no page on the stores: " + e.getMessage());
-        }
     }
 
     /** At the ends of what the config allows no number turns round: a store holds what a long counts, or what it held without a factor. */

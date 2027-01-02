@@ -51,6 +51,8 @@ public enum GearModule {
     /** Plants the tree again. */
     SEEDER(Host.CUTTER),
     /**
+     * The arc jumps on to more monsters and hits harder. Until 2026-12-29 it went into the cutter,
+     * and it is in the caster since.
      */
     LIVE_EDGE(Host.CASTER),
     /** One hard hit instead of the jumps. */

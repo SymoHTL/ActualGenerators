@@ -316,7 +316,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     public Component previewLabel(int width, int height, int depth) {
         TeslaShape.Layout layout = TeslaShape.layout(width);
         return Component.translatable("gui.actualgenerators.tesla.preview.label",
-                Numbers.sent(width), Numbers.sent(layout.across()), Numbers.sent(layout.height()));
+                Numbers.sent(width), Numbers.sent(layout.wide()), Numbers.sent(layout.height()));
     }
 
     /** Coil blocks in the structure that stands: what the array is paid for. */

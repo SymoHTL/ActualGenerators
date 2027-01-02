@@ -89,6 +89,12 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private final LongArrayFIFOQueue edge = new LongArrayFIFOQueue();
     @NotSaved("counted again after a load")
     private int poolSize;
+    /** The largest pool this pass has counted to its end. */
+    @NotSaved("counted again after a load")
+    private int largestPool;
+    /** The sources of the largest pool of the last count, for the window; 0 where none was counted. */
+    @NotSaved("counted again after a load")
+    private int sourcesFound;
     /** The source inside the area the pool being counted was noted by: the rest of it may lie anywhere. */
     @NotSaved("counted again after a load")
     private long poolCorner;
@@ -226,7 +232,8 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         return true;
     }
 
-    private static int sourcesNeeded() {
+    /** How many connected sources a pool has to have that does not refill itself; 0 where only one that does is pumped from. */
+    public static int sourcesNeeded() {
         return ServerConfig.valueOr(ServerConfig.PUMP_ENDLESS_SOURCES, 10_000);
     }
 
@@ -276,6 +283,12 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             return Halt.NO_ROOM;
         }
         return mode() == PUMP && sawSource ? Halt.NOT_ENDLESS : Halt.NO_SOURCE;
+    }
+
+    /** The sources of the pool that is too small to pump from. */
+    @Override
+    public int haltNumber() {
+        return halt() == Halt.NOT_ENDLESS ? sourcesFound : 0;
     }
 
     /** It goes on draining over a block that can not stand in the holes, and says so for as long as that block lies in its slot. */
@@ -418,6 +431,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         counted.clear();
         edge.clear();
         poolSize = 0;
+        largestPool = 0;
         countingAgain = false;
     }
 
@@ -458,8 +472,10 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
         for (int looked = 0; looked < budget; looked++) {
             if (edge.isEmpty()) {
+                largestPool = Math.max(largestPool, poolSize);
                 poolSize = 0;
                 if (uncounted.isEmpty()) {
+                    sourcesFound = largestPool;
                     return false;
                 }
                 long next = uncounted.dequeueLong();

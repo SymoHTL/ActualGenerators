@@ -15,8 +15,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.TreeMap;
 
 /** What a machine that stands still tells its player to do, in every window and both languages. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -35,7 +34,7 @@ public class StatusHelpTests {
     public static void everyReasonSaysWhatToDo(GameTestHelper helper) {
         Map<String, Map<String, String>> languages = MachineWindowText.languages();
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        Set<String> said = new TreeSet<>();
+        Map<String, Object[]> said = new TreeMap<>();
         List<String> windows = new ArrayList<>();
         MachineFrameworkTests.everyWindow(helper, player, windows, entity -> {
         }, (entity, name) -> {
@@ -48,7 +47,8 @@ public class StatusHelpTests {
                 for (int press = 0; press < 4; press++) {
                     for (Halt why : Halt.values()) {
                         if (why != Halt.NONE) {
-                            said.add(((TranslatableContents) menu.haltHelp(why).getContents()).getKey());
+                            TranslatableContents words = (TranslatableContents) menu.haltHelp(why).getContents();
+                            said.put(words.getKey(), words.getArgs());
                         }
                     }
                     if (menu.hasModeButton()) {
@@ -61,16 +61,19 @@ public class StatusHelpTests {
         player.closeContainer();
         List<String> wrong = new ArrayList<>();
         languages.forEach((language, lines) -> {
-            for (String key : said) {
+            said.forEach((key, numbers) -> {
                 String line = lines.getOrDefault(key, "");
+                for (Object ignored : numbers) {
+                    line = line.replaceFirst("%s", "1,000,000");
+                }
                 if (line.isBlank()) {
                     wrong.add(language + " has no " + key);
                 } else if (!line.endsWith(".") || line.contains("%") || TextWidth.width(line) > LONGEST) {
                     wrong.add(language + " " + key + " is no short sentence: " + line);
                 }
-            }
+            });
             lines.keySet().stream().filter(key -> key.startsWith("gui.actualgenerators.halt.") && key.contains(".help"))
-                    .filter(key -> !said.contains(key)).forEach(key -> wrong.add(language + " " + key + " is said by no window"));
+                    .filter(key -> !said.containsKey(key)).forEach(key -> wrong.add(language + " " + key + " is said by no window"));
         });
         helper.assertTrue(languages.size() >= 2 && windows.size() >= 20 && said.size() >= LINES_WRITTEN,
                 "the walk: " + languages.size() + " languages, " + windows.size() + " windows, " + said.size() + " sentences");

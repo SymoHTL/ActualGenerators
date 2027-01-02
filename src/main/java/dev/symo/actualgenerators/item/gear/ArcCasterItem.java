@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.item.gear;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.network.ArcPayload;
+import dev.symo.actualgenerators.world.ArcDamage;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -136,7 +137,7 @@ public class ArcCasterItem extends ArcToolItem {
 
     /** What an arc of this player's hurts as. */
     private static DamageSource arc(ServerLevel level, ServerPlayer player) {
-        return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.LIGHTNING_BOLT), player);
+        return new ArcDamage(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.LIGHTNING_BOLT), player, player);
     }
 
     /** The nearest monster in sight from here that was not struck yet, or null: where an arc goes on to by itself. */

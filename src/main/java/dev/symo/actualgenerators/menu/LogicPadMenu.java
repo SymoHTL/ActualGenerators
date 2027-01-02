@@ -232,7 +232,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     /** Its place is kept on every pad; the screen draws it only on one with a network. */
     public static final MachineLayout.Box STATISTICS_TAB = new MachineLayout.Box("statistics tab", WIDTH, 126, BAY_WIDTH, 22);
     /** The page of the guide the Guide tab opens, a file of the guide's folder. */
-    public static final String GUIDE_PAGE = "logic-pads.md";
+    public static final String GUIDE_PAGE = "logic-pads/index.md";
 
     /** The grounds of dark glass that are no card's ({@link PadCards}): the channels, the player's slots, and the open slot's Filter. */
     public static final MachineLayout.Box CHANNELS_GLASS = new MachineLayout.Box("channels glass", 5, 24, 286, 19);

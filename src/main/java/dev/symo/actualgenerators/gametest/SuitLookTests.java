@@ -141,6 +141,7 @@ public final class SuitLookTests {
         helper.succeed();
     }
 
+    /** A press in one piece's window changes that piece. */
     @GameTest(template = EMPTY)
     public static void aLookIsThatPiecesAlone(GameTestHelper helper) {
         for (var turned : ModItems.arcSuit()) {

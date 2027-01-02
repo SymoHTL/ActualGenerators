@@ -721,6 +721,7 @@ public class StoreTests {
                 .thenSucceed();
     }
 
+    /** The glass first, casing where it runs out, and the Crates carried go inside. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void buildLaysTheGlassCarriedThenCasingAndTheCrates(GameTestHelper helper) {
         // A block higher than the others: Build lays nothing where the template's floor is in the way.
@@ -1126,6 +1127,9 @@ public class StoreTests {
     }
 
     /**
+     * What a kind is counted in, and what a door shows, is the item people work with: a mod that packs dirt nine times over
+     * does not make a Crate of dirt one of packed dirt with nothing in it (seen among a pack's mods, 2026-12-28). An ingot and its block
+     * are one kind by their tags where no recipe takes the block apart.
      */
     @GameTest(template = PLATFORM)
     public static void aKindIsCountedInTheItemPeopleWorkWith(GameTestHelper helper) {
@@ -1139,7 +1143,8 @@ public class StoreTests {
                 List.of(Items.COAL, Items.COAL_BLOCK),
                 List.of(Items.RAW_COPPER, Items.RAW_COPPER_BLOCK),
                 List.of(Items.EMERALD, Items.EMERALD_BLOCK),
-                List.of(Items.REDSTONE, Items.REDSTONE_BLOCK),
+                // A dust that a mod grinds into nine smaller ones is still the dust (redstone, in the showroom, 2027-01-02).
+                List.of(Items.SUGAR, Items.REDSTONE, Items.REDSTONE_BLOCK),
                 List.of(Items.FLINT, Items.GRAVEL),
                 List.of(Items.LAPIS_LAZULI, Items.NETHERITE_BLOCK));
         // Nothing takes these apart: another mod wrote its own recipe over the one that did (copper, in the showroom, 2026-12-28).
@@ -1176,7 +1181,14 @@ public class StoreTests {
                 Items.COAL, List.of(Items.COAL, Items.COAL_BLOCK),
                 Items.RAW_COPPER, List.of(Items.RAW_COPPER, Items.RAW_COPPER_BLOCK),
                 Items.EMERALD, List.of(Items.EMERALD, Items.EMERALD_BLOCK),
-                Items.REDSTONE, List.of(Items.REDSTONE, Items.REDSTONE_BLOCK)), "what each kind is counted in, and its forms as a window shows them");
+                Items.REDSTONE, List.of(Items.REDSTONE, Items.REDSTONE_BLOCK, Items.SUGAR)), "what each kind is counted in, and its forms as a door shows them");
+        // The Depot's window had a rule of its own for this, and so showed redstone where its hatch handed out tiny dusts.
+        for (ItemFamily family : Set.copyOf(families.values())) {
+            List<ItemStack> forms = family.forms();
+            helper.assertValueEqual(DepotMenu.cellsOf(List.of(new DepotMenu.Row(0, forms, family.unit(forms.size())))).stream()
+                    .map(cell -> cell.stack().getItem()).toList(), family.inOrder().stream().map(ItemStack::getItem).toList(),
+                    "the forms in the Depot's window, beside those at its door");
+        }
         helper.succeed();
     }
 

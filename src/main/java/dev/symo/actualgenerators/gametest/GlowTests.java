@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.WorkLights;
 import dev.symo.actualgenerators.machine.WorkSound;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -26,6 +27,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
@@ -45,7 +47,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -69,6 +73,8 @@ public final class GlowTests {
     private static final BlockPos MACHINE = new BlockPos(1, 1, 1);
     private static final BlockPos OTHER = new BlockPos(3, 1, 3);
     private static final int STORE = 5;
+    /** What an update tag says of a machine whose lights are on. */
+    private static final String LIGHTS_TOLD = "Lit";
 
     private GlowTests() {
     }
@@ -250,11 +256,12 @@ public final class GlowTests {
     }
 
     /**
-     * What only holds and hands on has no work to go by: a Surge Bank, an Energy Injector and the three stores shine while
-     * something goes in or out and not for what they hold; a bank's leak is nothing going out.
+     * What only holds things is lit for as long as it stands, whether something goes in or out or not: a Surge Bank, and the three stores
+     * once their box is whole. Nobody is told of it: the update tag of each says nothing of lights before, while and after something
+     * went in. An Energy Injector hands FE on and is lit while it does.
      */
     @GameTest(template = "field", timeoutTicks = 400)
-    public static void aStoreShinesWhileSomethingGoesInOrOut(GameTestHelper helper) {
+    public static void whatHoldsThingsIsLitForAsLongAsItStands(GameTestHelper helper) {
         BlockPos bankAt = new BlockPos(2, 2, 12);
         BlockPos injectorAt = new BlockPos(6, 2, 12);
         helper.setBlock(bankAt, ModBlocks.SURGE_BANK.get());
@@ -268,7 +275,7 @@ public final class GlowTests {
         StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(15, 2, 2), STORE);
         StoreRigs.crate(helper, depot.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 10);
         depot.lay(HatchKind.ITEM);
-        Map<String, Supplier<MachineBlockEntity>> stores = Map.of("Surge Bank", () -> bank, "Energy Injector", () -> injector,
+        Map<String, Supplier<MachineBlockEntity>> stores = Map.of("Surge Bank", () -> bank,
                 "Stratum Tank", tank::tank, "Flux Vault", vault::vault, "Depot", depot::depot);
         // What each took of a thousand, or of ten items.
         Map<String, Supplier<Long>> traffic = Map.of(
@@ -278,38 +285,73 @@ public final class GlowTests {
                 "Flux Vault", () -> (long) vault.vault().energyStorage().receiveEnergy(1_000, false),
                 "Depot", () -> (long) depot.depot().stock().insert(new ItemStack(Items.IRON_INGOT), 10, false));
         Set<String> wrong = new TreeSet<>();
+        Map<String, MachineBlockEntity> boxes = new TreeMap<>();
+        Consumer<String> look = when -> stores.forEach((name, store) -> {
+            if (!store.get().isLit()) {
+                wrong.add(name + " is dark " + when);
+            }
+            if (store.get().getUpdateTag(helper.getLevel().registryAccess()).contains(LIGHTS_TOLD)) {
+                wrong.add(name + " tells of its lights " + when);
+            }
+        });
         helper.startSequence()
                 .thenExecute(() -> {
                     bank.energyStorage().setEnergy(1_000_000);
                     injector.energyStorage().setEnergy(1_000_000);
                 })
-                // Long enough for what setting them up was, and for the bank to leak.
+                // Longer than the lights of a machine stay on after the last of its work.
                 .thenIdle(3 * WorkSound.BEAT_TICKS)
                 .thenExecute(() -> {
-                    stores.forEach((name, store) -> {
-                        if (store.get().isLit()) {
-                            wrong.add(name + " shines for what it holds");
-                        }
-                    });
-                    helper.assertTrue(bank.energyStorage().stored() < 1_000_000, "the rig: the bank leaks");
+                    look.accept("while nothing goes in or out");
+                    if (injector.isLit()) {
+                        wrong.add("Energy Injector shines for what it holds");
+                    }
                     traffic.forEach((name, bring) -> helper.assertTrue(bring.get() > 0, "the rig: the " + name + " takes something"));
                 })
                 .thenIdle(3)
-                .thenExecute(() -> stores.forEach((name, store) -> {
-                    if (!store.get().isLit()) {
-                        wrong.add(name + " is dark while something goes in");
+                .thenExecute(() -> {
+                    look.accept("while something goes in");
+                    if (!injector.isLit()) {
+                        wrong.add("Energy Injector is dark while something goes in");
                     }
-                }))
+                })
                 .thenIdle(WorkSound.BEAT_TICKS + 5)
                 .thenExecute(() -> {
-                    stores.forEach((name, store) -> {
-                        if (store.get().isLit()) {
-                            wrong.add(name + " shines on after the last of it");
-                        }
-                    });
+                    look.accept("after the last of it");
+                    if (injector.isLit()) {
+                        wrong.add("Energy Injector shines on after the last of it");
+                    }
                     helper.assertTrue(wrong.isEmpty(), "wrong: " + wrong);
+                    for (String name : List.of("Stratum Tank", "Flux Vault", "Depot")) {
+                        boxes.put(name, stores.get(name).get());
+                    }
+                    for (StoreRigs.Store store : List.of(tank, vault, depot)) {
+                        helper.setBlock(store.corner(), Blocks.AIR);
+                    }
                 })
+                .thenIdle(5)
+                .thenExecute(() -> boxes.forEach((name, store) ->
+                        helper.assertFalse(store.isLit(), name + " shines on with a corner of its box gone")))
                 .thenSucceed();
+    }
+
+    /** A machine without work of its own is lit for as long as it stands, or it is one of these, which are lit while something passes: a new store is none of them. */
+    @GameTest(template = PLATFORM)
+    public static void onlyWhatHandsOnIsLitByWhatPasses(GameTestHelper helper) {
+        Set<String> byTraffic = new TreeSet<>();
+        int walked = 0;
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(ActualGenerators.MODID) && block instanceof EntityBlock kind
+                    && kind.newBlockEntity(BlockPos.ZERO, block.defaultBlockState()) instanceof MachineBlockEntity machine && !machine.hasWork()) {
+                walked++;
+                if (!machine.isAlwaysLit() && !(machine instanceof HatchBlockEntity)) {
+                    byTraffic.add(BuiltInRegistries.BLOCK.getKey(block).getPath());
+                }
+            }
+        }
+        helper.assertTrue(walked > 5, "machines without work looked at: " + walked);
+        helper.assertValueEqual(byTraffic, Set.of("energy_injector"), "what has no work and goes dark when nothing passes");
+        helper.succeed();
     }
 
     /** Somebody who comes later reads off the block that its lights are on; a save knows nothing of them, and a machine out of one starts dark. */

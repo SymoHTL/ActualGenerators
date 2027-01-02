@@ -857,8 +857,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * Whoever has the chunk is told of each, once. A compare a tick and nothing else.
      */
     private void light(ServerLevel level, boolean didWork) {
+        // Asked of every machine: whether one may rest goes by what was seen here (isStill).
+        boolean atWork = isAtWork(didWork);
+        if (isAlwaysLit()) {
+            return;
+        }
         long now = level.getGameTime();
-        if (isAtWork(didWork)) {
+        if (atWork) {
             litUntil = now + WorkSound.BEAT_TICKS;
         }
         boolean on = now < litUntil;
@@ -881,13 +886,21 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /** For a machine without work of its own: another number whenever something went in or out of it. */
-    protected long traffic() {
+    private long traffic() {
         return energy.passes();
     }
 
-    /** Whether its lights are on, as the server says it. */
+    /**
+     * Whether its lights are on for as long as it stands, whatever goes through it: for what only holds things. Nobody is told of such
+     * lights. A client reads them off the block itself, and for a box off its structure ({@link #shines}).
+     */
+    public boolean isAlwaysLit() {
+        return false;
+    }
+
+    /** Whether its lights are on: as the server says it, or for as long as it stands. */
     public final boolean isLit() {
-        return lit;
+        return isAlwaysLit() ? shines().length > 0 : lit;
     }
 
     /** Where it shines while its lights are on: its own block, or every block of a box that stands. */
@@ -904,7 +917,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     /** On the client: it has come, it has gone, its lights or its box are other ones. */
     protected final void showLights() {
         if (level != null && level.isClientSide && ClientHooks.isWhereThePlayerIs(level)) {
-            WorkLights.show(level, worldPosition, lit && !isRemoved() ? shines() : WorkLights.NONE);
+            WorkLights.show(level, worldPosition, (lit || isAlwaysLit()) && !isRemoved() ? shines() : WorkLights.NONE);
         }
     }
 
@@ -1288,6 +1301,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     /**
      * Offers the budget in one capability call per tick the pass covers, not all at once.
      *
+     * <p>Every {@code receiveEnergy} call is capped at the receiver's own per-tick rate, so a
+     * single call carrying ten ticks' worth moves a tenth of it: a 1,000 FE/t generator fed a
+     * 1,000 FE/t crusher at 100 FE/t, and looked in the world like one transfer a second.
+     * As many calls as ticks is what a cable ticking beside the machine would have made; the loop
+     * ends at the first call that moves nothing, so a full neighbour costs one call. A neighbour
+     * that took some and then nothing with more on offer takes a tick's worth a tick, and its face
+     * gets one call every tick from then on ({@link PerTickDoors}).
      */
     private void pushEnergy(IEnergyStorage neighbour, Direction side, int ticks) {
         int calls = perTick.calls(side, true, ticks);

@@ -565,9 +565,11 @@ public final class PumpTests {
                 .thenExecuteFor(100, emptied)
                 .thenExecute(() -> {
                     Halt halt = pump(helper, at).halt();
+                    int sources = pump(helper, at).haltNumber();
                     lake(helper, 2, 19, Blocks.AIR.defaultBlockState());
                     helper.assertValueEqual(pumped[0], 0, "the mB it still gets out of a pool of 576 sources");
                     helper.assertValueEqual(halt, Halt.NOT_ENDLESS, "what it says over it");
+                    helper.assertValueEqual(sources, 576, "the sources it says the pool has");
                 })
                 .thenSucceed();
     }

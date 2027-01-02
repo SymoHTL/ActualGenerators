@@ -286,6 +286,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.cut.one_log.tip", "Only the log you mine");
         add("gui.actualgenerators.gear.cut.whole_tree.tip", "The whole tree. Sneak to mine only one log");
         add("gui.actualgenerators.gear.fed", "Powered by the chestplate");
+        add("gui.actualgenerators.gear.lightning", "Prevents lightning damage");
+        add("gui.actualgenerators.gear.lightning.charges", "Prevents lightning damage. A strike fully charges it");
         add("key.categories.actualgenerators", "Actual Generators");
         add("key.actualgenerators.gear", "Arc Suit and tool settings");
         add("message.actualgenerators.gear.nothing_at_hand", "Hold a tool with a Flux Crystal or wear the Arc Suit");
@@ -510,6 +512,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_free_spot", "No free spot");
         add("gui.actualgenerators.halt.no_source", "No fluid here");
         add("gui.actualgenerators.halt.not_endless", "Pool would run dry");
+        add("gui.actualgenerators.halt.not_endless.counted", "Too small: %s");
         add("gui.actualgenerators.halt.nothing_ripe", "Nothing is ripe");
         add("gui.actualgenerators.halt.no_target", "Nothing to strike");
         add("gui.actualgenerators.halt.pvp_off", "PvP is off");
@@ -561,7 +564,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.nothing_to_break.help", "Its area has no block it can break. Move the area or make it larger.");
         add("gui.actualgenerators.halt.no_free_spot.help", "Its area has no free spot for its next block. Move the area or make it larger.");
         add("gui.actualgenerators.halt.no_source.help", "Its area holds no fluid it can take. Move the area or make it larger.");
-        add("gui.actualgenerators.halt.not_endless.help", "It leaves pools alone that would run dry. Set it to Drain to empty this one.");
+        add("gui.actualgenerators.halt.not_endless.help", "It needs a pool that refills itself. Set it to Drain to empty this one.");
+        add("gui.actualgenerators.halt.not_endless.help.counted", "A pool that does not refill itself has to have this many source blocks: %s. Set it to Drain to empty this one.");
         add("gui.actualgenerators.halt.nothing_ripe.help", "It goes on by itself when something in its area is ripe.");
         add("gui.actualgenerators.halt.no_target.help", "Nothing in its area is a valid target. The mode button shows what it strikes.");
         add("gui.actualgenerators.halt.filtered.help", "The Filter in every output hatch blocks this. Change one, or add a hatch without a Filter.");
@@ -616,6 +620,17 @@ public class ModLanguageProvider extends LanguageProvider {
         // The machines that work in a box of the world: the box, what each does, their slots.
         add("gui.actualgenerators.area", "Area: %s");
         add("gui.actualgenerators.area.name", "Area:");
+        add("gui.actualgenerators.area.lies", "Area: %1$s, %2$s");
+        add("gui.actualgenerators.area.around", "around the machine");
+        add("gui.actualgenerators.area.away", "%s blocks");
+        add("gui.actualgenerators.area.away.one", "%s block");
+        add("gui.actualgenerators.area.away.range", "%1$s to %2$s blocks");
+        add("gui.actualgenerators.area.side.front", "%s in front of the machine");
+        add("gui.actualgenerators.area.side.back", "%s behind the machine");
+        add("gui.actualgenerators.area.side.left", "%s to the left");
+        add("gui.actualgenerators.area.side.right", "%s to the right");
+        add("gui.actualgenerators.area.side.top", "%s above the machine");
+        add("gui.actualgenerators.area.side.bottom", "%s below the machine");
         add("gui.actualgenerators.area.hint", "Click: set size and position");
         add("gui.actualgenerators.area.title", "Area \u00b7 edges up to %s");
         add("gui.actualgenerators.area.length", "Size");
@@ -720,7 +735,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.flux_rack.hint", "Empty: click it with Flux Crystals, or craft them in");
         add("gui.actualgenerators.multiblock.size_hint", "%s");
         add("gui.actualgenerators.multiblock.size_hint.single", "Size %s");
-        add("gui.actualgenerators.multiblock.shell_hint", "Click the eye");
+        add("gui.actualgenerators.multiblock.shell_hint", "Eye: shows the shape");
         add("gui.actualgenerators.multiblock.build", "Build");
         add("gui.actualgenerators.multiblock.build.hint", "Built from your inventory");
         add("gui.actualgenerators.multiblock.build.left", "%s to go");
@@ -789,6 +804,16 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.per_tick", "%s FE/t");
         add("jei.actualgenerators.seconds", "%s s");
         add("jei.actualgenerators.heat", "Heat %s");
+        // The guide (GuideME): what the tags of compat/guideme write themselves. The pages are data.
+        add("guide.actualgenerators.title", "Actual Generators Guide");
+        add("guide.actualgenerators.tooltip", "Machines, generators and Logic Pads explained");
+        add("guide.actualgenerators.upgrades", "Upgrades");
+        add("guide.actualgenerators.materials", "Materials (%s)");
+        add("guide.actualgenerators.ticks", "%s ticks");
+        add("guide.actualgenerators.ticks.one", "%s tick");
+        add("guide.actualgenerators.fluid", "%s mB %s");
+        add("guide.actualgenerators.recipes.none", "There are no recipes.");
+        add("guide.actualgenerators.recipes.no_world", "Open a world to see the recipes.");
         add("jei.actualgenerators.burns_coal", "Coal");
         add("jei.actualgenerators.total", "%s FE in all");
         add("jei.actualgenerators.batch", "\u00d7%s \u00b7 %s FE/t");

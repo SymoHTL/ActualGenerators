@@ -102,8 +102,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB)) {
             Chrome.tooltip(graphics, font, List.of(
-                    Component.translatable("gui.actualgenerators.area", AreaMachineMenu.lengths(menu.area())),
-                    grey("gui.actualgenerators.area.hint")), mouseX, mouseY);
+                    menu.whereItLies(), grey("gui.actualgenerators.area.hint")), mouseX, mouseY);
             return true;
         }
         if (isOverArea(mouseX, mouseY)) {

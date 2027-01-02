@@ -1365,6 +1365,11 @@ public class PadFace {
         return told;
     }
 
+    /** What a pad in a picture shows: nobody tells it ({@link LogicPadBlockEntity#showInAPicture}). */
+    void looksLike(PadLook look) {
+        told = look;
+    }
+
     /** The pad's clients are being told about it right now. */
     void toldNow() {
         told = PadLook.of(this);

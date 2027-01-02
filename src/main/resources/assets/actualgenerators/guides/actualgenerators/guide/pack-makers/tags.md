@@ -1,0 +1,54 @@
+---
+navigation:
+  title: Tags
+  parent: pack-makers/index.md
+  position: 30
+---
+
+# Tags
+
+## Shared Material Tags
+
+Recipes accept every item in these tags. Only the recipes that turn a storage block back into items require the block of
+this mod.
+
+| Material | Item tags |
+|---|---|
+| Lead, nickel, silver, tungsten, aluminum | `c:ores/lead`, `c:raw_materials/lead`, `c:dusts/lead`, `c:ingots/lead`, `c:storage_blocks/lead`, `c:storage_blocks/raw_lead`, and the same for the others |
+| Salt | `c:ores/salt`, `c:dusts/salt`, `c:storage_blocks/salt` |
+| Steel, constantan, darmstadtium | `c:ingots/steel`, `c:ingots/constantan`, `c:ingots/darmstadtium` |
+| Iron, copper, gold, coal, calcite | `c:dusts/iron`, and the same for the others |
+| Silicon | `c:silicon` |
+
+Wolframite uses the `tungsten` tags, and bauxite uses the `aluminum` tags.
+
+The fluid tags are `c:ethanol`, `c:ethylene`, `c:brine` and `c:experience`. Liquid Experience is worth
+<Number of="arc_pylon.experienceMillibuckets" unit="mB">20 mB</Number> per experience point.
+
+## Tags That Change Machines
+
+These tags start with `actualgenerators:`.
+
+| Block tag | Effect |
+|---|---|
+| `photovore_food` | Light sources that the Photovore consumes |
+| `photovore_food/rich`, `photovore_food/precious` | Light sources that generate more energy. They must also be in `photovore_food`. |
+| `heating_coils` | Blocks that count as coils in the Electric Blast Furnace. Blocks you add have the heat level of Copper Heating Coils. |
+| `tesla_core` | Blocks allowed inside the coils of the Tesla Array. By default, all copper blocks. |
+| `annihilation_refused` | Blocks that the Annihilation Furnace does not accept. By default, shulker boxes. |
+| `block_shifter_refused` | Blocks that the Block Shifter does not break or place. It includes `c:relocation_not_supported`. |
+| `harvested_at_full_age` | Plants that the Harvester cuts at their highest `age` and replants. By default, nether wart and cocoa. Crops that extend the vanilla crop block do not need this tag. |
+| `harvested_as_column` | Plants that the Harvester cuts down to the lowest block. By default, sugar cane, cactus and bamboo. |
+| `pad_host_stand_ins` | Temporary blocks that another mod places while it moves a block. Logic Pads stay attached to them. |
+
+| Other tag | Effect |
+|---|---|
+| `blast_fuel` (items) | Fuel for the Crude Blast Furnace. The item also needs a burn time. |
+| `annihilation_heat/strong` (fluids) | Strong heat sources for the Annihilation Furnace. By default, Corium. |
+| `annihilation_heat/weak` (fluids) | Weak heat sources. By default, lava. |
+| `purified` (effects) | Effects that the Purification Module removes |
+
+## See also
+
+- [Metals of Other Mods](../materials/other-mods.md)
+- [Recipe Types](recipe-types.md)

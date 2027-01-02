@@ -176,7 +176,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     }
 
     /** A dimension's name where we have one, else its id made readable: "the_bumblezone" as "The Bumblezone". */
-    static Component dimension(ResourceLocation id) {
+    public static Component dimension(ResourceLocation id) {
         StringBuilder words = new StringBuilder();
         for (String word : id.getPath().split("[_/]")) {
             if (!word.isEmpty()) {

@@ -1,0 +1,40 @@
+---
+navigation:
+  title: Storage
+  icon: actualgenerators:depot
+  position: 80
+---
+
+# Storage
+
+The mod has storage for energy, fluids and items.
+
+| Storage | Stores | Use it for |
+|---|---|---|
+| <ItemLink id="surge_bank" /> | FE | A small, fast energy buffer |
+| <ItemLink id="flux_vault" /> | FE | Large amounts of energy |
+| <ItemLink id="lead_flux_crystal" /> and better crystals | FE | Energy for your tools and the Arc Suit |
+| <ItemLink id="stratum_tank" /> | Fluids | Large amounts of up to <Number of="stratum_tank.fluids" /> fluids |
+| <ItemLink id="crate" /> | Items | Large amounts of one item |
+| <ItemLink id="depot" /> | Items | Large amounts of many items |
+
+The <ItemLink id="flux_coupler" /> charges the items in your inventory from Flux Crystals.
+
+## Storage Multiblocks
+
+The Flux Vault, the Stratum Tank and the Depot are multiblocks with the same rules:
+
+- They need no power and lose nothing over time.
+- Larger sizes store much more per block.
+- Hatches can only replace blocks in the top and bottom layers.
+- All hatch tiers are equally fast.
+- The front of the controller works as an input and an output. You can connect a pipe, a
+  [Logic Pad](../logic-pads/index.md) or an AE2 Storage Bus there.
+- A [Filter](../logic-pads/filters.md) in an item or fluid hatch limits what can pass through it.
+- A Redstone Hatch outputs a signal that shows how full the multiblock is.
+
+## See also
+
+- [Building Multiblocks](../multiblocks/building.md)
+- [Hatches](../multiblocks/hatches.md)
+- [Powering Machines](../tutorials/powering-machines.md)

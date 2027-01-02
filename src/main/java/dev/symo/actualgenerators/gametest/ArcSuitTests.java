@@ -18,14 +18,17 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
@@ -33,24 +36,30 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.WitherSkull;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.handling.ServerPayloadContext;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
@@ -301,6 +310,134 @@ public final class ArcSuitTests {
                         + ", more than the " + best + " it may:" + row);
             }
             helper.assertTrue(took[took.length - 1] < took[1] / 4, blow.name() + ": the best suit is not far above netherite:" + row);
+        }
+        helper.succeed();
+    }
+
+    // ---- lightning
+
+    /** Dressed in this and nothing else, and out of the seconds in which one who has just come takes no harm. */
+    private static ServerPlayer dressed(GameTestHelper helper, ItemStack... pieces) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+        for (ItemStack piece : pieces) {
+            player.setItemSlot(player.getEquipmentSlotForItem(piece), piece);
+        }
+        for (int tick = 0; tick < 61; tick++) {
+            player.tick();
+        }
+        player.doTick();
+        return player;
+    }
+
+    /**
+     * What a bolt of the game's own does in the tick it comes down at a player's feet, where fire spreads: it lays its fires and strikes
+     * who is near. A test player is on none of the lists it looks at, so they are struck here as the bolt strikes.
+     *
+     * @return the fires that are left
+     */
+    private static long lightning(GameTestHelper helper, ServerPlayer player) {
+        ServerLevel level = helper.getLevel();
+        LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
+        bolt.setPos(player.position());
+        GameRules.BooleanValue spreads = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
+        boolean was = spreads.get();
+        spreads.set(true, level.getServer());
+        try {
+            bolt.tick();
+            if (!EventHooks.onEntityStruckByLightning(player, bolt)) {
+                player.thunderHit(level, bolt);
+            }
+        } finally {
+            spreads.set(was, level.getServer());
+        }
+        BlockPos at = bolt.blockPosition();
+        List<BlockPos> fires = BlockPos.betweenClosedStream(at.offset(-2, -2, -2), at.offset(2, 2, 2)).map(BlockPos::immutable)
+                .filter(pos -> level.getBlockState(pos).is(BlockTags.FIRE)).toList();
+        fires.forEach(pos -> level.removeBlock(pos, false));
+        return fires.size();
+    }
+
+    /**
+     * Lightning does nothing to whoever wears a piece of the suit, any one of the four: no damage, no fire on them and none round them. It
+     * charges what is worn and holds a crystal to the full, whichever crystal that is. Whoever wears none of it is hurt and stands in fire.
+     */
+    @GameTest(template = ARENA)
+    public static void lightningHurtsNoWearerAndChargesTheSuit(GameTestHelper helper) {
+        Map<String, ServerPlayer> struck = new LinkedHashMap<>();
+        struck.put("nothing on", dressed(helper));
+        struck.put("a netherite chestplate", dressed(helper, new ItemStack(Items.NETHERITE_CHESTPLATE)));
+        for (var piece : ModItems.arcSuit()) {
+            struck.put(piece.getId().getPath(), dressed(helper, piece.toStack()));
+        }
+        for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
+            struck.put("the suit with an empty " + GearPower.metal(grade) + " crystal", wearing(helper, crystal(grade, 0)));
+        }
+        List<String> wrong = new ArrayList<>();
+        struck.forEach((who, player) -> {
+            player.setPos(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+            boolean wearsNone = player.getInventory().armor.stream().noneMatch(piece -> piece.getItem() instanceof ArcSuitItem);
+            long fires = lightning(helper, player);
+            if (wearsNone) {
+                helper.assertTrue(player.getHealth() < 20 && fires > 0, "the rig: lightning hurts one with " + who + " and lays fire: health "
+                        + player.getHealth() + ", " + fires + " fires");
+                return;
+            }
+            if (player.getHealth() != 20 || player.isOnFire() || fires > 0) {
+                wrong.add(who + ": health " + player.getHealth() + " of 20" + (player.isOnFire() ? ", burning" : "") + ", " + fires + " fires round it");
+            }
+            long charge = GearPower.energy(chest(player));
+            if (charge != GearPower.capacity(chest(player))) {
+                wrong.add(who + ": " + charge + " of " + GearPower.capacity(chest(player)) + " FE");
+            }
+        });
+        helper.assertTrue(wrong.isEmpty(), "struck by lightning with the Arc Suit on: " + wrong);
+        helper.succeed();
+    }
+
+    /** Every piece says that lightning does nothing to its wearer, and the one with a crystal in it that it is charged by it. */
+    @GameTest(template = EMPTY)
+    public static void everyPieceSaysWhatLightningDoes(GameTestHelper helper) {
+        for (var piece : ModItems.arcSuit()) {
+            List<Component> lines = new ArrayList<>();
+            piece.get().appendHoverText(piece.toStack(), Item.TooltipContext.of(helper.getLevel()), lines, TooltipFlag.NORMAL);
+            List<String> told = lines.stream().map(Component::getString).filter(line -> line.startsWith("Prevents lightning damage")).toList();
+            helper.assertValueEqual(told, List.of(piece.get().takesCrystal() ? "Prevents lightning damage. A strike fully charges it"
+                    : "Prevents lightning damage"), "what the tooltip of " + piece.getId().getPath() + " says of lightning");
+        }
+        helper.succeed();
+    }
+
+    /** What is lightning to the game without being a bolt hurts no wearer either, whoever it comes from, and brings no charge. */
+    @GameTest(template = ARENA)
+    public static void noOtherLightningHurtsAWearer(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, crystal(LEAD, 0));
+        Zombie caster = new Zombie(helper.getLevel());
+        for (DamageSource source : List.of(player.damageSources().lightningBolt(),
+                new DamageSource(player.damageSources().lightningBolt().typeHolder(), caster))) {
+            player.invulnerableTime = 0;
+            player.hurt(source, 5);
+            helper.assertValueEqual(player.getHealth(), 20.0F, "health of a wearer after lightning damage from " + source.getEntity());
+        }
+        helper.assertValueEqual(GearPower.energy(chest(player)), 0L, "FE out of lightning that is no bolt");
+        helper.succeed();
+    }
+
+    /** The arcs of our own Arc Caster hurt a wearer as they hurt anybody; those of the Arc Pylon are asked in its modes' test. */
+    @GameTest(template = ARENA)
+    public static void anArcCasterHurtsAWearer(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        boolean pvp = server.isPvpAllowed();
+        Player target = ArcPylonTests.stands(helper, GameType.SURVIVAL, new BlockPos(7, 2, 4));
+        target.setItemSlot(EquipmentSlot.FEET, ModItems.ARC_BOOTS.toStack());
+        server.setPvpAllowed(true);
+        try {
+            helper.getLevel().addFreshEntity(target);
+            GearTests.shoot(helper, fitted(ModItems.ARC_CASTER.toStack(), full(LEAD)), new Vec3(2.5, 2, 4.5), target);
+            helper.assertTrue(target.getHealth() < 20, "an Arc Caster does not hurt a player in Arc Boots");
+        } finally {
+            server.setPvpAllowed(pvp);
+            target.discard();
         }
         helper.succeed();
     }

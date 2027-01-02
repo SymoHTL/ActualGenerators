@@ -197,6 +197,8 @@ public class ArcSuitItem extends ArmorItem implements Gear {
         } else {
             tooltip.add(Component.translatable("gui.actualgenerators.gear.fed").withStyle(ChatFormatting.GRAY));
         }
+        tooltip.add(Component.translatable(takesCrystal() ? "gui.actualgenerators.gear.lightning.charges" : "gui.actualgenerators.gear.lightning")
+                .withStyle(ChatFormatting.GRAY));
         GearModules.tooltip(stack, tooltip);
         hints().forEach(hint -> tooltip.add(hint.copy().withStyle(ChatFormatting.GRAY)));
     }

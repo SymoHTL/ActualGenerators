@@ -201,9 +201,10 @@ public final class ArcPylonTests {
     /**
      * Everything is everything: a pet, a named and a young mob and both players, the one who placed
      * the pylon like the other. Players only is them and no mob. The first two modes spare every
-     * player, and none strikes one in creative. With PvP off no player is struck in any mode, and a
-     * pylon set to players says why it stands still. PvP is the whole server's, so this runs in a
-     * batch of its own, as the next one does.
+     * player, and none strikes one in creative. The Arc Suit, which lightning does nothing to, is no
+     * shield from one. With PvP off no player is struck in any mode, and a pylon set to players says
+     * why it stands still. PvP is the whole server's, so this runs in a batch of its own, as the next
+     * one does.
      */
     @GameTest(template = ARENA, batch = "pylonModes", timeoutTicks = 600)
     public static void everythingStrikesWhateverLivesAndPlayersOnlyPlayers(GameTestHelper helper) {
@@ -226,7 +227,9 @@ public final class ArcPylonTests {
                     mobs.addAll(List.of(calf, named, wolf));
                     Player whoPlacedIt = stands(helper, GameType.SURVIVAL, FOOT.offset(-2, 0, -2));
                     whoPlacedIt.setUUID(placer.getUUID());
-                    players.addAll(List.of(whoPlacedIt, stands(helper, GameType.SURVIVAL, FOOT.offset(2, 0, -2))));
+                    Player suited = stands(helper, GameType.SURVIVAL, FOOT.offset(-2, 0, 0));
+                    suited.setItemSlot(EquipmentSlot.FEET, ModItems.ARC_BOOTS.toStack());
+                    players.addAll(List.of(whoPlacedIt, stands(helper, GameType.SURVIVAL, FOOT.offset(2, 0, -2)), suited));
                     players.forEach(helper.getLevel()::addFreshEntity);
                     creative[0] = stands(helper, GameType.CREATIVE, FOOT.offset(0, 0, -2));
                     helper.getLevel().addFreshEntity(creative[0]);
@@ -248,6 +251,7 @@ public final class ArcPylonTests {
                             mobs.forEach(mob -> assertStruck(helper, mob, strikesMobs, mob.getType() + how));
                             assertStruck(helper, players.get(0), strikesPlayers, "the player who placed it" + how);
                             assertStruck(helper, players.get(1), strikesPlayers, "another player" + how);
+                            assertStruck(helper, players.get(2), strikesPlayers, "a player in Arc Boots" + how);
                             assertStruck(helper, creative[0], false, "a player in creative" + how);
                             if (!strikesMobs && !strikesPlayers) {
                                 WorldMachineRigs.assertHalt(helper, pylon(helper), mode.equals("players") ? Halt.PVP_OFF : Halt.NO_TARGET, how);

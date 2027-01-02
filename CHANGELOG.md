@@ -92,6 +92,9 @@ guide is in English.
   Geothermal Fissure Tap, which has it in a side of its cap. Each is one connected surface once it
   stands, drawn with as few quads as its picture needs. Reactor Glass is see-through.
 - Machines shine while they work, a multiblock on its hatches and heating coils too, and go dark two seconds after.
+  Flux Vaults, Stratum Tanks, Depots and Surge Banks always shine.
+- A machine that finds nothing in its area says where the area lies: "Area: 1×1×1, 1 block in front of the machine".
+- Lightning does no damage to a player who wears a piece of the Arc Suit, and a strike fully charges the crystal in the chestplate.
 - Machines are heard while they work: the crusher at the frequency of its material, the collider
   at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.

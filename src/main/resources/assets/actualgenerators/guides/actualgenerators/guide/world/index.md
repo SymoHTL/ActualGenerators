@@ -1,0 +1,65 @@
+---
+navigation:
+  title: World Machines
+  icon: actualgenerators:block_shifter
+  position: 70
+---
+
+# World Machines
+
+World machines work in an area of the world around them.
+
+| Machine | What it does |
+|---|---|
+| <ItemLink id="block_shifter" /> | Breaks, places or replaces blocks |
+| <ItemLink id="pump" /> | Collects water, lava and other fluids |
+| <ItemLink id="harvester" /> | Harvests crops and trees and replants them |
+| <ItemLink id="arc_pylon" /> | Kills mobs and collects their drops and experience |
+
+## Setting the Area
+
+Open the **Area** tab on the right side of the window.
+
+![The Area tab of a Block Shifter](../pictures/area-tab.png)
+
+- **Size** sets the length of the area in each direction.
+- **Offset** moves the area.
+- The eye shows the outline of the area in the world.
+
+Click an arrow to change a value by 1 block. Right-click or Shift-click it to change the value by 4 blocks.
+
+## Tier Upgrades
+
+A Tier Upgrade increases the maximum size, the maximum offset and the batch size.
+
+| Tier | Maximum size | Batch size |
+|---|---|---|
+| None | <Number of="world_machines.areaEdgePerTier[0]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[0]" /> |
+| Iron | <Number of="world_machines.areaEdgePerTier[1]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[1]" /> |
+| Gold | <Number of="world_machines.areaEdgePerTier[2]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[2]" /> |
+| Diamond | <Number of="world_machines.areaEdgePerTier[3]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[3]" /> |
+| Netherite | <Number of="world_machines.areaEdgePerTier[4]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[4]" /> |
+| Ultimate | <Number of="world_machines.areaEdgePerTier[5]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[5]" /> |
+
+Tier Upgrades do not change the time per batch. Speed and Overclock Upgrades shorten it. A larger batch uses more
+energy per tick.
+
+## Output
+
+World machines store what they collect in their own slots or tank. Turn on **Auto-output** to move it into chests,
+tanks or pipes next to the machine.
+
+## Claims
+
+A world machine has the same permissions as the player who placed it. In another player's claim, it stops and
+shows "Area is claimed".
+
+## Troubleshooting
+
+<Status ids="looking, nothing_to_break, no_power" />
+
+## See also
+
+- [Upgrade Tiers](../upgrades/tiers.md)
+- [Crop Farm](../tutorials/crop-farm.md)
+- [Mob Farm](../tutorials/mob-farm.md)

@@ -28,3 +28,13 @@ repo
 # python
 __pycache__
 *.pyc
+
+# working documents, never published
+/design/
+/knowledge/
+/TODO.md
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/
+/art/mockups/candidates/
+/logs/

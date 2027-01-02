@@ -810,6 +810,10 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.area.away.range", "two distances, the farther two blocks at the least"),
+            Map.entry("gui.actualgenerators.area.side.back", "a distance, which has a form for one itself"),
+            Map.entry("gui.actualgenerators.area.side.top", "a distance, which has a form for one itself"),
+            Map.entry("gui.actualgenerators.area.side.bottom", "a distance, which has a form for one itself"),
             Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
             Map.entry("gui.actualgenerators.statistics.ago", "a time"),
             Map.entry("gui.actualgenerators.gear.modules_draw", "a time"),
@@ -1707,6 +1711,10 @@ public final class MachineFrameworkTests {
     }
 
     /**
+     * The receiver's rate is per tick too, and the capability enforces it per call. A pass that
+     * offered ten ticks' worth in one call moved a tenth of it into any machine whose rate was
+     * below the lump: a 1,000 FE/t cell fed a 1,000 FE/t crusher at 100 FE/t, which looked
+     * in the world like one transfer a second. The bank above hid it with a 20,000 FE/t face.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
     public static void aMachineRatedBelowThePassIsStillFedAtItsOwnRate(GameTestHelper helper) {
@@ -2101,6 +2109,11 @@ public final class MachineFrameworkTests {
                     // A window shows one reason at a time, so assertLinesFit never sees the others.
                     unwritten.add(language + " " + halt.key() + " is " + TextWidth.width(line)
                             + " px, the status line holds " + MachineLayout.STATUS.width());
+                }
+                // The same with the largest number a server may set for what it counts.
+                String counted = TextWidth.worstCase(halt.line(1_000_000), lines);
+                if (halt != Halt.NONE && TextWidth.width(counted) > MachineLayout.STATUS.width()) {
+                    unwritten.add(language + " " + halt.key() + " with a number is " + TextWidth.width(counted) + " px: " + counted);
                 }
             }
         });

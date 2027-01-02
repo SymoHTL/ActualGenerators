@@ -1,11 +1,13 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
@@ -21,13 +23,20 @@ import java.util.List;
 public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     private static final int FILL_SLOT = 0;
 
+    /** The sources of the pool it will not pump from, and how many it would take, in two halves each. */
+    private static final int DATA_SOURCES_LO = AREA_DATA_SIZE;
+    private static final int DATA_SOURCES_HI = DATA_SOURCES_LO + 1;
+    private static final int DATA_NEEDED_LO = DATA_SOURCES_HI + 1;
+    private static final int DATA_NEEDED_HI = DATA_NEEDED_LO + 1;
+    private static final int DATA_SIZE = DATA_NEEDED_HI + 1;
+
     public PumpMenu(int containerId, Inventory playerInventory, PumpBlockEntity machine) {
-        this(containerId, playerInventory, machine, new AreaData<>(machine));
+        this(containerId, playerInventory, machine, new PumpData(machine));
     }
 
     public PumpMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, read(PumpBlockEntity.class, playerInventory, extraData),
-                new SimpleContainerData(AREA_DATA_SIZE));
+                new SimpleContainerData(DATA_SIZE));
     }
 
     private PumpMenu(int containerId, Inventory playerInventory, PumpBlockEntity machine, ContainerData data) {
@@ -51,6 +60,19 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     protected String haltWord(Halt why) {
         return why == Halt.NO_ROOM && machine.outputHandler().insertItem(0, new ItemStack(Items.BUCKET), true).isEmpty()
                 ? "tank" : super.haltWord(why);
+    }
+
+    @Override
+    protected int haltNumber() {
+        return wide(DATA_SOURCES_LO);
+    }
+
+    /** Over a pool that is too small, how many sources a pool takes that does not refill itself. */
+    @Override
+    public MutableComponent haltHelp(Halt why) {
+        int needed = wide(DATA_NEEDED_LO);
+        return why == Halt.NOT_ENDLESS && needed > 0
+                ? Component.translatable(why.helpKey() + ".counted", Numbers.grouped(needed)) : super.haltHelp(why);
     }
 
     @Override
@@ -84,5 +106,22 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     @Override
     public MachineLayout.Box progressBox() {
         return MachineLayout.progressInTheMiddleRow(30, 110);
+    }
+
+    private static class PumpData extends AreaData<PumpBlockEntity> {
+        PumpData(PumpBlockEntity machine) {
+            super(machine, DATA_SIZE);
+        }
+
+        @Override
+        protected int own(int index) {
+            return switch (index) {
+                case DATA_SOURCES_LO -> low(machine.haltNumber());
+                case DATA_SOURCES_HI -> high(machine.haltNumber());
+                case DATA_NEEDED_LO -> low(PumpBlockEntity.sourcesNeeded());
+                case DATA_NEEDED_HI -> high(PumpBlockEntity.sourcesNeeded());
+                default -> 0;
+            };
+        }
     }
 }

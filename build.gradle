@@ -268,6 +268,8 @@ def compatDoors = [
                                                                      // Asks for the mod and names no class of it (checkOtherModsAreAskedLast).
                                                                      'dev/symo/actualgenerators/compat/Doors'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
+        'dev/symo/actualgenerators/client/ModClientEvents.class'  : ['dev/symo/actualgenerators/compat/guideme/GuideCompat',
+                                                                     'dev/symo/actualgenerators/compat/Doors'],
         // It asks for the mod and names no class of it.
         'dev/symo/actualgenerators/client/FilterScreen.class'     : ['dev/symo/actualgenerators/compat/RecipeViewer'],
         'dev/symo/actualgenerators/client/MachineScreen.class'    : ['dev/symo/actualgenerators/compat/RecipeViewer'],
@@ -489,6 +491,11 @@ def checkTheDocsNameTheNeoForgeItIsBuiltOn = tasks.register('checkTheDocsNameThe
             }
             found.findAll { it != built }.unique().each { wrong << "${name} names NeoForge ${it}" }
         }
+        // The README is an overview: details stand in the guide, the pack makers' pages and CONTRIBUTING.md.
+        def words = (docs['README.md'] =~ /[A-Za-z]{2,}/).count
+        if (words > 450) {
+            throw new GradleException("checkTheDocsNameTheNeoForgeItIsBuiltOn: the README has ${words} words and is an overview of 450 at most: link to the page that says it")
+        }
         if (!wrong.isEmpty()) {
             throw new GradleException("checkTheDocsNameTheNeoForgeItIsBuiltOn: the jar is built and tested on NeoForge "
                     + "${built}, but " + wrong.join('; '))
@@ -624,6 +631,13 @@ def checkWhatIsDrawnIsSeenThroughGlass = tasks.register('checkWhatIsDrawnIsSeenT
             def drawn = (open =~ /(\w+)\.\w+\(event/).collect { it[1] } as Set
             (method == 'throughWalls' ? drawn : drawn - things).each {
                 offenders << "${it} is drawn in ${method} with F1 on too: put it under overlaysShow(), or name it among the things of the world"
+            }
+        }
+        // The game's own plate behind a text writes depth, and ours lie a hair nearer to the eye than the words on them: the words were black
+        // wherever they are not drawn through walls. ModRenderTypes.PLATE leaves the depth alone.
+        sources.each { file ->
+            if (strip(file.getText('UTF-8')) =~ /RenderType\s*\.\s*textBackground\s*\(/) {
+                offenders << "${root.relativize(file.toPath())} lays a plate that hides the words on it: use ModRenderTypes.PLATE"
             }
         }
         if (!(code =~ /(?s)boolean overlaysShow\(\) \{\s*return !Minecraft\.getInstance\(\)\.options\.hideGui;/)) {
@@ -1691,6 +1705,17 @@ def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
                 offenders << "${file.name}: sets a player's window by hand"
             }
         }
+        // A pencil opens the box to type in. Pressed again it goes on typing: it is no way back to the list.
+        def filter = sources.files.find { it.name == 'FilterScreen.java' }.getText('UTF-8')
+        def pencils = (filter =~ /opener\(graphics, FilterMenu\.(\w+),/).collect { it[1] } as Set
+        if (pencils.size() < 2) {
+            throw new GradleException("checkWindowsKeepTheWayBack: ${pencils.size()} pencils found in FilterScreen; the check is not reading them")
+        }
+        pencils.each { pencil ->
+            if (!(filter =~ /(?s)over\(mouseX, mouseY, FilterMenu\.${pencil}\)\) \{\s*click\(\);\s*edit\(/)) {
+                offenders << "FilterScreen.java: a click on the pencil ${pencil} does not open its box with edit()"
+            }
+        }
         if (opened == 0 || screens == 0 || slotless < 2) {
             throw new GradleException("checkWindowsKeepTheWayBack: ${opened} windows opened, ${screens} screens with slots and ${slotless} without found; the check is not reading them")
         }
@@ -1760,7 +1785,7 @@ tasks.named('check') { dependsOn checkPicturesKnowWhoLooks }
 // items is datagen's item models, since every item we register gets one.
 def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') {
     def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
-    def pages = fileTree("src/main/resources/${guide}") { include '*.md' }
+    def pages = fileTree("src/main/resources/${guide}") { include '**/*.md' }
     def models = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
     def written = file("src/generated/resources/${guide}")
     inputs.files(pages, models)
@@ -1771,14 +1796,15 @@ def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') 
             def text = page.getText('UTF-8')
             def front = text.startsWith('---') ? text.split('---', 3)[1] : ''
             (front =~ /actualgenerators:([a-z0-9_]+)/).each { named << it[1] }
-            (text =~ /ImportStructure src="([^"]+)"/).each { imported << it[1] }
+            (text =~ /ImportStructure src="([^"]+)"/).each { imported << new File(page.parentFile, it[1]).canonicalPath }
         }
         def items = models.files.collect { it.name - '.json' }
         if (pages.isEmpty() || items.isEmpty()) {
             throw new GradleException("checkTheGuideNamesEveryItem: ${pages.files.size()} pages and ${items.size()} item models found; nothing was checked")
         }
         def unnamed = items.findAll { !named.contains(it) }.sort()
-        def missing = imported.findAll { !new File(written, it).exists() }.sort()
+        def here = pages.dir.canonicalPath
+        def missing = imported.findAll { !new File(written, it.substring(here.length())).exists() }.sort()
         if (!unnamed.isEmpty() || !missing.isEmpty()) {
             throw new GradleException("checkTheGuideNamesEveryItem:"
                     + (unnamed ? "\n  no guide page names these items in its item_ids: " + unnamed.join(', ') : '')
@@ -1799,7 +1825,8 @@ tasks.named('check') { dependsOn checkTheGuideNamesEveryItem }
 // block of ours by the model or block state runData wrote, a page by its file.
 def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
     def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
-    def pages = fileTree("src/main/resources/${guide}") { include '*.md' }
+    def pages = fileTree("src/main/resources/${guide}") { include '**/*.md' }
+    def pictures = fileTree("src/main/resources/${guide}") { include '**/*.png' }
     def itemModels = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
     def blockStates = fileTree('src/generated/resources/assets/actualgenerators/blockstates') { include '*.json' }
     def builtOn = project.guideme_version
@@ -1808,13 +1835,15 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
                 'ItemGrid', 'ItemIcon', 'ItemLink', 'KeyBind', 'PlayerName', 'Recipe', 'RecipeFor', 'RecipesFor',
                 'SubPages', 'BlockImage', 'ItemImage', 'GameScene', 'BlockAnnotation', 'BlockAnnotationTemplate',
                 'BoxAnnotation', 'DiamondAnnotation', 'LineAnnotation', 'Entity', 'ImportStructure',
-                'IsometricCamera', 'Block', 'RemoveBlocks'] as Set
+                'IsometricCamera', 'Block', 'RemoveBlocks', 'OptionalSection',
+                // and our own, compat/guideme; what they name is asked in GuideTests
+                'Number', 'Facts', 'Fact', 'Status', 'Multiblock', 'Recipes', 'Pad'] as Set
     def booleans = ['fullWidth', 'interactive', 'close', 'alphabetical', 'icons', 'alwaysOnTop'] as Set
     def floats = ['zoom', 'scale', 'thickness', 'pitch', 'roll', 'yaw', 'rotationX', 'rotationY'] as Set
     def ints = ['gap', 'padding'] as Set
     def namesABlock = ['BlockImage', 'Block'] as Set
     def namesAnItem = ['RecipeFor', 'RecipesFor', 'ItemImage', 'ItemLink', 'ItemIcon'] as Set
-    inputs.files(pages, itemModels, blockStates)
+    inputs.files(pages, pictures, itemModels, blockStates)
     inputs.property('guideme', builtOn)
     doLast {
         if (builtOn != tablesReadFrom) {
@@ -1823,7 +1852,10 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
         }
         def items = itemModels.files.collect { it.name - '.json' } as Set
         def blocks = blockStates.files.collect { it.name - '.json' } as Set
-        def names = pages.files.collect { it.name } as Set
+        def top = pages.dir.canonicalFile.toPath()
+        def called = { File file -> top.relativize(file.canonicalFile.toPath()).toString().replace('\\', '/') }
+        def names = pages.files.collect { called(it) } as Set
+        def drawn = pictures.files.collect { called(it) } as Set
         def wrong = []
         def seen = 0
         pages.each { page ->
@@ -1831,17 +1863,27 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
             def parts = text.startsWith('---') ? text.split('---', 3) : ['', '', text]
             def front = parts[1]
             def body = parts[2]
-            def at = { int offset -> "${page.name}:${(parts[0] + '---' + front + '---' + body.substring(0, offset)).count('\n') + 1}" }
+            def page_ = called(page)
+            def at = { int offset -> "${page_}:${(parts[0] + '---' + front + '---' + body.substring(0, offset)).count('\n') + 1}" }
             (front =~ /actualgenerators:([a-z0-9_]+)/).each {
-                if (!items.contains(it[1])) wrong << "${page.name}: the front matter names actualgenerators:${it[1]}, which is no item of ours"
+                if (!items.contains(it[1])) wrong << "${page_}: the front matter names actualgenerators:${it[1]}, which is no item of ours"
             }
             (front =~ /parent:\s*(\S+)/).each {
-                if (!names.contains(it[1])) wrong << "${page.name}: its parent ${it[1]} is no page"
+                if (!names.contains(it[1])) wrong << "${page_}: its parent ${it[1]} is no page"
             }
             def links = body =~ /\]\(([^)#\s]+\.md)(#[^)]*)?\)/
             while (links.find()) {
-                if (!names.contains(links.group(1))) wrong << "${at(links.start())}: a link to ${links.group(1)}, which is no page"
+                if (!names.contains(called(new File(page.parentFile, links.group(1))))) wrong << "${at(links.start())}: a link to ${links.group(1)}, which is no page"
             }
+            def images = body =~ /!\[[^\]]*\]\(([^)\s]+)\)/
+            while (images.find()) {
+                if (!drawn.contains(called(new File(page.parentFile, images.group(1))))) wrong << "${at(images.start())}: the picture ${images.group(1)} is not there"
+            }
+            // A page is read beside the game: what does not fit on one is a page of its own. Tables and tags are not counted.
+            def prose = body.replaceAll(/(?s)<(GameScene|Multiblock)\b.*?<\/\1>|<[^>]+>/, '').readLines().findAll { !it.startsWith('|') }
+            def words = prose.collect { (it =~ /[A-Za-z]{2,}/).count }.sum() as int
+            def room = page_.startsWith('pack-makers/') ? 400 : 300
+            if (words > room) wrong << "${page_}: ${words} words, and a page has room for ${room}: give a part of it a page of its own"
             def open = []
             def tag = body =~ /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][A-Za-z0-9:]*(?:=(?:"[^"]*"|\{[^}]*\}))?)*)\s*(\/?)>/
             while (tag.find()) {
@@ -1873,14 +1915,14 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
                     if (ints.contains(key) && !(string ==~ /-?\d+/)) {
                         wrong << "${where}: ${key} of <${name}> is ${value}, and GuideME reads a whole number in quotes"
                     }
-                    if (key == 'id' && string != null && string.startsWith('actualgenerators:')) {
+                    if (key == 'id' && string != null && (string.startsWith('actualgenerators:') || !string.contains(':'))) {
                         def id = string - 'actualgenerators:'
                         if (namesABlock.contains(name) && !blocks.contains(id)) wrong << "${where}: <${name}> names ${string}, which is no block of ours"
                         if (namesAnItem.contains(name) && !items.contains(id)) wrong << "${where}: <${name}> names ${string}, which is no item of ours"
                     }
                 }
             }
-            open.each { wrong << "${page.name}: <${it}> is never closed" }
+            open.each { wrong << "${page_}: <${it}> is never closed" }
             // A tag the pattern above could not read at all (a quote left open, a stray brace).
             def loose = body =~ /<\/?[A-Z][A-Za-z0-9]*/
             def starts = [] as Set
@@ -1912,7 +1954,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
     def guide = fileTree('src/main/resources/assets/actualgenerators/guides') { include '**/*.md' }
     def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
     def german = file('src/generated/resources/assets/actualgenerators/lang/de_de.json')
-    def docs = [file('README.md'), file('CHANGELOG.md')]
+    def docs = [file('README.md'), file('CONTRIBUTING.md'), file('CHANGELOG.md')]
     // what a server's owner reads in the config file: every text with a space in it, for a key has none
     def config = ['ServerConfig', 'ClientConfig'].collect { file("src/main/java/dev/symo/actualgenerators/config/${it}.java") }
     def root = projectDir.toPath()

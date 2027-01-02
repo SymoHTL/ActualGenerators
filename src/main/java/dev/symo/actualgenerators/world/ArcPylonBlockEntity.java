@@ -229,7 +229,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         FakePlayer placer = standIn(level);
         placer.setPos(ball().subtract(0, placer.getEyeHeight(), 0));
         // Lightning out of nowhere: with the stand-in named as whoever threw it, all it did not kill came for the ball.
-        DamageSource arc = level.damageSources().lightningBolt();
+        DamageSource arc = new ArcDamage(level.damageSources().lightningBolt().typeHolder(), null, null);
         List<LivingEntity> mobs = null;
         if (arcs == 0) {
             mobs = prey(level, arc);
@@ -481,7 +481,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     }
 
     /** An arc as a player's, thrown from nowhere: no shield is turned to it. */
-    private static final class ArcOfNobody extends DamageSource {
+    private static final class ArcOfNobody extends ArcDamage {
         private ArcOfNobody(DamageSource arc, FakePlayer nobody) {
             super(arc.typeHolder(), null, nobody);
         }

@@ -151,11 +151,6 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     }
 
     @Override
-    protected long traffic() {
-        return tank.changes();
-    }
-
-    @Override
     protected void onStructureValidated(ServerLevel level) {
         super.onStructureValidated(level);
         Structure box = structure();

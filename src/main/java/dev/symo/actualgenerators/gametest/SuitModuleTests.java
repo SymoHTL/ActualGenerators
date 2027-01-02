@@ -599,6 +599,8 @@ public final class SuitModuleTests {
     }
 
     /**
+     * The pace alone is not enough: with a pace kept up by lava that lets go slowly, whoever let go of the key slid on for
+     * two blocks from a walk and for fifteen from a sprint with a full Servo, and stood still for a second before they got going.
      */
     @GameTest(template = RING, timeoutTicks = 200, batch = "fins")
     public static void withFinsLavaIsEnteredAndLeftAsStoneIs(GameTestHelper helper) {

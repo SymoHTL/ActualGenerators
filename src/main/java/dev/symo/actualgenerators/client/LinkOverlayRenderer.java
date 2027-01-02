@@ -443,7 +443,7 @@ public final class LinkOverlayRenderer {
     }
 
     private static RenderType plateType(Font.DisplayMode mode) {
-        return mode == Font.DisplayMode.SEE_THROUGH ? RenderType.textBackgroundSeeThrough() : RenderType.textBackground();
+        return mode == Font.DisplayMode.SEE_THROUGH ? RenderType.textBackgroundSeeThrough() : ModRenderTypes.PLATE;
     }
 
     /** One line on its own (the hologram's size): its plate, then its words, each its own render type. */

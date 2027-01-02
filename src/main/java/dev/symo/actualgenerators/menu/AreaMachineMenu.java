@@ -1,18 +1,26 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * The window of a machine that works in a box of the world: the chassis every machine has, a
@@ -169,6 +178,45 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     /** The readout's line about the area. */
     protected Component areaLine() {
         return Component.translatable("gui.actualgenerators.area", lengths(area()));
+    }
+
+    /** How large the area is and where it lies, as somebody sees it who stands before the machine: "3×1×9, 1 to 9 blocks behind the machine". */
+    public Component whereItLies() {
+        return Component.translatable("gui.actualgenerators.area.lies", lengths(area()),
+                lies(area(), machine.getBlockState().getValue(MachineBlock.FACING)));
+    }
+
+    /** Every side of the machine an area lies to, with its nearest and its farthest block; an area that reaches round the machine lies to none. */
+    static Component lies(WorkArea area, Direction facing) {
+        BoundingBox box = area.around(BlockPos.ZERO);
+        List<Component> sides = new ArrayList<>();
+        for (RelativeSide side : RelativeSide.all()) {
+            Direction way = side.toDirection(facing);
+            boolean up = way.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+            int low = way.getAxis().choose(box.minX(), box.minY(), box.minZ());
+            int high = way.getAxis().choose(box.maxX(), box.maxY(), box.maxZ());
+            int nearest = up ? low : -high;
+            int farthest = up ? high : -low;
+            if (nearest > 0) {
+                Component away = nearest == farthest
+                        ? Component.translatable(Counted.key("gui.actualgenerators.area.away", nearest), Numbers.grouped(nearest))
+                        : Component.translatable("gui.actualgenerators.area.away.range", Numbers.grouped(nearest), Numbers.grouped(farthest));
+                sides.add(Component.translatable("gui.actualgenerators.area.side." + side.name().toLowerCase(Locale.ROOT), away));
+            }
+        }
+        return sides.isEmpty() ? Component.translatable("gui.actualgenerators.area.around")
+                : ComponentUtils.formatList(sides, Component.literal(", "), side -> side);
+    }
+
+    /** A machine that finds nothing in its area also says where that is: what somebody put beside it may lie outside. */
+    @Override
+    public List<Component> statusTooltip() {
+        List<Component> lines = super.statusTooltip();
+        return switch (halt()) {
+            case NOTHING_TO_BREAK, NO_FREE_SPOT, NO_SOURCE, NOTHING_RIPE, NO_TARGET ->
+                    Stream.concat(lines.stream(), Stream.of(whereItLies().copy().withStyle(ChatFormatting.GRAY))).toList();
+            default -> lines;
+        };
     }
 
     // ------------------------------------------------------------------ what the machine does

@@ -69,11 +69,6 @@ public class DepotBlockEntity extends StoreBlockEntity {
     }
 
     @Override
-    protected long traffic() {
-        return changes;
-    }
-
-    @Override
     public TransferKind counts() {
         return TransferKind.ITEM;
     }
