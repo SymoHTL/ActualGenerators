@@ -136,10 +136,25 @@ public final class ShowroomWorld extends BenchStations.Station {
         for (BlockPos at : crops()) {
             helper.setBlock(at.below(2), Blocks.DIRT);
             helper.setBlock(at.below(), Blocks.FARMLAND);
-            CropBlock crop = (CropBlock) ROWS.get(at.getZ() - HARVESTER.getZ() + 2);
-            helper.setBlock(at, crop.getStateForAge(crop.getMaxAge()));
         }
         ShowroomStations.send(onTop(helper, HARVESTER, network), ShowroomStations.PRODUCTS, TransferKind.ITEM);
+    }
+
+    @Override
+    public boolean finishes() {
+        return true;
+    }
+
+    /**
+     * The crops. Where a hill was cleared away for the station it is still dark as the blocks are laid, and a crop in the dark
+     * falls off as soon as the one beside it changes: the whole field lay on the ground.
+     */
+    @Override
+    public void finish() {
+        for (BlockPos at : crops()) {
+            CropBlock crop = (CropBlock) ROWS.get(at.getZ() - HARVESTER.getZ() + 2);
+            helper().setBlock(at, crop.getStateForAge(crop.getMaxAge()));
+        }
     }
 
     private static List<BlockPos> crops() {
