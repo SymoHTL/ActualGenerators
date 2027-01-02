@@ -9,7 +9,7 @@ navigation:
 # Metals of Other Mods
 
 Actual Generators accepts the metals of other mods in its recipes. For example, you can craft a
-<ItemLink id="surge_bank" /> with the lead ingots of another mod. Most other mods also accept the metals of Actual
+<ItemLink id="surge_bank" /> with the lead blocks of another mod. Most other mods also accept the metals of Actual
 Generators.
 
 ## What Is Interchangeable
@@ -18,6 +18,7 @@ Generators.
 |---|---|
 | Ores and raw metals | Lead, nickel, silver, tungsten, aluminum |
 | Ingots | Lead, nickel, silver, tungsten, aluminum, steel, constantan, darmstadtium |
+| Metal blocks | Lead, nickel, silver, tungsten, aluminum |
 | Dusts | Lead, nickel, silver, tungsten, aluminum, iron, copper, gold, coal, calcite, salt |
 | Other | Silicon, Ethanol, Ethylene, Thermal Brine |
 

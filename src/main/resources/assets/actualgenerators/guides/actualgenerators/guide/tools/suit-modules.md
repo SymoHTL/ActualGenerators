@@ -29,7 +29,7 @@ or off in the settings (<KeyBind id="key.actualgenerators.gear" />).
 
 ## Modules
 
-Percentages are parts of the crystal's capacity. A time shows how long a full crystal lasts.
+The percentages refer to the capacity of the crystal. A time shows how long a full crystal lasts.
 
 | Module | Piece | Effect | Energy |
 |---|---|---|---|
@@ -41,7 +41,7 @@ Percentages are parts of the crystal's capacity. A time shows how long a full cr
 | <ItemLink id="shield_module" /> | Chestplate | Prevents death once every <Number of="gear.undyingRestTicks / 20" unit="seconds" /> | <Number of="gear.undyingShare / 10000" />% per use |
 | <ItemLink id="long_reach_module" /> | Chestplate | +<Number of="gear.longReachBlocks" unit="blocks" /> of reach | 1% per <Number of="10000 / gear.reachShare" unit="uses" /> |
 | <ItemLink id="servo_module" /> | Leggings | More walking speed, sprinting speed and step height | <Number of="floor(1000000 / gear.moduleShare / 1200)" unit="minutes" /> |
-| <ItemLink id="fins_module" /> | Leggings | Faster swimming, and nothing slows you down | <Number of="floor(1000000 / gear.moduleShare / 1200)" unit="minutes" /> |
+| <ItemLink id="fins_module" /> | Leggings | Faster swimming. Water, Soul Sand, honey and cobwebs do not slow you down | <Number of="floor(1000000 / gear.moduleShare / 1200)" unit="minutes" /> |
 | <ItemLink id="heat_guard_module" /> | Leggings | No damage from fire and lava | 1% per <Number of="10000 / gear.heatShare" unit="half hearts" /> |
 | <ItemLink id="damper_module" /> | Boots | No fall damage | 1% per <Number of="10000 / gear.fallShare" unit="blocks" /> |
 | <ItemLink id="spring_module" /> | Boots | Jumps up to <Number of="gear.springBlocks" unit="blocks" /> high | 1% per <Number of="10000 / gear.leapShare" unit="extra blocks" /> |

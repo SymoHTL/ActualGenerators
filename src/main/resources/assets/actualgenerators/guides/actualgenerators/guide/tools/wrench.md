@@ -32,5 +32,5 @@ Wrenches from other mods also work on these machines.
 
 ## See also
 
-- [Sides](../machines/sides.md)
+- [Sides and Auto-output](../machines/sides.md)
 - [Config Card](config-card.md)

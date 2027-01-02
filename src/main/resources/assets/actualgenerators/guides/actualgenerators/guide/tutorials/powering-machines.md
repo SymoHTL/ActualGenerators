@@ -39,7 +39,7 @@ You need:
 
 1. Place a pad on your generator or energy storage. Choose a side that outputs energy.
 2. Place a pad on each machine.
-3. Create a network with the Linking Tool and use the tool on each pad.
+3. Create a [network](../logic-pads/networks.md) with the Linking Tool and use the tool on each pad.
 4. Open the pad on the energy source. In the **Energy** tab, turn on **Out** and set its redstone mode to **Always**.
 5. Open the pad on one machine. In the **Energy** tab, turn on **In**.
 6. Copy the settings of that pad to the other machines with the Config Card.

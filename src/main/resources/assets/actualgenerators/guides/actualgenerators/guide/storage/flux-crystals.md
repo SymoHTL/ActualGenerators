@@ -38,7 +38,7 @@ Crystals of the same type stack if they have the same charge.
 
 ## Crafting
 
-Each crystal requires two crystals of the previous type. Crafting destroys the energy inside, so use empty
+Each crystal requires two crystals of the previous type. You can also grow every crystal except the first in a [Growth Chamber](../multiblocks/growth-chamber.md). Crafting destroys the energy inside, so use empty
 crystals.
 
 <Row>
@@ -53,5 +53,5 @@ crystals.
 
 ## See also
 
-- [Wireless Charging](../tutorials/wireless-charging.md)
+- [Charging Tools Wirelessly](../tutorials/wireless-charging.md)
 - [Crystal Charger](../machines/crystal-charger.md)

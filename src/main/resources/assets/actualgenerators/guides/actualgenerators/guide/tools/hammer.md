@@ -45,4 +45,4 @@ Generator, the Tuning Drill, several modules and more.
 ## See also
 
 - [Resonance Crusher](../machines/resonance-crusher.md)
-- [Metals](../materials/metals.md)
+- [Metals and Dusts](../materials/metals.md)

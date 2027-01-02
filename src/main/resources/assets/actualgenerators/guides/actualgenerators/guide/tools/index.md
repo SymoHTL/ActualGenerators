@@ -51,6 +51,6 @@ and Mending. The Arc Caster accepts no enchantments.
 
 ## See also
 
-- [Wireless Charging](../tutorials/wireless-charging.md)
+- [Charging Tools Wirelessly](../tutorials/wireless-charging.md)
 - [Tool Modules](tool-modules.md)
 - [Suit Modules](suit-modules.md)

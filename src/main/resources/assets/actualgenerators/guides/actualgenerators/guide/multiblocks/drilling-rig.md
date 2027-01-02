@@ -58,7 +58,7 @@ still takes the same amount of energy.
 Every chunk in the Overworld has four of these ores. Every chunk in the Nether has quartz and gold. The End has no
 ores.
 
-Rigs in the same chunk share its output. Build the next one in another chunk.
+Several rigs in one chunk share the output of a single rig. Build the next one in another chunk.
 
 ## Ore Maps
 

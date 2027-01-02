@@ -11,6 +11,8 @@ navigation:
 The Corrosion Cell is a good first generator. It generates <Number of="corrosion_cell.energyPerTick" unit="FE/t" /> by
 oxidizing copper blocks.
 
+FE is the unit of energy. FE/t means FE per tick, and one second has 20 ticks.
+
 You need:
 
 - a <ItemLink id="corrosion_cell" />
@@ -43,7 +45,7 @@ stone between Y 0 and Y 192 and is most common around Y 96.
 
 ![The Side configuration of the Corrosion Cell with Auto-output turned on](../pictures/side-auto-output.png)
 
-Each copper block comes out one oxidation stage further. You can insert it again until it is Oxidized Copper. All three
+Each pass oxidizes a copper block by one stage. You can insert the block again until it is Oxidized Copper. All three
 stages together generate <Number of="3 * corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />.
 
 ## Troubleshooting

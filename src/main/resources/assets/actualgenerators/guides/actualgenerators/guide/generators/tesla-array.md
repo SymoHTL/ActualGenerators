@@ -61,10 +61,10 @@ An array of size <Number of="tesla_array.stormSeedSize" /> or larger can create 
 2. Wait until the energy buffer contains <Number of="tesla_array.stormSeedEnergy" unit="FE" />.
 3. Click the lightning bolt button in the window of the controller.
 
-The storm stays above the array and lasts <Number of="tesla_array.stormTicks" unit="ticks" />. You can start the next
-storm <Number of="tesla_array.stormSeedCooldownTicks" unit="ticks" /> after the previous one started.
+The storm stays above the array and lasts <Number of="tesla_array.stormTicks / 1200" unit="minutes" />. You can start the next
+storm <Number of="tesla_array.stormSeedCooldownTicks / 1200" unit="minutes" /> after the previous one started.
 
-Use the button next to it to start storms automatically or with a redstone signal.
+Use the button next to the lightning bolt to start storms automatically or with a redstone signal.
 
 ## Troubleshooting
 

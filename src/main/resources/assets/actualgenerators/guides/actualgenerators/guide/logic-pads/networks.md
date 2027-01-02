@@ -17,7 +17,7 @@ Logic Pads only send to pads on the same network. You create networks and add pa
 ## Joining a Network
 
 1. Right-click a pad or an <ItemLink id="energy_injector" /> with the Linking Tool.
-2. Type a name, or keep the suggested one, and click **Create**, or click a network in the list.
+2. To create a network, type a name and click **Create**. To join one, click it in the list.
 3. Right-click the next pad and press Enter to add it to the same network.
 
 ![The list of networks](../pictures/network-picker.png)

@@ -38,14 +38,7 @@ have one tier. If you install a higher tier, you get the old one back.
 
 A tier gives a World Machine a larger area and a larger batch size. It does not make the machine faster.
 
-| Tier | Maximum length of a side | Batch size |
-|---|---|---|
-| None | <Number of="world_machines.areaEdgePerTier[0]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[0]" /> |
-| Iron | <Number of="world_machines.areaEdgePerTier[1]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[1]" /> |
-| Gold | <Number of="world_machines.areaEdgePerTier[2]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[2]" /> |
-| Diamond | <Number of="world_machines.areaEdgePerTier[3]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[3]" /> |
-| Netherite | <Number of="world_machines.areaEdgePerTier[4]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[4]" /> |
-| Ultimate | <Number of="world_machines.areaEdgePerTier[5]" unit="blocks" /> | ×<Number of="world_machines.atOncePerTier[5]" /> |
+[World Machines](../world/index.md) lists all values.
 
 ## Logic Pads
 

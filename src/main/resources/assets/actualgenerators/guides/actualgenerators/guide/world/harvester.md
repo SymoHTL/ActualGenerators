@@ -61,7 +61,7 @@ It does not pick up items that lie on the ground.
 
 ## Trees
 
-Only the lowest log must be in the area. The Harvester removes the leaves too. A tree uses as much energy as one
+A tree is cut if its lowest log is in the area. The Harvester removes the leaves too. A tree uses as much energy as one
 crop.
 
 **Keep wooden buildings away from the leaves.** The Harvester may cut logs of the same wood that touch them.
@@ -78,5 +78,5 @@ It does not cut huge fungi in the Nether.
 
 ## See also
 
-- [Crop Farm](../tutorials/crop-farm.md)
+- [An Automatic Farm](../tutorials/crop-farm.md)
 - [World Machines](index.md)

@@ -8,13 +8,7 @@ navigation:
 
 # Moving Items Between Chests
 
-This setup moves items from one chest to another without pipes.
-
-You need:
-
-- a <ItemLink id="logic_pad" /> for each chest
-- an <ItemLink id="energy_injector" /> with power
-- a <ItemLink id="linking_tool" />
+This page shows what you can change in the setup from [Your First Network](../start/first-network.md).
 
 <GameScene zoom="4" interactive={true}>
   <Block id="minecraft:chest" x="4" p:facing="north" />
@@ -31,13 +25,6 @@ You need:
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-## Setup
-
-1. Sneak and right-click to place a pad on each chest.
-2. Create a network with the Linking Tool. Then use the tool on the other pad and on the Energy Injector.
-3. Open the pad on the first chest. In the **Items** tab, turn on **Out** and set its redstone mode to **Always**.
-4. Open the pad on the second chest and turn on **In**.
-
 ## Moving Only Certain Items
 
 Put a <ItemLink id="filter" /> into the pad on the first chest. The pad then moves only the items you
@@ -51,7 +38,7 @@ Place more pads with **In** turned on. The nearest chest is filled first. To div
 ## Two Separate Routes
 
 Use a second [channel](../logic-pads/channels.md) to connect two other chests on the same network. Select the channel
-in the row of colors before you turn on **Out** and **In**. Items never leave their channel.
+in the row of numbers before you turn on **Out** and **In**. Items never leave their channel.
 
 ## Troubleshooting
 

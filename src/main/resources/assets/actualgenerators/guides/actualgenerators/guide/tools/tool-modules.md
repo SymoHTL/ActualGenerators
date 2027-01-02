@@ -28,7 +28,7 @@ Better Flux Crystals give a tool more module slots. A tool accepts each module o
 
 ## Modules
 
-Percentages are parts of the crystal's capacity. A plus sign means that each action uses more energy than normal.
+The percentages refer to the capacity of the crystal. A plus sign means that each action uses more energy than normal.
 
 | Module | Tools | Effect | Energy |
 |---|---|---|---|
@@ -48,7 +48,7 @@ You cannot use the Focus Module together with the Area Module or the Live Edge M
 ## Uplink Module
 
 The Uplink Module takes energy from the [Energy Injectors](../logic-pads/energy-injector.md) in your networks. You
-must be in range of the network's Logic Pads and in the same dimension. It also works in the
+must be within the reach of the network and in the same dimension as an Energy Injector. It also works in the
 [Flux Coupler](../storage/flux-coupler.md).
 
 ## Crafting
@@ -73,5 +73,5 @@ must be in range of the network's Logic Pads and in the same dimension. It also 
 
 ## See also
 
-- [Wireless Charging](../tutorials/wireless-charging.md)
+- [Charging Tools Wirelessly](../tutorials/wireless-charging.md)
 - [Suit Modules](suit-modules.md)

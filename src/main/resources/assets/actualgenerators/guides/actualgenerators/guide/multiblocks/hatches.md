@@ -77,11 +77,11 @@ on **Auto-input** or **Auto-output**, or to add a <ItemLink id="filter" />.
 
 ![The window of an Item Input Hatch](../pictures/hatch-window.png)
 
-## Grades
+## Tiers
 
 Better hatches hold more. An energy hatch adds its capacity to the energy buffer of the machine.
 
-| Grade | Slots × items | Fluid | Energy |
+| Tier | Slots × items | Fluid | Energy |
 |---|---|---|---|
 | Basic | <Number of="multiblocks.hatchItemSlots[0]" /> × <Number of="multiblocks.hatchItemsPerSlot[0]" /> | <Number of="multiblocks.hatchFluidCapacity[0]" unit="mB" /> | none |
 | Iron | <Number of="multiblocks.hatchItemSlots[1]" /> × <Number of="multiblocks.hatchItemsPerSlot[1]" /> | <Number of="multiblocks.hatchFluidCapacity[1]" unit="mB" /> | <Number of="multiblocks.hatchEnergyCapacity[1]" unit="FE" /> |
@@ -90,7 +90,7 @@ Better hatches hold more. An energy hatch adds its capacity to the energy buffer
 | Netherite | <Number of="multiblocks.hatchItemSlots[4]" /> × <Number of="multiblocks.hatchItemsPerSlot[4]" /> | <Number of="multiblocks.hatchFluidCapacity[4]" unit="mB" /> | <Number of="multiblocks.hatchEnergyCapacity[4]" unit="FE" /> |
 | Ultimate | <Number of="multiblocks.hatchItemSlots[5]" /> × <Number of="multiblocks.hatchItemsPerSlot[5]" /> | <Number of="multiblocks.hatchFluidCapacity[5]" unit="mB" /> | <Number of="multiblocks.hatchEnergyCapacity[5]" unit="FE" /> |
 
-Each grade is crafted from the one before it. The hatch keeps its contents. The grade has no effect on a Flux Vault, a
+Each tier is crafted from the one before it. The hatch keeps its contents. The tier has no effect on a Flux Vault, a
 Stratum Tank or a Depot.
 
 ## Redstone Hatch

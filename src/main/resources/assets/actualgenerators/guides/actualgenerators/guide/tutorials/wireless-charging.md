@@ -35,7 +35,7 @@ To see whether the tool is charging, press <KeyBind id="key.actualgenerators.gea
 A <ItemLink id="flux_coupler" /> with an Uplink Module charges every item in your inventory that stores energy.
 
 1. Right-click with the Flux Coupler to open it.
-2. Put a Flux Crystal into the left slot. It can be empty.
+2. Put a Flux Crystal into the left slot. An empty crystal works too.
 3. Put the Uplink Module into the slot with the picture of the module.
 
 The Flux Coupler works anywhere in your inventory.

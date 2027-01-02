@@ -12,6 +12,7 @@ item_ids:
 # Arc Pylon
 
 The Arc Pylon kills mobs in its [area](index.md) with electric arcs. It collects their drops and experience.
+Place it where mobs spawn and supply it with energy.
 
 <Row>
 <GameScene zoom="4" interactive={true}>
@@ -46,8 +47,8 @@ Mobs drop the same items as if a player had killed them. The items go into the s
 attacking mobs when the slots are full.
 
 The experience goes into the tank as Liquid Experience. Each experience point gives
-<Number of="arc_pylon.experienceMillibuckets" unit="mB" />. Click the tank with an empty hand to receive the
-experience.
+<Number of="arc_pylon.experienceMillibuckets" unit="mB" />. Open the window and click the tank with an
+empty hand to receive the experience.
 
 Pipes and [Logic Pads](../logic-pads/index.md) can move the Liquid Experience into other tanks. It also works with
 other mods that support liquid experience.
@@ -62,5 +63,5 @@ other mods that support liquid experience.
 
 ## See also
 
-- [Mob Farm](../tutorials/mob-farm.md)
+- [A Mob Farm](../tutorials/mob-farm.md)
 - [World Machines](index.md)

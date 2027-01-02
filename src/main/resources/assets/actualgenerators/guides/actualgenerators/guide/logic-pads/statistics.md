@@ -34,6 +34,9 @@ Open the **Pads** tab. The pads on the right do not move anything. Each one show
 | **Paused** | Click the Pause tab in the pad's window. |
 | **System off** | The ME or Refined Storage system at the pad needs power or a channel. |
 | **Unloaded** | The chunk of the pad is not loaded. |
+| **Nothing switched on** | Turn on **In**, **Out** or **Push** in the window of the pad. |
+| **Waits for something** | The pad works, but nothing arrived lately. |
+| **Moved nothing lately** | The block has too many slots to check. See whether the Filter allows the items. |
 
 ## See also
 

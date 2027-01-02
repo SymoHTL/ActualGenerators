@@ -10,8 +10,8 @@ item_ids:
 
 # Corrosion Cell
 
-The Corrosion Cell generates energy by oxidizing copper blocks. You get every block back, one oxidation stage
-further.
+The Corrosion Cell generates energy by oxidizing copper blocks. Each pass oxidizes a block by one stage, and you
+get the block back.
 
 <Row>
 <GameScene zoom="4" interactive={true}>

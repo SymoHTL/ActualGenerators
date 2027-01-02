@@ -29,7 +29,7 @@ without pipes. You can craft everything without any other mod.
 | [Logic Pads](logic-pads/index.md) | Wireless transfer, channels and filters |
 | [World Machines](world/index.md) | Mining, pumping, farming and killing mobs |
 | [Storage](storage/index.md) | Storage for energy, fluids and items |
-| [Tools and Armor](tools/index.md) | Powered tools and the Arc Suit |
-| [Upgrades](upgrades/index.md) | Speed, batch size and tiers |
+| [Tools and the Arc Suit](tools/index.md) | Powered tools and the Arc Suit |
+| [Upgrades and Tiers](upgrades/index.md) | Speed, batch size and tiers |
 | [Materials](materials/index.md) | Ores, metals and components |
 | [For Pack Makers](pack-makers/index.md) | Config, recipe types and tags |

@@ -37,7 +37,7 @@ You need:
 
 1. Place a pad on a wall and a lever directly beside the pad.
 2. Place the second pad on the lamp, door or machine you want to control.
-3. Create a network with the Linking Tool and add both pads to it.
+3. Create a [network](../logic-pads/networks.md) with the Linking Tool and add both pads to it.
 4. Open the first pad. In the **Redstone** tab, turn on **Out**. It is already set to **Signal**.
 5. Open the second pad. In the **Redstone** tab, turn on **In**.
 

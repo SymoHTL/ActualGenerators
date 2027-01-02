@@ -25,7 +25,7 @@ navigation:
 Keep counts the whole block behind the pad, not only one slot. For fluids and chemicals it counts buckets. Energy
 has no Keep.
 
-If both are on, set Keep on **Out** higher than Keep on **In**. The pad then never sends back what it received.
+If a pad has both **In** and **Out** on, set Keep on **Out** higher than Keep on **In**. The pad then never sends back what it received.
 
 ## See also
 

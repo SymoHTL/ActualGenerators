@@ -14,7 +14,7 @@ window. Items, fluids and energy go in and out through [hatches](hatches.md).
 
 ## Machines
 
-Sizes are width × height × depth. Larger sizes process more at once.
+Sizes are width × height × depth. Larger sizes have a larger batch size. The batch size is the number of items a machine processes at once.
 
 | Multiblock | What it does | Sizes |
 |---|---|---|
@@ -33,7 +33,7 @@ All of them except the Crude Blast Furnace accept [upgrades](../upgrades/index.m
 | Multiblock | What it does | Sizes |
 |---|---|---|
 | [Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md) | Generates energy from heat deep underground | 5×2×5 to <Number of="geothermal_tap.maxSize" />×2×<Number of="geothermal_tap.maxSize" /> |
-| [Tesla Array](../generators/tesla-array.md) | Generates energy from the weather, most of it in thunderstorms | 9 to 37 blocks wide |
+| [Tesla Array](../generators/tesla-array.md) | Generates energy from the weather, most of it in thunderstorms | 7 to 35 blocks wide |
 
 ## Storage
 

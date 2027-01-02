@@ -36,6 +36,7 @@ page.
 | Transparent block | This block is missing. |
 | Red | A wrong block is in the way. Remove it. |
 | Green | The hatch in your hand can go here. |
+| Orange | Put Corium here. |
 
 ## The Build Tab
 

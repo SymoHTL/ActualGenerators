@@ -12,7 +12,7 @@ item_ids:
 
 # Upgrades and Tiers
 
-Upgrades make a machine faster, let it process more items at once or increase its energy buffer. Not every machine
+Upgrades make a machine faster or increase its batch size or energy buffer. The batch size is the number of items it processes at once. Not every machine
 accepts every upgrade. See [What Fits Where](compatibility.md).
 
 ## Which Upgrade to Use

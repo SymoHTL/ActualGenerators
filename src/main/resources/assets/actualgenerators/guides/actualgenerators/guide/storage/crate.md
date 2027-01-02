@@ -38,4 +38,4 @@ only access it through the window, the hatches and the front of the Depot.
 ## See also
 
 - [Depot](depot.md)
-- [Stocked Chest](../tutorials/stocked-chest.md)
+- [A Stocked Chest](../tutorials/stocked-chest.md)

@@ -11,7 +11,9 @@ item_ids:
 # Photovore
 
 The Photovore generates energy by consuming light sources around it, such as torches, glowstone and
-froglights. It ignores beacons, portals, lava and fire.
+froglights. Place them within <Number of="photovore.radius" unit="blocks" /> of it. It consumes the nearest one first, and the block is gone.
+
+**Keep it away from the lights of your base.** It consumes them too. It ignores beacons, portals, lava and fire.
 
 <Row>
 <GameScene zoom="4" interactive={true}>
@@ -59,4 +61,4 @@ Upgrades let it consume several blocks at once.
 ## See also
 
 - [Generators Compared](index.md)
-- [Upgrades](../upgrades/index.md)
+- [Upgrades and Tiers](../upgrades/index.md)

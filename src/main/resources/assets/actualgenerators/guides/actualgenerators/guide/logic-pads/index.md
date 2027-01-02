@@ -39,7 +39,7 @@ plate on one face of a block. With Mekanism installed, pads also move chemicals.
 5. Set the redstone mode of **Out** to **Always**.
 6. Open the other pad. Choose the same channel and tab, and turn on **In**.
 
-A new pad does nothing until you turn on **In**, **Out** or **Push**. All other settings are optional.
+A new pad does nothing until you turn on **In**, **Out** or **Push**. **Out** also waits for a redstone signal until you set it to **Always**.
 
 ## Topics
 

@@ -50,7 +50,7 @@ You need:
 5. Put the Filter into the filter slot of the pad on the right storage chest. Repeat this for the other chests.
 6. For everything else, use a chest without a Filter. Set **Priority** on its **In** card to -1.
 
-If a sorted chest is full, its items go to the last chest.
+If a sorted chest is full, its items go to the chest without a Filter.
 
 ## Useful Tags
 
@@ -69,7 +69,7 @@ One Filter can contain several tags and items.
 
 | You see | Solution |
 |---|---|
-| Everything goes to the last chest | Check that the Filters are in the pads and that the last chest has Priority -1. |
+| Everything goes into the chest without a Filter | Check that the other pads have Filters and that this chest has Priority -1. |
 | Other items end up in a sorted chest | Check that its pad has a Filter and that the entry is set to **Allow**. |
 
 ## See also

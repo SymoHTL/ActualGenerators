@@ -10,7 +10,7 @@ item_ids:
 
 # Pump
 
-The Pump collects water, lava and other fluids from its [area](index.md) and stores them in its tank.
+The Pump collects water, lava and other fluids from its [area](index.md) and stores them in its tank. Place it above the fluid and supply it with energy.
 
 <Row>
 <GameScene zoom="4" interactive={true}>

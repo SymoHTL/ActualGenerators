@@ -15,6 +15,7 @@ You need:
 - a <ItemLink id="logic_pad" /> for the barrel and one for each furnace
 - an <ItemLink id="energy_injector" /> with power
 - a <ItemLink id="linking_tool" />
+- a <ItemLink id="config_card" />
 
 <GameScene zoom="4" interactive={true}>
   <Block id="minecraft:barrel" x="4" p:facing="up" />
@@ -40,8 +41,8 @@ You need:
 
 ## Setup
 
-1. Sneak and right-click to place a pad on the barrel and one on **top** of each furnace.
-2. Create a network with the Linking Tool. Then use the tool on each pad and on the Energy Injector.
+1. Sneak and right-click to place a pad on the barrel and one on **top** of each furnace. Put fuel into the furnaces.
+2. Create a [network](../logic-pads/networks.md) with the Linking Tool. Then use the tool on each pad and on the Energy Injector.
 3. Open the pad on the barrel. In the **Items** tab, turn on **Out** and set its redstone mode to **Always**.
 4. Open the pad on a furnace and turn on **In** in the same tab.
 5. Copy the settings of that pad to the other furnaces with a <ItemLink id="config_card" />.

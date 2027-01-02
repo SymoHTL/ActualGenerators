@@ -30,7 +30,7 @@ Click an arrow to change a value by 1 block. Right-click or Shift-click it to ch
 
 ## Tier Upgrades
 
-A Tier Upgrade increases the maximum size, the maximum offset and the batch size.
+A Tier Upgrade increases the maximum size, the maximum offset and the batch size. The batch size is the number of blocks, plants or arcs the machine handles at once.
 
 | Tier | Maximum size | Batch size |
 |---|---|---|
@@ -60,6 +60,6 @@ shows "Area is claimed".
 
 ## See also
 
-- [Upgrade Tiers](../upgrades/tiers.md)
-- [Crop Farm](../tutorials/crop-farm.md)
-- [Mob Farm](../tutorials/mob-farm.md)
+- [Tiers](../upgrades/tiers.md)
+- [An Automatic Farm](../tutorials/crop-farm.md)
+- [A Mob Farm](../tutorials/mob-farm.md)

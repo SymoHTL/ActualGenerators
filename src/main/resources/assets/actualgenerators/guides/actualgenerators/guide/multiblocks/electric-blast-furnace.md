@@ -31,13 +31,9 @@ vanilla furnaces.
 
 ## Building
 
-1. Place the controller, right-click it and choose the size.
-2. Click the eye to preview the structure. Hover over the **Build** tab to see which blocks you need.
-3. Click the **Build** tab to place the blocks from your inventory, or place them by hand.
-4. Add an Energy Input Hatch, an Item Input Hatch and an Item Output Hatch. They can replace any Machine Casing
+1. Build the structure as shown in [Building Multiblocks](building.md).
+2. Add an Energy Input Hatch, an Item Input Hatch and an Item Output Hatch. They can replace any Machine Casing
    in the top or bottom layer.
-
-[Building Multiblocks](building.md) explains these steps in detail.
 
 ## Sizes
 

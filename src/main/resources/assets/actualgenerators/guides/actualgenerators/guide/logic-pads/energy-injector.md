@@ -49,18 +49,6 @@ Without power, **Out** stops for items, fluids and chemicals.
 The Energy Injector has slots for <ItemLink id="link_range_upgrade" /> and <ItemLink id="unbound_link_card" />.
 [Networks](networks.md) lists the reach of each.
 
-## Network Overview
-
-The overview shows everything on a network. Open a pad, click the network's name and then the eye next to the network.
-
-| Tab | Content |
-|---|---|
-| **Live** | How much each channel moves right now |
-| **Pads** | All pads, and what is wrong if one does not work |
-| **Injectors** | All Energy Injectors and the FE they contain |
-
-Click a line in **Pads** or **Injectors** to make that block flash in the world.
-
 ## Crafting
 
 <RecipeFor id="energy_injector" />

@@ -44,7 +44,7 @@ without an Energy Injector.
 |---|---|
 | **Signal** | The redstone signal at the pad, such as from a lever |
 | **Comparator** | What a comparator would read from the block, such as how full a chest is |
-| **Stock** | How many items the block contains. At the number set as **Full**, the strength is 15. |
+| **Stock** | How many items the block contains. Set **Full** to the number that gives strength 15. |
 
 For **Stock**, put a [Filter](filters.md) into the tab to count only certain items.
 

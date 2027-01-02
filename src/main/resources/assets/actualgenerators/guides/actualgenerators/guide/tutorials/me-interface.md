@@ -57,7 +57,7 @@ filling the whole system.
 
 | You see | Solution |
 |---|---|
-| Nothing is stored | Check that the system has free space, power and a free channel. |
+| Nothing is stored | Check that the system has free space and power. In AE2, the Interface also needs a free ME channel. |
 | **Out** sends nothing | Set the item in the Interface first. |
 
 ## See also

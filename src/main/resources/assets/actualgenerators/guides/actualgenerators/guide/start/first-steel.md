@@ -16,7 +16,9 @@ You need:
 - 32 <ItemLink id="refractory_bricks" />, 6 of them for the controller
 - a <ItemLink id="crude_blast_furnace" />, which is the controller
 - an <ItemLink id="item_input_hatch" /> and an <ItemLink id="item_output_hatch" />
-- a <ItemLink id="hammer" /> to make dusts
+- a <ItemLink id="hammer" />, Coal and Calcite. Calcite generates in amethyst geodes.
+
+Make Calcite Dust first. The Refractory Bricks require it.
 
 <Multiblock id="crude_blast_furnace" />
 

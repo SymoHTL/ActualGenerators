@@ -36,7 +36,7 @@ You need:
 
 ## Setup
 
-1. Clear a dark room of 9×9 blocks around the spawner.
+1. Clear a dark room of 9×9 blocks around the spawner. Make it at least 3 blocks high.
 2. Place the Arc Pylon on top of the spawner and insert the Iron Tier Upgrade.
 3. Open the **Area** tab and set the **Size** of **X** and **Z** to 9.
 4. Place a pad on the Arc Pylon, one on the chest and one on your generator. Add all pads and the Energy Injector to one

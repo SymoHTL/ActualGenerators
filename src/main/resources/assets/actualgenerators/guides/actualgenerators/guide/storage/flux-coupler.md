@@ -19,7 +19,7 @@ The Flux Coupler charges the energy items that you carry or wear. It takes the e
 
 1. Right-click the Flux Coupler to open it.
 2. Put charged Flux Crystals into the input slot.
-3. Turn it on with the button.
+3. The Flux Coupler is on by default. Click the power button to turn it off or on.
 
 ![The window of the Flux Coupler](../pictures/flux-coupler.png)
 
@@ -34,8 +34,8 @@ crystal.** Take the old crystals out before you use a new type.
 ## Wireless Charging
 
 Put an <ItemLink id="uplink_module" /> into the Flux Coupler. It then charges the crystal inside from the
-[Energy Injectors](../logic-pads/energy-injector.md) in your networks. You must be in range of the Logic Pads of
-the network.
+[Energy Injectors](../logic-pads/energy-injector.md) in your networks. You must be within the
+[reach](../logic-pads/networks.md) of the network.
 
 You can also start with an empty crystal.
 
@@ -54,5 +54,5 @@ items in your other Curios slots.
 
 ## See also
 
-- [Wireless Charging](../tutorials/wireless-charging.md)
+- [Charging Tools Wirelessly](../tutorials/wireless-charging.md)
 - [Tools and the Arc Suit](../tools/index.md)

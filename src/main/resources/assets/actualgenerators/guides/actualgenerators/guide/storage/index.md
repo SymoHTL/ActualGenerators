@@ -37,4 +37,4 @@ The Flux Vault, the Stratum Tank and the Depot are multiblocks with the same rul
 
 - [Building Multiblocks](../multiblocks/building.md)
 - [Hatches](../multiblocks/hatches.md)
-- [Powering Machines](../tutorials/powering-machines.md)
+- [Powering a Room of Machines](../tutorials/powering-machines.md)

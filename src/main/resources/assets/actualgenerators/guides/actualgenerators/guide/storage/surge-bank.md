@@ -49,5 +49,5 @@ Use a [Flux Vault](flux-vault.md) to store energy for a long time.
 
 ## See also
 
-- [Powering Machines](../tutorials/powering-machines.md)
+- [Powering a Room of Machines](../tutorials/powering-machines.md)
 - [Flux Vault](flux-vault.md)
