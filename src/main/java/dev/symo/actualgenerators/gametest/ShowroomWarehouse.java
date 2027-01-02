@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -42,6 +43,8 @@ public final class ShowroomWarehouse extends ShowroomFactory.Hall {
     private static final BlockPos DEPOT_BACK = DEPOT.offset(DEPOT_SIZE / 2, 0, DEPOT_SIZE - 1);
     private static final BlockPos TANK_BACK = TANK.offset(TANK_SIZE / 2, 0, TANK_SIZE - 1);
 
+    /** The iron dust that stays in the Depot for the furnace that makes ingots of it. */
+    private static final int FOR_THE_INGOTS = 16;
     /** What the Depot takes of a kind before its senders wait, and of the cobblestone, whose surplus is burned. */
     private static final int OF_A_KIND = 4_096;
     private static final int OF_THE_STONE = 512;
@@ -87,7 +90,10 @@ public final class ShowroomWarehouse extends ShowroomFactory.Hall {
         send(out, ShowroomFactory.COAL, TransferKind.ITEM);
         filter(out, ShowroomFactory.COAL, TransferKind.ITEM, ShowroomFactory.only(Items.COAL));
         send(out, ShowroomFactory.STEEL_MIX, TransferKind.ITEM);
-        filter(out, ShowroomFactory.STEEL_MIX, TransferKind.ITEM, ShowroomFactory.only(ModItems.IRON_DUST.get(), ModItems.CALCITE_BLEND.get()));
+        // The steel furnace would take all the iron dust there is, and the furnace that makes ingots of it stood cold meanwhile.
+        filter(out, ShowroomFactory.STEEL_MIX, TransferKind.ITEM, StoreRigs.filter(
+                FilterContents.Entry.ofItem(new ItemStack(ModItems.IRON_DUST.get())).withTerms(FilterTerms.NONE.withKeep(FOR_THE_INGOTS)),
+                FilterContents.Entry.ofItem(new ItemStack(ModItems.CALCITE_BLEND.get()))));
         send(out, ShowroomFactory.DRILLING, TransferKind.ITEM);
         filter(out, ShowroomFactory.DRILLING, TransferKind.ITEM, ShowroomFactory.only(Items.CLAY_BALL));
 
