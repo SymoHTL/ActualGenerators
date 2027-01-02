@@ -23,9 +23,9 @@ Sizes are width × height × depth. Larger sizes have a larger batch size. The b
 | [Electric Blast Furnace](electric-blast-furnace.md) | Makes steel, silicon, constantan, aluminum and tungsten, and smelts items | 3×5×3, 5×7×5, 7×9×7 |
 | [Refinery](refinery.md) | Separates Thermal Brine and makes ethanol and ethylene | 3×7×3, 5×9×5, 7×11×7 |
 | [Chemical Reactor](chemical-reactor.md) | Makes polymer, circuit boards, Corium and Drilling Mud | 3×3×3, 5×5×5, 7×7×7 |
-| [Growth Chamber](growth-chamber.md) | Grows quartz, amethyst and Flux Crystals | 3×4×3, 5×6×5, 7×8×7 |
+| [Growth Chamber](growth-chamber.md) | Grows quartz, amethyst, Flux Crystals and Lonsdaleite | 3×4×3, 5×6×5, 7×8×7 |
 | [Drilling Rig](drilling-rig.md) | Produces raw ores that never run out | 5×8×5, 7×11×7, 9×14×9 |
-| [Particle Collider](particle-collider.md) | Makes darmstadtium and duplicates Nether Stars | 15×3×15, 23×3×23, 31×3×31 |
+| [Particle Collider](particle-collider.md) | Makes darmstadtium, gold and Quark Glue, duplicates Nether Stars | 15×3×15, 23×3×23, 31×3×31 |
 
 All of them except the Crude Blast Furnace accept [upgrades](../upgrades/index.md).
 

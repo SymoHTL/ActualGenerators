@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.BreakUp;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -79,17 +80,20 @@ public final class MultiblockPlan {
     /**
      * One thing the machine can be reckoned doing: a recipe, a block it burns, a weather.
      *
-     * @param key    names it in the lang file where it is no item or fluid, or is empty
-     * @param ticks  one operation's own ticks, before heat, height and upgrades
-     * @param heat   the heat the recipe asks for, or for the collider the beam in TeV; nought where neither is a thing
-     * @param factor what a generator's rating is multiplied by, or the FE one item is worth
-     * @param share  how much of what it makes an operation gives on the average: under one for an ore a
-     *               Drilling Rig brings up beside the others of its chunk, over one for the bonus of a crusher that
-     *               knows its material
+     * @param key     names it in the lang file where it is no item or fluid, or is empty
+     * @param ticks   one operation's own ticks, before heat, height and upgrades
+     * @param heat    the heat the recipe asks for; nought where that is no thing
+     * @param factor  what a generator's rating is multiplied by, or the FE one item is worth
+     * @param share   how much of what it makes an operation gives on the average: under one for an ore a
+     *                Drilling Rig brings up beside the others of its chunk, over one for the bonus of a crusher that
+     *                knows its material
+     * @param beam    the speed a collision asks for, in TeV; nought for every other machine
+     * @param outcome what a collision comes to
      */
-    public record Choice(String key, List<Stream> streams, int ticks, int heat, double factor, double share) {
+    public record Choice(String key, List<Stream> streams, int ticks, int heat, double factor, double share, long beam,
+                         ChemicalRecipe.Outcome outcome) {
         public Choice(String key, List<Stream> streams, int ticks, int heat, double factor) {
-            this(key, streams, ticks, heat, factor, 1);
+            this(key, streams, ticks, heat, factor, 1, 0, ChemicalRecipe.Outcome.ITEMS);
         }
 
         /** What the page draws for it: the first thing made, else the first taken, else nothing. */
@@ -381,13 +385,18 @@ public final class MultiblockPlan {
         if (controller instanceof ChemicalPlantBlockEntity plant) {
             List<RecipeHolder<ChemicalRecipe>> all = recipes.getAllRecipesFor(plant.recipeKind().type());
             for (RecipeHolder<ChemicalRecipe> holder : all) {
-                Choice choice = choice(holder.value());
+                ChemicalRecipe recipe = holder.value();
+                if (recipe.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE) {
+                    // It makes one, and the ring is gone: nothing to count by the minute.
+                    continue;
+                }
+                Choice choice = choice(recipe.outcome() == ChemicalRecipe.Outcome.BREAK_UP ? BreakUp.shown(recipe, recipes) : recipe);
                 if (plant.recipeKind() != ChemicalRecipe.Kind.DRILLING) {
                     choices.add(choice);
-                } else if (ChunkOres.canBringUp(holder.value())) {
+                } else if (ChunkOres.canBringUp(recipe)) {
                     // A rig brings up every ore of its chunk in turn: reckoned over a chunk that has the most of this one.
                     choices.add(new Choice(choice.key(), choice.streams(), choice.ticks(), choice.heat(), choice.factor(),
-                            ChunkOres.bestShare(all, holder.value())));
+                            ChunkOres.bestShare(all, recipe), choice.beam(), choice.outcome()));
                 }
             }
         } else if (hasCoils() || burnsFuel()) {
@@ -419,7 +428,7 @@ public final class MultiblockPlan {
 
     public static Choice choice(ChemicalRecipe recipe) {
         return new Choice("", streams(recipe.ingredients(), recipe.fluidIngredients(), recipe.results(), recipe.fluidResults()),
-                ChemicalPlantBlockEntity.lotTicksFor(recipe), recipe.beam(), 0);
+                ChemicalPlantBlockEntity.lotTicksFor(recipe), 0, 0, 1, recipe.beam(), recipe.outcome());
     }
 
     public static Choice choice(BlastSmeltingRecipe recipe) {
@@ -431,7 +440,7 @@ public final class MultiblockPlan {
     public static Choice choice(CrushingRecipe recipe) {
         double bonus = ResonanceCrusherBlockEntity.bonusChance() / Math.max(1, recipe.result().getCount());
         return new Choice("", streams(recipe.ingredients(), List.of(), List.of(recipe.result()), List.of()),
-                ResonanceCrusherBlockEntity.knownTicks(recipe), 0, 0, 1 + bonus);
+                ResonanceCrusherBlockEntity.knownTicks(recipe), 0, 0, 1 + bonus, 0, ChemicalRecipe.Outcome.ITEMS);
     }
 
     private static List<Stream> streams(List<SizedIngredient> items, List<SizedFluidIngredient> fluids,
@@ -448,7 +457,7 @@ public final class MultiblockPlan {
     /** Whether it can do this as it is set: a recipe hotter than its coils waits for better ones, a beam for a larger ring. */
     public boolean runs(Choice choice) {
         if (controller instanceof ChemicalPlantBlockEntity plant) {
-            return plant.reaches(choice.heat());
+            return plant.reaches(choice.beam());
         }
         return !hasCoils() || choice.heat() <= coil().heat();
     }
@@ -463,7 +472,7 @@ public final class MultiblockPlan {
         }
     }
 
-    /** Whether a choice asks for a beam, in TeV, where a furnace's asks for heat. */
+    /** Whether a choice asks for a beam where a furnace's asks for heat. */
     public boolean hasBeam() {
         return controller instanceof ParticleColliderBlockEntity;
     }
@@ -500,11 +509,17 @@ public final class MultiblockPlan {
             ticks = choice.ticks();
         } else {
             ChemicalPlantBlockEntity plant = (ChemicalPlantBlockEntity) controller;
-            int[] rate = plant.rateFor(choice.heat());
-            base = ChemicalPlantBlockEntity.energyAt(plant.energyPerOperationTick(), rate[0], rate[1]);
+            int[] rate = plant.rateFor(choice.beam());
+            base = plant.energyFor(choice.beam());
             ticks = ChemicalPlantBlockEntity.ticksAt(choice.ticks(), rate[0], rate[1]);
+            lot = ChemicalPlantBlockEntity.mostOf(choice.outcome(), lot, tuning, base, speed);
         }
         return new Figures(lot, tuning.ticksForOperation(ticks, speed), tuning.energyPerTick(base, speed, lot), choice.share());
+    }
+
+    /** FE that one collision takes in all, in whatever ring; for a plan of a ring. */
+    public long collisionTakes(Choice choice) {
+        return (long) ((ChemicalPlantBlockEntity) controller).energyPerOperationTick(choice.beam()) * choice.ticks();
     }
 
     /** Burn ticks of fuel a minute the Crude Blast Furnace takes: a coal is sixteen hundred. */

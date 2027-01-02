@@ -33,13 +33,13 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     public static final int DATA_MAKING = MULTIBLOCK_DATA_SIZE + 2;
     /** One when {@link #DATA_MAKING} counts in the fluid registry. */
     public static final int DATA_MAKING_FLUID = MULTIBLOCK_DATA_SIZE + 4;
-    /** The number in the reason the machine stands still for ({@code Halt.line}). */
+    /** The number in the reason the machine stands still for ({@code Halt.line}), in four slices: TeV go to the end of a long. */
     public static final int DATA_HALT_NUMBER = MULTIBLOCK_DATA_SIZE + 5;
     /** What the third line says instead of what the lot makes, and the two numbers in it. */
-    public static final int DATA_NOTE = MULTIBLOCK_DATA_SIZE + 6;
-    public static final int DATA_NOTE_FIRST = MULTIBLOCK_DATA_SIZE + 7;
-    public static final int DATA_NOTE_SECOND = MULTIBLOCK_DATA_SIZE + 8;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 9;
+    public static final int DATA_NOTE = DATA_HALT_NUMBER + 4;
+    public static final int DATA_NOTE_FIRST = DATA_NOTE + 1;
+    public static final int DATA_NOTE_SECOND = DATA_NOTE + 2;
+    public static final int DATA_SIZE = DATA_NOTE + 3;
 
     /** Server side: reads live values straight off the machine. */
     public ChemicalPlantMenu(MenuType<?> type, int containerId, Inventory playerInventory, ChemicalPlantBlockEntity machine) {
@@ -86,8 +86,8 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     }
 
     @Override
-    protected int haltNumber() {
-        return data.get(DATA_HALT_NUMBER);
+    protected long haltNumber() {
+        return huge(DATA_HALT_NUMBER);
     }
 
     /** What the machine has to say beside its status, if anything. */
@@ -127,7 +127,8 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
                 case DATA_MAKING -> low(makingNumber());
                 case DATA_MAKING + 1 -> high(makingNumber());
                 case DATA_MAKING_FLUID -> machine.makingFluid() ? 1 : 0;
-                case DATA_HALT_NUMBER -> machine.haltNumber();
+                case DATA_HALT_NUMBER, DATA_HALT_NUMBER + 1, DATA_HALT_NUMBER + 2, DATA_HALT_NUMBER + 3 ->
+                        pieceOf(machine.haltNumber(), DATA_HALT_NUMBER, index);
                 case DATA_NOTE -> machine.note().ordinal();
                 case DATA_NOTE_FIRST -> machine.noteFirst();
                 case DATA_NOTE_SECOND -> machine.noteSecond();

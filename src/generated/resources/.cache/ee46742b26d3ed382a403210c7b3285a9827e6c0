@@ -1,4 +1,4 @@
-// 1.21.1	2027-01-02T14:13:58.5444141	Tags for minecraft:block mod id actualgenerators
+// 1.21.1	2027-01-02T14:58:13.4260806	Tags for minecraft:block mod id actualgenerators
 3293151cb4b98e1bf33c775c8563afffa7e556e5 data/actualgenerators/tags/block/block_shifter_refused.json
 5bf9b82dbfc0d299cfb6f0e220a6f235507898f2 data/actualgenerators/tags/block/harvested_as_column.json
 f1e41a14997adb14d2f190166bee2dbd3c646e42 data/actualgenerators/tags/block/harvested_at_full_age.json
@@ -18,9 +18,13 @@ ee2387014a0e77b1a5e2cbf21393c351832f3345 data/actualgenerators/tags/block/photov
 10463a75eec7e64d8cd5749ed98e587c698a6186 data/c/tags/block/ores_in_ground/deepslate.json
 9b6420af924e5dc5fec605a6b6c9437810614ad9 data/c/tags/block/ores_in_ground/stone.json
 0c3055050d60b387c71390815a5d359a46716f15 data/c/tags/block/ore_rates/singular.json
-424c0feebb211003ffcb778bc5105cf776fb2829 data/c/tags/block/storage_blocks.json
+8c2aeffd17c7b4bcc991d4824579c1914cb96c10 data/c/tags/block/storage_blocks.json
 139b37e578fff85817efc3c8e652cf0b38ab97a9 data/c/tags/block/storage_blocks/aluminum.json
+b11a88e9829cf81e9d4cef3689cb641bbf553847 data/c/tags/block/storage_blocks/compressed_diamond.json
+1f48798388bc38d1aa3779fe740dd51748302f2e data/c/tags/block/storage_blocks/darmstadtium.json
+bfc69594c7fa2d73310dd83ed77533d476cc4313 data/c/tags/block/storage_blocks/double_compressed_diamond.json
 e9a9c8d9b0399d119133838888b13bb4ef2ffd5d data/c/tags/block/storage_blocks/lead.json
+0aac1bf4cfa64c0a70ce5a1b0d4f04bb246e0ca2 data/c/tags/block/storage_blocks/lonsdaleite.json
 9f0d4183acfb3d3b6b56a7a2a36cc3bbf28872d3 data/c/tags/block/storage_blocks/nickel.json
 268270712d6e3466b7c32b69e8b756f96b4e0d74 data/c/tags/block/storage_blocks/raw_aluminum.json
 12b6ab5107547e790a6efeb2ae0b63acf8a48097 data/c/tags/block/storage_blocks/raw_lead.json
@@ -29,7 +33,9 @@ df41180a6bf2404aa11082e73346ca267cd85f07 data/c/tags/block/storage_blocks/raw_si
 4782ac15741c819ea701deb7452872c3023dd300 data/c/tags/block/storage_blocks/raw_tungsten.json
 f62c3f9f23883bfe65258d24d89cc505266b46c2 data/c/tags/block/storage_blocks/salt.json
 f2b39ab041c7db11d67fdf20a35c41abedf479ee data/c/tags/block/storage_blocks/silver.json
+ef2ead3396a40c9f0fcd9c794fc927b649ec1706 data/c/tags/block/storage_blocks/triple_compressed_diamond.json
 c72d1c7066fd68899b203113399a977363bc708d data/c/tags/block/storage_blocks/tungsten.json
-40c5f835388601f36314ad3aa493c019d0cdf608 data/minecraft/tags/block/mineable/pickaxe.json
-343c062df436c4c4b953d26b70bbabe8ceab4614 data/minecraft/tags/block/needs_iron_tool.json
+c952410f0d19cb8e2ab014b0db6cb62d2695d9cf data/minecraft/tags/block/beacon_base_blocks.json
+71ec063a343fa8713968208c49227c45b1202514 data/minecraft/tags/block/mineable/pickaxe.json
+4ab8c759cd7e981cdafe87bf117bfa5cc6280511 data/minecraft/tags/block/needs_iron_tool.json
 babde8dd4171dee360d4cb30a807760d5d258ff9 data/minecraft/tags/block/needs_stone_tool.json

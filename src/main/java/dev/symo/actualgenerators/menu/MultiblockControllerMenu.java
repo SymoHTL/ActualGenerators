@@ -65,13 +65,6 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
      * it opens and after every step while it is up.
      */
     public static final int BUTTON_REBUILD_PLAN = 502;
-    /**
-     * The resize popover, over the window's middle while it is up: the question, the plan (or
-     * what is in the way, in red), Rebuild and Cancel, and the preview row's eye and steppers on
-     * their usual spots under them. Not part of {@link #extraChrome()}: it is a popover and owns
-     * the window while it is up.
-     */
-    public static final MachineLayout.Box REBUILD_PANEL = MachineLayout.CONTENT;
     public static final MachineLayout.Box REBUILD_LINE = new MachineLayout.Box("rebuild line", 10, 27, 156, 10);
     public static final MachineLayout.Box REBUILD_PLAN = new MachineLayout.Box("rebuild plan", 10, 39, 156, 10);
     public static final MachineLayout.Box REBUILD_BUTTON = new MachineLayout.Box("rebuild", 10, 55, 77, 15);
@@ -348,6 +341,16 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
     public boolean canRebuild() {
         return rebuildWanted() && planBlocked() == 0 && planDown() + planUp() > 0;
+    }
+
+    /**
+     * The resize popover, over the window's middle while it is up: the question, the plan (or
+     * what is in the way, in red), Rebuild and Cancel, and the preview row's eye and steppers on
+     * their usual spots under them. Not part of {@link #extraChrome()}: it is a popover and owns
+     * the window while it is up.
+     */
+    public MachineLayout.Box rebuildPanel() {
+        return MachineLayout.content(windowHeight());
     }
 
     /**

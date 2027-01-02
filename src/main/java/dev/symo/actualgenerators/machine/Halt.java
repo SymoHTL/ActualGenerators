@@ -90,7 +90,13 @@ public enum Halt {
     /** The tool in a Block Shifter would break at the next block. */
     TOOL_WORN,
     /** What is in it goes into a recipe of this machine, and something else that recipe takes is not there at all. */
-    INGREDIENT_MISSING;
+    INGREDIENT_MISSING,
+    /** What is in the collider collides at a higher speed than its slider is set to; the number is that speed, in TeV. */
+    TOO_SLOW,
+    /** What is in the collider collides at a lower speed than its slider is set to; the number is that speed, in TeV. */
+    TOO_FAST,
+    /** What is in the collider would make a black hole, and none may open here. */
+    NO_BLACK_HOLE;
 
     private static final Halt[] VALUES = values();
 
@@ -124,10 +130,10 @@ public enum Halt {
     }
 
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
-    public MutableComponent line(int number) {
+    public MutableComponent line(long number) {
         if (this == NOT_ENDLESS && number > 0) {
             return Component.translatable(key() + ".counted", Numbers.sent(number));
         }
-        return Component.translatable(key(), this == RING_TOO_SMALL ? BeamSpeed.textOf(number) : Numbers.sent(number));
+        return Component.translatable(key(), Numbers.sent(number));
     }
 }

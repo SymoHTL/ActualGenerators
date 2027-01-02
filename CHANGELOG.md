@@ -31,8 +31,10 @@ guide is in English.
   **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
   **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four; up to three
   **Ore Maps** in it make it bring up more of the ore you want),
-  **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
-  Echo Shard or Nether Star), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
+  **Particle Collider** (set by a slider to the speed its particles collide at, up to 12,200,000,000,000,000 TeV: Darmstadtium out
+  of lead and nickel, a second Echo Shard or Nether Star in the larger rings, at full speed Quark Glue out of any pair, and out of
+  a Block of Darmstadtium and a Block of Lonsdaleite a black hole; the faster, the more FE a tick. A **Collision Timer** in its wall
+  sets the speed by what lies in the hatch), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   five **Flux Crystals** (Lead, Nickel, Silver, Lithium and Darmstadtium, each made out of two of
   the one before and four times its size and rate) and the **Flux Coupler**, which charges what you carry and wear from the
   crystals in it, or with an Uplink Module from your networks' Energy Injectors; with Curios it has its own slot there.
@@ -117,6 +119,9 @@ guide is in English.
 - Machines are heard while they work: the crusher at the frequency of its material, the collider
   at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
+- **Compressed Diamond**, **Double** and **Triple Compressed Diamond**: nine of a block each, and back. Those of AllTheCompressed,
+  Compressed Blocks and Compressium count as ours. **Lonsdaleite** grows out of a Triple Compressed Diamond in the Growth Chamber.
+  Lonsdaleite and Darmstadtium come as nuggets and blocks too; both blocks carry a beacon.
 - The Particle Collider shows the speed of its particle and the speed it is let in at, as a share of
   the speed of light, where other machines have a progress bar; Jade shows the same. You hear and see the
   particle speed up, enter, collide and slow down: a light comes out of the detector and races round the tube, quicker from

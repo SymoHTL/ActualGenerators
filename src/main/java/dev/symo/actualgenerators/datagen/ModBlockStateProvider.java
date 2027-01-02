@@ -176,6 +176,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         }
         plainCube(ModOres.ROCK_SALT.get(), "rock_salt");
         plainCube(ModOres.SALT_BLOCK.get(), "salt_block");
+        ModBlocks.packedMaterials().forEach(block -> plainCube(block.get(), block.getId().getPath()));
     }
 
     private void plainCube(Block block, String name) {
@@ -207,6 +208,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         pane(ModBlocks.REACTOR_GLASS.get(), "reactor_glass", GLASS_SHARES);
         // A hatch stands in a casing wall or in the array's deck, and is rimmed with whichever.
         casing(ModBlocks.REDSTONE_HATCH.get(), "redstone_hatch", "machine_casing", NO_DETAILS, HATCH_JOINS);
+        casing(ModBlocks.COLLISION_TIMER.get(), "collision_timer", "extreme_temperature_casing", NO_DETAILS, HATCH_JOINS);
         for (var hatch : ModBlocks.allHatches()) {
             casing(hatch.get(), hatch.getId().getPath(), "machine_casing", NO_DETAILS, HATCH_JOINS);
         }

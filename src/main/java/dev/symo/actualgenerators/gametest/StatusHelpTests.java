@@ -63,7 +63,8 @@ public class StatusHelpTests {
                     for (Halt why : Halt.values()) {
                         if (why != Halt.NONE) {
                             TranslatableContents words = (TranslatableContents) menu.haltHelp(why).getContents();
-                            said.put(words.getKey(), words.getArgs());
+                            // A number in a sentence is the business of the one window that says it.
+                            said.merge(words.getKey(), words.getArgs(), (before, now) -> now.length >= before.length ? now : before);
                         }
                     }
                     if (menu.hasModeButton()) {
@@ -87,8 +88,8 @@ public class StatusHelpTests {
         languages.forEach((language, lines) -> {
             said.forEach((key, numbers) -> {
                 String line = lines.getOrDefault(key, "");
-                for (Object ignored : numbers) {
-                    line = line.replaceFirst("%s", "1,000,000");
+                for (Object number : numbers) {
+                    line = line.replaceFirst("%s", number instanceof Component ? "12,200,000,000,000,000 TeV" : "1,000,000");
                 }
                 if (line.isBlank()) {
                     wrong.add(language + " has no " + key);

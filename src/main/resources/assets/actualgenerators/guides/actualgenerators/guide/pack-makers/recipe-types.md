@@ -63,11 +63,30 @@ Some types have an extra field:
 | Field | Type | Meaning |
 |---|---|---|
 | `heat` | `blast_smelting` | Required heat level, 1 by default. The Crude Blast Furnace reaches <Number of="crude_blast_furnace.heat" unit="">1</Number>, copper coils <Number of="electric_blast_furnace.copperCoilHeat" unit="">2</Number> and constantan coils <Number of="electric_blast_furnace.constantanCoilHeat" unit="">3</Number>. |
-| `beam` | `colliding` | Required beam energy in TeV, 0 by default. The three sizes reach <Number of="particle_collider.topBeam[0]" unit="TeV">2 TeV</Number>, <Number of="particle_collider.topBeam[1]" unit="TeV">7 TeV</Number> and <Number of="particle_collider.topBeam[2]" unit="TeV">14 TeV</Number>. |
+| `beam` | `colliding` | The speed the particles collide at, in TeV. Every speed a recipe uses becomes a step of the slider. The default is 0, which works at any speed. The small ring reaches <Number of="particle_collider.topBeam[0]" unit="TeV">2 TeV</Number>, the middle one <Number of="particle_collider.topBeam[1]" unit="TeV">7 TeV</Number> and the large one <Number of="particle_collider.fullSpeed" unit="TeV">12,200,000,000,000,000 TeV</Number>. |
+| `outcome` | `colliding` | `items` by default. The other two are explained under Collisions below. |
 | `vein` | `drilling` | How common the ore is and in which dimensions. Required. |
 
 If the hatches hold the inputs of several recipes, the recipe with the most different inputs runs first. This does not
 apply to the blast furnaces.
+
+## Collisions
+
+With `"outcome": "break_up"`, a recipe has no ingredients of its own. At its `beam`, the ingredients of every slower
+recipe are used up, and its results come out instead. With `"outcome": "black_hole"`, a recipe has no results. A black
+hole opens in the ring when it is done.
+
+```json
+{
+  "type": "actualgenerators:colliding",
+  "beam": 12200000000000000,
+  "outcome": "break_up",
+  "results": [
+    { "id": "actualgenerators:quark_glue", "count": 1 }
+  ],
+  "ticks": 20
+}
+```
 
 ## Drilling
 

@@ -58,7 +58,7 @@ When the Sugar runs out, the Refinery turns the Water into Salt. To prevent this
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_power, no_energy_hatch, no_recipe, no_fluid_output_hatch, no_item_output_hatch, no_room" />
+<Status ids="not_formed, no_power, no_energy_hatch, no_recipe, ingredient_missing, no_fluid_output_hatch, no_item_output_hatch, no_room" />
 
 ## Crafting
 

@@ -49,6 +49,8 @@ public final class SavesOfBeforeTests {
     private static final String FOLDER = "saves_of_before";
     /** The first file has 259; one with next to nothing in it was written by a run that was cut off. */
     private static final int FEWEST_SAMPLES = 200;
+    /** How far apart two fractions may be that differ in nothing but their last digit. */
+    private static final double ROUNDED = 1e-12;
     private static final byte NO_SWITCH = -1;
 
     private SavesOfBeforeTests() {
@@ -139,9 +141,10 @@ public final class SavesOfBeforeTests {
             }
         } else if (old instanceof NumericTag was && now instanceof NumericTag is) {
             // One kept in more room than before reads the old one as well: only the number counts. And with more slots than before
-            // a store holds what it held, which its items say by themselves.
+            // a store holds what it held, which its items say by themselves. A fraction kept in another unit comes back with its
+            // last digit rounded.
             boolean grown = at.endsWith("/Outputs/Size") && is.getAsLong() > was.getAsLong();
-            if (!grown && (was.getAsLong() != is.getAsLong() || was.getAsDouble() != is.getAsDouble())) {
+            if (!grown && (was.getAsLong() != is.getAsLong() || Math.abs(was.getAsDouble() - is.getAsDouble()) > ROUNDED * Math.abs(was.getAsDouble()))) {
                 wrong(name, at, "was " + old + " and is " + now, wrong);
             }
         } else if (!old.equals(now)) {

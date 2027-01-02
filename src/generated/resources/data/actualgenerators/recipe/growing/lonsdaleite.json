@@ -1,0 +1,30 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 64000,
+      "fluid": "actualgenerators:corium"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "actualgenerators:triple_compressed_diamond"
+    },
+    {
+      "count": 16,
+      "tag": "c:nether_stars"
+    },
+    {
+      "count": 64,
+      "item": "minecraft:echo_shard"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:lonsdaleite"
+    }
+  ],
+  "ticks": 12000
+}

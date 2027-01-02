@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.compat.jei;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.Fits;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.recipe.BreakUp;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.OreMapRecipe;
@@ -220,7 +221,8 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                         .filter(holder -> RecipePage.hasAPage(holder.value(), crude, electric)).toList());
         for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
             if (calculators.of(ModBlocks.plant(kind)) != null) {
-                registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()));
+                registration.addRecipes(ChemicalCategory.type(kind), level.getRecipeManager().getAllRecipesFor(kind.type()).stream()
+                        .map(holder -> BreakUp.shown(holder, level.getRecipeManager())).toList());
             }
         }
         if (crude != null) {

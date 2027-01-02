@@ -40,7 +40,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -119,6 +121,57 @@ public final class RecipePageTests {
         }
         helper.assertTrue(pages > 60, "recipe pages of ours to lay out, only " + pages);
         walk.report(helper, pages + " recipe pages");
+    }
+
+    /**
+     * The page of everything that collides says how fast, what the ring draws a tick and what one collision takes in all, whatever
+     * ring it is shown on: a larger one is done sooner for more a tick, and the sum stays.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyColliderPageSaysItsSpeedAndWhatItTakesInAll(GameTestHelper helper) {
+        Map<String, List<String>> wanted = new TreeMap<>(Map.of(
+                "darmstadtium_ingot", List.of("2 TeV", "20,000,000 FE"),
+                "gold_ingot", List.of("2 TeV", "20,000,000 FE"),
+                "echo_shard", List.of("7 TeV", "140,000,000 FE"),
+                "nether_star", List.of("14 TeV", "420,000,000 FE"),
+                "heart_of_the_sea", List.of("7 TeV", "140,000,000 FE"),
+                "enchanted_golden_apple", List.of("14 TeV", "420,000,000 FE"),
+                "heavy_core", List.of("14 TeV", "420,000,000 FE"),
+                "elytra", List.of("14 TeV", "420,000,000 FE"),
+                "quark_glue", List.of("12,200,000,000,000,000 TeV", "400,000,000 FE"),
+                "black_hole", List.of("12,200,000,000,000,000 TeV", "120,000,000,000 FE")));
+        Set<String> seen = new TreeSet<>();
+        List<String> wrong = new ArrayList<>();
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            if (!(holder.value() instanceof ChemicalRecipe recipe) || recipe.kind() != ChemicalRecipe.Kind.COLLIDING
+                    || !holder.id().getNamespace().equals(ActualGenerators.MODID)) {
+                continue;
+            }
+            String name = holder.id().getPath().substring(holder.id().getPath().lastIndexOf('/') + 1);
+            seen.add(name);
+            for (MultiblockPlan size : MultiblockPlan.of(ModBlocks.plant(recipe.kind())).sizes()) {
+                RecipePage page = RecipePage.of(recipe, size);
+                List<String> lines = page.lines().stream().map(line -> line.forms().getFirst().apply(Component.empty()).getString()).toList();
+                List<String> asked = wanted.getOrDefault(name, List.of("a page nobody reckoned", ""));
+                MultiblockPlan.Figures figures = figures(recipe, size);
+                String draws = Component.translatable("jei.actualgenerators.per_tick", PadWindowText.compact(figures.fe() / figures.lot())).getString();
+                if (lines.stream().noneMatch(line -> line.endsWith(asked.getFirst())) || lines.stream().noneMatch(line -> line.startsWith(asked.getLast()))
+                        || !lines.contains(draws) || page.total() == null || !page.total().getString().startsWith(asked.getLast())
+                        || page.tool() == null || !page.tool().need().getString().endsWith(asked.getFirst())) {
+                    wrong.add(name + " on " + size.sizeName().getString() + ": wanted " + asked + " and " + draws + ", said " + lines);
+                }
+            }
+        }
+        helper.assertValueEqual(seen, wanted.keySet(), "the recipes that collide");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " pages say something else: " + String.join("; ", wrong.stream().limit(3).toList()));
+        helper.succeed();
+    }
+
+    private static MultiblockPlan.Figures figures(ChemicalRecipe recipe, MultiblockPlan at) {
+        MultiblockPlan plan = at.bare();
+        MultiblockPlan.Choice choice = MultiblockPlan.choice(recipe);
+        plan.sizeFor(choice);
+        return plan.figures(choice);
     }
 
     /**

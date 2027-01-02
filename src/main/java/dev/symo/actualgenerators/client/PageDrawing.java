@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -9,6 +10,7 @@ import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.CalculatorPage;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.RecipePage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -17,6 +19,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -32,6 +35,8 @@ import java.util.List;
  * calculator's picture is one draw call ({@link BoxPicture}).
  */
 public final class PageDrawing {
+    private static final ResourceLocation BLACK_HOLE = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/black_hole.png");
+
     private PageDrawing() {
     }
 
@@ -55,6 +60,10 @@ public final class PageDrawing {
             } else {
                 Chrome.slotFrame(graphics, cell.x(), cell.y());
             }
+        }
+        if (page.hole() != null) {
+            MachineLayout.Box frame = page.hole();
+            graphics.blit(BLACK_HOLE, frame.x() + 1, frame.y() + 1, 0, 0, 16, 16, 16, 16);
         }
         long lasts = Math.max(1, page.arrowTicks()) * 50L;
         Chrome.progress(graphics, 0, 0, page.arrow(), (double) (Util.getMillis() % lasts) / lasts, true);
@@ -83,6 +92,9 @@ public final class PageDrawing {
         }
         if (page.tool() != null && Chrome.isOver(mouseX, mouseY, 0, 0, page.tool().icon())) {
             return List.of(page.tool().block().getName(), page.tool().need().copy().withStyle(ChatFormatting.GRAY));
+        }
+        if (page.hole() != null && Chrome.isOver(mouseX, mouseY, 0, 0, page.hole())) {
+            return List.of(ChemicalRecipe.blackHole(), ChemicalRecipe.blackHoleHint().withStyle(ChatFormatting.GRAY));
         }
         return stripStep(page, mouseX, mouseY) == 0 ? List.of() : List.of(CalculatorPage.stepHint());
     }

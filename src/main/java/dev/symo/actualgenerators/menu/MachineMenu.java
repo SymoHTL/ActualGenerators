@@ -637,7 +637,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /** The number in that reason's line, in a window whose machine has such a reason. */
-    protected int haltNumber() {
+    protected long haltNumber() {
         return 0;
     }
 

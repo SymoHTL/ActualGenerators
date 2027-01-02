@@ -57,6 +57,8 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.GEOTHERMAL_CASING.get());
         dropSelf(ModBlocks.EXTREME_TEMPERATURE_CASING.get());
         dropSelf(ModBlocks.REDSTONE_HATCH.get());
+        dropSelf(ModBlocks.COLLISION_TIMER.get());
+        ModBlocks.packedMaterials().forEach(block -> dropSelf(block.get()));
         for (var hatch : ModBlocks.allHatches()) {
             add(hatch.get(), this::itselfWithItsFluid);
         }

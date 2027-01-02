@@ -84,7 +84,7 @@ Click the mode button in the window to switch between two modes:
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_power, too_cold, no_recipe.alloys, no_recipe.smelting, no_item_input_hatch, no_item_output_hatch, no_room" />
+<Status ids="not_formed, no_power, too_cold, ingredient_missing, no_recipe.alloys, no_recipe.smelting, no_item_input_hatch, no_item_output_hatch, no_room" />
 
 ## Crafting
 

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.AddOnBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
@@ -387,8 +388,8 @@ public final class MultiblockPlanTests {
     }
 
     /**
-     * A crouched click with a hatch the machine has no use for, on a wall of the standing box, for
-     * every controller of the mod and every kind of hatch it does not take: the wall stays, the
+     * A click while sneaking with a hatch or an add-on the machine has no use for, on a wall of the standing box, for
+     * every controller of the mod and every kind of hatch and every add-on it does not take: the wall stays, the
      * hatch stays in the hand and the player is told why. The swap went through, and one wrong
      * hatch took the whole structure down (the judge, 2026-12-23). Mutation: no {@code acceptsHatch}
      * in {@code whoTakesNoHatchAt}.
@@ -397,9 +398,12 @@ public final class MultiblockPlanTests {
     public static void aHatchTheMachineHasNoUseForIsRefused(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         GameTestSequence sequence = helper.startSequence();
-        List<HatchBlock> hatches = new ArrayList<>(ModBlocks.allHatches().stream().map(hatch -> hatch.get())
+        List<Block> hatches = new ArrayList<>(ModBlocks.allHatches().stream().map(hatch -> hatch.get())
                 .filter(hatch -> hatch.tier() == MachineTier.NONE).toList());
         hatches.add(ModBlocks.REDSTONE_HATCH.get());
+        List<Block> addOns = BuiltInRegistries.BLOCK.stream().filter(AddOnBlock.class::isInstance).toList();
+        helper.assertTrue(!addOns.isEmpty(), "the rig: no add-on is looked at");
+        hatches.addAll(addOns);
         List<String> wrong = new ArrayList<>();
         int[] refused = {0};
         for (MultiblockPlan each : MultiblockPlan.all()) {
@@ -432,8 +436,9 @@ public final class MultiblockPlanTests {
                         }
                         helper.assertTrue(spot != null, "the rig: a wall of the " + name + " a hatch may sit in");
                         Block wall = helper.getBlockState(spot).getBlock();
-                        for (HatchBlock hatch : hatches) {
-                            if (standing.acceptsHatch(hatch.kind(), hatch.direction())) {
+                        for (Block hatch : hatches) {
+                            if (hatch instanceof HatchBlock door ? standing.acceptsHatch(door.kind(), door.direction())
+                                    : standing.acceptsAddOn((AddOnBlock) hatch)) {
                                 continue;
                             }
                             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(hatch));
@@ -636,8 +641,11 @@ public final class MultiblockPlanTests {
                     String what = BuiltInRegistries.BLOCK.getKey(calculator.block()).getPath() + ", choice " + index + ", a goal of " + goal;
                     int boxes = calculator.boxesWanted();
                     if (goal > high) {
-                        if (boxes * high < goal * 0.999999 || (boxes - 1) * high >= goal) {
-                            wrong.add(what + ": " + boxes + " boxes of " + high);
+                        // One box may still do it: where all upgrades together would draw more FE a tick than can be counted, the lot is cut,
+                        // and fewer of them make more.
+                        double each = found.rate(choice);
+                        if (boxes * each < goal * 0.999999 || (boxes - 1) * each >= goal) {
+                            wrong.add(what + ": " + boxes + " boxes of " + each);
                         }
                         continue;
                     }

@@ -1,9 +1,11 @@
 package dev.symo.actualgenerators.datagen;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.tags.ItemTags;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.WornCurios;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModTags;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -49,11 +52,32 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_CONSTANTAN);
         tag(ModTags.Items.INGOTS_DARMSTADTIUM).add(ModItems.DARMSTADTIUM_INGOT.get());
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_DARMSTADTIUM);
+        tag(ModTags.Items.NUGGETS_DARMSTADTIUM).add(ModItems.DARMSTADTIUM_NUGGET.get());
+        tag(ModTags.Items.NUGGETS_LONSDALEITE).add(ModItems.LONSDALEITE_NUGGET.get());
+        tag(Tags.Items.NUGGETS).addTag(ModTags.Items.NUGGETS_DARMSTADTIUM).addTag(ModTags.Items.NUGGETS_LONSDALEITE);
+        tag(ModTags.Items.GEMS_LONSDALEITE).add(ModItems.LONSDALEITE.get());
+        tag(Tags.Items.GEMS).addTag(ModTags.Items.GEMS_LONSDALEITE);
+        compressedDiamonds();
         tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
         tag(Tags.Items.TOOLS_WRENCH).add(ModItems.WRENCH.get());
         tag(WornCurios.FITS_COUPLER_SLOT).add(ModItems.FLUX_COUPLER.get());
         gear();
         ores();
+    }
+
+    /**
+     * Our three steps of packed diamond and the same step of the mods that pack any block in nines: one of
+     * theirs is worth exactly one of ours. None of those mods has to be there.
+     */
+    private void compressedDiamonds() {
+        List<TagKey<Item>> steps = List.of(ModTags.Items.COMPRESSED_DIAMOND, ModTags.Items.DOUBLE_COMPRESSED_DIAMOND, ModTags.Items.TRIPLE_COMPRESSED_DIAMOND);
+        List<Item> ours = List.of(ModItems.COMPRESSED_DIAMOND.get(), ModItems.DOUBLE_COMPRESSED_DIAMOND.get(), ModItems.TRIPLE_COMPRESSED_DIAMOND.get());
+        for (int step = 0; step < steps.size(); step++) {
+            tag(steps.get(step)).add(ours.get(step))
+                    .addOptional(ResourceLocation.fromNamespaceAndPath("allthecompressed", "diamond_block_" + (step + 1) + "x"))
+                    .addOptional(ResourceLocation.fromNamespaceAndPath("compressedblocks", "c" + step + "_diamond_block"))
+                    .addOptional(ResourceLocation.fromNamespaceAndPath("compressium", "diamond_" + (step + 1)));
+        }
     }
 
     /**
@@ -98,6 +122,10 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         }
         copy(ModOres.SALT_ORE_BLOCKS, ModOres.SALT_ORES);
         copy(ModOres.SALT_STORAGE_BLOCKS, ModOres.SALT_STORAGE);
+        for (var block : ModBlocks.packedMaterials()) {
+            String own = "storage_blocks/" + block.getId().getPath().replace("_block", "");
+            copy(ModTags.Blocks.common(own), ModTags.Items.common(own));
+        }
         dust(ModOres.SALT_DUSTS, ModOres.SALT.get());
     }
 

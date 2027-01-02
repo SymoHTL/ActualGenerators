@@ -17,6 +17,7 @@ this mod.
 | Lead, nickel, silver, tungsten, aluminum | `c:ores/lead`, `c:raw_materials/lead`, `c:dusts/lead`, `c:ingots/lead`, `c:storage_blocks/lead`, `c:storage_blocks/raw_lead`, and the same for the others |
 | Salt | `c:ores/salt`, `c:dusts/salt`, `c:storage_blocks/salt` |
 | Steel, constantan, darmstadtium | `c:ingots/steel`, `c:ingots/constantan`, `c:ingots/darmstadtium` |
+| Darmstadtium, Lonsdaleite | `c:nuggets/darmstadtium`, `c:storage_blocks/darmstadtium`, `c:gems/lonsdaleite`, `c:nuggets/lonsdaleite`, `c:storage_blocks/lonsdaleite` |
 | Iron, copper, gold, coal, calcite | `c:dusts/iron`, and the same for the others |
 | Silicon | `c:silicon` |
 
@@ -44,6 +45,7 @@ These tags start with `actualgenerators:`.
 
 | Other tag | Effect |
 |---|---|
+| `compressed_diamond`, `double_compressed_diamond`, `triple_compressed_diamond` (items) | Blocks that count as the Compressed Diamonds of this mod in every recipe. By default, those of AllTheCompressed, Compressed Blocks and Compressium. Add a block only if it is packed from nine of the step before. |
 | `blast_fuel` (items) | Fuel for the Crude Blast Furnace. The item also needs a burn time. |
 | `endless_in_large_pools` (fluids) | Fluids a Pump can take from a large pool without removing it. By default, water and lava. |
 | `thermal_brine` (fluids) | Brines that the Refinery turns into Thermal Sludge. By default, only the Thermal Brine of this mod. |

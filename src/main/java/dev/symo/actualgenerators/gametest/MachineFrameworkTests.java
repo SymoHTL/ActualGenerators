@@ -2932,7 +2932,7 @@ public final class MachineFrameworkTests {
                         }
                     }
                     PadWindowTests.LineCheck popover = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                            List.of(MultiblockControllerMenu.REBUILD_PANEL), failures, measured);
+                            List.of(menu.rebuildPanel()), failures, measured);
                     for (Component standing : sizes) {
                         for (Component target : sizes) {
                             for (int[] plan : RESIZE_PLANS) {

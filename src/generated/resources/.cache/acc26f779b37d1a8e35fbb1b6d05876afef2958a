@@ -1,4 +1,4 @@
-// 1.21.1	2027-01-02T13:17:27.9692181	Item Models: actualgenerators
+// 1.21.1	2027-01-02T14:58:13.4320805	Item Models: actualgenerators
 1c4981e8825337f1702227a710b71f4824419082 assets/actualgenerators/models/item/aluminum_dust.json
 d253e6e1100200054119dccd6ae1f7eae6b80d3e assets/actualgenerators/models/item/aluminum_ingot.json
 65ef1388bfd187c7ffae60fe9a21e079364fc035 assets/actualgenerators/models/item/arc_boots.json
@@ -102,6 +102,7 @@ efaf501b412b784aac275d9b393f4a453379bfa3 assets/actualgenerators/models/item/cop
 1c3c2c85c2e98cf3a5d86020d46cf6b4107d2b77 assets/actualgenerators/models/item/damper_module.json
 dd93e68310771b3ec180bfe488918bf70d701259 assets/actualgenerators/models/item/darmstadtium_flux_crystal.json
 67da1446cabd14280fc898503529e537f5a44b06 assets/actualgenerators/models/item/darmstadtium_ingot.json
+a19fd48a7c14020b726a88d12cd988d03f694006 assets/actualgenerators/models/item/darmstadtium_nugget.json
 955b990dfd0accaa4195e68678e0fe413272d792 assets/actualgenerators/models/item/diamond_tier_upgrade.json
 42d0b08f8bdae670f9c4767fac2582d289b42802 assets/actualgenerators/models/item/drilling_mud_bucket.json
 17f4a83fefee57eb6281e264f2672f3734150723 assets/actualgenerators/models/item/energy_upgrade.json
@@ -136,6 +137,8 @@ f6683bd627120dd83f7ab1d1bd41b11404c8cb8f assets/actualgenerators/models/item/lit
 cfc7bb8132d2c5698cc04cb405653c24545a590d assets/actualgenerators/models/item/lithium_flux_crystal.json
 226d24c7b5eb3be3010daff0f36824a59df28dbb assets/actualgenerators/models/item/live_edge_module.json
 daaf7f02b0b5ccae01244aef24ab7dc126a8dacc assets/actualgenerators/models/item/long_reach_module.json
+64cb6c8807b9736c562f92607ed1627010bff662 assets/actualgenerators/models/item/lonsdaleite.json
+e650585050c3a2cf67af82ad476b2800b7c0db43 assets/actualgenerators/models/item/lonsdaleite_nugget.json
 2db31e04eaf87946929c8aec65fcf2e8a8714297 assets/actualgenerators/models/item/magnet.json
 90db3d8752ecb3e193cfdbda54cdf0eca9faa695 assets/actualgenerators/models/item/magnet_module.json
 58d974850baf323e88cb1e1fdf138b700336dc95 assets/actualgenerators/models/item/netherite_tier_upgrade.json
@@ -146,6 +149,7 @@ f6ae3b3ea41cc12506f443f0d5b9618fd4590bbb assets/actualgenerators/models/item/nic
 46e25f8c7de2bd46a7f85fbf67c58b52cfd1005a assets/actualgenerators/models/item/overclock_upgrade.json
 06d04e3f8379770d02ec7f1b2db11aa7d3b92abd assets/actualgenerators/models/item/polymer.json
 982c3df5493319035a6a2102fa0d5ff3ab20c01b assets/actualgenerators/models/item/purifier_module.json
+b787bb673e3f6e7b62ea14732a1bf6e873ccc94e assets/actualgenerators/models/item/quark_glue.json
 02de2ab40cf35ed49dd475530ad3db809a5276f7 assets/actualgenerators/models/item/raw_bauxite.json
 7ba2ad22cee17e1d9edcfb66eb17b234affb3684 assets/actualgenerators/models/item/raw_lead.json
 3b20b3b75254da4fbbe550b0404494d7ee0882a8 assets/actualgenerators/models/item/raw_nickel.json

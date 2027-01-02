@@ -55,6 +55,10 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.CONSTANTAN_INGOT.get());
         basicItem(ModItems.SCINTILLATOR_CRYSTAL.get());
         basicItem(ModItems.DARMSTADTIUM_INGOT.get());
+        basicItem(ModItems.DARMSTADTIUM_NUGGET.get());
+        basicItem(ModItems.LONSDALEITE.get());
+        basicItem(ModItems.LONSDALEITE_NUGGET.get());
+        basicItem(ModItems.QUARK_GLUE.get());
         basicItem(ModItems.MAGNET.get());
         basicItem(ModItems.IRON_DUST.get());
         basicItem(ModItems.COPPER_DUST.get());

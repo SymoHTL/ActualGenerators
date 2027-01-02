@@ -237,7 +237,7 @@ final class MultiblockPreviewRow {
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         Font font = Minecraft.getInstance().font;
-        MachineLayout.Box panel = MultiblockControllerMenu.REBUILD_PANEL;
+        MachineLayout.Box panel = menu.rebuildPanel();
         Chrome.panel(graphics, left + panel.x(), top + panel.y(), panel.width(), panel.height());
         // The plan says what a rebuild would do or what stops it; the Rebuild button is there
         // only when a press rebuilds. The boxes first, then every word of the popover, which

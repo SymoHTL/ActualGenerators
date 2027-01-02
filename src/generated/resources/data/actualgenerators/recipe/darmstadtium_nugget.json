@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:ingots/darmstadtium"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "actualgenerators:darmstadtium_nugget"
+  }
+}

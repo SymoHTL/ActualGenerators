@@ -568,12 +568,12 @@ public final class PumpTests {
                 .thenExecuteFor(100, emptied)
                 .thenExecute(() -> {
                     Halt halt = pump(helper, at).halt();
-                    int sources = pump(helper, at).haltNumber();
+                    long sources = pump(helper, at).haltNumber();
                     Component tells = new PumpMenu(0, LogicPadTests.testPlayer(helper).getInventory(), pump(helper, at)).haltHelp(halt);
                     lake(helper, 2, 19, Blocks.AIR.defaultBlockState());
                     helper.assertValueEqual(pumped[0], 0, "the mB it still gets out of a pool of 576 sources");
                     helper.assertValueEqual(halt, Halt.NOT_ENDLESS, "what it says over it");
-                    helper.assertValueEqual(sources, 576, "the sources it says the pool has");
+                    helper.assertValueEqual(sources, 576L, "the sources it says the pool has");
                     helper.assertValueEqual(tells, PumpMenu.poolHelp(ServerConfig.PUMP_ENDLESS_SOURCES.get()), "what its window says to do");
                 })
                 .thenSucceed();

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "E": {
+      "item": "minecraft:echo_shard"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    " C ",
+    "BXB",
+    " E "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:collision_timer"
+  }
+}

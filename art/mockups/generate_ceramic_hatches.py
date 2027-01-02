@@ -1,5 +1,5 @@
-"""The hatches of every multiblock, the signs on their faces, the Crate and the Flux Rack, in white
-ceramic (ceramic.py). Run from the repository root:
+"""The hatches of every multiblock, the signs on their faces, the add-ons of its walls, the Crate and
+the Flux Rack, in white ceramic (ceramic.py). Run from the repository root:
 
     python art/mockups/generate_ceramic_hatches.py                 the textures, after check()
     python art/mockups/generate_ceramic_hatches.py --selftest      check() seen failing on broken textures
@@ -12,15 +12,17 @@ A hatch says what it is by three signs, and each of them works without its color
   blue or orange;
 - its grade by the door's collar in the grade's metal, and by the sill under it with one post for iron up
   to five for ultimate.
-The Redstone Hatch has neither way nor grade; what it wears is a heap of redstone dust.
+The Redstone Hatch has neither way nor grade; what it wears is a heap of redstone dust. An add-on has no
+sill either, for nothing goes through it: the Collision Timer is a round clock in the collider's own light.
 
-In a standing wall a hatch is only the door, with holes round it: the picture `_formed` lies on the
+In a standing wall a hatch or an add-on is only the door, with holes round it: the picture `_formed` lies on the
 plate of whichever wall it is let into, so that one door fits every casing.
 
 check() is run before anything is written:
 - what ceramic.py asks of every picture, so the light of a formed door is on the door;
 - a formed door leaves the wall's edge free, where the signs go as well, and has no hole in itself;
 - a loose hatch has the edge every loose hatch has, every hatch shows that it works, and never on its edge;
+  an add-on is held to the same;
 - the signs of the ways lie on the outermost two pixels;
 - a fuller Crate shows more, its edge does not change with it, and joined Crates run on into each other;
 - a Flux Rack's four cells are alike and run on into the next rack, its bars are the same whatever is in
@@ -125,6 +127,30 @@ DUST = pixel_map([
 # In a wall its frame is open for one pixel on either side: there the wall's own plate shows.
 DUST_DOOR = [row.replace("bwxyzxywvb", ".wxyzxywv.") for row in DUST]
 
+# The add-ons, the door of each and its light: a clock with its four marks and two hands.
+ADD_ONS = {
+    "collision_timer": ("ion", pixel_map([
+        "................",
+        "................",
+        ".....eeeedd.....",
+        "...eekkyykkdd...",
+        "...ekkkkkkkkd...",
+        "..ekkkkkyykkkd..",
+        "..ekkkkkyykkkd..",
+        "..dykkkkyykkyd..",
+        "..dykkkkzyyyyd..",
+        "..dkkkkkkyyykc..",
+        "..dkkkkkkkkkkc..",
+        "...dkkkkkkkkc...",
+        "...ddkkyykkcc...",
+        ".....ddcccc.....",
+        "................",
+        "................",
+    ])),
+}
+# What is let into a wall, by the end of its name.
+DOOR_NAMES = ("hatch", *ADD_ONS)
+
 
 def hatch(kind, way, grade, shell):
     """At rest and at work, on a shell or, for a wall, on nothing."""
@@ -143,6 +169,8 @@ def hatches(textures):
                 for grade in GRADES:
                     add(textures, f"{grade}{kind}_{way}hatch{suffix}", *hatch(kind, way, grade, shell))
         add(textures, f"redstone_hatch{suffix}", *(paint(lay(shell, dust), light("redstone", work)) for work in (False, True)))
+        for name, (hue, door) in ADD_ONS.items():
+            add(textures, f"{name}{suffix}", *(paint(lay(shell, door), light(hue, work)) for work in (False, True)))
 
 
 # What a hatch's open face wears on its edge: corners alone where the hatch leaves the face to others,
@@ -291,7 +319,8 @@ def holes_in(image):
 
 def check(textures, stuffs=STUFFS):
     check_colors(stuffs)
-    check_pictures(textures, lambda name: name.endswith("hatch_formed") or name.startswith("hatch_marker"))
+    formed_doors = tuple(f"{door}_formed" for door in DOOR_NAMES)
+    check_pictures(textures, lambda name: name.endswith(formed_doors) or name.startswith("hatch_marker"))
     blocks = {name: image for name, image in textures.items() if not name.endswith("_glow")}
     seen = {}
     for name, image in blocks.items():
@@ -300,7 +329,7 @@ def check(textures, stuffs=STUFFS):
 
     shell = paint(HATCH)
     for name, image in blocks.items():
-        if name.endswith(("hatch", "hatch_formed")):
+        if name.endswith(DOOR_NAMES + formed_doors):
             formed = name.endswith("_formed")
             assert f"{name}_glow" in textures, f"nothing on {name} shows that it works"
             for spot in AROUND:
@@ -376,6 +405,8 @@ CASES = [
     ("a light on a hatch's edge", "shines on its edge", dot("redstone_hatch_glow", 0, 8, "5")),
     ("a door over the wall's edge", "covers the edge of the wall", dot("iron_fluid_output_hatch_formed", 8, 1, "b")),
     ("a loose hatch with an edge of its own", "has an edge of its own at", dot("iron_fluid_output_hatch", 8, 0, "b")),
+    ("an add-on over the wall's edge", "collision_timer_formed covers the edge of the wall", dot("collision_timer_formed", 8, 1, "b")),
+    ("an add-on that does not show it works", "nothing on collision_timer shows", lambda textures: textures.pop("collision_timer_glow") and None),
     ("a hole in a door", "a hole in the door", dot("energy_input_hatch_formed", 8, 9, CLEAR)),
     ("a sign on the door", "lies on the door", dot("hatch_marker_both", 2, 2, "5")),
     ("a full Crate's own edge", "crate_3 has an edge of its own", dot("crate_3", 0, 5, "b")),

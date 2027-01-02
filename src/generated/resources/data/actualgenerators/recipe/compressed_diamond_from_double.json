@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "actualgenerators:double_compressed_diamond"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "actualgenerators:compressed_diamond"
+  }
+}

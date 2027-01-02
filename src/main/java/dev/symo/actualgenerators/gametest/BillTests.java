@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.BreakUp;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -712,6 +713,10 @@ public final class BillTests {
                 blast.results().forEach(result -> outputs.merge(result.getItem(), (long) result.getCount(), Long::sum));
                 blast.fluidResults().forEach(result -> outputs.merge(result.getFluid(), (long) result.getAmount(), Long::sum));
             } else if (recipe instanceof ChemicalRecipe chemical) {
+                if (chemical.outcome() == ChemicalRecipe.Outcome.BREAK_UP) {
+                    // It names nothing it takes: any pair of a slower recipe is broken up by it.
+                    chemical = BreakUp.shown(chemical, level.getRecipeManager());
+                }
                 switch (chemical.kind()) {
                     case REFINING -> kind = Kind.REFINE;
                     case REACTING -> kind = Kind.REACT;

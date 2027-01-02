@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.neoforged.neoforge.common.Tags;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 
 public class ModBlockTagsProvider extends BlockTagsProvider {
@@ -104,6 +105,18 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
         tag(Tags.Blocks.ORE_RATES_SINGULAR).add(ModOres.ROCK_SALT.get());
         tag(ModOres.SALT_STORAGE_BLOCKS).add(ModOres.SALT_BLOCK.get());
         tag(Tags.Blocks.STORAGE_BLOCKS).addTag(ModOres.SALT_STORAGE_BLOCKS);
+        packedMaterials();
+    }
+
+    /** Nine of a material in a block, each under a name of its own and under the pickaxe a block of diamond asks for. */
+    private void packedMaterials() {
+        for (var block : ModBlocks.packedMaterials()) {
+            TagKey<Block> own = ModTags.Blocks.common("storage_blocks/" + block.getId().getPath().replace("_block", ""));
+            tag(own).add(block.get());
+            tag(Tags.Blocks.STORAGE_BLOCKS).addTag(own);
+            tag(BlockTags.NEEDS_IRON_TOOL).add(block.get());
+        }
+        tag(BlockTags.BEACON_BASE_BLOCKS).add(ModBlocks.DARMSTADTIUM_BLOCK.get(), ModBlocks.LONSDALEITE_BLOCK.get());
     }
 
     private void pick(ModOres.Pick pick, Block... blocks) {

@@ -2003,14 +2003,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * The controller whose standing structure has this spot and does not take this hatch in it,
-     * or null: the spot is no hatch's, or the machine has no use for one of this kind that goes
-     * this way. Put there it would bring the structure down.
+     * The controller whose standing structure has this spot and does not take this hatch, or this
+     * add-on, in it, or null: the spot is no hatch's, or the machine has no use for one of this kind
+     * that goes this way. Put there it would bring the structure down.
      */
-    public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos, HatchBlock hatch) {
+    public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos, Block hatch) {
         return standingAt(level, pos, (controller, need) -> need == Requirement.SPECIAL
                 || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))
-                || need == Requirement.SHELL && !controller.acceptsHatch(hatch.kind(), hatch.direction()));
+                || need == Requirement.SHELL && !controller.takesInItsWall(hatch));
     }
 
     /** The same for a block that may go round a band and nowhere else: the controller that stands there and does not take it. */
@@ -2174,6 +2174,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         List<BlockPos> hatches = new ArrayList<>();
         List<BlockPos> redstone = new ArrayList<>();
+        List<BlockPos> addOns = new ArrayList<>();
         Shape shape = shapeOf(min, max);
         Requirement[] needs = Requirement.values();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -2190,9 +2191,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 if (hatch.kind() == HatchKind.REDSTONE) {
                     redstone.add(pos.immutable());
                 }
+            } else if (need == Requirement.SHELL && state.getBlock() instanceof AddOnBlock) {
+                addOns.add(pos.immutable());
             }
         }
-        return new Structure(min, max, List.copyOf(hatches), List.copyOf(redstone));
+        return new Structure(min, max, List.copyOf(hatches), List.copyOf(redstone), List.copyOf(addOns));
     }
 
     /** Whether a box stands with this block at a place that needs that: a second controller in the wall is none. */
@@ -2363,9 +2366,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return isWall(state) || state.getBlock() instanceof MultiblockControllerBlock;
     }
 
-    /** Casing or a hatch this machine takes: what a wall is whole with. */
+    /** Casing, or a hatch or an add-on this machine takes: what a wall is whole with. */
     protected final boolean isWall(BlockState state) {
-        return isCasing(state) || state.getBlock() instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction());
+        return isCasing(state) || takesInItsWall(state.getBlock());
+    }
+
+    /** Whether this is a hatch or an add-on, and one that may stand in this machine's wall where a casing would. */
+    public final boolean takesInItsWall(Block block) {
+        return block instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction())
+                || block instanceof AddOnBlock addOn && acceptsAddOn(addOn);
+    }
+
+    /** Whether this machine has a use for an add-on. */
+    public boolean acceptsAddOn(AddOnBlock addOn) {
+        return false;
     }
 
     private void attach(Level level, Structure found) {
@@ -2748,14 +2762,21 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * A formed box: its two corners, and where the hatches are.
      *
-     * @param min the corner with the smallest coordinates, a casing
-     * @param max the corner with the largest, also a casing
+     * @param min    the corner with the smallest coordinates, a casing
+     * @param max    the corner with the largest, also a casing
+     * @param addOns where the add-ons are ({@link AddOnBlock})
      */
-    public record Structure(BlockPos min, BlockPos max, List<BlockPos> hatches, List<BlockPos> redstoneHatches) {
+    public record Structure(BlockPos min, BlockPos max, List<BlockPos> hatches, List<BlockPos> redstoneHatches, List<BlockPos> addOns) {
+        /** A box without an add-on in its walls. */
+        public Structure(BlockPos min, BlockPos max, List<BlockPos> hatches, List<BlockPos> redstoneHatches) {
+            this(min, max, hatches, redstoneHatches, List.of());
+        }
+
         private static final String KEY_MIN = "Min";
         private static final String KEY_MAX = "Max";
         private static final String KEY_HATCHES = "Hatches";
         private static final String KEY_REDSTONE = "Redstone";
+        private static final String KEY_ADD_ONS = "AddOns";
 
         public int sizeX() {
             return max.getX() - min.getX() + 1;
@@ -2809,12 +2830,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             tag.putLong(KEY_MAX, max.asLong());
             tag.putLongArray(KEY_HATCHES, hatches.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putLongArray(KEY_REDSTONE, redstoneHatches.stream().mapToLong(BlockPos::asLong).toArray());
+            if (!addOns.isEmpty()) {
+                tag.putLongArray(KEY_ADD_ONS, addOns.stream().mapToLong(BlockPos::asLong).toArray());
+            }
             return tag;
         }
 
         public static Structure load(CompoundTag tag) {
             return new Structure(BlockPos.of(tag.getLong(KEY_MIN)), BlockPos.of(tag.getLong(KEY_MAX)),
-                    positions(tag.getLongArray(KEY_HATCHES)), positions(tag.getLongArray(KEY_REDSTONE)));
+                    positions(tag.getLongArray(KEY_HATCHES)), positions(tag.getLongArray(KEY_REDSTONE)),
+                    positions(tag.getLongArray(KEY_ADD_ONS)));
         }
 
         private static List<BlockPos> positions(long[] packed) {

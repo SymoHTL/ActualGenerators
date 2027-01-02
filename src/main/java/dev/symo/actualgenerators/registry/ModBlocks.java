@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.generator.TeslaArrayBlock;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.AddOnBlock;
 import dev.symo.actualgenerators.machine.multiblock.DrillPipeBlock;
 import dev.symo.actualgenerators.machine.multiblock.FluxGlassBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
@@ -49,6 +50,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
@@ -247,6 +249,37 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL));
 
+    // ---------------------------------------------------------------- materials, nine in a block
+
+    public static final DeferredBlock<Block> DARMSTADTIUM_BLOCK = BLOCKS.registerSimpleBlock("darmstadtium_block",
+            packed(MapColor.METAL, NoteBlockInstrument.IRON_XYLOPHONE));
+
+    /** Nine blocks of diamond in one, and nine of those, and nine of those: what Lonsdaleite grows out of. */
+    public static final DeferredBlock<Block> COMPRESSED_DIAMOND = BLOCKS.registerSimpleBlock("compressed_diamond",
+            packed(MapColor.DIAMOND, NoteBlockInstrument.BASEDRUM));
+    public static final DeferredBlock<Block> DOUBLE_COMPRESSED_DIAMOND = BLOCKS.registerSimpleBlock("double_compressed_diamond",
+            packed(MapColor.DIAMOND, NoteBlockInstrument.BASEDRUM));
+    public static final DeferredBlock<Block> TRIPLE_COMPRESSED_DIAMOND = BLOCKS.registerSimpleBlock("triple_compressed_diamond",
+            packed(MapColor.DIAMOND, NoteBlockInstrument.BASEDRUM));
+
+    public static final DeferredBlock<Block> LONSDALEITE_BLOCK = BLOCKS.registerSimpleBlock("lonsdaleite_block",
+            packed(MapColor.SAND, NoteBlockInstrument.BASEDRUM));
+
+    /** Every block above, in the order the creative tab shows them. */
+    public static List<DeferredBlock<Block>> packedMaterials() {
+        return List.of(DARMSTADTIUM_BLOCK, COMPRESSED_DIAMOND, DOUBLE_COMPRESSED_DIAMOND, TRIPLE_COMPRESSED_DIAMOND, LONSDALEITE_BLOCK);
+    }
+
+    /** As the game's own block of diamond or of iron. */
+    private static BlockBehaviour.Properties packed(MapColor colour, NoteBlockInstrument instrument) {
+        return BlockBehaviour.Properties.of()
+                .mapColor(colour)
+                .instrument(instrument)
+                .requiresCorrectToolForDrops()
+                .strength(5.0F, 6.0F)
+                .sound(SoundType.METAL);
+    }
+
     // ---------------------------------------------------------------- multiblocks
 
     /** The wall block of every multiblock. No block entity, no tick. */
@@ -268,6 +301,12 @@ public final class ModBlocks {
     public static final DeferredBlock<MultiblockCasingBlock> EXTREME_TEMPERATURE_CASING = BLOCKS.registerBlock(
             "extreme_temperature_casing",
             properties -> new MultiblockCasingBlock(properties, "extreme_temperature_casing"),
+            shell());
+
+    /** In the wall of a Particle Collider: sets the speed the particles collide at by what lies in the input hatches. */
+    public static final DeferredBlock<AddOnBlock> COLLISION_TIMER = BLOCKS.registerBlock(
+            "collision_timer",
+            AddOnBlock::new,
             shell());
 
     /** A redstone signal for the controller, read where the hatch is. */

@@ -63,7 +63,7 @@ A batch contains only one kind of item. You do not get experience for the smelte
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_fuel, too_little, no_recipe.alloys, no_recipe.smelting, no_item_input_hatch, no_item_output_hatch, no_room" />
+<Status ids="not_formed, no_fuel, too_little, ingredient_missing, no_recipe.alloys, no_recipe.smelting, no_item_input_hatch, no_item_output_hatch, no_room" />
 
 ## Crafting
 

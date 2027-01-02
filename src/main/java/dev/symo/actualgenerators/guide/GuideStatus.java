@@ -37,8 +37,9 @@ public record GuideStatus(Halt reason, Component title, Component help) {
                 if (!Language.getInstance().has(help)) {
                     throw new IllegalArgumentException("nothing says what to do about \"" + id + "\" (" + help + ")");
                 }
-                // One title has a number in it, which no page can know.
-                return new GuideStatus(reason, Component.translatable(title, "..."), Component.translatable(help));
+                // One title has a number in it, which no page can know, and what has to collide faster or slower has its speed in the sentence.
+                return new GuideStatus(reason, Component.translatable(title, "..."),
+                        Component.translatable(help, Component.translatable("gui.actualgenerators.collider.tev", "...")));
             }
         }
         throw new IllegalArgumentException("no machine gives the reason \"" + id + "\"");

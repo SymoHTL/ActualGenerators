@@ -7,8 +7,11 @@ import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -262,9 +265,20 @@ public class CrateBlockEntity extends BlockEntity {
             return Component.translatable("message.actualgenerators.crate.no_filled_ones");
         }
         ItemFamily kind = family();
-        return kind == null || kind.formOf(stack) >= 0 ? says()
-                : Component.translatable("message.actualgenerators.crate.another_kind",
-                        ComponentUtils.formatList(kind.inOrder(), ItemStack::getHoverName));
+        return kind == null || kind.formOf(stack) >= 0 ? says() : takesOnly(kind);
+    }
+
+    /**
+     * What a Crate with this kind in it takes: every form by its name, or the one people work with alone where the names together are
+     * longer than the one line there is over the hotbar.
+     */
+    public static Component takesOnly(ItemFamily kind) {
+        Component all = takesOnly(kind.inOrder());
+        return TextWidth.width(all.getString()) <= MachineLayout.NARROWEST_SCREEN ? all : takesOnly(List.of(kind.forms().get(kind.main())));
+    }
+
+    private static Component takesOnly(List<ItemStack> forms) {
+        return Component.translatable("message.actualgenerators.crate.another_kind", ComponentUtils.formatList(forms, ItemStack::getHoverName));
     }
 
     /** What is in it, for the line over the hotbar. */

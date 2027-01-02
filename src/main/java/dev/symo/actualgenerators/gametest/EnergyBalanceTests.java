@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -1891,8 +1892,10 @@ public final class EnergyBalanceTests {
             Map.entry("growth_chamber", Tiered.on(ServerConfig.CHAMBER_ENERGY_TIER)),
             // One rig in its chunk: several at work there share what one brings up, and its price.
             Map.entry("drilling_rig", Tiered.on(ServerConfig.RIG_ENERGY_TIER)),
-            // Each row collides what its ring is just fast enough for (NewMachineTests has the faster ones).
-            Map.entry("particle_collider", Tiered.on(ServerConfig.COLLIDER_ENERGY_TIER)),
+            // The tier is a collision at 2 TeV, and the faster the particles the more it draws. Each row collides what its ring is just
+            // fast enough for (ColliderSpeedTests has what lies beyond).
+            Map.entry("particle_collider", new Tiered(ServerConfig.COLLIDER_ENERGY_TIER,
+                    machine -> ((ParticleColliderBlockEntity) machine).collidesAt() / 2.0, " times its TeV over two")),
             // The tier is the furnace on copper coils; a hotter coil runs a lot shorter and draws
             // more by the ratio of the heats, so an item costs the same on any coil.
             Map.entry("electric_blast_furnace", new Tiered(ServerConfig.EBF_ENERGY_TIER,
@@ -1988,7 +1991,9 @@ public final class EnergyBalanceTests {
         }
         MultiblockPlan.Figures figures = plan.figures(choice);
         if (!plan.continuous()) {
-            helper.assertValueEqual(figures.lot(), controller.maxBatch(), name + ": the lot the calculator says it works");
+            // What a fast collision draws with every upgrade in is more than can be counted for a full ring: then the lot is smaller.
+            int most = controller instanceof ChemicalPlantBlockEntity plant ? plant.mostOf(choice.outcome(), choice.beam()) : controller.maxBatch();
+            helper.assertValueEqual(figures.lot(), most, name + ": the lot the calculator says it works");
         }
         double told = figures.fe() * share;
         note(name, "plan", String.format(Locale.ROOT, "%s, its calculator says %,.0f FE/t and its buffer saw %,.0f",
@@ -2080,6 +2085,7 @@ public final class EnergyBalanceTests {
                     }
                     helper.setBlock(controller, Blocks.AIR);
                     MultiblockRigs.buildPlant(helper, corner, kind, stop, pos -> true);
+                    MultiblockRigs.collideAt(helper, controller, recipe.get().beam());
                     for (MultiblockRigs.PlantDoor door : doors) {
                         helper.setBlock(door.at(), ModBlocks.hatch(door.kind(), door.direction(),
                                 door.kind() == HatchKind.ENERGY ? MachineTier.NONE : MachineTier.NETHERITE).get());

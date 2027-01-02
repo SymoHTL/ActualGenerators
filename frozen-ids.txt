@@ -238,6 +238,8 @@ config server particle_collider.capacityPerOperation long
 config server particle_collider.climbTicks int
 config server particle_collider.energyTier int
 config server particle_collider.fallFactor int
+config server particle_collider.fullSpeed long
+config server particle_collider.fullSpeedEnergy int
 config server particle_collider.topBeam list
 config server photovore.capacity long
 config server photovore.energyPerLightLevel int
@@ -311,6 +313,8 @@ minecraft:block actualgenerators:beam_tube
 minecraft:block actualgenerators:block_shifter
 minecraft:block actualgenerators:capacitance_cage
 minecraft:block actualgenerators:chemical_reactor
+minecraft:block actualgenerators:collision_timer
+minecraft:block actualgenerators:compressed_diamond
 minecraft:block actualgenerators:constantan_heating_coil
 minecraft:block actualgenerators:copper_heating_coil
 minecraft:block actualgenerators:corium
@@ -318,6 +322,7 @@ minecraft:block actualgenerators:corrosion_cell
 minecraft:block actualgenerators:crate
 minecraft:block actualgenerators:crude_blast_furnace
 minecraft:block actualgenerators:crystal_charger
+minecraft:block actualgenerators:darmstadtium_block
 minecraft:block actualgenerators:darmstadtium_storage_ring
 minecraft:block actualgenerators:deepslate_bauxite_ore
 minecraft:block actualgenerators:deepslate_lead_ore
@@ -334,6 +339,7 @@ minecraft:block actualgenerators:diamond_fluid_output_hatch
 minecraft:block actualgenerators:diamond_item_input_hatch
 minecraft:block actualgenerators:diamond_item_output_hatch
 minecraft:block actualgenerators:distillation_tray
+minecraft:block actualgenerators:double_compressed_diamond
 minecraft:block actualgenerators:drill_pipe
 minecraft:block actualgenerators:drilling_mud
 minecraft:block actualgenerators:drilling_rig
@@ -375,6 +381,7 @@ minecraft:block actualgenerators:lead_block
 minecraft:block actualgenerators:lead_ore
 minecraft:block actualgenerators:liquid_experience
 minecraft:block actualgenerators:logic_pad
+minecraft:block actualgenerators:lonsdaleite_block
 minecraft:block actualgenerators:machine_casing
 minecraft:block actualgenerators:netherite_energy_input_hatch
 minecraft:block actualgenerators:netherite_energy_output_hatch
@@ -411,6 +418,7 @@ minecraft:block actualgenerators:tesla_array
 minecraft:block actualgenerators:tesla_coil
 minecraft:block actualgenerators:thermal_brine
 minecraft:block actualgenerators:thermal_sludge
+minecraft:block actualgenerators:triple_compressed_diamond
 minecraft:block actualgenerators:tungsten_block
 minecraft:block actualgenerators:tungsten_storage_ring
 minecraft:block actualgenerators:ultimate_energy_input_hatch
@@ -510,6 +518,8 @@ minecraft:item actualgenerators:capacitance_cage
 minecraft:item actualgenerators:chemical_reactor
 minecraft:item actualgenerators:circuit_board
 minecraft:item actualgenerators:coal_dust
+minecraft:item actualgenerators:collision_timer
+minecraft:item actualgenerators:compressed_diamond
 minecraft:item actualgenerators:config_card
 minecraft:item actualgenerators:constantan_heating_coil
 minecraft:item actualgenerators:constantan_ingot
@@ -521,8 +531,10 @@ minecraft:item actualgenerators:crate
 minecraft:item actualgenerators:crude_blast_furnace
 minecraft:item actualgenerators:crystal_charger
 minecraft:item actualgenerators:damper_module
+minecraft:item actualgenerators:darmstadtium_block
 minecraft:item actualgenerators:darmstadtium_flux_crystal
 minecraft:item actualgenerators:darmstadtium_ingot
+minecraft:item actualgenerators:darmstadtium_nugget
 minecraft:item actualgenerators:darmstadtium_storage_ring
 minecraft:item actualgenerators:deepslate_bauxite_ore
 minecraft:item actualgenerators:deepslate_lead_ore
@@ -540,6 +552,7 @@ minecraft:item actualgenerators:diamond_item_input_hatch
 minecraft:item actualgenerators:diamond_item_output_hatch
 minecraft:item actualgenerators:diamond_tier_upgrade
 minecraft:item actualgenerators:distillation_tray
+minecraft:item actualgenerators:double_compressed_diamond
 minecraft:item actualgenerators:drill_pipe
 minecraft:item actualgenerators:drilling_mud_bucket
 minecraft:item actualgenerators:drilling_rig
@@ -604,6 +617,9 @@ minecraft:item actualgenerators:lithium_flux_crystal
 minecraft:item actualgenerators:live_edge_module
 minecraft:item actualgenerators:logic_pad
 minecraft:item actualgenerators:long_reach_module
+minecraft:item actualgenerators:lonsdaleite
+minecraft:item actualgenerators:lonsdaleite_block
+minecraft:item actualgenerators:lonsdaleite_nugget
 minecraft:item actualgenerators:machine_casing
 minecraft:item actualgenerators:magnet
 minecraft:item actualgenerators:magnet_module
@@ -628,6 +644,7 @@ minecraft:item actualgenerators:polymer_decking
 minecraft:item actualgenerators:pressure_casing
 minecraft:item actualgenerators:pump
 minecraft:item actualgenerators:purifier_module
+minecraft:item actualgenerators:quark_glue
 minecraft:item actualgenerators:raw_bauxite
 minecraft:item actualgenerators:raw_bauxite_block
 minecraft:item actualgenerators:raw_lead
@@ -672,6 +689,7 @@ minecraft:item actualgenerators:tesla_coil
 minecraft:item actualgenerators:thermal_brine_bucket
 minecraft:item actualgenerators:thermal_probe
 minecraft:item actualgenerators:thermal_sludge_bucket
+minecraft:item actualgenerators:triple_compressed_diamond
 minecraft:item actualgenerators:tungsten_block
 minecraft:item actualgenerators:tungsten_dust
 minecraft:item actualgenerators:tungsten_ingot
@@ -882,6 +900,8 @@ state actualgenerators:chemical_reactor facing=south
 state actualgenerators:chemical_reactor facing=west
 state actualgenerators:chemical_reactor formed=false
 state actualgenerators:chemical_reactor formed=true
+state actualgenerators:collision_timer formed=false
+state actualgenerators:collision_timer formed=true
 state actualgenerators:constantan_heating_coil formed=false
 state actualgenerators:constantan_heating_coil formed=true
 state actualgenerators:copper_heating_coil formed=false
@@ -1431,6 +1451,9 @@ word machine.multiblock.CoilPiece ring_x
 word machine.multiblock.CoilPiece ring_z
 word processing.BlastMode alloys
 word processing.BlastMode smelting
+word recipe.ChemicalRecipe$Outcome black_hole
+word recipe.ChemicalRecipe$Outcome break_up
+word recipe.ChemicalRecipe$Outcome items
 word storage.StorageRing darmstadtium
 word storage.StorageRing exotic_matter
 word storage.StorageRing steel

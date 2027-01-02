@@ -61,6 +61,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.BEAM_MAGNET.get());
                         output.accept(ModItems.BEAM_TUBE.get());
                         output.accept(ModItems.DETECTOR.get());
+                        output.accept(ModItems.COLLISION_TIMER.get());
                         output.accept(ModItems.ETHANOL_BUCKET.get());
                         output.accept(ModItems.ETHYLENE_BUCKET.get());
                         output.accept(ModItems.THERMAL_BRINE_BUCKET.get());
@@ -115,6 +116,15 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CONSTANTAN_INGOT.get());
                         output.accept(ModItems.SCINTILLATOR_CRYSTAL.get());
                         output.accept(ModItems.DARMSTADTIUM_INGOT.get());
+                        output.accept(ModItems.DARMSTADTIUM_NUGGET.get());
+                        output.accept(ModItems.DARMSTADTIUM_BLOCK.get());
+                        output.accept(ModItems.COMPRESSED_DIAMOND.get());
+                        output.accept(ModItems.DOUBLE_COMPRESSED_DIAMOND.get());
+                        output.accept(ModItems.TRIPLE_COMPRESSED_DIAMOND.get());
+                        output.accept(ModItems.LONSDALEITE.get());
+                        output.accept(ModItems.LONSDALEITE_NUGGET.get());
+                        output.accept(ModItems.LONSDALEITE_BLOCK.get());
+                        output.accept(ModItems.QUARK_GLUE.get());
                         output.accept(ModItems.MAGNET.get());
                         output.accept(ModItems.HAMMER.get());
                         output.accept(ModItems.WRENCH.get());

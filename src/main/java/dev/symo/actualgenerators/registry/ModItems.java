@@ -225,6 +225,10 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> REDSTONE_HATCH =
             ITEMS.registerItem("redstone_hatch", properties -> new HatchBlockItem(ModBlocks.REDSTONE_HATCH.get(), properties));
 
+    /** Let into a wall as a hatch is. */
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> COLLISION_TIMER =
+            ITEMS.registerItem("collision_timer", properties -> new HatchBlockItem(ModBlocks.COLLISION_TIMER.get(), properties));
+
     /** Every directional hatch's item, by kind, direction and grade, mirroring {@link ModBlocks#HATCHES}. */
     public static final Map<HatchKind, Map<HatchDirection, Map<MachineTier, DeferredItem<net.minecraft.world.item.BlockItem>>>> HATCH_ITEMS = hatchItems();
 
@@ -357,6 +361,30 @@ public final class ModItems {
 
     /** Element 110, lead and nickel run into each other in the Particle Collider. Under {@code c:ingots/darmstadtium}. */
     public static final DeferredItem<Item> DARMSTADTIUM_INGOT = ITEMS.registerSimpleItem("darmstadtium_ingot");
+
+    /** Nine to an ingot. Under {@code c:nuggets/darmstadtium}. */
+    public static final DeferredItem<Item> DARMSTADTIUM_NUGGET = ITEMS.registerSimpleItem("darmstadtium_nugget");
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DARMSTADTIUM_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.DARMSTADTIUM_BLOCK);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> COMPRESSED_DIAMOND = ITEMS.registerSimpleBlockItem(ModBlocks.COMPRESSED_DIAMOND);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DOUBLE_COMPRESSED_DIAMOND =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DOUBLE_COMPRESSED_DIAMOND);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> TRIPLE_COMPRESSED_DIAMOND =
+            ITEMS.registerSimpleBlockItem(ModBlocks.TRIPLE_COMPRESSED_DIAMOND);
+
+    /** Diamond with its layers stacked in a hexagon, grown in the Growth Chamber. Under {@code c:gems/lonsdaleite}. */
+    public static final DeferredItem<Item> LONSDALEITE = ITEMS.registerSimpleItem("lonsdaleite");
+
+    /** Nine to a gem. Under {@code c:nuggets/lonsdaleite}. */
+    public static final DeferredItem<Item> LONSDALEITE_NUGGET = ITEMS.registerSimpleItem("lonsdaleite_nugget");
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> LONSDALEITE_BLOCK = ITEMS.registerSimpleBlockItem(ModBlocks.LONSDALEITE_BLOCK);
+
+    /** What is left of two things that collide far faster than they hold together. */
+    public static final DeferredItem<Item> QUARK_GLUE = ITEMS.registerSimpleItem("quark_glue");
 
     /** Quartz reduced with carbon in the Electric Blast Furnace. Under {@code c:silicon}. */
     public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");

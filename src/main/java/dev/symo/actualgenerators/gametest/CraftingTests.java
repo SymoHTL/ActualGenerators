@@ -51,12 +51,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -87,6 +89,11 @@ import java.util.function.UnaryOperator;
 @PrefixGameTestTemplate(false)
 public final class CraftingTests {
     private static final String EMPTY = "empty";
+    /**
+     * What has no use before the Compound Pebble has its recipe, which takes one of it. The pebble's two nuggets are not here: each is part
+     * of a thing that is used. Gone from here with that recipe: {@link #everyMaterialOfOursIsUsed} is red for what is used and still here.
+     */
+    private static final Set<Supplier<Item>> WAITS_FOR_THE_PEBBLE = Set.of(ModItems.QUARK_GLUE);
 
     /** No recipe makes these yet: the last Storage Ring waits for the material it is made of. One that can be had leaves the list. */
     private static final Set<String> NOT_YET = Set.of("exotic_matter_storage_ring");
@@ -120,7 +127,7 @@ public final class CraftingTests {
      * (exactly {@link Item}, so no block, tool, upgrade or bucket). A round trip is not a use:
      * lead ingot, its dust and its block turn into each other and nothing else, so all three
      * count as unused until something outside that circle takes one of them. Polymer Decking,
-     * which never comes back apart, is a use of Polymer.
+     * which never comes back apart, is a use of Polymer, and so is a black hole of what makes one.
      */
     @GameTest(template = EMPTY)
     public static void everyMaterialOfOursIsUsed(GameTestHelper helper) {
@@ -128,12 +135,16 @@ public final class CraftingTests {
         Map<Item, Set<Item>> gives = new HashMap<>();
         Map<Item, Set<Item>> madeFrom = new HashMap<>();
         List<Set<Item>[]> edges = new ArrayList<>();
+        Set<Item> forAHole = new HashSet<>();
         for (RecipeHolder<?> recipe : level.getRecipeManager().getRecipes()) {
             Set<Item> in = new HashSet<>();
             for (Ingredient ingredient : recipe.value().getIngredients()) {
                 for (ItemStack option : ingredient.getItems()) {
                     in.add(option.getItem());
                 }
+            }
+            if (recipe.value() instanceof ChemicalRecipe chemical && chemical.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE) {
+                forAHole.addAll(in);
             }
             Set<Item> out = new HashSet<>();
             for (ItemStack result : results(level, recipe)) {
@@ -158,15 +169,15 @@ public final class CraftingTests {
             // Its circle: what it turns into that turns back into it.
             Set<Item> circle = reached(item, gives);
             circle.retainAll(reached(item, madeFrom));
-            boolean used = false;
+            boolean used = !Collections.disjoint(circle, forAHole);
             for (Set<Item>[] edge : edges) {
                 if (edge[0].stream().anyMatch(circle::contains) && edge[1].stream().anyMatch(out -> !circle.contains(out))) {
                     used = true;
                     break;
                 }
             }
-            if (!used) {
-                unused.add(holder.getId().getPath());
+            if (used == WAITS_FOR_THE_PEBBLE.stream().anyMatch(waits -> waits.get() == item)) {
+                unused.add(holder.getId().getPath() + (used ? " (but it is used, and no longer waits for a recipe)" : ""));
             }
         }
         helper.assertTrue(unused.isEmpty(), "no recipe takes " + unused

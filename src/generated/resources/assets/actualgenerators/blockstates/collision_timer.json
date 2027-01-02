@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/collision_timer"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/collision_timer_formed"
+    }
+  }
+}

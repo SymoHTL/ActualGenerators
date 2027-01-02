@@ -1,0 +1,12 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 12200000000000000,
+  "outcome": "break_up",
+  "results": [
+    {
+      "count": 1,
+      "id": "actualgenerators:quark_glue"
+    }
+  ],
+  "ticks": 20
+}

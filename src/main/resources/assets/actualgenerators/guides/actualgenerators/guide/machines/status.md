@@ -22,7 +22,7 @@ Hover over the line to see what you can do about it.
 
 ## Common Problems
 
-<Status ids="no_power, no_room, no_recipe, not_formed" />
+<Status ids="no_power, no_room, no_recipe, ingredient_missing, not_formed" />
 
 ## Energy and Progress
 

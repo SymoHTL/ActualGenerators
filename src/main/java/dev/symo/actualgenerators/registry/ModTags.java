@@ -30,9 +30,20 @@ public final class ModTags {
         public static final TagKey<Item> SILICON = common("silicon");
         public static final TagKey<Item> INGOTS_CONSTANTAN = common("ingots/constantan");
         public static final TagKey<Item> INGOTS_DARMSTADTIUM = common("ingots/darmstadtium");
+        public static final TagKey<Item> NUGGETS_DARMSTADTIUM = common("nuggets/darmstadtium");
+        public static final TagKey<Item> STORAGE_BLOCKS_DARMSTADTIUM = common("storage_blocks/darmstadtium");
+        public static final TagKey<Item> GEMS_LONSDALEITE = common("gems/lonsdaleite");
+        public static final TagKey<Item> NUGGETS_LONSDALEITE = common("nuggets/lonsdaleite");
+        public static final TagKey<Item> STORAGE_BLOCKS_LONSDALEITE = common("storage_blocks/lonsdaleite");
+        /**
+         * Nine Blocks of Diamond in one block, whoever made it: other mods have the same three steps, and a crafting grid
+         * with two recipes for the same nine blocks gives only one of the two. Datapack-editable.
+         */
+        public static final TagKey<Item> COMPRESSED_DIAMOND = ours("compressed_diamond");
+        public static final TagKey<Item> DOUBLE_COMPRESSED_DIAMOND = ours("double_compressed_diamond");
+        public static final TagKey<Item> TRIPLE_COMPRESSED_DIAMOND = ours("triple_compressed_diamond");
         /** What a blast furnace burns: any coal, and a block of it for nine. Datapack-editable. */
-        public static final TagKey<Item> BLAST_FUEL = ItemTags.create(
-                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "blast_fuel"));
+        public static final TagKey<Item> BLAST_FUEL = ours("blast_fuel");
 
         private Items() {
         }
@@ -40,6 +51,10 @@ public final class ModTags {
         /** {@code c:<name>}: the tag another mod's equivalent is under too. */
         public static TagKey<Item> common(String name) {
             return ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
+        }
+
+        private static TagKey<Item> ours(String name) {
+            return ItemTags.create(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name));
         }
     }
 

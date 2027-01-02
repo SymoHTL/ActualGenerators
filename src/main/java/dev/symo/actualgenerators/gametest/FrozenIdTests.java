@@ -88,7 +88,9 @@ public final class FrozenIdTests {
             "menu.NetworkOverviewMenu$Tab", "menu.PadWindowText$Align", "menu.PadWindowText$Tone",
             "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.BeamNews$What", "processing.BlastMode",
             "processing.ChemicalPlantBlockEntity$Note", "processing.DrillingRigBlockEntity$MapState",
+            "processing.ParticleColliderBlockEntity$Foretold",
             "processing.PlantShape$Part", "recipe.Calculator$Act", "recipe.Calculator$Tab", "recipe.ChemicalRecipe$Kind",
+            "recipe.ChemicalRecipe$Outcome",
             "registry.ModOres$Pick", "stats.Range", "storage.StorageRing", "world.SearchingMachineBlockEntity$Outcome");
     private static final String HEADER = """
             # Every id of Actual Generators a world keeps by name: one line a registered id

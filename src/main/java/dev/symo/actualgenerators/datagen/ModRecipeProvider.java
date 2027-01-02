@@ -271,6 +271,12 @@ public class ModRecipeProvider extends RecipeProvider {
         grow(output, "scintillator_crystal", new ItemStack(ModItems.SCINTILLATOR_CRYSTAL.get()), 50, 800,
                 SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 1), SizedIngredient.of(ModOres.LEAD.dusts(), 1),
                 SizedIngredient.of(ModOres.WOLFRAMITE.dusts(), 1));
+        // The one that grows out of Corium: what a black hole is made of is the dearest thing there is.
+        chemical(output, ChemicalRecipe.Kind.GROWING, "lonsdaleite",
+                List.of(SizedIngredient.of(ModTags.Items.TRIPLE_COMPRESSED_DIAMOND, 1), SizedIngredient.of(Tags.Items.NETHER_STARS, 16),
+                        SizedIngredient.of(Items.ECHO_SHARD, 64)),
+                List.of(SizedFluidIngredient.of(ModFluids.CORIUM.get(), 64_000)),
+                List.of(new ItemStack(ModItems.LONSDALEITE.get())), List.of(), 12_000);
     }
 
     private static void grow(RecipeOutput output, String name, ItemStack crystal, int brine, int ticks, SizedIngredient... from) {
@@ -307,6 +313,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 new ChemicalRecipe.Vein(weight, List.of(under))));
     }
 
+    /** Where two particles that meet have the energy a black hole takes, in TeV: the far right of the collider's slider. */
+    private static final long FULL_SPEED = 12_200_000_000_000_000L;
+
     /** The Particle Collider's: two things shot at each other, and the beam it takes, in TeV. */
     private static void colliding(RecipeOutput output) {
         collide(output, "darmstadtium_ingot", new ItemStack(ModItems.DARMSTADTIUM_INGOT.get()), 2, 400,
@@ -327,6 +336,12 @@ public class ModRecipeProvider extends RecipeProvider {
                 SizedIngredient.of(Items.ENCHANTED_GOLDEN_APPLE, 1), darmstadtium);
         collide(output, "heart_of_the_sea", new ItemStack(Items.HEART_OF_THE_SEA, 2), 7, 800,
                 SizedIngredient.of(Items.HEART_OF_THE_SEA, 1), darmstadtium);
+        // At the speed a black hole takes everything else breaks up.
+        accept(output, "black_hole", new ChemicalRecipe(ChemicalRecipe.Kind.COLLIDING,
+                List.of(SizedIngredient.of(ModTags.Items.STORAGE_BLOCKS_DARMSTADTIUM, 1), SizedIngredient.of(ModTags.Items.STORAGE_BLOCKS_LONSDALEITE, 1)),
+                List.of(), List.of(), List.of(), 6_000, FULL_SPEED, null, ChemicalRecipe.Outcome.BLACK_HOLE));
+        accept(output, "quark_glue", new ChemicalRecipe(ChemicalRecipe.Kind.COLLIDING, List.of(), List.of(),
+                List.of(new ItemStack(ModItems.QUARK_GLUE.get())), List.of(), 20, FULL_SPEED, null, ChemicalRecipe.Outcome.BREAK_UP));
     }
 
     private static void collide(RecipeOutput output, String name, ItemStack result, int beam, int ticks, SizedIngredient... from) {
@@ -542,6 +557,17 @@ public class ModRecipeProvider extends RecipeProvider {
         }
         crushTag(output, "rock_salt", ModOres.SALT_ORES, ModOres.SALT.get(), 2);
         packed(output, ModOres.SALT_DUSTS, ModOres.SALT_BLOCK.get(), ModOres.SALT.get(), "salt");
+        packed(output, ModTags.Items.INGOTS_DARMSTADTIUM, ModItems.DARMSTADTIUM_BLOCK.get(), ModItems.DARMSTADTIUM_INGOT.get(), "darmstadtium_ingot");
+        nuggets(output, ModTags.Items.NUGGETS_DARMSTADTIUM, ModTags.Items.INGOTS_DARMSTADTIUM, ModItems.DARMSTADTIUM_INGOT.get(),
+                ModItems.DARMSTADTIUM_NUGGET.get(), "darmstadtium_ingot");
+        packed(output, ModTags.Items.GEMS_LONSDALEITE, ModItems.LONSDALEITE_BLOCK.get(), ModItems.LONSDALEITE.get(), "lonsdaleite");
+        nuggets(output, ModTags.Items.NUGGETS_LONSDALEITE, ModTags.Items.GEMS_LONSDALEITE, ModItems.LONSDALEITE.get(),
+                ModItems.LONSDALEITE_NUGGET.get(), "lonsdaleite");
+        compressed(output, ModItems.COMPRESSED_DIAMOND.get(), Tags.Items.STORAGE_BLOCKS_DIAMOND, Items.DIAMOND_BLOCK, "diamond_block_from_compressed_diamond");
+        compressed(output, ModItems.DOUBLE_COMPRESSED_DIAMOND.get(), ModTags.Items.COMPRESSED_DIAMOND, ModItems.COMPRESSED_DIAMOND.get(),
+                "compressed_diamond_from_double");
+        compressed(output, ModItems.TRIPLE_COMPRESSED_DIAMOND.get(), ModTags.Items.DOUBLE_COMPRESSED_DIAMOND, ModItems.DOUBLE_COMPRESSED_DIAMOND.get(),
+                "double_compressed_diamond_from_triple");
     }
 
     /**
@@ -560,6 +586,39 @@ public class ModRecipeProvider extends RecipeProvider {
                 .requires(block)
                 .unlockedBy("has_block", has(block))
                 .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name + "_from_block"));
+    }
+
+    /**
+     * As {@link #packed}, of a block into a denser one. Nine of whatever counts as {@code from} go in,
+     * so that the same step of another mod is worth as much; out of the block comes {@code from} itself.
+     */
+    private static void compressed(RecipeOutput output, ItemLike block, TagKey<Item> nine, ItemLike from, String back) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, block)
+                .pattern("###")
+                .pattern("###")
+                .pattern("###")
+                .define('#', nine)
+                .unlockedBy("has_nine", has(nine))
+                .save(output);
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.BUILDING_BLOCKS, from, 9)
+                .requires(block)
+                .unlockedBy("has_block", has(block))
+                .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, back));
+    }
+
+    /** Nine nuggets to one of a thing and back. */
+    private static void nuggets(RecipeOutput output, TagKey<Item> nine, TagKey<Item> one, ItemLike whole, ItemLike nugget, String name) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, whole)
+                .pattern("###")
+                .pattern("###")
+                .pattern("###")
+                .define('#', nine)
+                .unlockedBy("has_nine", has(nine))
+                .save(output, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name + "_from_nuggets"));
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, nugget, 9)
+                .requires(one)
+                .unlockedBy("has_one", has(one))
+                .save(output);
     }
 
     /**
@@ -773,6 +832,17 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('M', ModItems.BEAM_MAGNET.get())
                 .define('D', ModItems.DETECTOR.get())
                 .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        // The Collision Timer has nothing to choose between before the middle ring, whose first recipe takes an Echo Shard.
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.COLLISION_TIMER.get())
+                .pattern(" C ")
+                .pattern("BXB")
+                .pattern(" E ")
+                .define('C', Items.CLOCK)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('E', Items.ECHO_SHARD)
+                .unlockedBy("has_casing", has(ModItems.EXTREME_TEMPERATURE_CASING.get()))
                 .save(output);
         // The Tesla Array's deck: Polymer pressed round an Extreme Temperature Casing with
         // aluminium, four at a time.

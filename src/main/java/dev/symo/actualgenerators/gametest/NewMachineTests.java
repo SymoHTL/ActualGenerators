@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
@@ -406,7 +407,9 @@ public final class NewMachineTests {
      */
     @GameTest(template = RING, timeoutTicks = 12000)
     public static void everyRecipeOfTheColliderGivesExactlyItsResultsInTheRingItNeeds(GameTestHelper helper) {
-        List<RecipeHolder<ChemicalRecipe>> recipes = recipes(helper, COLLIDING);
+        // What comes of everything else at the far right, and the black hole there, have their own tests (ColliderSpeedTests).
+        List<RecipeHolder<ChemicalRecipe>> recipes = recipes(helper, COLLIDING).stream()
+                .filter(holder -> holder.value().outcome() == ChemicalRecipe.Outcome.ITEMS).toList();
         helper.assertTrue(recipes.size() >= 4, "the collider's recipes: " + recipes.size());
         GameTestSequence sequence = helper.startSequence();
         Set<Integer> stops = new HashSet<>();
@@ -443,6 +446,8 @@ public final class NewMachineTests {
 
     /** One lot of a recipe in a plant of its own: what goes in, what has to come out. */
     private static final class OneLot {
+        /** Ticks of its work a lot is watched for at most. */
+        private static final int LONGEST_RUN = 1_000;
         private final GameTestHelper helper;
         private final RecipeHolder<ChemicalRecipe> holder;
         private final ChemicalRecipe recipe;
@@ -476,6 +481,14 @@ public final class NewMachineTests {
 
         void build() {
             NewMachineTests.build(helper, corner, recipe.kind(), stop, true);
+            MultiblockRigs.collideAt(helper, controller, recipe.beam());
+            int most = recipe.fluidIngredients().stream().mapToInt(SizedFluidIngredient::amount).sum()
+                    * SHEET.get(recipe.kind()).get(stop - 1).operations();
+            for (MachineTier tier : MachineTier.values()) {
+                if (most > 0 && most > hatch(helper, hatches.fluidIn()).tank().getCapacity()) {
+                    helper.setBlock(hatches.fluidIn(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, tier).get());
+                }
+            }
         }
 
         void charge() {
@@ -505,6 +518,11 @@ public final class NewMachineTests {
                     MachineFrameworkTests.assertWindowFits(helper, controller, holder.id() + " running");
                 } catch (GameTestAssertException failed) {
                     wrong = failed;
+                }
+                if (recipe.ticks() > LONGEST_RUN) {
+                    // What is left of it is what the others take in all.
+                    load(helper, controller, tag -> tag.putInt("Progress",
+                            (int) (ChemicalPlantBlockEntity.WHOLE_OPERATION * (1 - LONGEST_RUN / (double) recipe.ticks()))));
                 }
             }
         }
@@ -1075,7 +1093,7 @@ public final class NewMachineTests {
                     // The magnets and the particle in them, as far as they would be by then.
                     load(helper, controller, tag -> {
                         tag.putInt("Beam", climb - near);
-                        tag.putDouble("Speed", BeamSpeed.ofLight(2.0 * (climb - near) / climb));
+                        tag.putDouble("Tev", 2.0 * (climb - near) / climb);
                     });
                 })
                 .thenWaitUntil(() -> {
@@ -1167,6 +1185,7 @@ public final class NewMachineTests {
                     helper.assertTrue(done[0] > 0 && done[0] < 0.51, "by the middle of the batch: " + done[0]);
                     // As it is loaded: from a save of the version before, which knew no particle.
                     load(helper, controller, tag -> {
+                        tag.remove("Tev");
                         tag.remove("Speed");
                         tag.remove("Inserted");
                     });
@@ -1220,24 +1239,26 @@ public final class NewMachineTests {
     }
 
     /**
-     * One unit for the collider wherever a player reads it, the share of the speed of light: 2, 7 and 14 TeV as the shipped
-     * rings give them, never the speed of light itself, and in no line of either language the TeV of the recipe files.
+     * One unit for how fast a particle is, the share of the speed of light: 2, 7 and 14 TeV as the shipped rings give them, never the
+     * speed of light itself, and past 0.999 a nine more for every ten times as much. What the slider, the recipes and the help of a status
+     * say is the other number, how many TeV the two collide at, and one line of each language has that unit.
      */
     @GameTest(template = EMPTY)
     public static void aParticlesSpeedIsAlwaysAShareOfLights(GameTestHelper helper) {
         List<String> read = new ArrayList<>();
-        for (int tev : new int[]{0, 2, 7, 14, 1_000_000}) {
-            read.add(english(BeamSpeed.textOf(tev)));
+        for (long tev : new long[]{0, 2, 7, 14, 999, 9_998, 1_000_000, 12_200_000_000_000_000L}) {
+            read.add(english(BeamSpeed.text(BeamSpeed.reading(tev))));
         }
-        helper.assertValueEqual(read, List.of("0.000 c", "0.667 c", "0.875 c", "0.933 c", "0.999 c"), "0, 2, 7, 14 and a million TeV");
-        helper.assertValueEqual(english(Halt.RING_TOO_SMALL.line(14)), "Needs 0.933 c", "what a ring too small says");
+        helper.assertValueEqual(read, List.of("0.000 c", "0.667 c", "0.875 c", "0.933 c", "0.999 c", "0.999 c", "0.999999 c", "0.9999999999999999 c"),
+                "0, 2, 7, 14, 999, 9,998, a million and as many TeV as there are");
+        helper.assertValueEqual(english(BeamSpeed.shortText(BeamSpeed.reading(12_200_000_000_000_000L))), "0.9999999\u2026 c", "the last of them beside the gauge");
         List<String> wrong = new ArrayList<>();
         MachineWindowText.languages().forEach((language, lines) -> lines.forEach((key, line) -> {
-            if (line.contains("TeV")) {
+            if (line.contains("TeV") && !key.equals("gui.actualgenerators.collider.tev")) {
                 wrong.add(language + " " + key + " \"" + line + "\"");
             }
         }));
-        helper.assertTrue(wrong.isEmpty(), "lines with another unit than c: " + wrong);
+        helper.assertTrue(wrong.isEmpty(), "lines that write TeV themselves: " + wrong);
         helper.succeed();
     }
 
@@ -1304,7 +1325,10 @@ public final class NewMachineTests {
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, COLLIDING, large);
         double[] done = new double[1];
         helper.startSequence()
-                .thenExecute(() -> build(helper, CORNER, COLLIDING, large, true))
+                .thenExecute(() -> {
+                    build(helper, CORNER, COLLIDING, large, true);
+                    MultiblockRigs.collideAt(helper, controller, holder.value().beam());
+                })
                 .thenExecuteAfter(2, () -> holder.value().ingredients().forEach(ingredient ->
                         put(helper, hatches.itemIn(), ingredient.getItems()[0].getItem(), ingredient.count())))
                 .thenWaitUntil(() -> {

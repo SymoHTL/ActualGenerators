@@ -15,6 +15,7 @@ field ChemicalRecipe dimensions
 field ChemicalRecipe fluid_ingredients
 field ChemicalRecipe fluid_results
 field ChemicalRecipe ingredients
+field ChemicalRecipe outcome
 field ChemicalRecipe results
 field ChemicalRecipe ticks
 field ChemicalRecipe vein
@@ -217,6 +218,7 @@ key MachineEnergyStorage Energy
 key MachineItemHandler Items
 key MachineItemHandler Size
 key MachineItemHandler Slot
+key MultiblockControllerBlockEntity AddOns
 key MultiblockControllerBlockEntity HalfDown
 key MultiblockControllerBlockEntity Hatches
 key MultiblockControllerBlockEntity Max
@@ -281,10 +283,15 @@ key PadSnapshot Network
 key PadSnapshot Slot
 key PadSnapshot Upgrades
 key ParticleColliderBlockEntity Beam
+key ParticleColliderBlockEntity CollidesAt
 key ParticleColliderBlockEntity DrivenAt
 key ParticleColliderBlockEntity Inserted
 key ParticleColliderBlockEntity LotBeam
+key ParticleColliderBlockEntity OpensAHole
+key ParticleColliderBlockEntity Placer
+key ParticleColliderBlockEntity Refused
 key ParticleColliderBlockEntity Speed
+key ParticleColliderBlockEntity Tev
 key PhotovoreBlockEntity Owed
 key PhotovoreBlockEntity Placer
 key PhotovoreBlockEntity Progress

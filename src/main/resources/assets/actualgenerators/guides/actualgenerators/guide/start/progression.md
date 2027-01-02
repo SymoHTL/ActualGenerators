@@ -18,7 +18,7 @@ Each stage gives you the materials for the next one.
 | 4 | [Refinery](../multiblocks/refinery.md), [Chemical Reactor](../multiblocks/chemical-reactor.md) | Polymer from sugar, Circuit Boards |
 | 5 | [Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md), [Growth Chamber](../multiblocks/growth-chamber.md) | Thermal Brine, Lithium Carbonate, crystals |
 | 6 | [Drilling Rig](../multiblocks/drilling-rig.md) | Ores from bedrock |
-| 7 | [Particle Collider](../multiblocks/particle-collider.md) | Darmstadtium for Ultimate Tier Upgrades |
+| 7 | [Particle Collider](../multiblocks/particle-collider.md) | Darmstadtium for Ultimate Tier Upgrades, Quark Glue |
 | 8 | [Tesla Array](../generators/tesla-array.md) | The endgame generator |
 
 You can build the Tesla Array without a Particle Collider.

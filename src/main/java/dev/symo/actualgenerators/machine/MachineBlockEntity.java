@@ -1030,8 +1030,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return true;
     }
 
-    /** The number the line of {@link #halt()} has in it, for a reason that has one: the beam a collision asks for. */
-    public int haltNumber() {
+    /** The number {@link #halt()} is about, in its line or in what it says to do, for a reason that has one: the beam a collision asks for. */
+    public long haltNumber() {
         return 0;
     }
 

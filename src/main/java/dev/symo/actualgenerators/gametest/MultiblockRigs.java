@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.machine.CardContents;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -9,9 +10,11 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.PlantShape;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
@@ -197,6 +200,22 @@ public final class MultiblockRigs {
             case REFINING -> buildRefinery(helper, corner, stop, place);
             case REACTING -> buildReactor(helper, corner, stop, place);
             default -> buildShape(helper, corner, plan(kind, stop), place);
+        }
+        BlockPos controller = plantController(corner, kind, stop);
+        if (place.test(controller)) {
+            collideAt(helper, controller, ParticleColliderBlockEntity.topAt(ChemicalPlantBlockEntity.MIN_STOP));
+        }
+    }
+
+    /** The slider of a Particle Collider as a Config Card carries it. */
+    static CardContents.Setting sliderOnACard(ParticleColliderBlockEntity ring) {
+        return CardContents.of(ring).settings().stream().filter(setting -> setting.key().equals("collides_at")).findFirst().orElseThrow();
+    }
+
+    /** Sets the slider of a Particle Collider, as a Config Card does and so whether the ring stands yet or not; any other machine has none. */
+    static void collideAt(GameTestHelper helper, BlockPos controller, long tev) {
+        if (helper.getBlockEntity(controller) instanceof ParticleColliderBlockEntity ring) {
+            sliderOnACard(ring).write().accept(Long.toString(tev), null);
         }
     }
 

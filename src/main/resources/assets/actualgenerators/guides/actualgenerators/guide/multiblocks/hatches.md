@@ -98,6 +98,15 @@ Stratum Tank or a Depot.
 In **Control** mode, a redstone signal at the hatch works like a signal at the controller. In the other modes, the
 hatch outputs a signal. It can show that the machine is working or how full its energy buffer is.
 
+## Add-Ons
+
+Some multiblocks accept add-ons. An add-on is a block that gives the machine a new function. Place it like a hatch:
+sneak and right-click a casing with the add-on in your hand.
+
+| Add-on | Machine | Function |
+|---|---|---|
+| <ItemLink id="collision_timer" /> | [Particle Collider](collision-speed.md) | Sets the speed for each recipe |
+
 ## Troubleshooting
 
 <Status ids="no_item_input_hatch, no_item_output_hatch, no_room.hatch, filtered, hatch_taken" />

@@ -56,7 +56,7 @@ Ethylene and Thermal Sludge come from the [Refinery](refinery.md).
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_power, no_energy_hatch, no_recipe, no_item_output_hatch, no_fluid_output_hatch, no_room" />
+<Status ids="not_formed, no_power, no_energy_hatch, no_recipe, ingredient_missing, no_item_output_hatch, no_fluid_output_hatch, no_room" />
 
 ## Crafting
 

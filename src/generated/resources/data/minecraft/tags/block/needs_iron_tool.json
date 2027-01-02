@@ -11,6 +11,11 @@
     "actualgenerators:wolframite_ore",
     "actualgenerators:deepslate_wolframite_ore",
     "actualgenerators:raw_wolframite_block",
-    "actualgenerators:tungsten_block"
+    "actualgenerators:tungsten_block",
+    "actualgenerators:darmstadtium_block",
+    "actualgenerators:compressed_diamond",
+    "actualgenerators:double_compressed_diamond",
+    "actualgenerators:triple_compressed_diamond",
+    "actualgenerators:lonsdaleite_block"
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 12200000000000000,
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:storage_blocks/darmstadtium"
+    },
+    {
+      "count": 1,
+      "tag": "c:storage_blocks/lonsdaleite"
+    }
+  ],
+  "outcome": "black_hole",
+  "ticks": 6000
+}

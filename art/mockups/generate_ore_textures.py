@@ -83,7 +83,7 @@ RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "wolframite": WOLFRAM
 METAL_RAMPS = {"lead": LEAD, "nickel": NICKEL, "silver": SILVER, "tungsten": TUNGSTEN, "aluminum": ALUMINUM}
 INGOT_METALS = tuple(METAL_RAMPS)
 # Every ingot of the mod is one bar; steel, constantan and darmstadtium have no ore, so they are
-# here for their ingot alone (no dust, no block).
+# here for their ingot alone (no dust; of the three only darmstadtium has a block, and a nugget).
 INGOT_RAMPS = {**METAL_RAMPS, "steel": STEEL, "constantan": CONSTANTAN, "darmstadtium": DARMSTADTIUM}
 # lift and glints of a dust that would otherwise be another dust's twin
 DUST_LOOK = {"silver": (1, ((5, 7), (8, 9), (4, 10), (10, 11), (7, 6)))}
@@ -331,7 +331,7 @@ def salt_block(shift=(0, 0)):
 
 def metal_block(metal, style=None):
     """A cast block: a bevel all round and two grooves across, the way the game casts its own."""
-    ramp = METAL_RAMPS[metal]
+    ramp = INGOT_RAMPS[metal]
     if (style or METAL_PICK) == "recolour":
         return recolour(the_games("iron_block", "block"), ramp)
     image = Image.new("RGBA", (SIZE, SIZE), ramp[3] + (255,))
@@ -482,7 +482,7 @@ def recoloured():
         out[f"raw_{metal}_block"] = ramp
     for metal in INGOT_METALS:
         out[f"{metal}_block"] = METAL_RAMPS[metal]
-    return out
+    return out | {"darmstadtium_block": DARMSTADTIUM, "darmstadtium_nugget": DARMSTADTIUM}
 
 
 def check_every_ingot_is_ours(on_disk, written):
@@ -506,6 +506,8 @@ def everything():
     out["steel_ingot"] = (ITEMS, ingot("steel"))
     out["constantan_ingot"] = (ITEMS, ingot("constantan"))
     out["darmstadtium_ingot"] = (ITEMS, ingot("darmstadtium"))
+    out["darmstadtium_block"] = (BLOCKS, metal_block("darmstadtium"))
+    out["darmstadtium_nugget"] = (ITEMS, recolour(the_games("iron_nugget", "item"), DARMSTADTIUM))
     out["rock_salt"] = (BLOCKS, rock_salt())
     out["salt_block"] = (BLOCKS, salt_block())
     out["salt"] = (ITEMS, dust(SALT))

@@ -221,7 +221,7 @@ public final class BeamLightTests {
     /** What a ring says of one particle: so many ticks to the speed it is let in at, and so many from there to the collision. */
     private static final class Ride {
         private final int stop;
-        private final int beam;
+        private final long beam;
         private final RingLight ring;
         private final BeamShow show;
         private final double round;
@@ -230,7 +230,7 @@ public final class BeamLightTests {
         private final int way;
         private int tick;
 
-        private Ride(int stop, int beam, int climb, int way) {
+        private Ride(int stop, long beam, int climb, int way) {
             this.stop = stop;
             this.beam = beam;
             ring = RingLight.of(stop);
@@ -252,11 +252,19 @@ public final class BeamLightTests {
                     rides.add(new Ride(stop, ParticleColliderBlockEntity.topAt(beam), 1200, 400));
                 }
             }
+            // The far right of the largest ring's slider: as good as the speed of light, and a float says it is. A black hole's lot with every upgrade in, and bare.
+            for (int ticks : new int[]{ParticleColliderBlockEntity.RIDE_TICKS, 667, 6000}) {
+                rides.add(new Ride(MAX_STOP, ParticleColliderBlockEntity.sliderTop(MAX_STOP), ticks / 2, ticks - ticks / 2));
+            }
             return rides;
         }
 
+        /** Even steps of its share of the speed of light; faster than the ring's own top, half of the way to that and then ten times as fast and ten times as fast. */
         private double speed(int ticks) {
-            return ticks < 0 ? 0 : top * Math.min(1, ticks / (double) climb);
+            double share = Math.clamp(ticks / (double) climb, 0, 1);
+            double own = ParticleColliderBlockEntity.topAt(stop);
+            return beam <= own || share >= 1 ? top * share
+                    : share <= 0.5 ? 2 * share * BeamSpeed.ofLight(own) : BeamSpeed.ofLight(own * Math.pow(beam / own, 2 * share - 1));
         }
 
         private BeamNews news(BeamNews.What what) {

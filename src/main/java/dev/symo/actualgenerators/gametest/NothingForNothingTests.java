@@ -310,7 +310,7 @@ public final class NothingForNothingTests {
                 .thenExecute(() -> {
                     PumpBlockEntity pump = EnergyBalanceTests.at(helper, at, PumpBlockEntity.class);
                     says[0] = pump.halt();
-                    wanted[0] = pump.sourcesWanted() + pump.haltNumber();
+                    wanted[0] = (int) (pump.sourcesWanted() + pump.haltNumber());
                     pool.forEach(pos -> helper.setBlock(pos, Blocks.LAVA));
                     WorldMachineRigs.setMode(pump, "drain");
                     WorldMachineRigs.setMode(pump, "pump");

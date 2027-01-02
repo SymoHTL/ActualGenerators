@@ -12,8 +12,8 @@ item_ids:
 
 # Growth Chamber
 
-The Growth Chamber grows crystals such as Nether Quartz, Amethyst Shards, <ItemLink id="scintillator_crystal" /> and
-[Flux Crystals](../storage/flux-crystals.md).
+The Growth Chamber grows crystals such as Nether Quartz, Amethyst Shards, <ItemLink id="scintillator_crystal" />,
+[Flux Crystals](../storage/flux-crystals.md) and [Lonsdaleite](../materials/lonsdaleite.md).
 
 <Multiblock id="growth_chamber">
   <BlockAnnotationTemplate id="actualgenerators:growth_chamber">
@@ -23,7 +23,7 @@ The Growth Chamber grows crystals such as Nether Quartz, Amethyst Shards, <ItemL
     Hatches can replace this block.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:fluid_input_hatch">
-    Put Thermal Brine in here.
+    Put Thermal Brine or Corium in here.
   </BlockAnnotationTemplate>
 </Multiblock>
 
@@ -44,7 +44,11 @@ The Growth Chamber grows crystals such as Nether Quartz, Amethyst Shards, <ItemL
 
 <Recipes type="growing" />
 
-Every recipe requires Thermal Brine from the [Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md).
+<ItemLink id="lonsdaleite" /> requires Corium. All other recipes require Thermal Brine from the
+[Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md).
+
+Lonsdaleite works in every size. Its Corium does not fit into a basic Fluid Input Hatch. Use a
+<ItemLink id="gold_fluid_input_hatch" /> or a better one.
 
 Flux Crystals lose their energy when you use them here. Discharge them in a
 [Crystal Charger](../machines/crystal-charger.md) first.
@@ -61,9 +65,7 @@ Vibrations within <Number of="growth_chamber.quietRadius" unit="blocks" /> set t
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_power, no_energy_hatch, no_recipe, too_little, no_item_input_hatch, no_item_output_hatch, no_room" />
-
-If the window shows "No recipe for this" although the items are correct, the Thermal Brine is missing.
+<Status ids="not_formed, no_power, no_energy_hatch, no_recipe, ingredient_missing, too_little, no_item_input_hatch, no_item_output_hatch, no_room" />
 
 ## Crafting
 

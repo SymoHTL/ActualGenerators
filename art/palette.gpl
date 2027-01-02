@@ -748,3 +748,38 @@ Columns: 5
 138 104  98	Constantan Wire 1
 192 152 142	Constantan Wire 2
 234 206 194	Constantan Wire 3
+# --- Compressed Diamond, once, twice and three times (generate_diamond_textures.py) ---
+ 10  58  74	Compressed Diamond 1
+ 18  98 116	Compressed Diamond 2
+ 34 146 160	Compressed Diamond 3
+ 92 206 206	Compressed Diamond 4
+206 252 246	Compressed Diamond 5
+ 10  44  84	Double Diamond 1
+ 14  62 108	Double Diamond 2
+ 26  94 148	Double Diamond 3
+ 70 152 200	Double Diamond 4
+176 232 250	Double Diamond 5
+  4   8  26	Triple Diamond 1
+ 10  18  50	Triple Diamond 2
+ 18  36  88	Triple Diamond 3
+ 48  80 156	Triple Diamond 4
+150 184 244	Triple Diamond 5
+# --- Lonsdaleite ---
+ 98  74  40	Lonsdaleite 1
+164 134  82	Lonsdaleite 2
+206 182 130	Lonsdaleite 3
+236 220 178	Lonsdaleite 4
+255 252 238	Lonsdaleite 5
+# --- Quark Glue and its three quarks ---
+ 96  74 128	Glue 1
+150 128 184	Glue 2
+200 184 224	Glue 3
+232 224 246	Glue 4
+196  40  44	Quark Red 1
+255 112  96	Quark Red 2
+ 34 138  62	Quark Green 1
+120 226 120	Quark Green 2
+ 38  78 200	Quark Blue 1
+124 170 255	Quark Blue 2
+# --- The shadow of a black hole ---
+  0   0   0	Hole k

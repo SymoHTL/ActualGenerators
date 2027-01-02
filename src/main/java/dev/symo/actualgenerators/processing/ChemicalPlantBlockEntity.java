@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.Largest;
+import dev.symo.actualgenerators.machine.MachineTuning;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.SavedCount;
@@ -103,7 +104,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     private int rateDown = 1;
     /** The number the reason it stands still for is about ({@link #haltNumber}). */
     @NotSaved("said again by the tick that says the reason, which is not saved either")
-    private int haltNumber;
+    private long haltNumber;
 
     protected ChemicalPlantBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacityPerBlock) {
         super(type, pos, state, capacityPerBlock);
@@ -117,6 +118,36 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     /** FE a tick for one operation, before upgrades (server config). */
     public abstract int energyPerOperationTick();
 
+    /** The same for an operation that asks for this beam: a collision costs the more a tick the faster it is. */
+    public int energyPerOperationTick(long beam) {
+        return energyPerOperationTick();
+    }
+
+    /** FE a tick for one operation that asks for this beam, as fast as the machine at its size works it, before upgrades. */
+    public final int energyFor(long beam) {
+        int[] rate = rateFor(beam);
+        return energyAt(energyPerOperationTick(beam), rate[0], rate[1]);
+    }
+
+    /** The beam the running lot asks for, in TeV; nought for none. */
+    protected long beamInWork() {
+        return 0;
+    }
+
+    /**
+     * The most operations of a recipe in a lot of up to {@code lot}: one where a black hole comes of it, and never more than whose FE
+     * a tick can be counted in whole. Past that a lot would draw less than it says it does.
+     */
+    public static int mostOf(ChemicalRecipe.Outcome outcome, int lot, MachineTuning tuning, int energy, double speed) {
+        double each = energy * tuning.energyCostMultiplier(speed);
+        return outcome == ChemicalRecipe.Outcome.BLACK_HOLE ? 1 : Math.clamp((long) (Integer.MAX_VALUE / Math.max(1, each)), 1, Math.max(1, lot));
+    }
+
+    /** {@link #mostOf} for this machine with the upgrades in now, however far its overclock is up. */
+    public final int mostOf(ChemicalRecipe.Outcome outcome, long beam) {
+        return mostOf(outcome, maxBatch(), tuning(), energyFor(beam), tuning().totalSpeedMultiplier(speedUpgrades(), overclockUpgrades(), 1));
+    }
+
     /** The block of the machine's own courses or faces: the trays, the glass. */
     public abstract Block ownBlock();
 
@@ -124,12 +155,12 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
      * How fast a lot that asks for this beam goes, {@code {up, down}}: see {@link #rateUp}. Fixed
      * for the lot when it starts, and asked of a controller on paper too.
      */
-    public int[] rateFor(int beam) {
+    public int[] rateFor(long beam) {
         return new int[]{1, 1};
     }
 
     /** Whether the machine at its size gives the beam a recipe asks for: every one but the collider is asked for none. */
-    public boolean reaches(int beam) {
+    public boolean reaches(long beam) {
         return true;
     }
 
@@ -163,8 +194,10 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         DRILLING_DOWN,
         /** More rigs over the same ore: how many, this one with them. */
         SHARED,
-        /** The collider's particle is still too slow to be let in: the speed it needs, in thousandths of light's. */
-        BEAM_TOO_SLOW;
+        /** The collider's particle is still too slow to be let in: the speed it needs, as {@link BeamSpeed} reads it. */
+        BEAM_TOO_SLOW,
+        /** The collider's lot makes no item but a black hole. */
+        BLACK_HOLE;
 
         private static final Note[] VALUES = values();
 
@@ -173,9 +206,12 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         }
 
         public Component line(int first, int second) {
-            return this == BEAM_TOO_SLOW ? BeamSpeed.insertionLine(first)
-                    : Component.translatable("gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT),
-                            Numbers.sent(first), Numbers.sent(second));
+            return switch (this) {
+                case BEAM_TOO_SLOW -> BeamSpeed.insertionLine(first);
+                case BLACK_HOLE -> Component.translatable("gui.actualgenerators.chemical.making", ChemicalRecipe.blackHole());
+                default -> Component.translatable("gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT),
+                        Numbers.sent(first), Numbers.sent(second));
+            };
         }
     }
 
@@ -234,7 +270,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     @Override
     protected int baseEnergyPerTick() {
-        return energyAt(energyPerOperationTick(), rateUp, rateDown);
+        return energyAt(energyPerOperationTick(beamInWork()), rateUp, rateDown);
     }
 
     /** How many times as long as its recipe says the running lot takes: {@link #rateUp}'s other half. */
@@ -259,11 +295,11 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     /** The number in the line its reason for standing still reads as, for the ones that have one. */
     @Override
-    public int haltNumber() {
+    public long haltNumber() {
         return haltNumber;
     }
 
-    protected final Halt about(Halt why, int number) {
+    protected final Halt about(Halt why, long number) {
         haltNumber = number;
         return why;
     }
@@ -293,15 +329,27 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         return super.tickWork(level, pos, state);
     }
 
-    @Override
-    protected boolean commit(ServerLevel level) {
+    /** What lies in the input hatches, as a recipe is asked about it. */
+    protected final MultiblockRecipeInput offered() {
         HatchItemView hatches = inputItems();
         HatchFluidView tanks = inputTanks();
         List<FluidStack> fluids = new ArrayList<>(tanks.getTanks());
         for (int tank = 0; tank < tanks.getTanks(); tank++) {
             fluids.add(tanks.getFluidInTank(tank).copy());
         }
-        MultiblockRecipeInput input = MultiblockRecipeInput.of(hatches, 0, hatches.getSlots(), fluids);
+        return MultiblockRecipeInput.of(hatches, 0, hatches.getSlots(), fluids);
+    }
+
+    /** What keeps a recipe from starting that everything else is there for, or null for nothing. */
+    protected @Nullable Halt whyNot(ServerLevel level, ChemicalRecipe recipe) {
+        return null;
+    }
+
+    @Override
+    protected boolean commit(ServerLevel level) {
+        HatchItemView hatches = inputItems();
+        HatchFluidView tanks = inputTanks();
+        MultiblockRecipeInput input = offered();
         List<RecipeHolder<ChemicalRecipe>> matches = new ArrayList<>(matching(level, input));
         // The recipe asking for the most kinds of input first: sugar and water are ethanol, though
         // the water alone is salt's (gate: everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults).
@@ -312,12 +360,13 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         for (RecipeHolder<ChemicalRecipe> holder : matches) {
             ChemicalRecipe recipe = holder.value();
             List<ItemStack> leaving = Remainders.with(recipe.results(), recipe.ingredients());
-            int batch = roomFor(leaving,
-                    Math.min(maxBatch(), input.coverage(recipe.ingredients(), recipe.fluidIngredients())));
+            int batch = roomFor(leaving, Math.min(mostOf(recipe.outcome(), recipe.beam()),
+                    input.coverage(recipe.ingredients(), recipe.fluidIngredients())));
             batch = Math.min(batch, fluidRoomFor(recipe.fluidResults(), batch));
-            if (batch <= 0) {
+            Halt refused = batch <= 0 ? whyNoRoom(leaving, recipe.fluidResults()) : whyNot(level, recipe);
+            if (refused != null) {
                 if (why == null) {
-                    why = whyNoRoom(leaving, recipe.fluidResults());
+                    why = refused;
                 }
                 continue;
             }

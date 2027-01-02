@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.BreakUp;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.LotRecipe;
@@ -41,6 +42,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ChunkPos;
@@ -62,9 +64,11 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
@@ -264,7 +268,13 @@ public final class RandomLotTests {
                     }
                 }
             }
-            known.addAll(standing instanceof ChemicalPlantBlockEntity plant
+            if (standing instanceof ParticleColliderBlockEntity && random.nextInt(4) == 0) {
+                BlockPos at = walls.remove(random.nextInt(walls.size()));
+                stood.put(at, ModBlocks.COLLISION_TIMER.get());
+                lay(at, ModBlocks.COLLISION_TIMER.get());
+            }
+            known.addAll(standing instanceof ParticleColliderBlockEntity ? collisions()
+                    : standing instanceof ChemicalPlantBlockEntity plant
                     ? level.getRecipeManager().getAllRecipesFor(plant.recipeKind().type()).stream().map(holder -> (LotRecipe) holder.value()).toList()
                     : standing instanceof ResonanceCrusherBlockEntity
                     ? level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()).stream().map(holder -> (LotRecipe) new Crushing(holder.value())).toList()
@@ -285,6 +295,7 @@ public final class RandomLotTests {
             }
             bag.add(ModItems.NETHERITE_TIER_UPGRADE.toStack());
             bag.add(ModItems.IRON_TIER_UPGRADE.toStack());
+            slide();
             if (random.nextInt(4) != 0) {
                 if (!(standing instanceof ResonanceCrusherBlockEntity)) {
                     // A crusher gives it to whoever opens its window, and its window is looked at here.
@@ -295,6 +306,27 @@ public final class RandomLotTests {
             }
             power();
             expected = count(Held.NOTHING);
+        }
+
+        /** Everything a ring makes an item of, at its own speed and broken up at the far right. A black hole would be one. */
+        private List<LotRecipe> collisions() {
+            List<RecipeHolder<ChemicalRecipe>> all = level.getRecipeManager().getAllRecipesFor(ChemicalRecipe.Kind.COLLIDING.type());
+            List<RecipeHolder<ChemicalRecipe>> pairs = all.stream().filter(holder -> holder.value().outcome() == ChemicalRecipe.Outcome.ITEMS).toList();
+            List<LotRecipe> makes = new ArrayList<>(pairs.stream().map(holder -> (LotRecipe) holder.value()).toList());
+            all.stream().filter(holder -> holder.value().outcome() == ChemicalRecipe.Outcome.BREAK_UP)
+                    .forEach(breakUp -> pairs.stream().map(pair -> BreakUp.of(breakUp, pair)).filter(Objects::nonNull).forEach(pair -> makes.add(pair.value())));
+            return makes;
+        }
+
+        /** The slider of a collider, to what it is fed for or to anywhere. */
+        private String slide() {
+            if (!(standing() instanceof ParticleColliderBlockEntity ring)) {
+                return "nothing to slide";
+            }
+            long wanted = ((ChemicalRecipe) recipes.get(random.nextInt(recipes.size()))).beam();
+            int step = random.nextInt(4) == 0 ? random.nextInt(ring.stops().length) : Math.max(0, Arrays.binarySearch(ring.stops(), wanted));
+            ring.setStep(step);
+            return "slides to " + ring.collidesAt();
         }
 
         private static Block hatch(HatchKind kind, HatchDirection direction) {
@@ -372,6 +404,9 @@ public final class RandomLotTests {
             }
             if (chance < 78) {
                 return upgrade();
+            }
+            if (chance < 79 && standing() instanceof ParticleColliderBlockEntity) {
+                return slide();
             }
             if (chance < 80) {
                 return standing() instanceof LotMachineBlockEntity machine ? "redstone: " + RandomPowerTests.hold(random, machine) : "nothing to hold";

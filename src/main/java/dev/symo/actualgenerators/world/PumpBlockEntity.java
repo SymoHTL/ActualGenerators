@@ -307,7 +307,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
 
     /** The sources of the pool that is too small to pump from. */
     @Override
-    public int haltNumber() {
+    public long haltNumber() {
         return halt() == Halt.NOT_ENDLESS ? sourcesFound : 0;
     }
 

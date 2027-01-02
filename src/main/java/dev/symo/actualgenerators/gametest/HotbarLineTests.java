@@ -25,10 +25,12 @@ import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -133,15 +135,12 @@ public class HotbarLineTests {
                     .forEach(other -> said.add(Component.translatable("message.actualgenerators.gear.module.against",
                             ModItems.gearModule(module).get().getDescription(), ModItems.gearModule(other).get().getDescription())));
         }
-        // Every ore of ours in its three forms, as a Crate names them.
-        ModItems.ITEMS.getEntries().stream().filter(item -> item.getId().getPath().endsWith("_ingot")).forEach(ingot -> {
-            String metal = ingot.getId().getPath().replace("_ingot", "");
-            List<Component> forms = new ArrayList<>();
-            for (String form : List.of(metal + "_ingot", metal + "_block", metal + "_nugget")) {
-                ModItems.ITEMS.getEntries().stream().filter(item -> item.getId().getPath().equals(form)).forEach(item -> forms.add(item.get().getDescription()));
-            }
-            said.add(Component.translatable("message.actualgenerators.crate.another_kind", ComponentUtils.formatList(forms, form -> form)));
-        });
+        // Everything of ours that comes in more than one form, as a Crate names it.
+        List<ItemFamily> kinds = ModItems.ITEMS.getEntries().stream().map(item -> ItemFamily.of(helper.getLevel(), new ItemStack(item.get())))
+                .filter(kind -> kind.forms().size() > 1 && kind.forms().stream().allMatch(HotbarLineTests::isOurs)).distinct().toList();
+        helper.assertTrue(kinds.stream().anyMatch(kind -> kind.forms().size() == 3) && kinds.stream().anyMatch(kind -> kind.forms().size() == 2),
+                "kinds of two and of three forms among " + kinds.size());
+        kinds.forEach(kind -> said.add(CrateBlockEntity.takesOnly(kind)));
         int many = 88_888;
         said.add(ConfigCardItem.overTheHotbar(ConfigCardItem.pasted(new PadSnapshot.Applied(many, many, many, false), many, many)));
         // One paste goes over 256 pads and says so where there are more.
@@ -175,6 +174,10 @@ public class HotbarLineTests {
         helper.assertTrue(said.size() > 20, "only " + said.size() + " lines were put together");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " lines over the hotbar leave the screen: " + wrong.subList(0, Math.min(6, wrong.size())));
         helper.succeed();
+    }
+
+    private static boolean isOurs(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(ActualGenerators.MODID);
     }
 
     private static Supplier<Stream<Component>> items(Predicate<Item> which) {

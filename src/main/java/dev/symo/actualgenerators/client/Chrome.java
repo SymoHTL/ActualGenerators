@@ -415,6 +415,14 @@ final class Chrome {
         Paint.key(graphics, x + knob, y, MachineLayout.SLIDER_KNOB, box.height(), accent, hovered);
     }
 
+    /** The same where no hand sets it: as full, with nothing to take hold of. */
+    static void fixedSlider(GuiGraphics graphics, int left, int top, MachineLayout.Box box, double share, int accent) {
+        int x = left + box.x();
+        int y = top + box.y();
+        Paint.well(graphics, x, y + 2, box.width(), box.height() - 4);
+        Paint.fill(graphics, x + 1, y + 3, (int) Math.round((box.width() - 2) * Math.clamp(share, 0, 1)), box.height() - 6, accent);
+    }
+
     /** A tab of a panel under it: shut it is grey and lights under the mouse, open it is the panel's own and runs into it. */
     static void tab(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean open, int mouseX, int mouseY) {
         box(graphics, left, top, box, BUTTON_EDGE, tabGround(open), open ? -1 : mouseX, open ? -1 : mouseY);

@@ -270,9 +270,11 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         }
         chooser(calculator, choice, buttons, slots, lines, counts);
         if (!plan.runs(choice)) {
-            lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD, plan.hasBeam()
-                    ? Component.translatable("jei.actualgenerators.calculator.needs_beam", BeamSpeed.textOf(choice.heat()))
-                    : Component.translatable("jei.actualgenerators.calculator.needs_heat", Numbers.grouped(choice.heat()))));
+            Box whyNot = new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9);
+            // The fastest collision has more digits than there is room for: then that a larger ring is what it takes.
+            lines.add(plan.hasBeam() ? PadWindowText.line(whyNot, Tone.BAD, Component.translatable("jei.actualgenerators.calculator.needs_beam", BeamSpeed.tev(choice.beam())),
+                    Component.translatable("jei.actualgenerators.calculator.needs_ring"))
+                    : PadWindowText.line(whyNot, Tone.BAD, Component.translatable("jei.actualgenerators.calculator.needs_heat", Numbers.grouped(choice.heat()))));
             return;
         }
         Figures figures = plan.figures(choice);

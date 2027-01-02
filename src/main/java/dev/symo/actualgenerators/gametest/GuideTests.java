@@ -174,7 +174,12 @@ public final class GuideTests {
         Set<Halt> explained = EnumSet.of(Halt.NONE);
         for (Tag tag : tags("Status")) {
             try {
-                GuideStatus.of(tag.get("ids")).forEach(status -> explained.add(status.reason()));
+                GuideStatus.of(tag.get("ids")).forEach(status -> {
+                    explained.add(status.reason());
+                    if ((status.title().getString() + status.help().getString()).contains("%")) {
+                        wrong.add(tag.page() + " leaves a gap: " + status.help().getString());
+                    }
+                });
             } catch (IllegalArgumentException e) {
                 wrong.add(tag.page() + ": " + e.getMessage());
             }

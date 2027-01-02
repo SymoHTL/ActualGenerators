@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -53,6 +54,8 @@ public final class MachineSummary {
     /** What a machine lacks of a recipe and what that makes, as {@link Shortfall} counts them. */
     private static final String KEY_MISSING = "Missing";
     private static final String KEY_MISSING_FOR = "MissingFor";
+    /** Why no black hole may open where a collider would make one, as JSON. */
+    private static final String KEY_REFUSED = "Refused";
     private static final String KEY_NOTE = "Note";
     private static final String KEY_STRUCTURE = "Structure";
     /** How many hatches in its walls work for the machine on the other side. */
@@ -100,10 +103,13 @@ public final class MachineSummary {
         }
         if (machine.halt() != Halt.NONE) {
             data.putInt(KEY_HALT, machine.halt().ordinal());
-            data.putInt(KEY_HALT_NUMBER, machine.haltNumber());
+            data.putLong(KEY_HALT_NUMBER, machine.haltNumber());
             if (machine instanceof MultiblockControllerBlockEntity controller && controller.shortfall().missing() != 0) {
                 data.putInt(KEY_MISSING, controller.shortfall().missing());
                 data.putInt(KEY_MISSING_FOR, controller.shortfall().product());
+            }
+            if (machine instanceof ParticleColliderBlockEntity ring && ring.refused() != null) {
+                data.putString(KEY_REFUSED, Component.Serializer.toJson(ring.refused(), RegistryAccess.EMPTY));
             }
         }
 
@@ -187,10 +193,14 @@ public final class MachineSummary {
         // The window's status line. "Not formed" is the structure's own line below.
         Halt halt = Halt.byOrdinal(data.getInt(KEY_HALT));
         if (halt != Halt.NONE && halt != Halt.NOT_FORMED) {
-            lines.add(new Line(halt.line(data.getInt(KEY_HALT_NUMBER)).withStyle(ChatFormatting.RED)));
+            lines.add(new Line(halt.line(data.getLong(KEY_HALT_NUMBER)).withStyle(ChatFormatting.RED)));
             Component missing = Shortfall.line(data.getInt(KEY_MISSING), data.getInt(KEY_MISSING_FOR));
             if (missing != null) {
                 lines.add(new Line(missing));
+            }
+            Component why = data.contains(KEY_REFUSED) ? Component.Serializer.fromJson(data.getString(KEY_REFUSED), RegistryAccess.EMPTY) : null;
+            if (why != null) {
+                lines.add(new Line(why));
             }
         }
         if (data.contains(KEY_FORMED)) {

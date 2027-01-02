@@ -39,10 +39,11 @@ import java.util.List;
  * @param energy     the energy bar, or null for a machine that burns coal
  * @param total      what one operation takes in all, for the energy bar's tooltip, or null
  * @param tool       what a furnace needs in its walls, drawn as an item beside its line, or null
+ * @param hole       where the picture of a black hole stands, in the place of a result, or null
  */
 public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.Box arrow, int arrowTicks,
                          MachineLayout.@Nullable Box energy, @Nullable Component total, @Nullable Tool tool,
-                         List<Line> lines, @Nullable Strip strip) {
+                         List<Line> lines, @Nullable Strip strip, MachineLayout.@Nullable Box hole) {
 
     /**
      * One ingredient or result. An item says its amount on its stack, as in every inventory; a
@@ -102,9 +103,20 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
      * What a page is told by: its machine's price, time and size.
      *
      * @param caption the word over the line of what it needs, or null where the line says it itself
+     * @param outcome what the two that collide come to, or null where nothing collides
      */
     private record Setting(int ticks, long fe, boolean energy, @Nullable Block tool, @Nullable Component caption, List<Component> needs,
-                           @Nullable MultiblockPlan plan, MultiblockPlan.@Nullable Choice choice) {
+                           @Nullable MultiblockPlan plan, MultiblockPlan.@Nullable Choice choice, ChemicalRecipe.@Nullable Outcome outcome) {
+        Setting(int ticks, long fe, boolean energy, @Nullable Block tool, @Nullable Component caption, List<Component> needs,
+                @Nullable MultiblockPlan plan, MultiblockPlan.@Nullable Choice choice) {
+            this(ticks, fe, energy, tool, caption, needs, plan, choice, null);
+        }
+
+        /** What one operation takes in all. A collision takes the same in every ring, whatever its ticks are rounded to in a faster one. */
+        long total() {
+            return plan != null && choice != null && outcome != null ? plan.collisionTakes(choice) : fe * ticks;
+        }
+
         /** What a machine that eats a thing is told by: its time, and whether it is paid in FE. */
         static Setting eating(int ticks, boolean energy) {
             return new Setting(ticks, 0, energy, null, null, List.of(), null, null);
@@ -161,7 +173,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         List<Component> needs = List.of();
         if (recipe.beam() > 0) {
             tool = ModBlocks.BEAM_MAGNET.get();
-            needs = List.of(BeamSpeed.insertionLine(BeamSpeed.thousandths(BeamSpeed.ofLight(recipe.beam()))));
+            Component speed = BeamSpeed.tev(recipe.beam());
+            needs = List.of(Component.translatable(recipe.outcome() == ChemicalRecipe.Outcome.BREAK_UP
+                    ? "jei.actualgenerators.break_up.at" : "gui.actualgenerators.collider.at", speed), speed);
         } else if (recipe.vein() != null) {
             tool = ModBlocks.DRILL_PIPE.get();
             Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);
@@ -169,8 +183,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
             caption = Component.translatable(key, Component.empty());
             needs = List.of(Component.translatable(key, names), names);
         }
-        return lay(amounts(choice, false), amounts(choice, true),
-                new Setting(figures.ticks(), figures.fe() / figures.lot(), true, tool, caption, needs, plan, choice), TALL);
+        List<Amount> made = recipe.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE ? List.of(new Amount(false, 1)) : amounts(choice, true);
+        return lay(amounts(choice, false), made, new Setting(figures.ticks(), figures.fe() / figures.lot(), true, tool, caption, needs, plan,
+                choice, recipe.beam() > 0 ? recipe.outcome() : null), TALL);
     }
 
     /** A dimension's name where we have one, else its id made readable: "the_bumblezone" as "The Bumblezone". */
@@ -261,7 +276,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     private RecipePage with(Line line, boolean timed, @Nullable Component total) {
         List<Line> all = new ArrayList<>(timed ? lines : List.of());
         all.add(line);
-        return new RecipePage(width, height, cells, arrow, timed ? arrowTicks : 100, energy, total, tool, List.copyOf(all), strip);
+        return new RecipePage(width, height, cells, arrow, timed ? arrowTicks : 100, energy, total, tool, List.copyOf(all), strip, hole);
     }
 
     private static List<Amount> amounts(MultiblockPlan.Choice choice, boolean made) {
@@ -312,7 +327,15 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
                     Align.CENTRE, 0, Tone.TEXT, setting.draws().toArray(Component[]::new)));
         }
         Tool tool = null;
-        if (setting.tool() != null) {
+        MachineLayout.Box hole = null;
+        if (setting.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE) {
+            hole = cells.removeLast().frame();
+        }
+        if (setting.outcome() != null && setting.tool() != null) {
+            tool = new Tool(new MachineLayout.Box("the coil it needs", middle - ARROW_WIDTH / 2, AMOUNT_Y - 4, 16, 16), setting.tool(),
+                    setting.needs().getFirst());
+            collides(setting, cells, tool, lines);
+        } else if (setting.tool() != null) {
             int under = middle - ARROW_WIDTH / 2;
             tool = new Tool(new MachineLayout.Box("the coil it needs", under, AMOUNT_Y - 4, 16, 16), setting.tool(), setting.needs().getFirst());
             // A fluid result's amount stands where the words would: the picture's tooltip has them too.
@@ -335,8 +358,34 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
                 new MachineLayout.Box("the arrow", middle - ARROW_WIDTH / 2, MIDDLE - ARROW_HEIGHT / 2, ARROW_WIDTH, ARROW_HEIGHT),
                 setting.ticks(),
                 setting.energy() ? new MachineLayout.Box("the energy bar", ENERGY_X, TOP, 14, GAUGE_HEIGHT) : null,
-                setting.fe() > 0 ? Component.translatable("jei.actualgenerators.total", Numbers.grouped(setting.fe() * setting.ticks())) : null,
-                tool, List.copyOf(lines), strip);
+                setting.fe() > 0 ? Component.translatable("jei.actualgenerators.total", Numbers.grouped(setting.total())) : null,
+                tool, List.copyOf(lines), strip, hole);
+    }
+
+    /**
+     * The speed over everything, where there is room for the longest there is, what one collision takes in all beside the magnets, and
+     * over that, for the pairs that break up, whose page this is. A pack's recipe with three things on a side reaches up to the first line and down
+     * to the last: then the speed stands over the amount, as short as it has to be, and the magnets' tooltip says it in full.
+     */
+    private static void collides(Setting setting, List<Cell> cells, Tool tool, List<Line> lines) {
+        int x = tool.icon().x() + 18;
+        MachineLayout.Box top = new MachineLayout.Box("how fast they collide", LEFT, TOP - 1, RIGHT - LEFT, 9);
+        MachineLayout.Box under = new MachineLayout.Box("whose page it is", x, AMOUNT_Y - 9, RIGHT - x, 9);
+        boolean flat = cells.stream().noneMatch(cell -> cell.frame().overlaps(top) || cell.frame().overlaps(under));
+        if (flat) {
+            lines.add(PadWindowText.aligned(top, Align.CENTRE, 0, Tone.TEXT, setting.needs().toArray(Component[]::new)));
+            if (setting.outcome() == ChemicalRecipe.Outcome.BREAK_UP) {
+                lines.add(PadWindowText.line(under, Tone.TEXT, Component.translatable("jei.actualgenerators.break_up")));
+            }
+        }
+        if (cells.stream().noneMatch(cell -> cell.output() && cell.fluid())) {
+            MachineLayout.Box beside = new MachineLayout.Box("what it takes in all", x, AMOUNT_Y + 1, WIDTH - LEFT - x, 9);
+            lines.add(flat ? PadWindowText.line(beside, Tone.TEXT,
+                    Component.translatable("jei.actualgenerators.total", Numbers.grouped(setting.total())),
+                    Component.translatable("jei.actualgenerators.total", PadWindowText.compact(setting.total())))
+                    : PadWindowText.line(beside, Tone.TEXT, setting.needs().getLast(),
+                            Component.translatable("gui.actualgenerators.collider.tev", Numbers.scaled(setting.choice().beam()))));
+        }
     }
 
     /**
@@ -433,6 +482,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
         if (tool != null) {
             boxes.add(tool.icon());
+        }
+        if (hole != null) {
+            boxes.add(hole);
         }
         if (strip != null) {
             boxes.add(strip.divider());

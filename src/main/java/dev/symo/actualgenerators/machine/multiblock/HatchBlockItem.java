@@ -5,6 +5,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -20,16 +21,21 @@ public class HatchBlockItem extends BlockItem {
         super(block, properties);
     }
 
+    /** An add-on goes into a wall as a hatch does. */
+    public HatchBlockItem(AddOnBlock block, Properties properties) {
+        super(block, properties);
+    }
+
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         BlockState there = context.getLevel().getBlockState(context.getClickedPos());
-        HatchBlock held = (HatchBlock) getBlock();
-        BlockState placed = held.defaultBlockState().setValue(HatchBlock.FACING, context.getHorizontalDirection().getOpposite());
+        Block held = getBlock();
+        BlockState placed = held.defaultBlockState().trySetValue(HatchBlock.FACING, context.getHorizontalDirection().getOpposite());
         return WallSwap.onSneakClick(stack, context, there.getBlock() instanceof MultiblockCasingBlock || there.getBlock() instanceof HatchBlock,
                 placed, (level, pos) -> {
                     MultiblockControllerBlockEntity noDoor = MultiblockControllerBlockEntity.whoTakesNoHatchAt(level, pos, held);
                     // The heating coil, the glass wall, a fluid hatch in a vault: the swap would bring down what stands.
-                    return noDoor == null ? null : noDoor.acceptsHatch(held.kind(), held.direction())
+                    return noDoor == null ? null : noDoor.takesInItsWall(held)
                             ? Component.translatable("message.actualgenerators.hatch.not_here", noDoor.getBlockState().getBlock().getName())
                             : Component.translatable("message.actualgenerators.hatch.not_this_kind", held.getName());
                 });

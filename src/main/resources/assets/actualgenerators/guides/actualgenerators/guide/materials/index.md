@@ -19,13 +19,15 @@ recipes.
 | <ItemLink id="lithium_carbonate" /> | <ItemLink id="refinery" /> |
 | <ItemLink id="polymer" />, <ItemLink id="circuit_board" />, [Corium](components.md) | <ItemLink id="chemical_reactor" /> |
 | <ItemLink id="scintillator_crystal" /> | <ItemLink id="growth_chamber" /> |
-| <ItemLink id="darmstadtium_ingot" /> | <ItemLink id="particle_collider" /> |
+| <ItemLink id="darmstadtium_ingot" />, <ItemLink id="quark_glue" /> | <ItemLink id="particle_collider" /> |
+| <ItemLink id="lonsdaleite" /> | <ItemLink id="growth_chamber" /> |
 
 ## Pages
 
 - [Ores](ores.md): where to find them and which pickaxe you need
 - [Metals and Dusts](metals.md): how to make each ingot and dust
 - [Components](components.md): Silicon, Polymer, Circuit Boards, Lithium Carbonate and Corium
+- [Lonsdaleite](lonsdaleite.md): Compressed Diamonds and the hardest gem
 - [Metals of Other Mods](other-mods.md): which materials are interchangeable
 
 ## See also

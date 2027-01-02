@@ -1,0 +1,17 @@
+{
+  "values": [
+    "actualgenerators:compressed_diamond",
+    {
+      "id": "allthecompressed:diamond_block_1x",
+      "required": false
+    },
+    {
+      "id": "compressedblocks:c0_diamond_block",
+      "required": false
+    },
+    {
+      "id": "compressium:diamond_1",
+      "required": false
+    }
+  ]
+}

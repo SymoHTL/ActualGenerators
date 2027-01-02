@@ -3,7 +3,9 @@ package dev.symo.actualgenerators.compat.guideme;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.BeamSpeed;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
+import dev.symo.actualgenerators.recipe.BreakUp;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.LotRecipe;
 import dev.symo.actualgenerators.recipe.RecipePage;
@@ -64,6 +66,8 @@ final class RecipesTag extends BlockTagCompiler {
         }
         List<LotRecipe> recipes = level.getRecipeManager().getRecipes().stream().map(RecipeHolder::value)
                 .filter(recipe -> recipe.getType() == wanted.get() && recipe instanceof LotRecipe).map(LotRecipe.class::cast)
+                .map(recipe -> recipe instanceof ChemicalRecipe chemical && chemical.outcome() == ChemicalRecipe.Outcome.BREAK_UP
+                        ? BreakUp.shown(chemical, level.getRecipeManager()) : recipe)
                 .sorted(Comparator.comparing(RecipesTag::makes)).toList();
         if (recipes.isEmpty()) {
             parent.append(LytParagraph.of(I18n.get("guide.actualgenerators.recipes.none")));
@@ -82,8 +86,12 @@ final class RecipesTag extends BlockTagCompiler {
     }
 
     private static String makes(LotRecipe recipe) {
-        return recipe.results().isEmpty() ? recipe.fluidResults().isEmpty() ? "" : recipe.fluidResults().getFirst().getHoverName().getString()
+        return isABlackHole(recipe) ? ChemicalRecipe.blackHole().getString() : recipe.results().isEmpty() ? recipe.fluidResults().isEmpty() ? "" : recipe.fluidResults().getFirst().getHoverName().getString()
                 : recipe.results().getFirst().getHoverName().getString();
+    }
+
+    private static boolean isABlackHole(LotRecipe recipe) {
+        return recipe instanceof ChemicalRecipe chemical && chemical.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE;
     }
 
     /** What goes in at the left, what comes out from the same place in every line, and the time at the right. */
@@ -98,7 +106,8 @@ final class RecipesTag extends BlockTagCompiler {
             List<FluidStack> fluidsIn = recipe.fluidIngredients().stream().map(sized -> sized.getFluids())
                     .filter(fluids -> fluids.length > 0).map(fluids -> fluids[0]).toList();
             in = side(itemsIn, fluidsIn);
-            out = side(recipe.results().stream().map(stack -> Ingredient.of(stack)).toList(), recipe.fluidResults());
+            out = isABlackHole(recipe) ? LytParagraph.of(ChemicalRecipe.blackHole().getString())
+                    : side(recipe.results().stream().map(stack -> Ingredient.of(stack)).toList(), recipe.fluidResults());
             List<String> lines = new ArrayList<>();
             if (recipe instanceof BlastSmeltingRecipe smelting) {
                 lines.add(I18n.get(Counted.key("guide.actualgenerators.ticks", smelting.ticks()), Numbers.grouped(smelting.ticks())));
@@ -106,7 +115,9 @@ final class RecipesTag extends BlockTagCompiler {
             } else if (recipe instanceof ChemicalRecipe chemical) {
                 lines.add(I18n.get(Counted.key("guide.actualgenerators.ticks", chemical.ticks()), Numbers.grouped(chemical.ticks())));
                 if (chemical.beam() > 0) {
-                    lines.add(BeamSpeed.textOf(chemical.beam()).getString());
+                    // The far right of the slider has more digits than the column is wide, and no blank to go on after.
+                    lines.add(chemical.beam() > ParticleColliderBlockEntity.topAt(ParticleColliderBlockEntity.MAX_STOP)
+                            ? I18n.get("guide.actualgenerators.highest_speed") : BeamSpeed.tev(chemical.beam()).getString());
                 }
                 if (chemical.vein() != null) {
                     chemical.vein().dimensions().forEach(dimension -> lines.add(RecipePage.dimension(dimension).getString()));

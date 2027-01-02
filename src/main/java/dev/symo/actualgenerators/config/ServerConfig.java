@@ -108,6 +108,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue COLLIDER_CAPACITY;
     public static final ModConfigSpec.IntValue COLLIDER_ENERGY_TIER;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> COLLIDER_BEAM_TOPS;
+    public static final ModConfigSpec.LongValue COLLIDER_FULL_SPEED;
+    public static final ModConfigSpec.IntValue COLLIDER_FULL_SPEED_ENERGY;
     public static final ModConfigSpec.IntValue COLLIDER_CLIMB_TICKS;
     public static final ModConfigSpec.IntValue COLLIDER_FALL_FACTOR;
 
@@ -766,14 +768,25 @@ public final class ServerConfig {
         COLLIDER_CAPACITY = BUILDER.defineInRange("capacityPerOperation", 100_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment(
-                "Its tier in energy_tiers: the tier's FE a tick for every collision at a time, on a ring",
-                "whose top beam is the one the recipe asks for. A faster ring draws more and is done",
-                "sooner by the same ratio, so a collision costs the same on any ring.");
+                "Its tier in energy_tiers: the tier's FE a tick for every collision at a time at the small",
+                "ring's top beam, and as many times that as the particles are faster, up to the large",
+                "ring's top beam. A larger ring than a recipe asks for draws more and is done sooner by",
+                "the same ratio, so a collision costs the same on any ring.");
         COLLIDER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 5, 1, 5);
 
         BUILDER.comment("The fastest beam of the small, the middle and the large ring, in TeV; the game shows n TeV as n/(n+1) of the speed of light:");
         COLLIDER_BEAM_TOPS = BUILDER.<Number>defineList("topBeam",
                 dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.shippedTops(), entry -> entry instanceof Number number && number.intValue() > 0);
+
+        BUILDER.comment(
+                "The far right of the large ring's slider, in TeV: what two particles need to make a black",
+                "hole. Faster than its top beam takes no larger ring, only more power.");
+        COLLIDER_FULL_SPEED = BUILDER.defineInRange("fullSpeed", 12_200_000_000_000_000L, 1L, Long.MAX_VALUE);
+
+        BUILDER.comment(
+                "FE a tick for one collision at that speed. Between the large ring's top beam and there, every",
+                "ten times as fast costs the same number of times as much.");
+        COLLIDER_FULL_SPEED_ENERGY = BUILDER.defineInRange("fullSpeedEnergy", 20_000_000, 1, Integer.MAX_VALUE);
 
         BUILDER.comment(
                 "Ticks at full power from a standing beam to the ring's top, and how many times as fast",

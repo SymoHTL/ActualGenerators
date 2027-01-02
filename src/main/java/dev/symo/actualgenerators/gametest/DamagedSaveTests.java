@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
@@ -270,6 +271,9 @@ public final class DamagedSaveTests {
                 saved.putString("SealedFrom", "tungsten");
                 saved.putString("StoodWith", "steel");
                 saved.putLongArray("Opened", new long[]{at.offset(-1, 0, -1).asLong(), at.offset(1, 2, 1).asLong()});
+            } else if (entity instanceof ParticleColliderBlockEntity) {
+                saved.putUUID("Placer", new UUID(1, 2));
+                saved.putString("Refused", "{\"text\":\"no\"}"); // Told to a client and never saved.
             }
         }
     }

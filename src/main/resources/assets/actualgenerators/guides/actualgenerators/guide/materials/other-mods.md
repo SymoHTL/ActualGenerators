@@ -19,6 +19,7 @@ Generators.
 | Ores and raw metals | Lead, nickel, silver, tungsten, aluminum |
 | Ingots | Lead, nickel, silver, tungsten, aluminum, steel, constantan, darmstadtium |
 | Metal blocks | Lead, nickel, silver, tungsten, aluminum |
+| Blocks | Compressed Diamonds of AllTheCompressed, Compressed Blocks and Compressium |
 | Dusts | Lead, nickel, silver, tungsten, aluminum, iron, copper, gold, coal, calcite, salt |
 | Other | Silicon, Ethanol, Ethylene, Thermal Brine |
 

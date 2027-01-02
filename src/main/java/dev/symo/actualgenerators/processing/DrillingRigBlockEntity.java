@@ -320,7 +320,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     }
 
     @Override
-    public int[] rateFor(int beam) {
+    public int[] rateFor(long beam) {
         return new int[]{1, level instanceof ServerLevel server ? rigsHere(server) : 1};
     }
 

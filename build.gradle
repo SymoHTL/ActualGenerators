@@ -1630,8 +1630,8 @@ tasks.named('check') { dependsOn checkPadWindowsDrawThroughChrome }
 def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') {
     def sources = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '*.java' }
     def bases = ['WindowScreen.java', 'SlotlessScreen.java', 'DialogScreen.java']
-    // Its wheel turns a slider and no list.
-    def noList = ['GearScreen.java']
+    // Their wheel turns a slider and no list.
+    def noList = ['GearScreen.java', 'ParticleColliderScreen.java']
     // Draw the bars, a page that runs by itself, and a row for each injector that is told once a second.
     def noTicks = ['Chrome.java', 'Paint.java', 'PageDrawing.java', 'NetworkOverviewScreen.java']
     inputs.files(sources)

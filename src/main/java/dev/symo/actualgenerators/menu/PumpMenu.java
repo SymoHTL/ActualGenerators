@@ -63,7 +63,7 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     }
 
     @Override
-    protected int haltNumber() {
+    protected long haltNumber() {
         return wide(DATA_SOURCES_LO);
     }
 
@@ -120,8 +120,8 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
         @Override
         protected int own(int index) {
             return switch (index) {
-                case DATA_SOURCES_LO -> low(machine.haltNumber());
-                case DATA_SOURCES_HI -> high(machine.haltNumber());
+                case DATA_SOURCES_LO -> low((int) machine.haltNumber());
+                case DATA_SOURCES_HI -> high((int) machine.haltNumber());
                 case DATA_NEEDED_LO -> low(machine.sourcesWanted());
                 case DATA_NEEDED_HI -> high(machine.sourcesWanted());
                 default -> 0;

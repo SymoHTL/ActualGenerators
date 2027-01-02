@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.multiblock.AddOnBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Requirement;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -199,7 +200,7 @@ public final class MultiblockPreviewRenderer {
             forget(null);
             return;
         }
-        HatchBlock held = heldHatch(player);
+        Block held = heldHatch(player);
         boolean hatchInHand = held != null;
         Map<BlockPos, MultiblockPreview.Size> shown = MultiblockPreview.all();
         if (shown.isEmpty() && !hatchInHand) {
@@ -225,7 +226,7 @@ public final class MultiblockPreviewRenderer {
             }
             picture.refresh(level, controller, entry.getValue(), now);
             pictures.add(picture);
-            if (held != null && controller.acceptsHatch(held.kind(), held.direction())) {
+            if (held != null && controller.takesInItsWall(held)) {
                 picture.collectHatchSpots(cam, hatchSpots);
             }
         }
@@ -239,7 +240,7 @@ public final class MultiblockPreviewRenderer {
                 if (box == null) {
                     continue;
                 }
-                if (!controller.acceptsHatch(held.kind(), held.direction())) {
+                if (!controller.takesInItsWall(held)) {
                     // A frame where this hatch would be a foreign block is a lie.
                     continue;
                 }
@@ -353,11 +354,11 @@ public final class MultiblockPreviewRenderer {
         return dx * dx + dy * dy + dz * dz <= DRAW_RANGE * DRAW_RANGE;
     }
 
-    /** The hatch in the player's hands, main hand first, or null. */
-    private static @Nullable HatchBlock heldHatch(LocalPlayer player) {
+    /** The hatch or the add-on in the player's hands, main hand first, or null. */
+    private static @Nullable Block heldHatch(LocalPlayer player) {
         for (ItemStack stack : List.of(player.getMainHandItem(), player.getOffhandItem())) {
-            if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof HatchBlock hatch) {
-                return hatch;
+            if (stack.getItem() instanceof BlockItem item && (item.getBlock() instanceof HatchBlock || item.getBlock() instanceof AddOnBlock)) {
+                return item.getBlock();
             }
         }
         return null;
