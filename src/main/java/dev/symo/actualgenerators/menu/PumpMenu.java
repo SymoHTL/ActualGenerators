@@ -71,8 +71,12 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     @Override
     public MutableComponent haltHelp(Halt why) {
         int needed = wide(DATA_NEEDED_LO);
-        return why == Halt.NOT_ENDLESS && needed > 0
-                ? Component.translatable(why.helpKey() + ".counted", Numbers.grouped(needed)) : super.haltHelp(why);
+        return why == Halt.NOT_ENDLESS && needed > 0 ? poolHelp(needed) : super.haltHelp(why);
+    }
+
+    /** What it says over a pool that is too small, of a fluid a large pool of which has no end. */
+    public static MutableComponent poolHelp(int needed) {
+        return Component.translatable(Halt.NOT_ENDLESS.helpKey() + ".counted", Numbers.grouped(needed));
     }
 
     @Override
@@ -118,8 +122,8 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
             return switch (index) {
                 case DATA_SOURCES_LO -> low(machine.haltNumber());
                 case DATA_SOURCES_HI -> high(machine.haltNumber());
-                case DATA_NEEDED_LO -> low(PumpBlockEntity.sourcesNeeded());
-                case DATA_NEEDED_HI -> high(PumpBlockEntity.sourcesNeeded());
+                case DATA_NEEDED_LO -> low(machine.sourcesWanted());
+                case DATA_NEEDED_HI -> high(machine.sourcesWanted());
                 default -> 0;
             };
         }

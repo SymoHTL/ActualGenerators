@@ -53,8 +53,8 @@ Click the mode button to change the mode.
 **Pump** collects fluid without removing the pool. It only works on pools that never run dry:
 
 - water that refills itself, such as a 2×2 pool
-- any fluid with at least <Number of="pump.endlessPoolSources" /> connected source blocks, such as a lava ocean in
-  the Nether
+- a pool of water or lava with at least <Number of="pump.endlessPoolSources" /> connected source blocks, such as a
+  lava ocean in the Nether
 
 **Drain** removes the pool, starting at the top layer. Put full blocks, such as Dirt, into the slot to fill the
 holes. If the slot is empty, the holes stay open. Drain also removes the water from waterlogged blocks.

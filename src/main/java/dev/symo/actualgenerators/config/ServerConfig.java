@@ -1101,7 +1101,8 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Sources a pool that does not come back needs before the Pump setting draws from it and",
                 "leaves it as it is: a lava lake of the Nether has more. 0 lets it draw only from sources",
-                "that come back.");
+                "that come back. Which fluids it goes for is the fluid tag endless_in_large_pools' to say:",
+                "water and lava as shipped.");
         PUMP_ENDLESS_SOURCES = BUILDER.defineInRange("endlessPoolSources", 10_000, 0, 1_000_000);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");

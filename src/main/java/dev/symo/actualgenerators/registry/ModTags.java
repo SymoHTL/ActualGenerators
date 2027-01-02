@@ -57,6 +57,8 @@ public final class ModTags {
         public static final TagKey<Fluid> ANNIHILATION_HEAT_STRONG = tag("annihilation_heat/strong");
         /** Poor heat: lava. Enough to run, not enough to run well. */
         public static final TagKey<Fluid> ANNIHILATION_HEAT_WEAK = tag("annihilation_heat/weak");
+        /** What a Pump draws from without end once a pool of it is large enough: water and lava, and what a pack adds. */
+        public static final TagKey<Fluid> ENDLESS_IN_LARGE_POOLS = tag("endless_in_large_pools");
         /** The chemicals under the common names other mods use, so their ethanol runs our Refinery and ours their machines. */
         public static final TagKey<Fluid> ETHANOL = common("ethanol");
         public static final TagKey<Fluid> ETHYLENE = common("ethylene");

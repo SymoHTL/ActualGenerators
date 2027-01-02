@@ -44,6 +44,7 @@ These tags start with `actualgenerators:`.
 | Other tag | Effect |
 |---|---|
 | `blast_fuel` (items) | Fuel for the Crude Blast Furnace. The item also needs a burn time. |
+| `endless_in_large_pools` (fluids) | Fluids a Pump can take from a large pool without removing it. By default, water and lava. |
 | `annihilation_heat/strong` (fluids) | Strong heat sources for the Annihilation Furnace. By default, Corium. |
 | `annihilation_heat/weak` (fluids) | Weak heat sources. By default, lava. |
 | `purified` (effects) | Effects that the Purification Module removes |

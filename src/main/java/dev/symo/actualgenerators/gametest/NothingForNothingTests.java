@@ -69,6 +69,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * What the machines in the world and the generators take is paid for once, and what they give was there: no sapling, no bucket
@@ -276,6 +277,56 @@ public final class NothingForNothingTests {
                     helper.assertTrue(stillThere, "the rig: the dear bucket lies where it was poured");
                     helper.assertValueEqual(dear[0], 0, "mB of Liquid Experience out of one bucket of it that still lies in a pool of lava");
                     helper.assertTrue(lava[0] > before[0], "with a dear bucket in its pool it pumps no lava any more");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A large pool has no end if it is of water or lava, or of what a pack adds to the tag. Of any other fluid it stays as it is,
+     * however large, and the window names no size that would do.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 900, batch = "a small pool is endless too")
+    public static void onlyALargePoolOfWaterOrLavaHasNoEnd(GameTestHelper helper) {
+        int shipped = ServerConfig.PUMP_ENDLESS_SOURCES.get();
+        BlockPos at = new BlockPos(12, 4, 12);
+        List<BlockPos> pool = new ArrayList<>();
+        BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, -2, 2)).forEach(pos -> pool.add(pos.immutable()));
+        int[] dear = new int[1];
+        int[] lava = new int[1];
+        int[] wanted = new int[2];
+        Halt[] says = new Halt[1];
+        Function<int[], Runnable> emptiedInto = sum -> () -> {
+            PumpBlockEntity pump = EnergyBalanceTests.at(helper, at, PumpBlockEntity.class);
+            WorldMachineRigs.power(pump);
+            sum[0] += pump.tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE).getAmount();
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerConfig.PUMP_ENDLESS_SOURCES.set(20);
+                    ServerConfig.invalidate();
+                    WorldMachineRigs.pool(helper, at, pool, ModBlocks.LIQUID_EXPERIENCE.get());
+                    PumpBlockEntity pump = WorldMachineRigs.stand(helper, at, ModBlocks.PUMP.get(), PumpBlockEntity.class);
+                    WorldMachineRigs.setMode(pump, "pump");
+                    pump.setArea(new WorkArea(5, 1, 5, 0, -2, 0));
+                })
+                .thenExecuteFor(150, emptiedInto.apply(dear))
+                .thenExecute(() -> {
+                    PumpBlockEntity pump = EnergyBalanceTests.at(helper, at, PumpBlockEntity.class);
+                    says[0] = pump.halt();
+                    wanted[0] = pump.sourcesWanted() + pump.haltNumber();
+                    pool.forEach(pos -> helper.setBlock(pos, Blocks.LAVA));
+                    WorldMachineRigs.setMode(pump, "drain");
+                    WorldMachineRigs.setMode(pump, "pump");
+                })
+                .thenExecuteFor(150, emptiedInto.apply(lava))
+                .thenExecute(() -> {
+                    ServerConfig.PUMP_ENDLESS_SOURCES.set(shipped);
+                    ServerConfig.invalidate();
+                    pool.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    helper.assertValueEqual(dear[0], 0, "mB out of a pool of 25 sources of Liquid Experience, with 20 enough for lava");
+                    helper.assertValueEqual(says[0], Halt.NOT_ENDLESS, "what it says over that pool");
+                    helper.assertValueEqual(wanted[0], 0, "the sources it names for a fluid no pool of which is endless");
+                    helper.assertTrue(lava[0] > 0, "out of the same pool full of lava it pumps nothing");
                 })
                 .thenSucceed();
     }

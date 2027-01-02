@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModTags;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -113,6 +114,9 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private boolean sawSource;
     @NotSaved("for the reason a pass gives when it is through")
     private boolean sawAnotherFluid;
+    /** Whether it saw a fluid of which a large pool has no end; of any other the size of the pool says nothing. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean sawOneThatMayBeEndless;
     @NotSaved("asked again every pass")
     private @Nullable Fluid neverBack;
     @NotSaved("picked with the operation; one under way after a load takes each source for what it is")
@@ -210,8 +214,11 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (mode() == DRAIN || pos.equals(endlessPool) || comesBack(level, pos, state.getFluidState())) {
             return pos;
         }
-        if (sourcesNeeded() > 0 && isACorner(level, pos, state.getFluidState())) {
-            uncounted.enqueue(pos.asLong());
+        if (sourcesNeeded() > 0 && state.getFluidState().is(ModTags.Fluids.ENDLESS_IN_LARGE_POOLS)) {
+            sawOneThatMayBeEndless = true;
+            if (isACorner(level, pos, state.getFluidState())) {
+                uncounted.enqueue(pos.asLong());
+            }
         }
         return null;
     }
@@ -233,7 +240,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     }
 
     /** How many connected sources a pool has to have that does not refill itself; 0 where only one that does is pumped from. */
-    public static int sourcesNeeded() {
+    private static int sourcesNeeded() {
         return ServerConfig.valueOr(ServerConfig.PUMP_ENDLESS_SOURCES, 10_000);
     }
 
@@ -289,6 +296,11 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     @Override
     public int haltNumber() {
         return halt() == Halt.NOT_ENDLESS ? sourcesFound : 0;
+    }
+
+    /** How many sources that pool would have to have; 0 for a fluid no pool of which is endless. */
+    public int sourcesWanted() {
+        return sawOneThatMayBeEndless ? sourcesNeeded() : 0;
     }
 
     /** It goes on draining over a block that can not stand in the holes, and says so for as long as that block lies in its slot. */
@@ -421,6 +433,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     protected void passBegins(ServerLevel level) {
         sawSource = false;
         sawAnotherFluid = false;
+        sawOneThatMayBeEndless = false;
         neverBack = null;
         forgetTheCount();
         told = 0;

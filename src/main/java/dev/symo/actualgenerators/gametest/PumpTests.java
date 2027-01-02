@@ -1,11 +1,13 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
@@ -13,6 +15,7 @@ import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -566,10 +569,12 @@ public final class PumpTests {
                 .thenExecute(() -> {
                     Halt halt = pump(helper, at).halt();
                     int sources = pump(helper, at).haltNumber();
+                    Component tells = new PumpMenu(0, LogicPadTests.testPlayer(helper).getInventory(), pump(helper, at)).haltHelp(halt);
                     lake(helper, 2, 19, Blocks.AIR.defaultBlockState());
                     helper.assertValueEqual(pumped[0], 0, "the mB it still gets out of a pool of 576 sources");
                     helper.assertValueEqual(halt, Halt.NOT_ENDLESS, "what it says over it");
                     helper.assertValueEqual(sources, 576, "the sources it says the pool has");
+                    helper.assertValueEqual(tells, PumpMenu.poolHelp(ServerConfig.PUMP_ENDLESS_SOURCES.get()), "what its window says to do");
                 })
                 .thenSucceed();
     }

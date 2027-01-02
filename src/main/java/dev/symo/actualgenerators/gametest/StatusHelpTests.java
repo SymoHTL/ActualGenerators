@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -59,6 +60,9 @@ public class StatusHelpTests {
             return 1;
         });
         player.closeContainer();
+        // Said over a pool it has looked at alone: PumpTests.aPoolThatShrankIsNotEndlessForEver has the window say it.
+        TranslatableContents pool = (TranslatableContents) PumpMenu.poolHelp(10_000).getContents();
+        said.put(pool.getKey(), pool.getArgs());
         List<String> wrong = new ArrayList<>();
         languages.forEach((language, lines) -> {
             said.forEach((key, numbers) -> {
