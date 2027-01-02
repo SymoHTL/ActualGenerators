@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.logistics.MachineRun;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -14,6 +15,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -101,6 +103,15 @@ public abstract class MachineBlock extends BaseEntityBlock {
     /** {@link #mainPos} for a block that may be no machine: then it is the block itself. */
     public static BlockPos mainPosOf(BlockState state, BlockPos pos) {
         return state.getBlock() instanceof MachineBlock machine ? machine.mainPos(state, pos) : pos;
+    }
+
+    /** A Config Card in the off hand sets it up as it stands ({@link MachineRun#placed}). One of ours that overrides this calls it. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer instanceof ServerPlayer player) {
+            MachineRun.placed(player, pos, this);
+        }
     }
 
     @Override

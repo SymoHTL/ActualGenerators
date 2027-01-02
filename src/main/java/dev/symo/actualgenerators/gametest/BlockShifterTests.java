@@ -202,6 +202,7 @@ public final class BlockShifterTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.CONFIG_CARD.toStack());
         LogicPadTests.rightClick(helper, player, MACHINE, true);
         LogicPadTests.rightClick(helper, player, other, false);
+        MachineCardTests.setUpThisOne(helper, player);
         helper.assertTrue(next.knows(Blocks.STONE) && next.knows(Blocks.DIRT) && next.knows(Blocks.SAND), "it knows all three: " + next.learned());
         helper.assertValueEqual(next.mode(), BlockShifterBlockEntity.SWAP, "its mode off the card");
         helper.assertValueEqual(next.area(), new WorkArea(3, 1, 1, 0, 2, 0), "its area off the card");

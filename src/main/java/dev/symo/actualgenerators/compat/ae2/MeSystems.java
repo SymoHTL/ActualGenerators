@@ -72,7 +72,7 @@ final class MeSystems implements SystemStores.Source {
                 }
                 BlockEntity block = level.getBlockEntity(pos);
                 Object there = block instanceof IPartHost cable ? cable.getPart(side) : block;
-                found = there instanceof InterfaceLogicHost way ? new Me(way) : null;
+                found = there instanceof InterfaceLogicHost way ? behind(way, level) : null;
                 looked = true;
             }
             return found;
@@ -87,19 +87,22 @@ final class MeSystems implements SystemStores.Source {
     }
 
     /** The system an Interface is on at the moment: none while it is off or has no channel. */
-    private record Me(InterfaceLogicHost way, IActionSource source) implements SystemStore {
-        private Me(InterfaceLogicHost way) {
-            this(way, IActionSource.ofMachine(new IActionHost() {
-                @Override
-                public @Nullable IGridNode getActionableNode() {
-                    return way.getInterfaceLogic().getActionableNode();
-                }
-            }));
-        }
-
-        private @Nullable IGrid grid() {
+    private static Me behind(InterfaceLogicHost way, ServerLevel level) {
+        return new Me(() -> {
             IGridNode node = way.getInterfaceLogic().getActionableNode();
             return node != null && node.isActive() ? node.getGrid() : null;
+        }, level, IActionSource.ofMachine(new IActionHost() {
+            @Override
+            public @Nullable IGridNode getActionableNode() {
+                return way.getInterfaceLogic().getActionableNode();
+            }
+        }));
+    }
+
+    /** @param way the system by this way in at the moment; null while it is off */
+    record Me(Supplier<@Nullable IGrid> way, ServerLevel level, IActionSource source) implements SystemStore {
+        private @Nullable IGrid grid() {
+            return way.get();
         }
 
         @Override
@@ -141,7 +144,7 @@ final class MeSystems implements SystemStores.Source {
             if (grid == null) {
                 return SystemStores.Listing.NOTHING;
             }
-            return SystemStores.listing(grid, way.getBlockEntity().getLevel().getGameTime(), () -> {
+            return SystemStores.listing(grid, level.getGameTime(), () -> {
                 List<ItemStack> items = new ArrayList<>();
                 LongList counts = new LongArrayList();
                 List<FluidStack> fluids = new ArrayList<>();
@@ -157,7 +160,7 @@ final class MeSystems implements SystemStores.Source {
                         chemicals.add(each.getKey().getId());
                     }
                 }
-                return new SystemStores.Listing(items, counts.toLongArray(), fluids, chemicals, way.getBlockEntity().getLevel().getGameTime());
+                return new SystemStores.Listing(items, counts.toLongArray(), fluids, chemicals, level.getGameTime());
             });
         }
 
@@ -202,7 +205,7 @@ final class MeSystems implements SystemStores.Source {
         }
 
         private @Nullable AEKey key(ResourceLocation chemical) {
-            return MeChemicals.of(chemical, way.getBlockEntity().getLevel().registryAccess());
+            return MeChemicals.of(chemical, level.registryAccess());
         }
     }
 }

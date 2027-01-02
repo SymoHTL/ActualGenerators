@@ -806,6 +806,7 @@ public final class PadHardeningTests {
         helper.assertValueEqual(injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP), was, "the injector's top side after a stranger's card");
         owner.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
         LogicPadTests.rightClick(helper, owner, at, false);
+        MachineCardTests.setUpThisOne(helper, owner);
         helper.assertValueEqual(injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP), other, "the same after its owner's card");
         helper.succeed();
     }

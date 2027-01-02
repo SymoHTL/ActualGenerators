@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.CostText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
@@ -31,6 +32,7 @@ import com.mojang.logging.LogUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -1276,6 +1278,21 @@ public final class PadAreaTests {
 
     // ------------------------------------------------------------------ what it writes
 
+    /** After the first corner the bar says how big the box is, from whichever corner it is drawn, and in red when it is over the limit. */
+    @GameTest(template = ARENA)
+    public static void theBarSaysHowBigTheBoxIsWhileYouAim(GameTestHelper helper) {
+        PadArea first = new PadArea(helper.getLevel().dimension(), new BlockPos(10, 20, 30), Optional.empty());
+        for (BlockPos to : List.of(new BlockPos(13, 22, 30), new BlockPos(7, 18, 30))) {
+            Component line = PadAreaWindowText.aimedAt(first, to);
+            helper.assertValueEqual(MachineCardTests.inEnglish(line), "4×3×1, 12 blocks. Use the card on the last machine.", "a box to " + to.toShortString());
+        }
+        helper.assertValueEqual(MachineCardTests.inEnglish(PadAreaWindowText.aimedAt(first, first.first())), "1×1×1, 1 block. Use the card on the last machine.", "a box of one");
+        Component big = PadAreaWindowText.aimedAt(first, new BlockPos(109, 119, 129));
+        helper.assertValueEqual(MachineCardTests.inEnglish(big), "Too big: 1,000,000 of 32,768 blocks", "a box over the limit");
+        helper.assertTrue(big.getStyle().getColor() != null && big.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.RED)), "it is red");
+        helper.succeed();
+    }
+
     /** Every line of the window fits its place in both languages, at the most a box may hold and at the longest names. */
     @GameTest(template = ARENA)
     public static void everyLineOfTheWindowFitsItsPlace(GameTestHelper helper) {
@@ -1289,7 +1306,7 @@ public final class PadAreaTests {
             PadWindowTests.LineCheck line = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), PadAreaMenu.chrome(), failures, measured);
             for (String name : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
                 for (boolean gone : new boolean[]{false, true}) {
-                    PadAreaMenu.Head head = new PadAreaMenu.Head(name, 0, gone, "", 32_768, 4_064, 32_768, Direction.NORTH, List.of());
+                    PadAreaMenu.Head head = new PadAreaMenu.Head(name, 0, gone, Optional.empty(), "", 32_768, 4_064, 32_768, Direction.NORTH, List.of());
                     line.fits(PadAreaWindowText.title(head));
                     line.fits("the network " + (gone ? "that is gone" : name.isEmpty() ? "that is none" : "by its name"), PadAreaWindowText.network(head));
                 }
@@ -1306,7 +1323,12 @@ public final class PadAreaTests {
             }
             for (int index = 0; index < PadAreaMenu.COSTS; index++) {
                 for (int count : counts) {
-                    line.fitsAsWritten("what it takes", PadAreaWindowText.cost(index, new PadSurvey.Cost(ModItems.FILTER.toStack(), count * PadFace.UPGRADE_SLOTS, 0, 0), false));
+                    for (long stored : new long[]{0, count, Long.MAX_VALUE >> 1}) {
+                        for (boolean endless : new boolean[]{false, true}) {
+                            CostText.of(PadAreaMenu.cost(index), new PadSurvey.Cost(ModItems.FILTER.toStack(), count * PadFace.UPGRADE_SLOTS, count, stored), endless)
+                                    .forEach(each -> line.fitsAsWritten("what it takes", each));
+                        }
+                    }
                 }
             }
             for (RelativeSide side : RelativeSide.values()) {
@@ -1317,8 +1339,15 @@ public final class PadAreaTests {
             line.fits("Stop", PadAreaWindowText.stop());
 
             List<PadAreaWindowText.Fact> facts = new ArrayList<>();
-            PadAreaMenu.Head here = new PadAreaMenu.Head("Base", 0, false, "", 5, 1, 1, Direction.NORTH, List.of());
-            PadAreaMenu.Head gone = new PadAreaMenu.Head("", 0, true, "", 5, 1, 1, Direction.NORTH, List.of());
+            PadAreaMenu.Head here = new PadAreaMenu.Head("Base", 0, false, Optional.empty(), "", 5, 1, 1, Direction.NORTH, List.of());
+            PadAreaMenu.Head gone = new PadAreaMenu.Head("", 0, true, Optional.empty(), "", 5, 1, 1, Direction.NORTH, List.of());
+            MachineCardTests.troubles().forEach(trouble -> facts.addAll(PadAreaWindowText.facts(
+                    new PadAreaMenu.Head("Base", 0, false, Optional.of(trouble), "", 5, 1, 1, Direction.NORTH, List.of()), PadAreaMenu.State.EMPTY)));
+            for (int count : counts) {
+                // So many as they are: two numbers of five digits have no room, and the line writes those short.
+                MachineCardTests.shortages(Math.min(count, 2_048)).forEach(costs -> CostText.missing(costs, false)
+                        .forEach(fact -> line.fitsAsWritten("what is missing", PadAreaWindowText.fact(0, fact))));
+            }
             for (int count : counts) {
                 for (boolean also : new boolean[]{false, true}) {
                     for (PadSurvey.Result found : List.of(

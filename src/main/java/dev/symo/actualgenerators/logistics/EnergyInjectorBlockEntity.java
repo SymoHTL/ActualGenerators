@@ -1,12 +1,15 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.ClientBlocks;
 import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LazySlots;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -165,6 +168,26 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         return stack.is(ModItems.UNBOUND_LINK_CARD.get())
                 && (!(level instanceof ServerLevel serverLevel) || networkId == null
                 || !LinkNetworkManager.get(serverLevel.getServer()).hasOtherCard(networkId, globalPos()));
+    }
+
+    /** Its network is for a player to choose who may use it, and who may move this one. */
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.settingBy(CardPart.NETWORK, MachineConfigSnapshot.NETWORK, () -> networkId == null ? null : networkId.toString(), this::join);
+        card.upgrades("link_range", linkUpgrades, SLOT_RANGE);
+        card.onePerNetwork("link_card", linkUpgrades, SLOT_CARD);
+    }
+
+    private void join(String network, @Nullable Player by) {
+        UUID wanted = MachineConfigSnapshot.networkNamed(network).orElse(null);
+        if (by == null || wanted == null || wanted.equals(networkId) || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+        if (manager.canAccess(wanted, by) && manager.mayMove(this, by)) {
+            manager.joinInjector(this, wanted, by);
+        }
     }
 
     private void refitted() {

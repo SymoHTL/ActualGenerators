@@ -77,8 +77,10 @@ public record PadSurvey(Result result, List<PadSites.Site> place, List<PadSites.
      * @param kind  the block the pads go on; null for none
      * @param sides a bit for each side, by {@link Direction#get3DDataValue()}
      * @param also  whether pads that stand there are set up like the card's too
+     * @param link  the storage system the card is linked to, which pays before that of its network
      */
-    public static PadSurvey of(ServerPlayer player, PadSites sites, PadSnapshot card, @Nullable Block kind, int sides, boolean also) {
+    public static PadSurvey of(ServerPlayer player, PadSites sites, PadSnapshot card, @Nullable CardLink link, @Nullable Block kind, int sides,
+                               boolean also) {
         List<PadSites.Site> free = new ArrayList<>();
         List<PadSites.Site> pads = new ArrayList<>();
         int blocked = 0;
@@ -108,7 +110,7 @@ public record PadSurvey(Result result, List<PadSites.Site> place, List<PadSites.
             place.addAll(pads.subList(0, Math.min(pads.size(), most - fresh)));
         }
 
-        PadSupply supply = PadSupply.forARun(player, manager.systemOf(network));
+        PadSupply supply = PadSupply.forARun(player, LinkedSystems.payingFor(player, link, manager.systemOf(network)));
         Bill bill = new Bill(card.parts(level.registryAccess()), supply);
         for (int index = 0; index < place.size(); index++) {
             PadFace pad = index < fresh ? null : place.get(index).pad(level);

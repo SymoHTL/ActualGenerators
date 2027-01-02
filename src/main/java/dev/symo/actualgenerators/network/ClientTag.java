@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.network;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
@@ -11,6 +12,11 @@ import net.minecraft.nbt.Tag;
 public final class ClientTag {
     /** The most of it, a quarter under what a client reads. */
     public static final int MOST = 3 << 19;
+
+    /** The longest line an item tells a client of itself: a client reads some 32,000 letters, and no name of ours is near this. */
+    private static final int LONGEST_LINE = 1_000;
+    /** A name or a value an item carries, as it is saved: a longer one than that is cut, or nobody could be sent the item. */
+    public static final Codec<String> LINE = Codec.STRING.xmap(line -> line.length() > LONGEST_LINE ? line.substring(0, LONGEST_LINE) : line, line -> line);
 
     private ClientTag() {
     }

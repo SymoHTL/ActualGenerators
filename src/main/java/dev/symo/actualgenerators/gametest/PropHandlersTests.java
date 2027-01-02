@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +17,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
@@ -37,6 +37,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -311,7 +312,7 @@ public final class PropHandlersTests {
                 if (machine.hasWork() && copy.redstoneMode() != mode.ordinal() || machine.hasSides() && copy.sideModes().size() != sides.size()) {
                     wrong.add(name + ": set to " + mode + " and " + sides + ", the copy says " + copy);
                 }
-                ByteBuf wire = Unpooled.buffer();
+                RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
                 MachineConfigSnapshot.STREAM_CODEC.encode(wire, copy);
                 MachineConfigSnapshot sent = MachineConfigSnapshot.STREAM_CODEC.decode(wire);
                 MachineConfigSnapshot saved = MachineConfigSnapshot.CODEC.encodeStart(NbtOps.INSTANCE, copy)

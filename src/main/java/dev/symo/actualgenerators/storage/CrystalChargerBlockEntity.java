@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -52,6 +54,8 @@ import java.util.function.Consumer;
  * nothing to act on, and a stack upgrade would only make the output land in lumps.
  */
 public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implements MenuProvider {
+    private static final String CARD_CHARGES = "charge";
+    private static final String CARD_DISCHARGES = "discharge";
     private static final String KEY_INPUT = "Input";
     private static final String KEY_OUTPUT = "Output";
     private static final String KEY_PROCESSING = "Processing";
@@ -257,6 +261,16 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
     /** True when it is emptying crystals into its buffer rather than filling them from it. */
     public boolean isDischarging() {
         return discharging;
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.setting(CardPart.WORK, "crystals", () -> discharging ? CARD_DISCHARGES : CARD_CHARGES, way -> {
+            if (discharging != way.equals(CARD_DISCHARGES)) {
+                toggleMode();
+            }
+        });
     }
 
     /**

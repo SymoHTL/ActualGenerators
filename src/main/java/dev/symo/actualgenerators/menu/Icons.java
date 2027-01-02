@@ -1245,6 +1245,22 @@ public final class Icons {
             "###....",
             "##.....");
 
+    /** A funnel: what a Filter lets through. */
+    public static final Icon FILTER = new Icon("a funnel",
+            "#############",
+            "#...........#",
+            ".#.........#.",
+            "..#.......#..",
+            "...#.....#...",
+            "....#...#....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....###.....",
+            ".............");
+
     /** An arrow to the left: back to the window this one was opened from. */
     public static final Icon BACK = new Icon("an arrow to the left",
             "...#.....",

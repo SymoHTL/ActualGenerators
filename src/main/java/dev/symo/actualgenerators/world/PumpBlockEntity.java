@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.CardContents;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -544,6 +545,12 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
 
     public IItemHandler fillHandler() {
         return fill;
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.stays("blocks", fill);
     }
 
     @Override

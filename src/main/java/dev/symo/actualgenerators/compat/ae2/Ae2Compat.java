@@ -10,7 +10,8 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
 /**
  * Applied Energistics 2, when it is installed: a pad is a crafting machine to a pattern provider
- * ({@link PadCraftingMachine}), and a pad on an ME Interface works on the whole ME system ({@link MeSystems}). Loaded only behind {@code ModList.isLoaded("ae2")}, so nothing of
+ * ({@link PadCraftingMachine}), a pad on an ME Interface works on the whole ME system ({@link MeSystems}), and a Config Card is
+ * linked to one ({@link MeCardLinks}). Loaded only behind {@code ModList.isLoaded("ae2")}, so nothing of
  * AE2 is touched without it; the gate is {@code ./gradlew runGameTestServer -Pbare}.
  */
 public final class Ae2Compat {
@@ -20,6 +21,11 @@ public final class Ae2Compat {
     public static void init(IEventBus modEventBus) {
         modEventBus.addListener(Ae2Compat::registerCapabilities);
         SystemStores.ask(new MeSystems());
+    }
+
+    /** A Config Card is linked to an ME system in a Wireless Access Point ({@link MeCardLinks}): asked when AE2 stands. */
+    public static void linkCards() {
+        MeCardLinks.init();
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {

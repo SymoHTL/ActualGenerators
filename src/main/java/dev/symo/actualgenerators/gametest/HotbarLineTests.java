@@ -3,20 +3,28 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.item.gear.GearModules;
+import dev.symo.actualgenerators.logistics.CardLink;
+import dev.symo.actualgenerators.logistics.MachineRun;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.menu.CostText;
+import dev.symo.actualgenerators.menu.MachineCardWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.PadAreaWindowText;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -25,6 +33,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -33,6 +42,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -52,7 +62,8 @@ public class HotbarLineTests {
     private static final Set<String> BY_ITEMS = Set.of("config_card.empty", "config_card.corner.too_big", "link_upgrade.on_pad", "link_upgrade.full",
             "unbound_link_card.taken", "tier_upgrade.lower", "tier_upgrade.refused", "tier_upgrade.installed", "tier_upgrade.installed.label",
             "upgrade.full", "upgrade.refused", "upgrade.installed", "filter.took", "filter.pad_has_none", "filter.took_nothing", "filter.full", "filter.has_all", "filter.too_heavy",
-            "thermal_probe.none", "thermal_probe.pocket", "config_card.pad.copied", "config_card.pad.machine");
+            "thermal_probe.none", "thermal_probe.pocket", "config_card.pad.copied", "config_card.pad.machine", "config_card.corner", "config_card.corners.cleared",
+            "config_card.cleared", "config_card.unlinked");
 
     private static final Supplier<Stream<Component>> GEAR = items(Gear.class::isInstance);
     private static final Supplier<Stream<Component>> CRYSTAL = items(FluxCrystalItem.class::isInstance);
@@ -140,6 +151,19 @@ public class HotbarLineTests {
                 said.add(ConfigCardItem.overTheHotbar(ConfigCardItem.told(new PadRun.Tally(job, end, many, many, many, many, many, many,
                         new ItemStack(ModItems.LOGIC_PAD.get())))));
             }
+        }
+        for (PadRun.End end : List.of(PadRun.End.DONE, PadRun.End.LEFT)) {
+            // One press sets up 4,096 machines at the most.
+            said.add(ConfigCardItem.overTheHotbar(MachineCardWindowText.told(new MachineRun.Tally(end, 4_096, 4_096, 4_096, 4_096, 4_096))));
+            said.add(ConfigCardItem.overTheHotbar(MachineCardWindowText.told(new MachineRun.Tally(end, 0, 0, 4_096, 4_096, 4_096))));
+            said.add(ConfigCardItem.overTheHotbar(MachineCardWindowText.told(new MachineRun.Tally(end, 4_096, 0, 0, 0, 4_096))));
+        }
+        said.add(MachineCardWindowText.notHere());
+        said.addAll(MachineCardTests.copies());
+        List.of("ae2", "refinedstorage").forEach(system -> said.add(CostText.linked(new CardLink(system, GlobalPos.of(Level.OVERWORLD, BlockPos.ZERO)))));
+        // A line of blocks as long as one box may be, and the largest box, and one over that.
+        for (BlockPos last : List.of(new BlockPos(0, 0, 0), new BlockPos(2_047, 15, 0), new BlockPos(31, 31, 31), new BlockPos(29_999, 383, 29_999))) {
+            said.add(PadAreaWindowText.aimedAt(new PadArea(Level.OVERWORLD, BlockPos.ZERO, Optional.empty()), last));
         }
         List<String> wrong = new ArrayList<>();
         MachineWindowText.languages().forEach((language, lines) -> said.forEach(line -> {

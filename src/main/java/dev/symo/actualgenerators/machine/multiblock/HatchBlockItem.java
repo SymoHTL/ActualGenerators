@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.logistics.MachineRun;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import net.minecraft.core.BlockPos;
@@ -116,6 +117,9 @@ public class HatchBlockItem extends BlockItem {
         }
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
+        }
+        if (player instanceof ServerPlayer there) {
+            MachineRun.placed(there, pos, level.getBlockState(pos).getBlock());
         }
     }
 

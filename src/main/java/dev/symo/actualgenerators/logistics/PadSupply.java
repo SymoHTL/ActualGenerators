@@ -15,8 +15,8 @@ import java.util.function.Supplier;
 
 /**
  * Where the pads, filters and upgrades somebody sets pads up with come from, and where what comes out of a
- * pad goes: the player's inventory, and for a run over many machines the ME or Refined Storage system of the
- * card's network behind it. Nothing is ever crafted for it.
+ * pad goes: the player's inventory, and behind it the ME or Refined Storage system the card is linked to or, for a run
+ * over many machines, that of the card's network. Nothing is ever crafted for it.
  *
  * <p>No slot packet of its own: the player's open window sends what changed on its next broadcast, and a
  * player with no connection (a gametest's) would otherwise throw.
@@ -39,6 +39,11 @@ public class PadSupply {
     /** What the player carries: what one pad is set up from, whichever way. */
     static PadSupply of(Player player) {
         return new PadSupply(player, () -> null, false, InventoryNews.ofThePress(player));
+    }
+
+    /** What a Config Card sets up one pad with, or the few it is used on: what the player carries, and the system it is linked to. */
+    public static PadSupply ofACard(ServerPlayer player, ItemStack card) {
+        return new PadSupply(player, LinkedSystems.payingFor(player, LinkedSystems.linkOf(card), () -> null), false, InventoryNews.ofThePress(player));
     }
 
     /** What a run over many machines is paid with; the run tells of it at its end ({@link #news}). */
@@ -94,6 +99,16 @@ public class PadSupply {
     public long stored(ItemStack sample) {
         SystemStore store = system.get();
         return store == null ? 0 : Math.clamp(store.extract(sample, Long.MAX_VALUE, true), 0, MOST_STORED);
+    }
+
+    /** Whether what comes out of a machine is there for the next one: in the inventory or in the system, and not at the player's feet. */
+    boolean keeps(ItemStack stack) {
+        Inventory inventory = player.getInventory();
+        if (inventory.getFreeSlot() >= 0 || inventory.getSlotWithRemainingSpace(stack) >= 0) {
+            return true;
+        }
+        SystemStore store = system.get();
+        return store != null && store.insert(stack, 1, true) > 0;
     }
 
     public boolean has(ItemStack sample, int count) {

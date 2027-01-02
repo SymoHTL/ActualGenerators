@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.item.PadArea;
+import dev.symo.actualgenerators.logistics.CardLink;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkedSystems;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSites;
@@ -58,7 +60,7 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
     /** How often a window hears how far its run is. */
     private static final int TOLD_EVERY = 4;
 
-    public static final int WIDTH = 296;
+    public static final int WIDTH = 316;
     public static final int HEIGHT = 240;
     public static final int ROWS = 5;
     private static final int ROW_Y = 39;
@@ -69,27 +71,27 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
 
     // At the left the kinds of block, and under them what there is to say and the buttons; at the right the sides, and what the pads take.
 
-    public static final MachineLayout.Box KINDS_GLASS = new MachineLayout.Box("kinds' glass", 5, 36, 208, 107);
-    public static final MachineLayout.Box FACTS_GLASS = new MachineLayout.Box("facts' glass", 5, 146, 208, 89);
-    public static final MachineLayout.Box SIDES_GLASS = new MachineLayout.Box("sides' glass", 216, 36, 75, 70);
-    public static final MachineLayout.Box COSTS_GLASS = new MachineLayout.Box("costs' glass", 216, 109, 75, 126);
+    public static final MachineLayout.Box KINDS_GLASS = new MachineLayout.Box("kinds' glass", 5, 36, 197, 107);
+    public static final MachineLayout.Box FACTS_GLASS = new MachineLayout.Box("facts' glass", 5, 146, 197, 89);
+    public static final MachineLayout.Box SIDES_GLASS = new MachineLayout.Box("sides' glass", 205, 36, 106, 70);
+    public static final MachineLayout.Box COSTS_GLASS = new MachineLayout.Box("costs' glass", 205, 109, 106, 126);
 
-    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 27, 8, 262, 9);
+    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 27, 8, 282, 9);
     /** The network and the label of the pad on the card. */
     public static final MachineLayout.Box NETWORK = new MachineLayout.Box("network", 8, 25, 170, 9);
-    public static final MachineLayout.Box LABEL = new MachineLayout.Box("label", 184, 25, 104, 9);
-    public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 207, ROW_Y, 4, ROWS * ROW_HEIGHT - 1);
+    public static final MachineLayout.Box LABEL = new MachineLayout.Box("label", 204, 25, 104, 9);
+    public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 196, ROW_Y, 4, ROWS * ROW_HEIGHT - 1);
     /** Where the side panel would stand for its cross of faces to land in the middle of the sides' glass. */
-    static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 216, 13, 74, 114);
-    public static final MachineLayout.Box PLACE_BUTTON = new MachineLayout.Box("place button", 9, 216, 88, 15);
+    static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 221, 13, 74, 114);
+    public static final MachineLayout.Box PLACE_BUTTON = new MachineLayout.Box("place button", 9, 216, 82, 15);
     /** In Place's own spot: while a run goes on there is only this one. */
     public static final MachineLayout.Box STOP_BUTTON = PLACE_BUTTON;
-    public static final MachineLayout.Box TAKE_OFF_BUTTON = new MachineLayout.Box("take off button", 100, 216, 88, 15);
-    public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 191, 215, 17, 17);
+    public static final MachineLayout.Box TAKE_OFF_BUTTON = new MachineLayout.Box("take off button", 94, 216, 83, 15);
+    public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 180, 215, 17, 17);
 
     /** A row of the list of kinds. */
     public static MachineLayout.Box row(int index) {
-        return new MachineLayout.Box("row " + index, 9, ROW_Y + index * ROW_HEIGHT, 196, ROW_HEIGHT - 1);
+        return new MachineLayout.Box("row " + index, 9, ROW_Y + index * ROW_HEIGHT, 185, ROW_HEIGHT - 1);
     }
 
     public static MachineLayout.Box rowPicture(int index) {
@@ -101,17 +103,13 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
         return WindowText.face(CROSS, side);
     }
 
-    /** One thing a pad takes: its picture, and beside it how many of it are needed. */
+    /** One thing a pad takes: its picture, and beside it how many of it are needed and there. */
     public static MachineLayout.Box cost(int index) {
-        return new MachineLayout.Box("cost " + index, 220, 112 + index * 24, 67, 23);
-    }
-
-    public static MachineLayout.Box costPicture(int index) {
-        return PadWindowText.part(cost(index), "picture", 3, 3, 16, 16);
+        return new MachineLayout.Box("cost " + index, 208, 112 + index * 24, 100, CostText.TILE_HEIGHT);
     }
 
     public static MachineLayout.Box fact(int index) {
-        return new MachineLayout.Box("fact " + index, 9, 150 + index * 10, 200, 9);
+        return new MachineLayout.Box("fact " + index, 9, 150 + index * 10, 192, 9);
     }
 
     /** Everything the window draws, for the test that no two things share a place. */
@@ -148,19 +146,22 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
      *
      * @param network the card's network by its name; empty for a card off a pad on none
      * @param gone    the card's network is not there any more
+     * @param trouble why the storage system the card is linked to pays nothing
      * @param front   the side of the blocks the player looked at
      */
-    public record Head(String network, int colour, boolean gone, String label, int width, int height, int depth,
+    public record Head(String network, int colour, boolean gone, Optional<LinkedSystems.Trouble> trouble, String label, int width, int height, int depth,
                        Direction front, List<Kind> kinds) {
         static final StreamCodec<RegistryFriendlyByteBuf, Head> STREAM_CODEC = StreamCodec.of((buffer, head) -> {
             buffer.writeUtf(head.network);
             buffer.writeInt(head.colour);
             buffer.writeBoolean(head.gone);
+            ByteBufCodecs.optional(LinkedSystems.Trouble.STREAM_CODEC).encode(buffer, head.trouble);
             buffer.writeUtf(head.label);
             buffer.writeVarInt(head.width).writeVarInt(head.height).writeVarInt(head.depth);
             buffer.writeEnum(head.front);
             Kind.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, head.kinds);
-        }, buffer -> new Head(buffer.readUtf(), buffer.readInt(), buffer.readBoolean(), buffer.readUtf(),
+        }, buffer -> new Head(buffer.readUtf(), buffer.readInt(), buffer.readBoolean(),
+                ByteBufCodecs.optional(LinkedSystems.Trouble.STREAM_CODEC).decode(buffer), buffer.readUtf(),
                 buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readEnum(Direction.class),
                 Kind.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer)));
     }
@@ -173,7 +174,7 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
      * @param also  whether pads that stand there are set up like the card's
      */
     public record State(int kind, int sides, boolean also, PadSurvey.Result found, Optional<PadRun.Tally> run) {
-        static final State EMPTY = new State(0, 0, false, PadSurvey.Result.NOTHING, Optional.empty());
+        public static final State EMPTY = new State(0, 0, false, PadSurvey.Result.NOTHING, Optional.empty());
 
         public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, State::kind,
@@ -198,6 +199,7 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
     private final @Nullable PadSites sites;
     private final @Nullable PadSnapshot card;
     private final @Nullable PadArea area;
+    private final @Nullable CardLink link;
     private final @Nullable ServerPlayer viewer;
     private @Nullable PadRun run;
     private int sinceTold;
@@ -205,34 +207,36 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
     private boolean unseen;
 
     public PadAreaMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, Head.STREAM_CODEC.decode(buffer), State.STREAM_CODEC.decode(buffer), null, null, null, null);
+        this(containerId, Head.STREAM_CODEC.decode(buffer), State.STREAM_CODEC.decode(buffer), null, null, null, null, null);
     }
 
     private PadAreaMenu(int containerId, Head head, State state, @Nullable PadSites sites, @Nullable PadSnapshot card,
-                        @Nullable PadArea area, @Nullable ServerPlayer viewer) {
+                        @Nullable PadArea area, @Nullable CardLink link, @Nullable ServerPlayer viewer) {
         super(ModMenus.PAD_AREA.get(), containerId);
         this.head = head;
         this.state = state;
         this.sites = sites;
         this.card = card;
         this.area = area;
+        this.link = link;
         this.viewer = viewer;
         this.run = viewer == null ? null : PadRun.of(viewer);
     }
 
     /** A window with nothing in it, for the tests that walk every window. */
     public static PadAreaMenu empty(int containerId) {
-        return new PadAreaMenu(containerId, new Head("", 0, false, "", 1, 1, 1, Direction.NORTH, List.of()), State.EMPTY,
-                null, null, null, null);
+        return new PadAreaMenu(containerId, new Head("", 0, false, Optional.empty(), "", 1, 1, 1, Direction.NORTH, List.of()), State.EMPTY,
+                null, null, null, null, null);
     }
 
     /**
      * Opens it on a box with both its corners.
      *
+     * @param link    the storage system the card is linked to
      * @param clicked the block the card was used on: its kind is the one that is chosen, and the side it was
      *                used on the one that is lit
      */
-    public static void open(ServerPlayer player, PadArea area, PadSnapshot card, BlockPos clicked, Direction side) {
+    public static void open(ServerPlayer player, PadArea area, PadSnapshot card, @Nullable CardLink link, BlockPos clicked, Direction side) {
         BoundingBox box = area.box().orElse(null);
         if (box == null) {
             return;
@@ -242,23 +246,23 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
         PadSites sites = new PadSites(level, area, level.getBlockState(clicked).getBlock());
         UUID network = card.network().orElse(null);
         Head head = new Head(network == null ? "" : manager.networkName(network), manager.colour(network),
-                network != null && !manager.exists(network), card.label(),
+                network != null && !manager.exists(network), LinkedSystems.troubleOf(player, link), card.label(),
                 box.getXSpan(), box.getYSpan(), box.getZSpan(), player.getDirection().getOpposite(),
                 sites.kinds().stream().map(kind -> new Kind(kind.block(), kind.count())).toList());
         PadRun run = PadRun.of(player);
-        State state = look(player, sites, card, 0, 1 << side.get3DDataValue(), false,
+        State state = look(player, sites, card, link, 0, 1 << side.get3DDataValue(), false,
                 Optional.ofNullable(run).map(PadRun::tally));
         Windows.open(player, new SimpleMenuProvider(
-                (id, inventory, viewer) -> new PadAreaMenu(id, head, state, sites, card, area, player),
+                (id, inventory, viewer) -> new PadAreaMenu(id, head, state, sites, card, area, link, player),
                 PadAreaWindowText.titleOf(head.width(), head.height(), head.depth())), buffer -> {
             Head.STREAM_CODEC.encode(buffer, head);
             State.STREAM_CODEC.encode(buffer, state);
         });
     }
 
-    private static State look(ServerPlayer player, PadSites sites, PadSnapshot card, int kind, int sides, boolean also,
+    private static State look(ServerPlayer player, PadSites sites, PadSnapshot card, @Nullable CardLink link, int kind, int sides, boolean also,
                               Optional<PadRun.Tally> run) {
-        return new State(kind, sides, also, PadSurvey.of(player, sites, card, block(sites, kind), sides, also).result(), run);
+        return new State(kind, sides, also, PadSurvey.of(player, sites, card, link, block(sites, kind), sides, also).result(), run);
     }
 
     private static @Nullable Block block(PadSites sites, int kind) {
@@ -345,8 +349,8 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
             // What the window last said may be minutes old: the run goes through what is there now.
             sites.forget();
             Block kind = block(sites, state.kind);
-            PadSurvey survey = PadSurvey.of(serverPlayer, sites, card, kind, state.sides, state.also);
-            PadRun started = kind == null ? null : PadRun.start(serverPlayer, card, job, kind,
+            PadSurvey survey = PadSurvey.of(serverPlayer, sites, card, link, kind, state.sides, state.also);
+            PadRun started = kind == null ? null : PadRun.start(serverPlayer, card, link, job, kind,
                     job == PadRun.Job.PLACE ? survey.place() : survey.takeOff());
             if (started != null) {
                 run = started;
@@ -385,7 +389,7 @@ public class PadAreaMenu extends AbstractContainerMenu implements Turns {
         if (run.isPresent()) {
             sites.forget();
         }
-        show(player, look(player, sites, card, kind, sides, also, run));
+        show(player, look(player, sites, card, link, kind, sides, also, run));
     }
 
     private void show(ServerPlayer player, State now) {

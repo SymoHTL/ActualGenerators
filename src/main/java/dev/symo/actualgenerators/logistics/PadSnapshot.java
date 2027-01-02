@@ -407,8 +407,8 @@ public record PadSnapshot(CompoundTag tag) {
         return apply(face, source == null ? null : PadSupply.of(source), withNetwork, true, read);
     }
 
-    /** The same, paid from more than what the player carries: a run over many machines ({@link PadRun}). */
-    Applied applyTo(PadFace face, PadSupply supply, boolean withNetwork, Parts read) {
+    /** The same, paid from more than what the player carries: a run over many machines ({@link PadRun}), or a card that is linked. */
+    public Applied applyTo(PadFace face, PadSupply supply, boolean withNetwork, Parts read) {
         return apply(face, supply, withNetwork, true, read);
     }
 

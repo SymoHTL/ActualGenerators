@@ -8,6 +8,8 @@ field BlastSmeltingRecipe heat
 field BlastSmeltingRecipe ingredients
 field BlastSmeltingRecipe results
 field BlastSmeltingRecipe ticks
+field CardLink at
+field CardLink system
 field ChemicalRecipe beam
 field ChemicalRecipe dimensions
 field ChemicalRecipe fluid_ingredients
@@ -53,8 +55,17 @@ field FilterTerms slots
 field FilterTerms written
 field FluidLayer amount
 field FluidLayer fluid
+field MachineConfigSnapshot count
+field MachineConfigSnapshot filters
+field MachineConfigSnapshot fitted
+field MachineConfigSnapshot item
+field MachineConfigSnapshot kind
 field MachineConfigSnapshot learned
+field MachineConfigSnapshot left
+field MachineConfigSnapshot off
+field MachineConfigSnapshot payer
 field MachineConfigSnapshot redstone_mode
+field MachineConfigSnapshot settings
 field MachineConfigSnapshot side_modes
 field OreMapRecipe base
 field OreMapRecipe category

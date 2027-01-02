@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.OreMapItem;
+import dev.symo.actualgenerators.machine.CardContents;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -186,6 +187,12 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
 
     public ItemStackHandler maps() {
         return maps;
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.stays("maps", maps);
     }
 
     /** What an Ore Map in one of the slots does. */

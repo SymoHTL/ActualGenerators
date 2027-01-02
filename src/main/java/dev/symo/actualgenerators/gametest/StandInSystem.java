@@ -97,7 +97,7 @@ final class StandInSystem {
 
         @Override
         public long insert(ItemStack item, long count, boolean simulate) {
-            long in = system.on ? Math.min(count, system.capacity - system.total()) : 0;
+            long in = system.on ? Math.max(0, Math.min(count, system.capacity - system.total())) : 0;
             if (!simulate && in > 0) {
                 system.items.merge(item.copyWithCount(1), in, Long::sum);
             }

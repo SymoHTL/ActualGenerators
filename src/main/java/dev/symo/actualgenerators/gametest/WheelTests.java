@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.JustSet;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineCardMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
@@ -258,7 +259,7 @@ public final class WheelTests {
 
     /** The windows the two walks below open; whatever else there is, a block opens. */
     private static final Set<String> OF_ITEMS = Set.of("filter", "flux_coupler", "gear");
-    private static final Set<String> OF_NETWORKS = Set.of("network_overview", "network_picker", "pad_area", "statistics");
+    private static final Set<String> OF_NETWORKS = Set.of("machine_card", "network_overview", "network_picker", "pad_area", "statistics");
 
     private static Set<String> ofBlocks() {
         Set<String> windows = new TreeSet<>();
@@ -597,7 +598,7 @@ public final class WheelTests {
     }
 
     /** Lets a controller believe in a structure of itself alone, or in none. */
-    private static void standing(MultiblockControllerBlockEntity controller, BlockPos at) {
+    static void standing(MultiblockControllerBlockEntity controller, BlockPos at) {
         BlockPos place = controller.getBlockPos();
         try {
             Field structure = MultiblockControllerBlockEntity.class.getDeclaredField("structure");
@@ -701,6 +702,16 @@ public final class WheelTests {
         walk(many, found);
         player.closeContainer();
 
+        ServerPlayer setter = MachineCardTests.withACardOnAWall(helper);
+        MachineCardMenu card = (MachineCardMenu) setter.containerMenu;
+        Open machines = new Open("machine_card", setter, () -> List.of(card.state().lit(), card.state().all()), () -> {
+            throw new GameTestAssertException("the rig: a press shut the window over the machines");
+        });
+        // Not Set Up, which shuts it.
+        machines.first = MachineCardMenu.BUTTON_SET_UP + 1;
+        walk(machines, found);
+        setter.closeContainer();
+
         UUID own = manager(helper).create("Wheel", helper.getLevel().dimension(), player);
         manager(helper).join(LogicPadTests.face(helper, SOURCE_PAD), own);
         Runnable use = () -> NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(SOURCE_PAD), Direction.NORTH));
@@ -726,7 +737,7 @@ public final class WheelTests {
             return List.of(held(teller, "page"), held(teller, "range"), held(teller, "scroll"));
         }, count), found);
         player.closeContainer();
-        report(helper, "networks and areas", found, OF_NETWORKS, Map.of("PadAreaMenu switch", 7, "NetworkPickerMenu cycle", 1));
+        report(helper, "networks and areas", found, OF_NETWORKS, Map.of("PadAreaMenu switch", 7, "MachineCardMenu switch", 3, "NetworkPickerMenu cycle", 1));
         helper.succeed();
     }
 

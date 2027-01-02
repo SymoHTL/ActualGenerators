@@ -58,6 +58,7 @@ navigation:
 | Reduce the server load of World Machines | Lower `world_machines.maxWorkPerTick` and `maxWorkPerTickOfAll` |
 | Make item and fluid transfers free | Set `logic_pads.energyPerItem` and `energyPerBucket` to 0 |
 | Change the base range of networks | `logic_pads.baseRange` |
+| Limit what one click of a Config Card changes | Lower `logic_pads.areaBlocks`, `areaPads` and `cardMachines` |
 | Allow larger stores | `maxSize` in `flux_vault`, `stratum_tank` and `depot`, up to 15 |
 | Stop Surge Banks from losing energy | Set `surge_bank.leakPermillePerSecond` to 0 |
 | Make the Growth Chamber ignore vibrations | Set `growth_chamber.quietRadius` to 0 |

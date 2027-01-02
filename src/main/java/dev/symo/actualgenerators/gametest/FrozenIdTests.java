@@ -76,7 +76,8 @@ public final class FrozenIdTests {
     private static final Set<String> NOT_SAVED_BY_NUMBER = Set.of(
             "generator.TeslaArrayBlockEntity$SeedMode", "generator.TeslaShape$Part", "item.gear.ArcCutterItem$Cut", "item.gear.Gait", "item.gear.GearCost",
             "item.gear.GearModule", "item.gear.GearModule$Host", "item.gear.Replanting$Tree", "item.gear.Uplink$State", "menu.GearMenu$Slider",
-            "logistics.FilterContents$Kind", "logistics.FilterTerms$Enchanted", "logistics.PadAction",
+            "logistics.FilterContents$Kind", "logistics.FilterTerms$Enchanted", "logistics.LinkedSystems$Reach", "logistics.MachineRun$Went",
+            "logistics.MachineSurvey$Whose", "logistics.PadAction", "machine.CardPart", "menu.MachineCardMenu$CardNetwork",
             "logistics.PadLook$Corners", "logistics.PadRun$End", "logistics.PadRun$Job", "logistics.PadRun$Went",
             "logistics.PadSites$Spot", "logistics.PatternPlan$Fit", "logistics.Sharing", "logistics.StandingPads$Why",
             "machine.AsPlayer$Break", "machine.Halt", "machine.MachineSummary$Bar", "machine.multiblock.CoilPiece",

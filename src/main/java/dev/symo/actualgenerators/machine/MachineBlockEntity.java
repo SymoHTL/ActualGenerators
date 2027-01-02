@@ -46,6 +46,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -319,6 +320,28 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** Takes on what another machine of the same kind had learned. */
     public void applyLearned(java.util.List<String> learned) {
+    }
+
+    /** How a card from before {@link #onCard} has an area and a mode among what a machine learned. */
+    protected static final String CARD_AREA = "area=";
+    protected static final String CARD_MODE = "mode=";
+    /** How a machine that learns blocks says one among what it {@link #learned()}. */
+    protected static final String CARD_KIND = "kind=";
+
+    /**
+     * What of this machine a Config Card carries, beyond its sides, its redstone button and what it {@link #learned()}: one
+     * line for each setting, each slot with an upgrade or a Filter, and each slot whose goods stay behind. A machine with one of
+     * its own overrides this and says {@code super} first. Gate: {@code MachineCardTests.aCopyIsTheMachineItWasCopiedFrom}.
+     */
+    protected void onCard(CardContents card) {
+        for (UpgradeType type : UpgradeType.all()) {
+            if (acceptsUpgrade(type)) {
+                card.upgrades(type.name().toLowerCase(Locale.ROOT), upgrades, type.ordinal());
+            }
+        }
+        if (acceptsTier()) {
+            card.upgrades("tier", tierSlot, 0);
+        }
     }
 
     /**

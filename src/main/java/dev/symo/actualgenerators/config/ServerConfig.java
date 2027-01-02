@@ -239,6 +239,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue LINK_BASE_RANGE;
     public static final ModConfigSpec.IntValue LINK_AREA_BLOCKS;
     public static final ModConfigSpec.IntValue LINK_AREA_PADS;
+    public static final ModConfigSpec.IntValue CARD_MACHINES;
     public static final ModConfigSpec.IntValue LINK_MAX_RANGE_UPGRADES;
     public static final ModConfigSpec.IntValue LINK_FE_PER_ITEM;
     public static final ModConfigSpec.IntValue LINK_FE_PER_BUCKET;
@@ -1698,6 +1699,11 @@ public final class ServerConfig {
 
         BUILDER.comment("How many pads one press on Place or Take Off in that window sets up or takes off, sixteen a tick.");
         LINK_AREA_PADS = BUILDER.defineInRange("areaPads", 2_048, 1, 65_536);
+
+        BUILDER.comment(
+                "How many machines that touch each other a Config Card sets up with one press, sixteen a tick.",
+                "They are looked at once when its window opens, so this is what one click may cost the server.");
+        CARD_MACHINES = BUILDER.defineInRange("cardMachines", 256, 1, 4_096);
 
         BUILDER.comment(
                 "FE an Energy Injector spends to move one item across a network.",

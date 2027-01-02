@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -559,6 +561,18 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
 
     public SeedMode seedMode() {
         return seedMode;
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.setting(CardPart.WORK, "seeding", () -> seedMode.name(), name -> {
+            for (SeedMode mode : SeedMode.values()) {
+                if (mode.name().equals(name)) {
+                    setSeedMode(mode);
+                }
+            }
+        });
     }
 
     public void setSeedMode(SeedMode mode) {

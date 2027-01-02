@@ -185,6 +185,7 @@ public final class CompatTests {
             event.register(EntangledTests.class);
             event.register(ExtremeFarmTests.class);
             event.register(SystemStoreCompatTests.class);
+            event.register(CardLinkCompatTests.class);
             event.register(RefinedStoragePatternTests.class);
             event.register(WrenchTests.class);
         }

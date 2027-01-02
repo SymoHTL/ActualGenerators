@@ -194,6 +194,7 @@ config server lithium_flux_crystal.transferRate int
 config server logic_pads.areaBlocks int
 config server logic_pads.areaPads int
 config server logic_pads.baseRange int
+config server logic_pads.cardMachines int
 config server logic_pads.delayTicks list
 config server logic_pads.energyPerBucket int
 config server logic_pads.energyPerItem int
@@ -446,6 +447,7 @@ minecraft:creative_mode_tab actualgenerators:main
 minecraft:data_component_type actualgenerators:active
 minecraft:data_component_type actualgenerators:blocks_left
 minecraft:data_component_type actualgenerators:calibrations
+minecraft:data_component_type actualgenerators:card_link
 minecraft:data_component_type actualgenerators:crate
 minecraft:data_component_type actualgenerators:energy
 minecraft:data_component_type actualgenerators:fells_trees
@@ -698,6 +700,7 @@ minecraft:menu actualgenerators:hatch
 minecraft:menu actualgenerators:hydrostatic_generator
 minecraft:menu actualgenerators:impact_dynamo
 minecraft:menu actualgenerators:logic_pad
+minecraft:menu actualgenerators:machine_card
 minecraft:menu actualgenerators:network_overview
 minecraft:menu actualgenerators:network_picker
 minecraft:menu actualgenerators:pad_area
@@ -1390,6 +1393,13 @@ word logistics.FilterContents$Kind tag
 word logistics.FilterTerms$Enchanted any
 word logistics.FilterTerms$Enchanted no
 word logistics.FilterTerms$Enchanted yes
+word machine.CardPart filter
+word machine.CardPart learned
+word machine.CardPart network
+word machine.CardPart redstone
+word machine.CardPart sides
+word machine.CardPart upgrades
+word machine.CardPart work
 word machine.multiblock.CoilPiece corner_ne
 word machine.multiblock.CoilPiece corner_nw
 word machine.multiblock.CoilPiece corner_se

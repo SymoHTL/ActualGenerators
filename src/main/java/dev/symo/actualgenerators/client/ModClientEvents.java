@@ -129,6 +129,7 @@ public final class ModClientEvents {
         event.register(ModMenus.NETWORK_PICKER.get(), NetworkPickerScreen::new);
         event.register(ModMenus.NETWORK_OVERVIEW.get(), NetworkOverviewScreen::new);
         event.register(ModMenus.PAD_AREA.get(), PadAreaScreen::new);
+        event.register(ModMenus.MACHINE_CARD.get(), MachineCardScreen::new);
         event.register(ModMenus.STATISTICS.get(), StatisticsScreen::new);
     }
 

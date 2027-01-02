@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.machine.multiblock;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LazySlots;
 import dev.symo.actualgenerators.machine.LiveChunks;
@@ -783,6 +785,22 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     public HatchSignal mode() {
         return mode;
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        if (kind() == HatchKind.REDSTONE) {
+            card.setting(CardPart.REDSTONE, "signal", () -> mode.name(), name -> {
+                for (HatchSignal signal : HatchSignal.values()) {
+                    if (signal.name().equals(name)) {
+                        setMode(signal);
+                    }
+                }
+            });
+        } else if (kind() != HatchKind.ENERGY) {
+            card.filter("filter", filter, 0);
+        }
     }
 
     /** Switches what the hatch reports; a controller in reach re-reads its power and its reports at once. */

@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.InjectorWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineCardMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
@@ -204,6 +205,7 @@ public final class PadColourTests {
         told(wrong, "a role on a kind the channel does not carry", WindowColours.Look.switched(true, WindowColours.ROW),
                 WindowColours.Look.switched(false, WindowColours.ROW));
         told(wrong, "a side in the window for many pads", PadAreaMenu.sideLook(true), PadAreaMenu.sideLook(false));
+        told(wrong, "a part of what a card takes along", MachineCardMenu.partLook(true), MachineCardMenu.partLook(false));
         for (PadAction action : PadAction.values()) {
             told(wrong, "the switch for " + action + " of a Filter's entry", FilterMenu.look(action, true), FilterMenu.look(action, false));
         }

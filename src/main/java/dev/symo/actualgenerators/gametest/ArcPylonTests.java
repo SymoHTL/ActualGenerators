@@ -894,6 +894,7 @@ public final class ArcPylonTests {
         use(helper, player, card, true);
         WorldMachineRigs.setMode(pylon, "hostile");
         use(helper, player, card, false);
+        MachineCardTests.setUpThisOne(helper, player);
         helper.assertValueEqual(pylon.mode(), ArcPylonBlockEntity.ALL, "the mode off the card that copied it");
 
         putInto(helper, new ItemStack(Items.GUNPOWDER, 5));

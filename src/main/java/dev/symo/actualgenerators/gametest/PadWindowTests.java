@@ -26,6 +26,7 @@ import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineCardMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -829,13 +830,13 @@ public final class PadWindowTests {
     /** What a window of the pads draws and nobody presses, by its name: words, pictures and bars. */
     private static final java.util.regex.Pattern NOT_PRESSED = java.util.regex.Pattern.compile(".*picture|.*scrollbar|.* bar|.*line.*|.*title|.*caption"
             + "|row \\d+ (label|marks|colour|energy|pays)|(hint|said|fact) \\d+|entry name|data status|network|label|current network"
-            + "|subtitle|centre|counts|total|peak|busiest");
+            + "|subtitle|centre|counts|total|peak|busiest|takes along|copied from|comes back");
     /** How small a thing to press may be, slots and the cells of a grid aside, at every scale of the interface. */
     private static final int LEAST_TARGET = 12;
 
     /**
-     * Everything there is to press in the Filter's window, the overview's, the picker's and the one of a Config Card's
-     * box is at least twelve pixels wide and high. It goes through all the boxes a window says it draws: a smaller one is
+     * Everything there is to press in the Filter's window, the overview's, the picker's and the two of a Config Card
+     * is at least twelve pixels wide and high. It goes through all the boxes a window says it draws: a smaller one is
      * a word, a picture or a bar by its name, or it is reported, so a new button is held to this without being listed here.
      */
     @GameTest(template = PLATFORM)
@@ -857,6 +858,7 @@ public final class PadWindowTests {
         }
         windows.put("the picker", picker);
         windows.put("the box of a Config Card", List.of(PadAreaMenu.chrome()));
+        windows.put("a Config Card on a machine", List.of(MachineCardMenu.chrome()));
 
         Set<String> small = new java.util.TreeSet<>();
         windows.forEach((window, lists) -> {

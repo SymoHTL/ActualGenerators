@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.logistics.PadSurvey;
 import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.menu.Accents;
+import dev.symo.actualgenerators.menu.CostText;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
@@ -82,7 +83,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
             words.add(PadAreaWindowText.sideLetter(side));
         }
         for (int index = 0; index < costs(); index++) {
-            words.add(PadAreaWindowText.cost(index, state.found().costs().get(index), state.found().endless()));
+            words.addAll(CostText.of(PadAreaMenu.cost(index), state.found().costs().get(index), state.found().endless()));
         }
         List<PadAreaWindowText.Fact> facts = PadAreaWindowText.facts(head, state);
         for (int index = 0; index < facts.size(); index++) {
@@ -159,7 +160,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
             graphics.renderItem(new ItemStack(menu.head().kinds().get(scroll + row).block()), left + picture.x(), top + picture.y());
         }
         for (int index = 0; index < costs(); index++) {
-            MachineLayout.Box picture = PadAreaMenu.costPicture(index);
+            MachineLayout.Box picture = CostText.picture(PadAreaMenu.cost(index));
             graphics.renderItem(menu.state().found().costs().get(index).item(), left + picture.x(), top + picture.y());
         }
     }
@@ -193,7 +194,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
                 PadSurvey.Cost cost = costs.get(index);
                 List<Component> lines = new ArrayList<>();
                 lines.add(cost.item().getHoverName());
-                lines.add(PadAreaWindowText.costTip(cost, state.found().endless()).copy().withStyle(ChatFormatting.GRAY));
+                lines.add(CostText.tip(cost, state.found().endless()).copy().withStyle(ChatFormatting.GRAY));
                 return lines;
             }
         }

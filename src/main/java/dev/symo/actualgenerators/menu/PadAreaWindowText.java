@@ -2,14 +2,18 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSurvey;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,8 +29,21 @@ public final class PadAreaWindowText {
     /** Places that are not the player's to build in, as a paste says it too. */
     public static final String REFUSED = KEY + "refused";
 
-    /** One thing the window has to say, and how it says it. */
-    public record Fact(Component text, Tone tone) {
+    /**
+     * One thing a window has to say, and how it says it.
+     *
+     * @param shorter the same in fewer letters, for where the first does not fit
+     */
+    public record Fact(Component text, Tone tone, List<Component> shorter) {
+        public Fact(Component text, Tone tone) {
+            this(text, tone, List.of());
+        }
+
+        Component[] forms() {
+            List<Component> forms = new ArrayList<>(shorter);
+            forms.addFirst(text);
+            return forms.toArray(Component[]::new);
+        }
     }
 
     private PadAreaWindowText() {
@@ -73,11 +90,11 @@ public final class PadAreaWindowText {
 
     /** The name of a kind, cut where the row ends; the whole of it is in the row's tooltip. */
     public static Line kind(int row, PadAreaMenu.Kind kind) {
-        return PadWindowText.cut(PadWindowText.part(PadAreaMenu.row(row), "name", 22, 6, 130, 8), Tone.PLAIN, kind.block().getName());
+        return PadWindowText.cut(PadWindowText.part(PadAreaMenu.row(row), "name", 22, 6, 119, 8), Tone.PLAIN, kind.block().getName());
     }
 
     public static Line count(int row, PadAreaMenu.Kind kind) {
-        return PadWindowText.aligned(PadWindowText.part(PadAreaMenu.row(row), "count", 154, 6, 38, 8), Align.RIGHT, 0, Tone.SOFT,
+        return PadWindowText.aligned(PadWindowText.part(PadAreaMenu.row(row), "count", 143, 6, 38, 8), Align.RIGHT, 0, Tone.SOFT,
                 Component.literal(PadWindowText.count(kind.count())), Component.literal(PadWindowText.compact(kind.count())));
     }
 
@@ -85,16 +102,10 @@ public final class PadAreaWindowText {
         return WindowText.faceLetter(PadAreaMenu.CROSS, side, false);
     }
 
-    /** How many of a thing the run takes: red where there are not that many. */
-    public static Line cost(int index, PadSurvey.Cost cost, boolean endless) {
-        return PadWindowText.line(PadWindowText.part(PadAreaMenu.cost(index), "needed", 23, 8, 42, 8), endless ? Tone.MUTED : cost.enough() ? Tone.GOOD : Tone.BAD,
-                Component.literal(PadWindowText.compact(cost.needed())));
-    }
-
     // ------------------------------------------------------------------ the facts under it
 
     public static Line fact(int index, Fact fact) {
-        return PadWindowText.line(PadAreaMenu.fact(index), fact.tone(), fact.text());
+        return PadWindowText.line(PadAreaMenu.fact(index), fact.tone(), fact.forms());
     }
 
     /** What there is to say, the most telling first; the window shows as many as it has lines. */
@@ -105,6 +116,7 @@ public final class PadAreaWindowText {
             return facts;
         }
         PadSurvey.Result found = state.found();
+        head.trouble().ifPresent(trouble -> facts.add(CostText.trouble(trouble)));
         if (head.gone()) {
             // Said on the network's own line; there is nothing to place.
             if (found.own() == 0 && facts.isEmpty()) {
@@ -116,6 +128,7 @@ public final class PadAreaWindowText {
             facts.add(found.payable() < found.jobs()
                     ? new Fact(tr("short", Numbers.sent(found.payable()), Numbers.sent(found.jobs())), Tone.BAD)
                     : new Fact(counted(Counted.key("gui.actualgenerators.pad_area.to_place", found.fresh()), found.fresh()), Tone.TEXT));
+            facts.addAll(CostText.missing(found.costs(), found.endless()));
         } else if (found.standing() == 0) {
             facts.add(new Fact(tr("nothing"), Tone.MUTED));
         }
@@ -213,13 +226,16 @@ public final class PadAreaWindowText {
         return tr(lit ? "side.on" : "side.off");
     }
 
-    /** How many there are, and where. */
-    public static Component costTip(PadSurvey.Cost cost, boolean endless) {
-        if (endless) {
-            return tr("cost.endless");
-        }
-        return cost.stored() > 0
-                ? tr("cost.stored", Numbers.sent(cost.carried()), Numbers.sent(cost.stored()))
-                : tr("cost.carried", Numbers.sent(cost.carried()));
+    // ------------------------------------------------------------------ over the hotbar, before the window
+
+    /** How big the box is from its first corner to the block that is aimed at, or that it is too big. */
+    public static Component aimedAt(PadArea area, BlockPos to) {
+        BoundingBox box = area.boxTo(to);
+        long blocks = area.blocksTo(to);
+        return blocks > PadArea.mostBlocks()
+                ? Component.translatable("item.actualgenerators.config_card.corner.too_big", Numbers.sent(blocks), Numbers.sent(PadArea.mostBlocks()))
+                        .withStyle(ChatFormatting.RED)
+                : Component.translatable(Counted.key("item.actualgenerators.config_card.corner.aim", blocks),
+                        Numbers.sides(box.getXSpan(), box.getYSpan(), box.getZSpan()), Numbers.sent(blocks));
     }
 }

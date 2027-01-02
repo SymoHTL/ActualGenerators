@@ -82,10 +82,14 @@ guide is in English.
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.
 - One chassis for every machine: input and output per side (or None, which leaves the side to pipes
-  and other machines), redstone modes, the Config Card
-  to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
+  and other machines), redstone modes, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
+- The **Config Card** copies a machine whole: sides, redstone mode, area, size, network, Filters, upgrades and tier. Sneak
+  and use it on the finished machine, then use it on another one: a window sets up this one or all of its kind connected to it, up
+  to 256, and says beforehand what that takes, what you have and what you get back. A machine you place with the card in your
+  off hand is set up at once. Upgrades come out of your inventory and then out of the ME or Refined Storage system the
+  card is linked to (the link slot of a Wireless Access Point; sneak and use on a block of a Refined Storage network).
 - The mouse wheel turns every button that goes through its settings, in every window, puts a switch on (up) or off (down)
   and counts a number with arrows up and down.
   A machine that works in the world goes by a new setting after a second, so nothing breaks by one you only pass.
@@ -140,8 +144,8 @@ guide is in English.
 - One pad on many machines: a Config Card that holds a pad, used on the first and the last machine of
   a row, a wall or a hall, opens a window that puts the pad on every machine of a kind between them,
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
-  and then out of the ME or Refined Storage system the network's pads are on, unless the network is Public. The window says beforehand what it takes and how
-  many pads would be out of reach, and Take Off removes them again.
+  and then out of the ME or Refined Storage system the card is linked to, or the one the network's pads are on, unless the network is Public. The window
+  says beforehand what it takes, what you have, what is missing and how many pads would be out of reach, and Take Off removes them again.
 - Whatever a label, a Config Card, an import or a build takes out of your inventory, or puts back into it, is
   said once after the press, with how many of each, over the hotbar and over an open window too.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel

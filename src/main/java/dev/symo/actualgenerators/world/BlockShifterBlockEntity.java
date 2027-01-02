@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.CardContents;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -86,7 +87,6 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     private static final String KEY_BOOK = "Book";
     private static final String KEY_KNOWN = "Known";
     private static final String KEY_LEARNING = "Learning";
-    private static final String CARD_KIND = "kind=";
 
     private final MachineItemHandler inputs = new MachineItemHandler(INPUTS, this::inputSlotLimit, this::contentsChanged) {
         @Override
@@ -509,9 +509,14 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     public List<String> learned() {
-        List<String> lines = new ArrayList<>(super.learned());
-        known.forEach(kind -> lines.add(CARD_KIND + kind));
-        return lines;
+        return known.stream().map(kind -> CARD_KIND + kind).toList();
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.stays("book", book);
+        card.stays("blocks", inputs);
     }
 
     /** Kinds are added to what it knows: a card never makes a machine forget. */

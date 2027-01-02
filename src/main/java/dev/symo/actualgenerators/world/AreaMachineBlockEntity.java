@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -55,10 +57,6 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     private static final String KEY_PLACER = "Placer";
     private static final String KEY_OUTPUTS = "Outputs";
     private static final String KEY_TANK = "Tank";
-
-    /** How a card says the area and the mode; anything else on it belongs to another machine. */
-    private static final String CARD_AREA = "area=";
-    private static final String CARD_MODE = "mode=";
 
     /** The longest edge of an area by tier, before the config has loaded; design note, section 5. */
     private static final int[] EDGE = {5, 9, 13, 17, 25, 33};
@@ -352,24 +350,29 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     /** An area nobody set travels as such, so the next machine works in front of itself as well. */
     @Override
-    public List<String> learned() {
-        List<String> lines = new ArrayList<>();
-        lines.add(CARD_AREA + (set == null ? "" : Arrays.stream(set.numbers()).mapToObj(String::valueOf)
-                .collect(Collectors.joining(","))));
-        if (modes().size() > 1) {
-            lines.add(CARD_MODE + modes().get(mode));
-        }
-        return lines;
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        card.setting(CardPart.WORK, "area", () -> set == null ? "" : Arrays.stream(set.numbers()).mapToObj(String::valueOf)
+                .collect(Collectors.joining(",")), this::applyArea);
+        card.setting(CardPart.WORK, "mode", () -> modes().size() > 1 ? modes().get(mode) : null, this::applyMode);
     }
 
+    /** The area and the mode as an older card says them. */
     @Override
     public void applyLearned(List<String> lines) {
         for (String line : lines) {
             if (line.startsWith(CARD_AREA)) {
                 applyArea(line.substring(CARD_AREA.length()));
-            } else if (line.startsWith(CARD_MODE) && modes().contains(line.substring(CARD_MODE.length()))) {
-                setMode(modes().indexOf(line.substring(CARD_MODE.length())));
+            } else if (line.startsWith(CARD_MODE)) {
+                applyMode(line.substring(CARD_MODE.length()));
             }
+        }
+    }
+
+    /** By its name: the next machine may have others, and one it does not have changes nothing. */
+    private void applyMode(String name) {
+        if (modes().contains(name)) {
+            setMode(modes().indexOf(name));
         }
     }
 

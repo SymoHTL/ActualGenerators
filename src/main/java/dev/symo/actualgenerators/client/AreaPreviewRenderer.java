@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -31,9 +32,11 @@ import java.util.List;
 /**
  * The outline of the box a world machine works in, and of the one between the corners of the Config Card in
  * the player's hand: faint through walls and full where it is seen. A card with one corner shows the box to the
- * block the player looks at, red where it would be too big.
+ * block the player looks at, red where it would be too big. While the card's window over machines is open, the ones
+ * it is for, and in red the ones that are not the player's to set.
  *
- * <p>Cost: nothing while no eye is on and no such card is held; twelve edges twice for each box that is shown.
+ * <p>Cost: nothing while no eye is on, no such card is held and no such window is open; twelve edges twice for each box that is
+ * shown, and the window shows as many as one press sets up (256 as the config comes).
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class AreaPreviewRenderer {
@@ -69,7 +72,7 @@ public final class AreaPreviewRenderer {
             return;
         }
         Shown card = ofTheCard(level);
-        if (card == null && AreaPreview.all().isEmpty()) {
+        if (card == null && AreaPreview.all().isEmpty() && !(Minecraft.getInstance().screen instanceof MachineCardScreen)) {
             return;
         }
         ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
@@ -81,19 +84,34 @@ public final class AreaPreviewRenderer {
         }
     }
 
-    /** The box of the card in the main hand, if it has a corner in this dimension. */
-    private static @Nullable Shown ofTheCard(ClientLevel level) {
+    /** The corners on the card in the main hand, if they are in this dimension. */
+    static @Nullable PadArea areaInHand(ClientLevel level) {
         Minecraft minecraft = Minecraft.getInstance();
         PadArea area = minecraft.player == null ? null : minecraft.player.getMainHandItem().get(ModDataComponents.PAD_AREA.get());
-        if (area == null || !area.dimension().equals(level.dimension())) {
+        return area == null || !area.dimension().equals(level.dimension()) ? null : area;
+    }
+
+    /** The block a click now would make the last corner; null where it would make none. */
+    static @Nullable BlockPos aimedAt(ClientLevel level) {
+        return Minecraft.getInstance().hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && !(level.getBlockState(hit.getBlockPos()).getBlock() instanceof LogicPadBlock) ? hit.getBlockPos() : null;
+    }
+
+    /** The box of the card in the main hand, if it has a corner in this dimension. */
+    private static @Nullable Shown ofTheCard(ClientLevel level) {
+        PadArea area = areaInHand(level);
+        if (area == null) {
             return null;
         }
-        BlockPos to = area.second().orElse(area.first());
-        if (area.second().isEmpty() && minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                && !(level.getBlockState(hit.getBlockPos()).getBlock() instanceof LogicPadBlock)) {
-            to = hit.getBlockPos();
-        }
+        BlockPos aimed = area.second().isPresent() ? null : aimedAt(level);
+        BlockPos to = aimed != null ? aimed : area.second().orElse(area.first());
         return new Shown(area.boxTo(to), area.blocksTo(to) > PadArea.mostBlocks() ? RED : BLUE);
+    }
+
+    /** The room a machine takes: one block, or two where it has an upper half. */
+    private static BoundingBox machineAt(ClientLevel level, BlockPos pos) {
+        boolean two = level.getBlockState(pos).hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF);
+        return BoundingBox.fromCorners(pos, two ? pos.above() : pos);
     }
 
     private static void render(RenderLevelStageEvent event, ClientLevel level, @Nullable Shown card, RenderType type, float alpha) {
@@ -107,6 +125,10 @@ public final class AreaPreviewRenderer {
         }
         if (card != null) {
             shown.add(card);
+        }
+        if (Minecraft.getInstance().screen instanceof MachineCardScreen window) {
+            window.chosen().forEach(pos -> shown.add(new Shown(machineAt(level, pos), BLUE)));
+            window.leftOut().forEach(pos -> shown.add(new Shown(machineAt(level, pos), RED)));
         }
         if (shown.isEmpty()) {
             return;

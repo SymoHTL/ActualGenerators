@@ -13,7 +13,7 @@ These tools help you build, mine and fight. Some of them use energy.
 |---|---|
 | <ItemLink id="wrench" /> | Rotates machines and picks them up |
 | <ItemLink id="hammer" /> | Makes dusts in a crafting grid |
-| <ItemLink id="config_card" /> | Copies the settings of machines and Logic Pads |
+| <ItemLink id="config_card" /> | Copies the setup of machines and Logic Pads |
 | <ItemLink id="tuning_drill" /> | Powered pickaxe and shovel |
 | <ItemLink id="arc_cutter" /> | Powered axe and shears |
 | <ItemLink id="arc_caster" /> | Powered ranged weapon |

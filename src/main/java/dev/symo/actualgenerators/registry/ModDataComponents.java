@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.registry;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.item.gear.Tuning;
+import dev.symo.actualgenerators.logistics.CardLink;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
@@ -188,6 +189,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("pad_area", builder -> builder
                     .persistent(PadArea.CODEC)
                     .networkSynchronized(PadArea.STREAM_CODEC));
+
+    /** The storage system of another mod a Config Card is linked to. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CardLink>> CARD_LINK =
+            DATA_COMPONENTS.registerComponentType("card_link", builder -> builder
+                    .persistent(CardLink.CODEC)
+                    .networkSynchronized(CardLink.STREAM_CODEC));
 
     /** The ore an Ore Map is for, by its item's id: all there is to a map, so a pack or a script writes one with a word. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> ORE =

@@ -105,13 +105,13 @@ public final class PadRun {
     private int next;
     private Tally tally;
 
-    private PadRun(ServerPlayer player, PadSnapshot card, Job job, Block kind, List<PadSites.Site> sites) {
+    private PadRun(ServerPlayer player, PadSnapshot card, @Nullable CardLink link, Job job, Block kind, List<PadSites.Site> sites) {
         this.player = player;
         this.level = player.serverLevel();
         this.card = card;
         this.parts = card.parts(level.registryAccess());
         this.takes = parts.ofANewPad();
-        this.supply = PadSupply.forARun(player, manager().systemOf(card.network().orElse(null)));
+        this.supply = PadSupply.forARun(player, LinkedSystems.payingFor(player, link, manager().systemOf(card.network().orElse(null))));
         this.job = job;
         this.kind = kind;
         this.sites = sites;
@@ -122,13 +122,14 @@ public final class PadRun {
      * Starts one, unless the player has one going. The spots are done in their order: free ones get a pad, a
      * spot with a pad on it is set up like the card.
      *
+     * @param link the storage system the card is linked to, which pays before that of its network
      * @param kind the block the spots are on: one that is another block by now is passed over
      */
-    public static @Nullable PadRun start(ServerPlayer player, PadSnapshot card, Job job, Block kind, List<PadSites.Site> sites) {
+    public static @Nullable PadRun start(ServerPlayer player, PadSnapshot card, @Nullable CardLink link, Job job, Block kind, List<PadSites.Site> sites) {
         if (sites.isEmpty() || of(player) != null) {
             return null;
         }
-        PadRun run = new PadRun(player, card, job, kind, List.copyOf(sites));
+        PadRun run = new PadRun(player, card, link, job, kind, List.copyOf(sites));
         RUNS.put(player.getUUID(), run);
         return run;
     }

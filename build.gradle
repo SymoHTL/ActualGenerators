@@ -1550,7 +1550,7 @@ tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
 // machines' join when their files are clean: a name more in PARTS.
 def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroughChrome') {
     def base = 'src/main/java/dev/symo/actualgenerators'
-    def parts = ['LogicPad', 'Filter', 'Network', 'Pad', 'Overview', 'Picker', 'EnergyInjector']
+    def parts = ['LogicPad', 'Filter', 'Network', 'Pad', 'Overview', 'Picker', 'EnergyInjector', 'MachineCard', 'CostText']
     def windows = fileTree(base) {
         parts.each { include "client/${it}*.java", "menu/${it}*.java" }
         include 'client/Chrome.java'

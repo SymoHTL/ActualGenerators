@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.compat.refinedstorage;
 
+import dev.symo.actualgenerators.logistics.LinkedSystems;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.logistics.WholePush;
@@ -33,7 +34,8 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * A Refined Storage network behind an Interface of it, and its Autocrafter beside a pad ({@link PadPatternSink}): a pad puts into the network's storage, by its
+ * A Refined Storage network behind an Interface of it, its Autocrafter beside a pad ({@link PadPatternSink}), and a Config Card
+ * that is linked to one ({@link NetworkCardLinks}): a pad puts into the network's storage, by its
  * priorities and filters, and not into the Interface's slots. Loaded only behind
  * {@code ModList.isLoaded("refinedstorage")}, and nothing outside this package names a class of that mod
  * (gate {@code checkJarShipsOnlyTheMod}).
@@ -47,6 +49,7 @@ public final class RefinedStorageCompat implements SystemStores.Source {
         RefinedStorageApi.INSTANCE.addPatternProviderExternalPatternSinkFactory(PadPatternSink::new);
         WholePush.handsOverWhole(PatternProviderExternalPatternSink.class::isInstance);
         SystemStores.ask(new RefinedStorageCompat());
+        LinkedSystems.ask(new NetworkCardLinks());
     }
 
     @Override
@@ -63,7 +66,7 @@ public final class RefinedStorageCompat implements SystemStores.Source {
                 if (now != asked) {
                     asked = now;
                     InterfaceNetworkNode way = now == null ? null : interfaceIn(now);
-                    found = way == null ? null : new Storage(way, level);
+                    found = way == null ? null : new Storage(() -> way.isActive() ? way.getNetwork() : null, level, () -> "Logic Pad", true);
                 }
                 return found;
             }
@@ -79,14 +82,13 @@ public final class RefinedStorageCompat implements SystemStores.Source {
         return null;
     }
 
-    /** The network an Interface is on at the moment: none while it is off. */
-    private record Storage(InterfaceNetworkNode way, ServerLevel level, Actor actor) implements SystemStore {
-        private Storage(InterfaceNetworkNode way, ServerLevel level) {
-            this(way, level, () -> "Logic Pad");
-        }
-
+    /**
+     * @param way   the network by this way in at the moment: an Interface is none while it is off
+     * @param takes whether whoever asks may put into it
+     */
+    record Storage(Supplier<@Nullable Network> way, ServerLevel level, Actor actor, boolean takes) implements SystemStore {
         private @Nullable StorageNetworkComponent storage() {
-            Network network = way.isActive() ? way.getNetwork() : null;
+            Network network = way.get();
             return network == null ? null : network.getComponent(StorageNetworkComponent.class);
         }
 
@@ -103,7 +105,7 @@ public final class RefinedStorageCompat implements SystemStores.Source {
 
         private long insert(ResourceKey what, long amount, boolean simulate) {
             StorageNetworkComponent storage = storage();
-            return storage == null || amount <= 0 ? 0 : storage.insert(what, amount, simulate ? Action.SIMULATE : Action.EXECUTE, actor);
+            return storage == null || !takes || amount <= 0 ? 0 : storage.insert(what, amount, simulate ? Action.SIMULATE : Action.EXECUTE, actor);
         }
 
         private long extract(ResourceKey what, long amount, boolean simulate) {

@@ -22,6 +22,7 @@ import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
 import dev.symo.actualgenerators.menu.ImpactDynamoMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineCardMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
@@ -150,6 +151,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<PadAreaMenu>> PAD_AREA =
             MENUS.register("pad_area", () -> IMenuTypeExtension.create(PadAreaMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MachineCardMenu>> MACHINE_CARD =
+            MENUS.register("machine_card", () -> IMenuTypeExtension.create(MachineCardMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<NetworkPickerMenu>> NETWORK_PICKER =
             MENUS.register("network_picker", () -> IMenuTypeExtension.create(NetworkPickerMenu::new));

@@ -50,7 +50,7 @@ Pattern Providers of Applied Energistics 2 and Autocrafters of Refined Storage c
 Every block that this mod breaks or places for a player fires the NeoForge break or place event with that player. This
 includes building and resizing multiblocks, replacing hatches, the Photovore and the World Machines.
 
-A Config Card fires the right-click event for each pad it changes. Claim mods do not need extra support for this mod.
+A Config Card fires the right-click event for each pad and each machine it changes. Claim mods do not need extra support for this mod.
 
 ## See also
 

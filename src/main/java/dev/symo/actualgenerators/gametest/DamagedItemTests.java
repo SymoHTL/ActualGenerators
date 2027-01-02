@@ -2,12 +2,15 @@ package dev.symo.actualgenerators.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.item.gear.Tuning;
+import dev.symo.actualgenerators.logistics.CardLink;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -19,6 +22,7 @@ import dev.symo.actualgenerators.storage.FluidLayer;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -209,7 +213,12 @@ public final class DamagedItemTests {
         pad.setLabel("ores");
         pad.filterHandler().setStackInSlot(PadFace.filterSlot(LogicPadTests.ITEMS, TransferKind.ITEM), filter.copy());
         Map<DataComponentType<?>, Object> filled = new LinkedHashMap<>();
-        filled.put(ModDataComponents.MACHINE_CONFIG.get(), MachineConfigSnapshot.copyOf((MachineBlockEntity) helper.getBlockEntity(MACHINE)));
+        MachineConfigSnapshot copied = MachineConfigSnapshot.copyOf(MachineCardTests.fit((MachineBlockEntity) helper.getBlockEntity(MACHINE), "speed",
+                ModItems.SPEED_UPGRADE.get(), 2));
+        filled.put(ModDataComponents.MACHINE_CONFIG.get(), new MachineConfigSnapshot(copied.sideModes(), copied.redstoneMode(), List.of(ActualGenerators.MODID + ":crushing/nothing"),
+                copied.kind(), Map.of("area", "1,1,1,0,1,0"), copied.fitted(), Map.of("filter", FilterItem.contents(filter)), List.of("output"),
+                Set.of(CardPart.REDSTONE), Optional.of(UUID.randomUUID())));
+        filled.put(ModDataComponents.CARD_LINK.get(), new CardLink("nobodys", GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(FLOOR))));
         filled.put(ModDataComponents.ENERGY.get(), 1_000L);
         filled.put(ModDataComponents.SLOTS.get(), ItemContainerContents.fromItems(List.of(crystal, crystal.copy(), filter)));
         filled.put(ModDataComponents.ACTIVE.get(), true);

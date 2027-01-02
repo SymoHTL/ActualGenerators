@@ -147,11 +147,7 @@ public final class SystemStores {
         try {
             SystemStore system = way.get();
             if (system != null) {
-                system.identity();
-                if (!PROVED.contains(system.getClass()) && system.on()) {
-                    everything(system);
-                    PROVED.add(system.getClass());
-                }
+                prove(system);
             }
             return system;
         } catch (LinkageError moved) {
@@ -161,6 +157,15 @@ public final class SystemStores {
                         way.getClass().getName(), moved);
             }
             return null;
+        }
+    }
+
+    /** Asks a kind of system everything once, before anything is moved. */
+    static void prove(SystemStore system) {
+        system.identity();
+        if (!PROVED.contains(system.getClass()) && system.on()) {
+            everything(system);
+            PROVED.add(system.getClass());
         }
     }
 

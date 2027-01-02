@@ -10,33 +10,54 @@ item_ids:
 
 # Config Card
 
-The Config Card copies the settings of one machine to other machines.
+The Config Card copies the setup of one machine to other machines. It copies [Logic Pads](../logic-pads/sharing-setups.md)
+too.
 
 <ItemImage id="config_card" scale="4" />
 
-## Copying Settings
+## Copying a Machine
 
-1. Sneak and right-click a machine to copy its settings.
-2. Right-click another machine to apply them.
+1. Sneak and right-click the machine you want to copy.
+2. Right-click another machine with the card. A window opens.
+3. Choose **This one** or **All connected**, then click **Set Up**.
 
-You can apply the same settings as often as you want. Right-click the air to clear the card.
+[A Wall of Machines](../tutorials/machine-wall.md) shows an example and explains the window.
+
+If you hold the card in your off hand, every machine of this type that you place is set up immediately.
 
 ## Copied Settings
 
 | Setting | Machines |
 |---|---|
-| Side configuration, auto-input and auto-output | All machines |
+| Side configuration, auto-input and auto-output | All machines with sides |
 | Redstone mode | All machines |
+| Upgrades and tier | All machines with upgrade slots |
 | Learned recipes | Resonance Crusher |
 | Area and mode | [World machines](../world/index.md) |
 | Known block types | Block Shifter |
+| Selected size | [Multiblocks](../multiblocks/index.md) |
+| Filter and redstone signal | [Hatches](../multiblocks/hatches.md) |
+| Network, range and dimension upgrade | [Energy Injector](../logic-pads/energy-injector.md) |
 
-The Config Card does not copy upgrades or items.
+Books, Ore Maps and blocks in the slots of a machine are not copied. The window lists what is not on the card.
 
-## Logic Pads
+On a different type of machine, the card applies the settings that both machines have.
 
-The Config Card also copies Logic Pads, including their filters and upgrades.
-[Sharing Setups](../logic-pads/sharing-setups.md) explains how.
+## Using Items from an ME or RS System
+
+Upgrades, Filters and Logic Pads come from your inventory first. A linked card takes the rest from your storage system.
+
+- **Applied Energistics 2:** Put the card into the link slot of a Wireless Access Point.
+- **Refined Storage:** Sneak and right-click a block of the network with the card.
+
+You must be in wireless range of the system. The tooltip of the card shows the link.
+
+## Clearing the Card
+
+| Action | Effect |
+|---|---|
+| Right-click the air | Clears the setup. The link stays. |
+| Sneak and right-click the air | Removes the link. The setup stays. |
 
 ## Crafting
 
@@ -44,5 +65,5 @@ The Config Card also copies Logic Pads, including their filters and upgrades.
 
 ## See also
 
-- [Copying Pads](../tutorials/copying-pads.md)
+- [One Setup for Many Machines](../tutorials/copying-pads.md)
 - [Sides](../machines/sides.md)

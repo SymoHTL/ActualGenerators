@@ -6,6 +6,8 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.AreaWatch;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.ClientBlocks;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -25,6 +27,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -71,6 +74,7 @@ import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -333,6 +337,34 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     public void setPreviewSize(Extent extent, int size) {
         preview[extent.ordinal()] = Math.clamp(size, sliderMin(extent), sliderMax(extent));
         setChanged();
+    }
+
+    /**
+     * The size it is to be built in, as its steppers say it. Only for another controller of the same kind: seven is a wall of one
+     * and the largest of another.
+     */
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        Extent[] sliders = sliders();
+        card.setting(CardPart.WORK, "size." + BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath(),
+                () -> Arrays.stream(sliders).map(extent -> String.valueOf(preview[extent.ordinal()])).collect(Collectors.joining(",")),
+                sizes -> applySizes(sliders, sizes.split(",")));
+    }
+
+    private void applySizes(Extent[] sliders, String[] sizes) {
+        for (int index = 0; index < Math.min(sliders.length, sizes.length); index++) {
+            try {
+                int size = Integer.parseInt(sizes[index]);
+                setPreviewSize(sliders[index], size);
+                if (size == 0) {
+                    // Never chosen there, and so the smallest, whatever that is by then.
+                    preview[sliders[index].ordinal()] = 0;
+                }
+            } catch (NumberFormatException notASize) {
+                return;
+            }
+        }
     }
 
     /**

@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
@@ -50,6 +51,7 @@ import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineCardMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
@@ -829,10 +831,12 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.pad_area.short", "two counts, the noun after the second"),
             Map.entry("gui.actualgenerators.pad_area.later", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.pad_area.blocked", "a count with no noun after it"),
-            Map.entry("gui.actualgenerators.pad_area.refused", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.pad_area.passed", "a count with no noun after it"),
-            Map.entry("gui.actualgenerators.pad_area.cost.carried", "a count with no noun after it"),
-            Map.entry("gui.actualgenerators.pad_area.cost.stored", "two counts with no noun after them"),
+            Map.entry("gui.actualgenerators.card.cost.with_stored", "two counts with no noun after them"),
+            Map.entry("gui.actualgenerators.card.missing", "things, each with its own count and form for one"),
+            Map.entry("gui.actualgenerators.card.missing.both", "two things, each with its own count and form for one"),
+            Map.entry("gui.actualgenerators.machine_card.from.tip", "two machines' names"),
+            Map.entry("gui.actualgenerators.machine_card.touching", "a count with no noun after it, two at the least"),
             Map.entry("gui.actualgenerators.time_left.minutes", "\"min\" is the same for one, and it is never one"),
             Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
             Map.entry("gui.actualgenerators.link.says.in.2", "a kind of thing, always many"),
@@ -1185,6 +1189,7 @@ public final class MachineFrameworkTests {
             }
         }
         assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
+        assertNothingOverlaps(helper, "machine_card", MachineCardMenu.chrome(), List.of(), MachineCardMenu.WIDTH, MachineCardMenu.HEIGHT);
         for (TransferKind counted : new TransferKind[]{null, TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY}) {
             assertNothingOverlaps(helper, "statistics of " + (counted == null ? "a network" : "a block that counts " + counted),
                     StatisticsMenu.chrome(StatisticsMenu.pages(counted)), List.of(), StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
@@ -3289,6 +3294,15 @@ public final class MachineFrameworkTests {
         }
         if (PadAreaMenu.alsoIcon(false) == PadAreaMenu.alsoIcon(true)) {
             wrong.add("pad_area wears one picture for on and off");
+        }
+        // What a Config Card takes along to the next machine, each part its own picture.
+        for (CardPart part : CardPart.values()) {
+            if (pictureFits("machine_card", MachineCardMenu.part(part.ordinal()), MachineCardMenu.icon(part), wrong)) {
+                seen.merge("the parts on a card", 1, Integer::sum);
+            }
+        }
+        if (java.util.Arrays.stream(CardPart.values()).map(MachineCardMenu::icon).distinct().count() != CardPart.values().length) {
+            wrong.add("machine_card wears one picture for two parts");
         }
         // The buttons of a tool's window, and the pictures of one window are no two alike.
         for (var gear : ModItems.gear()) {

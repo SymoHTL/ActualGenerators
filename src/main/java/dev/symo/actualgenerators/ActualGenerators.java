@@ -86,6 +86,8 @@ public class ActualGenerators {
     private static void askOtherMods() {
         // A pad on an Interface of theirs works on their whole storage (compat/refinedstorage).
         Doors.ask("refinedstorage", () -> RefinedStorageCompat.init());
+        // A Config Card is linked to an ME system as a wireless terminal is (compat/ae2).
+        Doors.ask("ae2", () -> Ae2Compat.linkCards());
         // Who is in whose team, for a network set to its owner's (compat/ftbteams).
         Doors.ask("ftbteams", () -> FtbTeamsCompat.init());
         // The ports of one multiblock of theirs are one machine to such a pattern (compat/StructurePorts).
