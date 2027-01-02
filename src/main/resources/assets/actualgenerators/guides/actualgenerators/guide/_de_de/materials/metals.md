@@ -5,6 +5,9 @@ navigation:
   icon: actualgenerators:tungsten_ingot
   position: 20
 item_ids:
+  - actualgenerators:iron_dust
+  - actualgenerators:copper_dust
+  - actualgenerators:gold_dust
   - actualgenerators:lead_ingot
   - actualgenerators:lead_block
   - actualgenerators:lead_dust
@@ -25,7 +28,12 @@ item_ids:
   - actualgenerators:coal_dust
   - actualgenerators:calcite_dust
   - actualgenerators:calcite_blend
-translated_from: "76c4c51c"
+item_sections:
+  ingots: [lead_ingot, nickel_ingot, silver_ingot, aluminum_ingot, tungsten_ingot, steel_ingot, constantan_ingot,
+    lead_block, nickel_block, silver_block, aluminum_block, tungsten_block]
+  dusts: [iron_dust, copper_dust, gold_dust, lead_dust, nickel_dust, silver_dust, aluminum_dust, tungsten_dust,
+    coal_dust, calcite_dust, calcite_blend]
+translated_from: "4ca6891e"
 ---
 
 # Metalle und Stäube
@@ -33,7 +41,22 @@ translated_from: "76c4c51c"
 Blei, Nickel, Silber, Wolfram und Aluminium gewinnst du aus [Erzen](ores.md). Stahl und Konstantan werden aus anderen
 Metallen hergestellt.
 
-## Barren
+## <a name="ingots" />Barren
+
+<ItemGrid>
+  <ItemIcon id="lead_ingot" />
+  <ItemIcon id="nickel_ingot" />
+  <ItemIcon id="silver_ingot" />
+  <ItemIcon id="aluminum_ingot" />
+  <ItemIcon id="tungsten_ingot" />
+  <ItemIcon id="steel_ingot" />
+  <ItemIcon id="constantan_ingot" />
+  <ItemIcon id="lead_block" />
+  <ItemIcon id="nickel_block" />
+  <ItemIcon id="silver_block" />
+  <ItemIcon id="aluminum_block" />
+  <ItemIcon id="tungsten_block" />
+</ItemGrid>
 
 | Barren | Zutaten | Maschine |
 |---|---|---|
@@ -45,12 +68,32 @@ Metallen hergestellt.
 
 In einem Ofen lassen sich Bauxit und Wolframit nicht schmelzen. Der Elektrische Hochofen stellt auch Stahl her.
 
-## Stäube
+Neun Barren ergeben einen Block, und ein Block ergibt neun Barren.
+
+## <a name="dusts" />Stäube
+
+<ItemGrid>
+  <ItemIcon id="iron_dust" />
+  <ItemIcon id="copper_dust" />
+  <ItemIcon id="gold_dust" />
+  <ItemIcon id="lead_dust" />
+  <ItemIcon id="nickel_dust" />
+  <ItemIcon id="silver_dust" />
+  <ItemIcon id="aluminum_dust" />
+  <ItemIcon id="tungsten_dust" />
+  <ItemIcon id="coal_dust" />
+  <ItemIcon id="calcite_dust" />
+  <ItemIcon id="calcite_blend" />
+</ItemGrid>
 
 Der <ItemLink id="resonance_crusher" /> macht aus 1 Erz oder Rohmetall 2 Staub. In der Werkbank macht ein
 <ItemLink id="hammer" /> aus 1 Barren oder Rohmetall 1 Staub. Bei Rohkupfer und Rohgold funktioniert das nicht.
 
-Beide machen auch aus Kohle oder Holzkohle Kohlestaub und aus Kalzit Kalzitstaub. Kalzit findest du in Amethystgeoden.
+Eisen-, Kupfer-, Gold-, Blei-, Nickel- und Silberstaub schmilzt du in einem normalen Ofen. Aluminium- und Wolframstaub
+benötigen einen <ItemLink id="electric_blast_furnace" />.
+
+Der Brecher und der Hammer machen auch aus Kohle oder Holzkohle Kohlestaub und aus Kalzit Kalzitstaub. Kalzit findest du in
+Amethystgeoden.
 
 <Row>
 <RecipeFor id="coal_dust" />

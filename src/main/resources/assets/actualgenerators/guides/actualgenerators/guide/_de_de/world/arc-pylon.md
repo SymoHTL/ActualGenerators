@@ -6,8 +6,7 @@ navigation:
   position: 40
 item_ids:
   - actualgenerators:arc_pylon
-  - actualgenerators:liquid_experience_bucket
-translated_from: "c6751afc"
+translated_from: "4f479155"
 ---
 
 # Lichtbogenmast

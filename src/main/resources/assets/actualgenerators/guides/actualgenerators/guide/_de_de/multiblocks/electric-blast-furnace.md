@@ -8,7 +8,9 @@ item_ids:
   - actualgenerators:electric_blast_furnace
   - actualgenerators:copper_heating_coil
   - actualgenerators:constantan_heating_coil
-translated_from: "818a9bfb"
+item_sections:
+  heat: [copper_heating_coil, constantan_heating_coil]
+translated_from: "ac220ead"
 ---
 
 # Elektrischer Hochofen
@@ -46,7 +48,7 @@ Größere Strukturen verarbeiten mehr Items pro Charge.
 | 5×7×5 | 2 | 45 |
 | 7×9×7 | 3 | 175 |
 
-## Hitze
+## <a name="heat" />Hitze
 
 Jedes Rezept benötigt eine bestimmte Hitzestufe. Kupfer-Heizspulen erreichen Hitze 2, Konstantan-Heizspulen erreichen
 Hitze 3. Mischst du beide, hat der Hochofen Hitze 2. Ist er heißer, als das Rezept es verlangt, arbeitet er schneller.

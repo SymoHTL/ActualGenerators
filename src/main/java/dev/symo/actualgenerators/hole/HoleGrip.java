@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -44,14 +45,17 @@ final class HoleGrip {
         return eating != null;
     }
 
-    /** One block is gone with everything in it. */
+    /** One block is gone with everything in it. What another cell holds is no thing that lies in it: that gets out. */
     static void eat(ServerLevel level, BlockPos pos, int flags) {
         AABB before = eating;
         Vec3 to = outside;
         eating = new AABB(pos);
         outside = null;
         try {
-            Clearable.tryClear(level.getBlockEntity(pos));
+            BlockEntity there = level.getBlockEntity(pos);
+            if (!(there instanceof Hole)) {
+                Clearable.tryClear(there);
+            }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
         } finally {
             eating = before;
@@ -81,7 +85,7 @@ final class HoleGrip {
             return;
         }
         if (outside == null) {
-            event.setCanceled(true);
+            event.setCanceled(!HoleFare.isSpared(entity));
         } else {
             entity.setPos(outside);
             entity.setDeltaMovement(Vec3.ZERO);
@@ -102,6 +106,10 @@ final class HoleGrip {
             }
             if (entity instanceof LivingEntity living) {
                 if (level.getGameTime() % HURTS_EVERY == 0) {
+                    // Whoever hit it last did not kill it.
+                    living.lastHurtByPlayer = null;
+                    living.lastHurtByPlayerTime = 0;
+                    living.setLastHurtByMob(null);
                     living.hurt(level.damageSources().source(ModDamageTypes.BLACK_HOLE), ServerConfig.valueOr(ServerConfig.HOLE_DAMAGE, 1_000));
                 }
                 continue;

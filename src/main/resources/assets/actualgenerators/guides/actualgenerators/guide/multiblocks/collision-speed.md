@@ -7,6 +7,9 @@ navigation:
 item_ids:
   - actualgenerators:collision_timer
   - actualgenerators:quark_glue
+item_sections:
+  collision-timer: [collision_timer]
+  quark-glue: [quark_glue]
 ---
 
 # Collision Speed
@@ -25,7 +28,7 @@ A batch that is already running finishes at its old speed.
 | <Number of="particle_collider.topBeam[2]" unit="TeV" /> | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[2] / particle_collider.topBeam[0]" unit="FE/t" /> |
 | <Number of="particle_collider.fullSpeed" unit="TeV" /> | <Number of="particle_collider.fullSpeedEnergy" unit="FE/t" /> |
 
-## Collision Timer
+## <a name="collision-timer" />Collision Timer
 
 The Collision Timer picks the speed that the items in the input hatch need. One ring can then run several recipes one after
 another. Sneak and right-click a casing of the ring to add it. One per ring is enough.
@@ -34,7 +37,7 @@ It never breaks items up into Quark Glue. Remove it for that.
 
 <RecipeFor id="collision_timer" />
 
-## Quark Glue
+## <a name="quark-glue" />Quark Glue
 
 At the highest speed, the ingredients of all other recipes break up. Each pair makes 1 Quark Glue. Use cheap items such as
 lead and nickel.

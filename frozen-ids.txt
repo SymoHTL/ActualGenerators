@@ -36,6 +36,7 @@ config server black_hole.cellHoldsAtMost double
 config server black_hole.cellTicksHeld int
 config server black_hole.damage int
 config server black_hole.fadesBelow double
+config server black_hole.overfedAtMost int
 config server black_hole.pebbleBent double
 config server black_hole.pebbleEaten double
 config server black_hole.pebbleFallsInWithin double

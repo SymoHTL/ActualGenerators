@@ -36,10 +36,13 @@ If you hold the card in your off hand, every machine of this type that you place
 | Area and mode | [World machines](../world/index.md) |
 | Learned block types | Block Shifter |
 | Selected size | [Multiblocks](../multiblocks/index.md) |
-| Filter and redstone signal | [Hatches](../multiblocks/hatches.md) |
+| Filter | [World machines](../world/index.md), [Hatches](../multiblocks/hatches.md) |
+| Redstone signal | [Hatches](../multiblocks/hatches.md) |
 | Network, <ItemLink id="link_range_upgrade" /> and <ItemLink id="unbound_link_card" /> | [Energy Injector](../logic-pads/energy-injector.md) |
 
-Books, Ore Maps and blocks in the slots of a machine are not copied. The window lists what is not on the card.
+Each copied Filter uses up a blank <ItemLink id="filter" />.
+
+Tools, books, Ore Maps and blocks in the slots of a machine are not copied. The window lists what is not on the card.
 
 On a different type of machine, the card applies the settings that both machines have.
 

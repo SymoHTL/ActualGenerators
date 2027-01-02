@@ -9,6 +9,8 @@ item_ids:
   - actualgenerators:tungsten_storage_ring
   - actualgenerators:darmstadtium_storage_ring
   - actualgenerators:exotic_matter_storage_ring
+item_sections:
+  types: [steel_storage_ring, tungsten_storage_ring, darmstadtium_storage_ring, exotic_matter_storage_ring]
 ---
 
 # Storage Rings
@@ -22,7 +24,7 @@ Storage Rings multiply the capacity of a [Flux Vault](flux-vault.md), a [Stratum
   </BlockAnnotationTemplate>
 </Multiblock>
 
-## Types
+## <a name="types" />Types
 
 | Storage Ring | Capacity |
 |---|---|

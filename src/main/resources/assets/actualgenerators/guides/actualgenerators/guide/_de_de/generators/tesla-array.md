@@ -9,7 +9,7 @@ item_ids:
   - actualgenerators:tesla_coil
   - actualgenerators:capacitance_cage
   - actualgenerators:polymer_decking
-translated_from: "991b4985"
+translated_from: "3ccba2f8"
 ---
 
 # Tesla-Anlage
@@ -26,6 +26,9 @@ Gewitter erhöhen ihren Ertrag.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:polymer_decking">
     Der Boden. Du kannst jeden dieser Blöcke durch eine Luke ersetzen.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:capacitance_cage">
+    Der Käfig eines Turms.
   </BlockAnnotationTemplate>
 </Multiblock>
 

@@ -17,6 +17,14 @@ item_ids:
 A Tier Upgrade lets a block do more work without using more energy per item. You can use it on the
 four [World Machines](../world/index.md) and on [Logic Pads](../logic-pads/index.md).
 
+<ItemGrid>
+  <ItemIcon id="iron_tier_upgrade" />
+  <ItemIcon id="gold_tier_upgrade" />
+  <ItemIcon id="diamond_tier_upgrade" />
+  <ItemIcon id="netherite_tier_upgrade" />
+  <ItemIcon id="ultimate_tier_upgrade" />
+</ItemGrid>
+
 ## Installing a Tier
 
 Sneak and right-click the block with the Tier Upgrade, or put it into the tier slot in the window. A block can only

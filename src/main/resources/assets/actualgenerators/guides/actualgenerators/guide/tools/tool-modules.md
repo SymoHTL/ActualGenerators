@@ -14,6 +14,10 @@ item_ids:
   - actualgenerators:focus_module
   - actualgenerators:stun_module
   - actualgenerators:uplink_module
+item_sections:
+  modules: [booster_module, magnet_module, wide_field_module, induction_module, seeder_module, live_edge_module,
+    focus_module, stun_module]
+  uplink: [uplink_module]
 ---
 
 # Tool Modules
@@ -26,7 +30,7 @@ off in the settings (<KeyBind id="key.actualgenerators.gear" />).
 
 Better Flux Crystals give a tool more module slots. A tool accepts each module only once.
 
-## Modules
+## <a name="modules" />Modules
 
 The percentages refer to the capacity of the crystal. A plus sign means that each action uses more energy than normal.
 
@@ -45,7 +49,7 @@ The percentages refer to the capacity of the crystal. A plus sign means that eac
 
 You cannot use the Focus Module together with the Area Module or the Live Edge Module.
 
-## Uplink Module
+## <a name="uplink" />Uplink Module
 
 The Uplink Module takes energy from the [Energy Injectors](../logic-pads/energy-injector.md) in your networks. You
 must be within the reach of the network and in the same dimension as an Energy Injector. It also works in the

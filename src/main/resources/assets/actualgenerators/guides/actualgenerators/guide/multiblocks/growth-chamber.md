@@ -8,6 +8,8 @@ item_ids:
   - actualgenerators:growth_chamber
   - actualgenerators:pressure_casing
   - actualgenerators:scintillator_crystal
+item_sections:
+  recipes: [scintillator_crystal]
 ---
 
 # Growth Chamber
@@ -40,12 +42,15 @@ The Growth Chamber grows crystals such as Nether Quartz, Amethyst Shards, <ItemL
 | 5×6×5 | 36 | <Number of="energy_tiers.energyPerTick[3] * 36" unit="FE/t" /> |
 | 7×8×7 | 126 | <Number of="energy_tiers.energyPerTick[3] * 126" unit="FE/t" /> |
 
-## Recipes
+## <a name="recipes" />Recipes
 
 <Recipes type="growing" />
 
 <ItemLink id="lonsdaleite" /> requires Corium. All other recipes require Thermal Brine from the
 [Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md).
+
+<ItemLink id="scintillator_crystal" />s are for the [Particle Collider](particle-collider.md), Ultimate Tier Upgrades and
+Ultimate hatches.
 
 Lonsdaleite works in every size. Its Corium does not fit into a basic Fluid Input Hatch. Use a
 <ItemLink id="gold_fluid_input_hatch" /> or a better one.

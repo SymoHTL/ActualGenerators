@@ -26,6 +26,9 @@ and thunderstorms increase its output.
   <BlockAnnotationTemplate id="actualgenerators:polymer_decking">
     The floor. You can replace any of these blocks with a hatch.
   </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:capacitance_cage">
+    The cage of a tower.
+  </BlockAnnotationTemplate>
 </Multiblock>
 
 ## Building

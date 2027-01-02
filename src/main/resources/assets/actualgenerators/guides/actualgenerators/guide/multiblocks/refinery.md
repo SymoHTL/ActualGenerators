@@ -7,8 +7,6 @@ navigation:
 item_ids:
   - actualgenerators:refinery
   - actualgenerators:distillation_tray
-  - actualgenerators:thermal_brine_bucket
-  - actualgenerators:ethanol_bucket
 ---
 
 # Refinery

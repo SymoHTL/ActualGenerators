@@ -185,6 +185,7 @@ key HeatPockets Chunk
 key HeatPockets Pockets
 key HeatPockets Remaining
 key HeatPockets Touched
+key HoleMass Overfed
 key HoleMass PiledUp
 key HoleMass Size
 key HoleMass SplitsAt

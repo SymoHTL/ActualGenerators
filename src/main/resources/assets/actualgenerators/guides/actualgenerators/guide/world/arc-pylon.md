@@ -6,7 +6,6 @@ navigation:
   position: 40
 item_ids:
   - actualgenerators:arc_pylon
-  - actualgenerators:liquid_experience_bucket
 ---
 
 # Arc Pylon

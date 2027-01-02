@@ -28,7 +28,10 @@ item_ids:
   - actualgenerators:rock_salt
   - actualgenerators:salt
   - actualgenerators:salt_block
-translated_from: "abc87529"
+item_sections:
+  drops: [raw_lead, raw_nickel, raw_silver, raw_wolframite, raw_bauxite, raw_lead_block, raw_nickel_block,
+    raw_silver_block, raw_wolframite_block, raw_bauxite_block, salt, salt_block]
+translated_from: "72db022d"
 ---
 
 # Erze
@@ -75,7 +78,22 @@ Nickelerz, Silbererz und Wolframiterz sind an Höhlenwänden seltener. Grabe eig
 
 Erze entstehen nur in neuen Chunks. Reise in einer bestehenden Welt in ein Gebiet, in dem du noch nicht warst.
 
-## Was die Erze fallen lassen
+## <a name="drops" />Was die Erze fallen lassen
+
+<ItemGrid>
+  <ItemIcon id="raw_lead" />
+  <ItemIcon id="raw_nickel" />
+  <ItemIcon id="raw_silver" />
+  <ItemIcon id="raw_wolframite" />
+  <ItemIcon id="raw_bauxite" />
+  <ItemIcon id="salt" />
+  <ItemIcon id="raw_lead_block" />
+  <ItemIcon id="raw_nickel_block" />
+  <ItemIcon id="raw_silver_block" />
+  <ItemIcon id="raw_wolframite_block" />
+  <ItemIcon id="raw_bauxite_block" />
+  <ItemIcon id="salt_block" />
+</ItemGrid>
 
 Erze lassen ihr Rohmetall fallen, Steinsalz lässt <ItemLink id="salt" /> fallen. Die Verzauberung Glück erhöht die
 Menge. Mit Behutsamkeit bekommst du den Block selbst.
@@ -84,6 +102,8 @@ Der <ItemLink id="resonance_crusher" /> macht aus jedem Erz oder Rohmetall 2 Sta
 Salz.
 
 Die <ItemLink id="refinery" /> kann Salz auch aus Wasser herstellen.
+
+Neun Rohmetalle ergeben einen Block, und neun Salz ergeben einen Salzblock.
 
 ## Siehe auch
 

@@ -8,6 +8,8 @@ item_ids:
   - actualgenerators:electric_blast_furnace
   - actualgenerators:copper_heating_coil
   - actualgenerators:constantan_heating_coil
+item_sections:
+  heat: [copper_heating_coil, constantan_heating_coil]
 ---
 
 # Electric Blast Furnace
@@ -45,7 +47,7 @@ Larger sizes process more items per batch.
 | 5×7×5 | 2 | 45 |
 | 7×9×7 | 3 | 175 |
 
-## Heat
+## <a name="heat" />Heat
 
 Each recipe requires a heat level. Copper Heating Coils reach heat 2, and Constantan Heating Coils reach heat 3.
 If you mix both, the furnace has heat 2. A furnace that is hotter than the recipe requires works faster.

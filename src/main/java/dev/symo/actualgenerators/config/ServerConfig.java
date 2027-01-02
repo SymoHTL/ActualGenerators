@@ -119,6 +119,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.DoubleValue HOLE_FADE_SIZE;
     public static final ModConfigSpec.DoubleValue HOLE_SWALLOW_PER_PERCENT;
     public static final ModConfigSpec.IntValue HOLE_PILED_UP;
+    public static final ModConfigSpec.IntValue HOLE_OVERFED;
     public static final ModConfigSpec.IntValue HOLE_REACH;
     public static final ModConfigSpec.IntValue HOLE_TICKS_PER_BLOCK;
     public static final ModConfigSpec.IntValue HOLE_APART;
@@ -851,6 +852,11 @@ public final class ServerConfig {
 
         BUILDER.comment("With more than this many blocks piled up it falls in on itself and is gone.");
         HOLE_PILED_UP = BUILDER.defineInRange("piledUpAtMost", 600, 1, 1_000_000);
+
+        BUILDER.comment(
+                "One of 100 % has no room left. Once more than this many items and blocks were thrown to it all the",
+                "same, it falls in on itself and is gone.");
+        HOLE_OVERFED = BUILDER.defineInRange("overfedAtMost", 256, 1, 1_000_000);
 
         BUILDER.comment("How many blocks from its middle a loose black hole eats, and never further.");
         HOLE_REACH = BUILDER.defineInRange("reach", 11, 2, 16);

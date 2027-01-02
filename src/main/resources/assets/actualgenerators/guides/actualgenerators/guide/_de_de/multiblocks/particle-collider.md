@@ -9,10 +9,7 @@ item_ids:
   - actualgenerators:beam_magnet
   - actualgenerators:beam_tube
   - actualgenerators:detector
-  - actualgenerators:darmstadtium_ingot
-  - actualgenerators:darmstadtium_nugget
-  - actualgenerators:darmstadtium_block
-translated_from: "1d77296c"
+translated_from: "c5606ac5"
 ---
 
 # Teilchenbeschleuniger
@@ -30,6 +27,12 @@ kann ein Schwarzes Loch erzeugen.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:beam_tube">
     Durch dieses Rohr fliegen die Teilchen.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:beam_magnet">
+    Die Magnete um das Rohr halten die Teilchen auf ihrer Bahn.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:detector">
+    Hier kollidieren die Teilchen.
   </BlockAnnotationTemplate>
 </Multiblock>
 

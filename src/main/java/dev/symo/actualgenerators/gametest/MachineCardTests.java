@@ -34,9 +34,13 @@ import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.Turns;
 import dev.symo.actualgenerators.network.FromClient;
+import dev.symo.actualgenerators.processing.BlastFurnace;
+import dev.symo.actualgenerators.processing.BlastMode;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
+import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,6 +50,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -824,6 +829,85 @@ public final class MachineCardTests {
                     helper.assertTrue(saidLast(player).contains(SAYS + "wanting"), "the last word says that some lack something: " + saidLast(player));
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A machine that works in the world takes everything there is without its Filter: one that is to have one nobody can pay for is not told
+     * where and at what to work, and everything else goes on it. With the Filter paid it gets it all.
+     */
+    @GameTest(template = ARENA)
+    public static void aMachineWhoseFilterIsMissingIsNotSetToWork(GameTestHelper helper) {
+        int kinds = 0;
+        for (Block block : List.of(shifter(), ModBlocks.HARVESTER.get(), ModBlocks.PUMP.get(), ModBlocks.ARC_PYLON.get())) {
+            AreaMachineBlockEntity model = (AreaMachineBlockEntity) placed(helper, MODEL, block);
+            CardContents.of(model).settings().stream().filter(setting -> setting.key().equals("area")).findFirst().orElseThrow()
+                    .write().accept("1,2,1,2,1,2", null);
+            model.setMode(model.modes().size() - 1);
+            model.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+            CardContents.Slot filter = slot(model, "filter");
+            filter.handler().setStackInSlot(filter.slot(), aFilter(Items.GOLD_INGOT));
+            MachineConfigSnapshot card = MachineConfigSnapshot.copyOf(model);
+            for (boolean paid : new boolean[]{false, true}) {
+                String what = block.getName().getString() + (paid ? " with" : " without") + " its Filter paid: ";
+                helper.setBlock(WALL.getFirst(), Blocks.AIR);
+                AreaMachineBlockEntity next = (AreaMachineBlockEntity) placed(helper, WALL.getFirst(), block);
+                WorkArea area = next.area();
+                int mode = next.mode();
+                ServerPlayer player = testPlayer(helper, "ag-card");
+                player.getInventory().clearContent();
+                if (paid) {
+                    give(player, ModItems.FILTER.get(), 1);
+                }
+                MachineRun.now(player, card, next);
+                helper.assertValueEqual(next.redstoneMode(), RedstoneMode.WITH_SIGNAL, what + "its redstone mode");
+                helper.assertValueEqual(next.area(), paid ? model.area() : area, what + "its area");
+                helper.assertValueEqual(next.mode(), paid ? model.mode() : mode, what + "its mode");
+                helper.assertValueEqual(FilterItem.isConfigured(in(next, "filter")), paid, what + "a Filter in its slot");
+            }
+            kinds++;
+        }
+        helper.assertValueEqual(kinds, 4, "the rig: machines looked at");
+        helper.succeed();
+    }
+
+    /** What one blast furnace was set to means nothing to the other kind: the window has no switch for it, so it stays as it is. */
+    @GameTest(template = ARENA)
+    public static void whatAMachineLearnedIsForItsOwnKind(GameTestHelper helper) {
+        MachineBlockEntity electric = placed(helper, MODEL, ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        MachineBlockEntity crude = placed(helper, WALL.getFirst(), ModBlocks.CRUDE_BLAST_FURNACE.get());
+        ((BlastFurnace) electric).setMode(BlastMode.SMELTING);
+        MachineConfigSnapshot card = MachineConfigSnapshot.copyOf(electric);
+        helper.assertFalse(card.partsFor(crude).contains(CardPart.WORK), "the window has a switch for the mode of another kind");
+        MachineRun.now(testPlayer(helper, "ag-card"), card, crude);
+        helper.assertValueEqual(((BlastFurnace) crude).mode(), BlastMode.ALLOYS, "the mode of a furnace of the other kind");
+        MachineBlockEntity next = placed(helper, WALL.getLast(), ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        MachineRun.now(testPlayer(helper, "ag-card"), card, next);
+        helper.assertValueEqual(((BlastFurnace) next).mode(), BlastMode.SMELTING, "the mode of a furnace of its own kind");
+        helper.succeed();
+    }
+
+    /** Upgrades somebody gave a name are others to a bag: a machine keeps the ones it has where fewer plain ones came. */
+    @GameTest(template = ARENA)
+    public static void noMachineEndsWithFewerUpgradesThanItHad(GameTestHelper helper) {
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 4);
+        MachineBlockEntity next = placed(helper, WALL.getFirst(), shifter());
+        for (int carried : new int[]{1, 3}) {
+            CardContents.Slot slot = slot(next, "speed");
+            ItemStack named = new ItemStack(ModItems.SPEED_UPGRADE.get(), 2);
+            named.set(DataComponents.CUSTOM_NAME, Component.literal("Zoom"));
+            slot.handler().setStackInSlot(slot.slot(), named);
+            player.getInventory().items.forEach(stack -> {
+                if (!stack.is(ModItems.CONFIG_CARD.get())) {
+                    stack.setCount(0);
+                }
+            });
+            give(player, ModItems.SPEED_UPGRADE.get(), carried);
+            MachineRun.now(player, onTheCard(player), next);
+            helper.assertValueEqual(in(next, "speed").getCount(), Math.max(2, carried), "upgrades in a machine that had 2, with " + carried + " to pay with");
+            helper.assertValueEqual(in(next, "speed").has(DataComponents.CUSTOM_NAME), carried < 2, "whether they are the old ones, with " + carried + " to pay with");
+            helper.assertValueEqual(carried(player, ModItems.SPEED_UPGRADE.get()), carried < 2 ? carried : 2, "upgrades the player has afterwards");
+        }
+        helper.succeed();
     }
 
     private static String id(ItemStack stack) {

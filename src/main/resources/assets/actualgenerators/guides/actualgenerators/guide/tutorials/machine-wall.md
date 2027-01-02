@@ -56,6 +56,8 @@ sets up at most <Number of="logic_pads.cardMachines" unit="machines" />.
 If you do not have enough upgrades, all machines still get the settings. The machine you clicked gets its upgrades
 first, then the machines closest to it.
 
+A world machine without its Filter does not get the area and the mode, so that it does not start without the Filter.
+
 ## Troubleshooting
 
 | You see in red | Solution |

@@ -9,7 +9,9 @@ item_ids:
   - actualgenerators:tungsten_storage_ring
   - actualgenerators:darmstadtium_storage_ring
   - actualgenerators:exotic_matter_storage_ring
-translated_from: "1f09135a"
+item_sections:
+  types: [steel_storage_ring, tungsten_storage_ring, darmstadtium_storage_ring, exotic_matter_storage_ring]
+translated_from: "e3e42d67"
 ---
 
 # Speicherringe
@@ -23,7 +25,7 @@ Speicherringe vervielfachen das Fassungsvermögen eines [Fluxtresors](flux-vault
   </BlockAnnotationTemplate>
 </Multiblock>
 
-## Arten
+## <a name="types" />Arten
 
 | Speicherring | Fassungsvermögen |
 |---|---|

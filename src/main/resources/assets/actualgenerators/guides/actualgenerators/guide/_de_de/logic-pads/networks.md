@@ -8,7 +8,9 @@ item_ids:
   - actualgenerators:linking_tool
   - actualgenerators:link_range_upgrade
   - actualgenerators:unbound_link_card
-translated_from: "075dc312"
+item_sections:
+  reach: [link_range_upgrade, unbound_link_card]
+translated_from: "9726f620"
 ---
 
 # Netzwerke
@@ -38,7 +40,7 @@ Ein neues Netzwerk ist privat. Um das zu ändern, öffne ein Pad und klicke auf 
 | **Team** | Dein FTB-Team und die Spieler, die du einlädst (benötigt FTB Teams) |
 | **Offen** | Alle |
 
-## Reichweite
+## <a name="reach" />Reichweite
 
 Der Mittelpunkt eines Netzwerks ist die durchschnittliche Position seiner Pads. Pads, die zu weit davon entfernt sind,
 arbeiten nicht mehr. Upgrades in einem Energieinjektor des Netzwerks erhöhen die Reichweite. Jedes Reichweiten-Upgrade

@@ -7,6 +7,8 @@ navigation:
 item_ids:
   - actualgenerators:hammer
   - actualgenerators:magnet
+item_sections:
+  magnet: [magnet]
 ---
 
 # Hammer and Magnet
@@ -35,7 +37,7 @@ The [Resonance Crusher](../multiblocks/resonance-crusher.md) makes 2 dusts from 
 
 <RecipeFor id="hammer" />
 
-## Magnet
+## <a name="magnet" />Magnet
 
 The <ItemLink id="magnet" /> is a crafting ingredient. You need it for the Resonance Crusher, the Hydrostatic
 Generator, the Tuning Drill, several modules and more.

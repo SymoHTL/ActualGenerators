@@ -289,9 +289,8 @@ public class BlackHoleEntity extends Entity implements Hole, AreaWatch.Watcher {
             level.playSound(null, from.x, from.y, from.z, ModSounds.HOLE_HUM.get(), SoundSource.BLOCKS, 1.0F,
                     ContainmentCellBlockEntity.humPitch(mass.size()));
         }
-        int eaten = eatShell(level) + eatAgain(level, now);
-        eaten += HoleGrip.eatWhatTouches(level, this, middle(), TOUCHES);
-        mass.eat(eaten);
+        mass.eat(eatShell(level));
+        mass.throwIn(eatAgain(level, now) + HoleGrip.eatWhatTouches(level, this, middle(), TOUCHES));
         mass.swallow();
         showEaten();
         if ((now + getId()) % FORGETS_EVERY == 0) {

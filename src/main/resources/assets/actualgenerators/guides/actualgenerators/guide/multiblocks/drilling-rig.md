@@ -8,8 +8,9 @@ item_ids:
   - actualgenerators:drilling_rig
   - actualgenerators:derrick_frame
   - actualgenerators:drill_pipe
-  - actualgenerators:drilling_mud_bucket
   - actualgenerators:ore_map
+item_sections:
+  ore-maps: [ore_map]
 ---
 
 # Drilling Rig
@@ -26,6 +27,12 @@ The Drilling Rig produces raw ores. It consumes energy and Drilling Mud, which a
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:fluid_input_hatch">
     Put Drilling Mud in here.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:derrick_frame">
+    The frame of the tower.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:drill_pipe">
+    The Drill Pipe goes down the middle. It decides which chunk the rig works in.
   </BlockAnnotationTemplate>
 </Multiblock>
 
@@ -60,7 +67,7 @@ ores.
 
 Several rigs in one chunk share the output of a single rig. Build the next one in another chunk.
 
-## Ore Maps
+## <a name="ore-maps" />Ore Maps
 
 An Ore Map makes one ore more common. It works only if the chunk has that ore.
 

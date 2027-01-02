@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.compat.guideme.ItemSections;
 import dev.symo.actualgenerators.guide.ConfigSum;
 import dev.symo.actualgenerators.guide.GuideStatus;
 import dev.symo.actualgenerators.machine.Halt;
@@ -9,6 +10,8 @@ import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.LotRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import guideme.PageAnchor;
+import guideme.compiler.PageCompiler;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -234,6 +237,22 @@ public final class GuideTests {
         helper.succeed();
     }
 
+    /**
+     * The guide opens for an item at the part of the page that is about it, as GuideME itself reads our pages and asks its index
+     * of items. Which part shows which item is {@code checkAnItemOpensItsPartOfThePage}. HAZARD: without GuideME there is no
+     * index to ask, and this looks at nothing.
+     */
+    @GameTest(template = "empty")
+    public static void anItemOpensThePartOfThePageThatIsAboutIt(GameTestHelper helper) {
+        if (!ModList.get().isLoaded("guideme")) {
+            ActualGenerators.LOGGER.warn("anItemOpensThePartOfThePageThatIsAboutIt: NOT RUN, GuideME is not in this run");
+            helper.succeed();
+            return;
+        }
+        Opened.check(files("", ".md"));
+        helper.succeed();
+    }
+
     private static String nameOf(RecipeType<?> type) {
         return Objects.requireNonNull(BuiltInRegistries.RECIPE_TYPE.getKey(type)).getPath();
     }
@@ -291,6 +310,26 @@ public final class GuideTests {
             throw new GameTestAssertException("the guide cannot be read: " + e.getMessage());
         }
         return texts;
+    }
+
+    /** Of its own, since it names GuideME's classes, and a game without GuideME has none of them. */
+    private static final class Opened {
+        static void check(Map<String, String> pages) {
+            ItemSections index = new ItemSections();
+            index.rebuild(pages.entrySet().stream().filter(page -> !page.getKey().startsWith("_"))
+                    .map(page -> PageCompiler.parse(ActualGenerators.MODID, "en_us", id(page.getKey()), page.getValue())).toList());
+            Map<String, PageAnchor> wanted = Map.of(
+                    "silicon", new PageAnchor(id("materials/components.md"), "silicon"),
+                    "slingshot", new PageAnchor(id("materials/exotic-matter.md"), "slingshot"),
+                    "ultimate_fluid_output_hatch", new PageAnchor(id("multiblocks/hatches.md"), "tiers"),
+                    "exotic_matter", PageAnchor.page(id("materials/exotic-matter.md")),
+                    "photovore", PageAnchor.page(id("generators/photovore.md")));
+            wanted.forEach((item, place) -> {
+                if (!place.equals(index.get(id(item)))) {
+                    throw new GameTestAssertException("the guide opens " + index.get(id(item)) + " for " + item + ", and it is told of at " + place);
+                }
+            });
+        }
     }
 
     private record Tag(String page, String name, Map<String, String> attributes) {

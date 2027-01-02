@@ -6,10 +6,7 @@ navigation:
   position: 45
 item_ids:
   - actualgenerators:resonance_crusher
-  - actualgenerators:iron_dust
-  - actualgenerators:copper_dust
-  - actualgenerators:gold_dust
-translated_from: "6062eeef"
+translated_from: "6de95826"
 ---
 
 # Resonanzbrecher

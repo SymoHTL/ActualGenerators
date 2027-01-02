@@ -9,9 +9,6 @@ item_ids:
   - actualgenerators:beam_magnet
   - actualgenerators:beam_tube
   - actualgenerators:detector
-  - actualgenerators:darmstadtium_ingot
-  - actualgenerators:darmstadtium_nugget
-  - actualgenerators:darmstadtium_block
 ---
 
 # Particle Collider
@@ -28,6 +25,12 @@ and duplicate Echo Shards and Nether Stars. The largest ring makes <ItemLink id=
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:beam_tube">
     The particles fly through this tube.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:beam_magnet">
+    The magnets around the tube keep the particles on their path.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:detector">
+    The particles collide here.
   </BlockAnnotationTemplate>
 </Multiblock>
 

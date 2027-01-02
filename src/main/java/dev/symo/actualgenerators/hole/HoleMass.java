@@ -10,7 +10,8 @@ import net.minecraft.util.RandomSource;
  * the other. The last of these no client is ever told: how the pebbles fly is all there is to go by.
  *
  * <p>It can only swallow so much in a tick, more the larger it is. What it eats faster than that piles up, and with too much of it piled up
- * it falls in on itself.
+ * it falls in on itself. The largest there is has no room left at all: what is thrown to it then lies on it for good, and it does not take
+ * much of that.
  */
 public final class HoleMass {
     public static final double LARGEST = 100;
@@ -19,10 +20,13 @@ public final class HoleMass {
 
     private static final String KEY_SIZE = "Size";
     private static final String KEY_PILED = "PiledUp";
+    private static final String KEY_OVERFED = "Overfed";
     private static final String KEY_SPLITS = "SplitsAt";
 
     private double size;
     private double piled;
+    /** What it was thrown and had no room for. */
+    private double overfed;
     /** How far from the middle a pebble splits, in times the radius of the ball. */
     private double splitsAt = Double.NaN;
 
@@ -55,6 +59,21 @@ public final class HoleMass {
         piled += things;
     }
 
+    /** What is thrown to it, or put into its reach once it has eaten that empty: what makes it no larger any more stays with it. */
+    public void throwIn(long things) {
+        double each = ServerConfig.valueOr(ServerConfig.HOLE_SIZE_PER_THING, 0.02);
+        double room = LARGEST - size;
+        eat(things);
+        if (each > 0) {
+            overfed += Math.clamp(things - room / each, 0, things);
+        }
+    }
+
+    /** What the largest hole can be thrown before it falls in on itself. */
+    public static int overfedAtMost() {
+        return ServerConfig.valueOr(ServerConfig.HOLE_OVERFED, 256);
+    }
+
     /** The same in a cell, which holds it together: nothing piles up. */
     public void feed(long things) {
         grow(things * ServerConfig.valueOr(ServerConfig.HOLE_SIZE_PER_THING, 0.02));
@@ -66,6 +85,9 @@ public final class HoleMass {
 
     public void resize(double percent) {
         size = Math.clamp(percent, 0, LARGEST);
+        if (size < LARGEST - 1) {
+            overfed = 0;
+        }
     }
 
     /** One tick of swallowing. */
@@ -79,7 +101,7 @@ public final class HoleMass {
     }
 
     public boolean ateTooFast() {
-        return piled > piledAtMost();
+        return piled > piledAtMost() || overfed > overfedAtMost();
     }
 
     public boolean isTooSmall() {
@@ -157,6 +179,7 @@ public final class HoleMass {
         CompoundTag tag = new CompoundTag();
         tag.putDouble(KEY_SIZE, size);
         tag.putDouble(KEY_PILED, piled);
+        tag.putDouble(KEY_OVERFED, overfed);
         tag.putDouble(KEY_SPLITS, splitsAt(random));
         return tag;
     }
@@ -167,6 +190,8 @@ public final class HoleMass {
         HoleMass mass = Double.isFinite(saved) && saved > 0 ? new HoleMass(saved) : born();
         double piled = tag.getDouble(KEY_PILED);
         mass.piled = Double.isFinite(piled) ? Math.clamp(piled, 0, piledAtMost()) : 0;
+        double overfed = tag.getDouble(KEY_OVERFED);
+        mass.overfed = Double.isFinite(overfed) ? Math.clamp(overfed, 0, overfedAtMost()) : 0;
         double splits = tag.getDouble(KEY_SPLITS);
         mass.splitsAt = splits >= nearestSplit() && splits <= farthestSplit() ? splits : Double.NaN;
         return mass;

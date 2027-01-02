@@ -1332,8 +1332,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * @param missing how many more of it that takes
      * @param loses   whether the band that stands now is the better one
      */
-    public record Round(Set<BlockPos> places, @Nullable Block block, @Nullable Block tooFew, int missing, boolean loses) {
-        public static final Round NONE = new Round(Set.of(), null, null, 0, false);
+    public record Round(Set<BlockPos> places, @Nullable Block block, @Nullable Block tooFew, int missing, boolean blocked, boolean loses) {
+        public static final Round NONE = new Round(Set.of(), null, null, 0, false, false);
 
         /** What goes to a place because it is on the band, or null. */
         public @Nullable Block at(BlockPos pos) {
@@ -1399,7 +1399,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         boolean loses = wished >= 0 && (chosen < 0 || chosen > wished);
         int lacks = loses ? wished : chosen < 0 ? most : -1;
         int missing = lacks < 0 ? 0 : Math.max(0, places - have[lacks]);
-        return new Round(band.places(), chosen < 0 ? null : blocks.get(chosen), missing == 0 ? null : blocks.get(lacks), missing, loses);
+        return new Round(band.places(), chosen < 0 ? null : blocks.get(chosen), missing == 0 ? null : blocks.get(lacks), missing,
+                chosen < 0 && missing == 0, loses);
     }
 
     /**

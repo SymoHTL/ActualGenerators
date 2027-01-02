@@ -4,7 +4,7 @@ navigation:
   parent: tutorials/index.md
   icon: actualgenerators:corrosion_cell
   position: 65
-translated_from: "0466cd5d"
+translated_from: "5f9910f4"
 ---
 
 # Eine Wand aus Maschinen
@@ -56,6 +56,8 @@ höchstens <Number of="logic_pads.cardMachines" unit="Maschinen" /> ein.
 
 Auch wenn du nicht genug Upgrades hast, bekommen alle Maschinen die Einstellungen. Zuerst bekommt die angeklickte
 Maschine ihre Upgrades, danach die Maschinen in ihrer Nähe.
+
+Fehlt einer Maschine für die Welt ihr Filter, bekommt sie Zone und Modus nicht. So arbeitet sie nicht ohne den Filter.
 
 ## Problemlösung
 

@@ -6,9 +6,6 @@ navigation:
   position: 45
 item_ids:
   - actualgenerators:resonance_crusher
-  - actualgenerators:iron_dust
-  - actualgenerators:copper_dust
-  - actualgenerators:gold_dust
 ---
 
 # Resonance Crusher

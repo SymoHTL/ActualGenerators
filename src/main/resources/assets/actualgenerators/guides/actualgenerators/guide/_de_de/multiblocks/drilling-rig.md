@@ -8,9 +8,10 @@ item_ids:
   - actualgenerators:drilling_rig
   - actualgenerators:derrick_frame
   - actualgenerators:drill_pipe
-  - actualgenerators:drilling_mud_bucket
   - actualgenerators:ore_map
-translated_from: "54b7cf98"
+item_sections:
+  ore-maps: [ore_map]
+translated_from: "d551fe29"
 ---
 
 # Bohranlage
@@ -27,6 +28,12 @@ herstellt. Sie entfernt keine Blöcke aus der Welt, und die Erze gehen nie aus.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:fluid_input_hatch">
     Hier kommt Bohrschlamm hinein.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:derrick_frame">
+    Das Gerüst des Turms.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:drill_pipe">
+    Das Bohrgestänge in der Mitte. Es bestimmt, in welchem Chunk die Anlage arbeitet.
   </BlockAnnotationTemplate>
 </Multiblock>
 
@@ -61,7 +68,7 @@ Jeder Chunk in der Oberwelt hat vier dieser Erze. Jeder Chunk im Nether hat Quar
 
 Mehrere Anlagen in einem Chunk teilen sich den Ertrag einer einzigen Anlage. Baue die nächste in einem anderen Chunk.
 
-## Erzkarten
+## <a name="ore-maps" />Erzkarten
 
 Mit einer Erzkarte fördert die Anlage ein bestimmtes Erz häufiger. Die Karte wirkt nur, wenn der Chunk dieses Erz hat.
 

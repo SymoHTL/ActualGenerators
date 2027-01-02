@@ -8,6 +8,8 @@ item_ids:
   - actualgenerators:geothermal_tap
   - actualgenerators:thermal_probe
   - actualgenerators:geothermal_casing
+item_sections:
+  finding-heat: [thermal_probe]
 ---
 
 # Geothermal Fissure Tap
@@ -30,7 +32,7 @@ chunk that has a heat pocket.
   </BlockAnnotationTemplate>
 </Multiblock>
 
-## Finding Heat
+## <a name="finding-heat" />Finding Heat
 
 Right-click with a <ItemLink id="thermal_probe" /> to check the chunk you are in. It shows how much heat is left and
 how low you have to build. It also lists the ores that a [Drilling Rig](../multiblocks/drilling-rig.md) can find

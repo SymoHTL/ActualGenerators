@@ -8,6 +8,8 @@ item_ids:
   - actualgenerators:linking_tool
   - actualgenerators:link_range_upgrade
   - actualgenerators:unbound_link_card
+item_sections:
+  reach: [link_range_upgrade, unbound_link_card]
 ---
 
 # Networks
@@ -36,7 +38,7 @@ A new network is private. To change this, open a pad and click the network's nam
 | **Team** | Your FTB team and the players you invite (requires FTB Teams) |
 | **Public** | Everyone |
 
-## Reach
+## <a name="reach" />Reach
 
 The center of a network is the average position of its pads. Pads that are too far from the center stop working.
 Upgrades in an Energy Injector on the network extend the reach. Each Link Range Upgrade doubles it.

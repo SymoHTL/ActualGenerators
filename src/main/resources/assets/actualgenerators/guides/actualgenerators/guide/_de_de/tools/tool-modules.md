@@ -14,7 +14,11 @@ item_ids:
   - actualgenerators:focus_module
   - actualgenerators:stun_module
   - actualgenerators:uplink_module
-translated_from: "9804485f"
+item_sections:
+  modules: [booster_module, magnet_module, wide_field_module, induction_module, seeder_module, live_edge_module,
+    focus_module, stun_module]
+  uplink: [uplink_module]
+translated_from: "876972f1"
 ---
 
 # Werkzeugmodule
@@ -27,7 +31,7 @@ Um ein Modul einzusetzen, nimm es im Inventar mit der Maus auf und klicke mit re
 
 Mit einem besseren Fluxkristall hat ein Werkzeug mehr Modul-Slots. Jedes Modul passt nur einmal in ein Werkzeug.
 
-## Module
+## <a name="modules" />Module
 
 Die Prozentwerte beziehen sich auf einen vollen Kristall. Steht ein Plus davor, verbraucht jede Aktion entsprechend
 mehr Energie.
@@ -47,7 +51,7 @@ mehr Energie.
 
 Das Fokusmodul kannst du nicht zusammen mit dem Flächenmodul oder dem Stromklingenmodul verwenden.
 
-## Uplink-Modul
+## <a name="uplink" />Uplink-Modul
 
 Das Uplink-Modul bezieht Energie aus den [Energieinjektoren](../logic-pads/energy-injector.md) deiner Netzwerke. Du musst in
 Reichweite des Netzwerks und in derselben Dimension wie ein Energieinjektor sein. Es funktioniert auch im

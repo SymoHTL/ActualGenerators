@@ -7,7 +7,9 @@ navigation:
 item_ids:
   - actualgenerators:crude_blast_furnace
   - actualgenerators:refractory_bricks
-translated_from: "e9e9ec87"
+item_sections:
+  building: [refractory_bricks]
+translated_from: "1eb40546"
 ---
 
 # Einfacher Hochofen
@@ -27,7 +29,7 @@ der erste Multiblock, den du bauen kannst.
   </BlockAnnotationTemplate>
 </Multiblock>
 
-## Bauen
+## <a name="building" />Bauen
 
 1. Setze den Controller und öffne ihn. Stelle mit den Pfeilen unten die Höhe ein.
 2. Baue die Wände, den Boden und die Decke aus Schamotteziegeln. Das Innere bleibt leer.

@@ -10,13 +10,21 @@ item_ids:
   - actualgenerators:diamond_tier_upgrade
   - actualgenerators:netherite_tier_upgrade
   - actualgenerators:ultimate_tier_upgrade
-translated_from: "36475fb2"
+translated_from: "39f86471"
 ---
 
 # Stufen
 
 Mit einem Stufen-Upgrade schafft ein Block mehr, ohne mehr Energie pro Item zu verbrauchen. Es passt in die vier
 [Maschinen für die Welt](../world/index.md) und in [Logik-Pads](../logic-pads/index.md).
+
+<ItemGrid>
+  <ItemIcon id="iron_tier_upgrade" />
+  <ItemIcon id="gold_tier_upgrade" />
+  <ItemIcon id="diamond_tier_upgrade" />
+  <ItemIcon id="netherite_tier_upgrade" />
+  <ItemIcon id="ultimate_tier_upgrade" />
+</ItemGrid>
 
 ## Eine Stufe einbauen
 

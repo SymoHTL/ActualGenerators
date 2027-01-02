@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.FluxVaultMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.StoreMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
@@ -497,6 +498,32 @@ public final class StorageRingTests {
                 .thenSucceed();
     }
 
+    /** Resize to a smaller vault loses what has no room there, the sealed part first: said before the press though the open part is empty. */
+    @GameTest(template = ARENA)
+    public static void aSmallerVaultWarnsOfItsSealedChargeToo(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        StoreRigs.Store rig = Kept.VAULT.stand(helper, CORNER, 5, null);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> Saves.reload(helper, rig.controllerPos(), saved -> {
+                    saved.putLong("Sealed", 123_456_789);
+                    saved.putString("SealedFrom", StorageRing.STEEL.getSerializedName());
+                }))
+                .thenExecuteAfter(STANDS, () -> {
+                    empty(rig);
+                    helper.assertTrue(rig.vault().held() == 0 && rig.vault().sealed() > 0, "the rig: only the sealed part is left");
+                    FluxVaultMenu window = (FluxVaultMenu) rig.vault().createMenu(1, player.getInventory(), player);
+                    rig.vault().setPreviewSize(Extent.WIDTH, 5);
+                    helper.assertValueEqual(said(window.rebuildHints()), List.of(), "what Resize warns of at the size that stands");
+                    rig.vault().setPreviewSize(Extent.WIDTH, 3);
+                    helper.assertValueEqual(said(window.rebuildHints()), List.of("Energy that no longer fits is lost"), "what Resize warns of before a smaller one");
+                })
+                .thenSucceed();
+    }
+
+    private static List<String> said(List<Component> lines) {
+        return NumberTests.readIn("en_us", () -> lines.stream().map(Component::getString).filter(line -> line.contains("lost")).toList());
+    }
+
     // ------------------------------------------------------------------ Build and Rebuild
 
     /** What a player has for a band of eight, and what Build makes of it. */
@@ -547,6 +574,30 @@ public final class StorageRingTests {
             }
         }
         sequence.thenSucceed();
+    }
+
+    /** With a block laid by hand where the band goes none is laid, though the bag has all of it: the button says so before. */
+    @GameTest(template = ARENA)
+    public static void aBlockInThePlaceOfTheBandIsNamed(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setGameMode(GameType.SURVIVAL);
+        for (Kept kept : Kept.values()) {
+            clear(helper);
+            StoreRigs.Store rig = kept.rig(helper, CORNER, 3);
+            player.getInventory().clearContent();
+            player.getInventory().add(ModBlocks.STORAGE_RINGS.get(StorageRing.STEEL).toStack(8));
+            helper.setBlock(rig.controllerPos(), rig.controller().defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+            StoreBlockEntity store = EnergyBalanceTests.at(helper, rig.controllerPos(), StoreBlockEntity.class);
+            store.setPreviewSize(Extent.WIDTH, 3);
+            List<Component> free = MultiblockControllerMenu.roundLines(store.round(player, 3, 3, 3), player);
+            helper.assertTrue(free.isEmpty(), "with all its places free the button of a " + kept + " says " + free);
+            helper.setBlock(rig.band().getFirst(), ModBlocks.FLUX_GLASS.get());
+            List<Component> said = MultiblockControllerMenu.roundLines(store.round(player, 3, 3, 3), player);
+            helper.assertValueEqual(NumberTests.readIn("en_us", () -> said.stream().map(Component::getString).toList()),
+                    List.of("No band: another block is in its place"), "what the button of a " + kept + " says with glass in the band");
+        }
+        clear(helper);
+        helper.succeed();
     }
 
     /**

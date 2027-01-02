@@ -680,7 +680,7 @@ public final class BuildersToolTests {
      * through a connection that is not there, and makes the player creative, who pays nothing.
      */
     @SuppressWarnings("unchecked")
-    private static void knownToTheServer(GameTestHelper helper, ServerPlayer player) {
+    static void knownToTheServer(GameTestHelper helper, ServerPlayer player) {
         Map<UUID, ServerPlayer> known;
         try {
             Field field = PlayerList.class.getDeclaredField("playersByUUID");

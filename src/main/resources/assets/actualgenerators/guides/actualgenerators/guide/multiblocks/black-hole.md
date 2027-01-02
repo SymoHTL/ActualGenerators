@@ -29,8 +29,10 @@ it are destroyed, and mobs and players die. In Creative mode, flying players are
 It does not destroy unbreakable blocks such as bedrock, blocks that its owner is not allowed to break, graves of other
 mods, Exotic Matter and Containment Cells. Obsidian is destroyed.
 
-A black hole that destroys too many blocks at once collapses and disappears. This happens when it is surrounded by solid
-rock. On the surface it does not collapse.
+A black hole that swallows too much at once collapses and disappears. This happens in two cases:
+
+- It is surrounded by solid rock. On the surface, the blocks around it are not enough.
+- Its size is 100%, and more than <Number of="black_hole.overfedAtMost" unit="items" /> are thrown in.
 
 ## Size
 

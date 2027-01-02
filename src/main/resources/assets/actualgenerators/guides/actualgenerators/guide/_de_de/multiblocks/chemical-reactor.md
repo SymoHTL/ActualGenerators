@@ -7,15 +7,13 @@ navigation:
 item_ids:
   - actualgenerators:chemical_reactor
   - actualgenerators:reactor_glass
-  - actualgenerators:thermal_sludge_bucket
-  - actualgenerators:ethylene_bucket
-translated_from: "502e676b"
+translated_from: "413f2f92"
 ---
 
 # Chemiereaktor
 
 Der Chemiereaktor stellt <ItemLink id="polymer" />, <ItemLink id="circuit_board" />n,
-[Corium](../materials/components.md) und Bohrschlamm für die [Bohranlage](drilling-rig.md) her.
+[Corium](../materials/fluids.md) und Bohrschlamm für die [Bohranlage](drilling-rig.md) her.
 
 <Multiblock id="chemical_reactor">
   <BlockAnnotationTemplate id="actualgenerators:chemical_reactor">

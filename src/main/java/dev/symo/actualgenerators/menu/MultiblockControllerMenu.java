@@ -290,8 +290,11 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return lines;
     }
 
-    /** Before the press: how many rings a whole band is short of, gold where the store that stands would lose the one it has. */
+    /** Before the press: how many rings a whole band is short of, or that something else stands where it goes, gold where the store that stands would lose the one it has. */
     public static List<Component> roundLines(MultiblockControllerBlockEntity.Round round, Player player) {
+        if (round.blocked()) {
+            return List.of(Component.translatable("gui.actualgenerators.multiblock.band.blocked").withStyle(round.loses() ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+        }
         return round.tooFew() == null || player.hasInfiniteMaterials() && !round.loses() ? List.of()
                 : List.of(Component.translatable(round.loses() ? "gui.actualgenerators.multiblock.band.loses" : "gui.actualgenerators.multiblock.band.missing",
                                 Numbers.grouped(round.missing()), round.tooFew().getName())

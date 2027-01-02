@@ -47,6 +47,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -261,6 +262,30 @@ public final class ResonanceCrusherTests {
             helper.assertValueEqual(told.stream().filter("message.actualgenerators.hatch.not_here"::equals).count(), (long) MAX_STOP,
                     "times the player was told a coil takes no hatch, of " + told);
         }).thenSucceed();
+    }
+
+    /** The room between the prongs is open to the sky: snow that falls into it, one layer or up to the brim, takes no crusher apart. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void snowBetweenTheProngsStopsNothing(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
+            Fork fork = new Fork(new BlockPos(2, 1, 2), stop);
+            String what = "size " + stop;
+            sequence.thenExecute(() -> fork.buildBare(helper))
+                    .thenExecuteAfter(2, () -> {
+                        ResonanceCrusherBlockEntity crusher = fork.crusher(helper);
+                        helper.assertTrue(crusher.isFormed(), what + ": the rig: it stands");
+                        BlockPos[] gap = crusher.gap();
+                        for (BlockPos pos : BlockPos.betweenClosed(gap[0], gap[1].atY(gap[0].getY()))) {
+                            helper.getLevel().setBlockAndUpdate(pos, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1 + (pos.getX() & 7)));
+                        }
+                    })
+                    .thenExecuteAfter(2, () -> {
+                        helper.assertTrue(fork.crusher(helper).isFormed(), what + ": it snowed between the prongs and it does not stand");
+                        fork.clear(helper);
+                    });
+        }
+        sequence.thenSucceed();
     }
 
     // ------------------------------------------------------------------ the work

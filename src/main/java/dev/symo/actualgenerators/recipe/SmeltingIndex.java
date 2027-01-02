@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.recipe;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -9,8 +10,11 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -25,6 +29,7 @@ import java.util.Map;
  * <p>One table for the server, built at the first question and again once the recipes were reloaded: a reload brings a recipe
  * manager of its own. Asked on the server's thread alone.
  */
+@EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class SmeltingIndex {
     private static @Nullable SmeltingIndex current;
 
@@ -54,6 +59,12 @@ public final class SmeltingIndex {
                 }
             }
         }
+    }
+
+    /** The next world has recipes of its own, and this one's would be kept until somebody there smelts something. */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        current = null;
     }
 
     public static SmeltingIndex of(RecipeManager recipes) {

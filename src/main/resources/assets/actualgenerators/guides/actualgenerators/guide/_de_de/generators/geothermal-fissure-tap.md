@@ -8,7 +8,9 @@ item_ids:
   - actualgenerators:geothermal_tap
   - actualgenerators:thermal_probe
   - actualgenerators:geothermal_casing
-translated_from: "b6bf934e"
+item_sections:
+  finding-heat: [thermal_probe]
+translated_from: "730ccd00"
 ---
 
 # Geothermischer Spaltzapfer
@@ -31,7 +33,7 @@ Welt, in einem Chunk mit einer Hitzetasche.
   </BlockAnnotationTemplate>
 </Multiblock>
 
-## Hitze finden
+## <a name="finding-heat" />Hitze finden
 
 Mach einen Rechtsklick mit einer <ItemLink id="thermal_probe" />, um den Chunk zu prüfen, in dem du stehst. Sie zeigt,
 wie viel Hitze übrig ist und wie tief du bauen musst. Sie nennt auch die Erze, die eine

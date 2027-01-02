@@ -135,8 +135,7 @@ public final class MachineRun {
     /** One machine there and then, by a player without a window: a machine that holds the card. They pay out of what they carry. */
     public static void now(Player player, MachineConfigSnapshot card, MachineBlockEntity machine) {
         PadSupply supply = PadSupply.of(player);
-        card.applySettings(machine, player);
-        MachineFitting.apply(card, machine, supply);
+        MachineFitting.setUp(card, machine, player, supply);
     }
 
     /** A block of ours was placed by this player. Nothing happens without a card of that kind in their off hand. */
@@ -221,8 +220,7 @@ public final class MachineRun {
         if (!machine.letsIn(player)) {
             return Went.FOREIGN;
         }
-        card.applySettings(machine, player);
-        return MachineFitting.apply(card, machine, supply) ? Went.DONE : Went.WANTING;
+        return MachineFitting.setUp(card, machine, player, supply) ? Went.DONE : Went.WANTING;
     }
 
     private void count(Went went) {

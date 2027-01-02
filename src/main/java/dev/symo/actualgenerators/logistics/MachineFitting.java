@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
@@ -84,11 +85,19 @@ final class MachineFitting {
                 : new Change(slot, wanted, have, null);
     }
 
-    /** Does it, out of the supply and back into it. Says whether every slot got all it was to have. */
-    static boolean apply(MachineConfigSnapshot card, MachineBlockEntity machine, PadSupply supply) {
+    /**
+     * Sets a machine up, out of the supply and back into it. Its Filters come first: one that is to have a Filter nobody can pay for would
+     * work on everything there is, so it is not told where and at what to work either. Its upgrades come last, for the network it is put
+     * in may have one of them already. Says whether it got all it was to have.
+     */
+    static boolean setUp(MachineConfigSnapshot card, MachineBlockEntity machine, @Nullable Player by, PadSupply supply) {
         boolean whole = true;
         for (Change change : changes(card, machine, null)) {
-            whole &= change.written() != null ? write(change, supply) : fit(change, supply);
+            whole &= change.written() == null || write(change, supply);
+        }
+        card.applySettings(machine, by, whole);
+        for (Change change : changes(card, machine, null)) {
+            whole &= change.written() != null || fit(change, supply);
         }
         return whole;
     }
@@ -115,6 +124,11 @@ final class MachineFitting {
         for (ItemStack more = came; !more.isEmpty() && came.getCount() < change.pays().getCount(); ) {
             more = supply.take(change.pays(), change.pays().getCount() - came.getCount());
             came.grow(more.getCount());
+        }
+        if (came.is(change.back().getItem()) && came.getCount() < change.back().getCount()) {
+            // The same upgrade under another name, and fewer of it than there are.
+            supply.giveBack(came);
+            return false;
         }
         boolean whole = came.getCount() >= change.pays().getCount();
         if (!came.isEmpty()) {

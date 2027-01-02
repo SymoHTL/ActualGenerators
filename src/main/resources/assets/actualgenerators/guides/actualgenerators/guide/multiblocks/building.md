@@ -7,6 +7,8 @@ navigation:
 item_ids:
   - actualgenerators:machine_casing
   - actualgenerators:extreme_temperature_casing
+item_sections:
+  casings: [machine_casing, extreme_temperature_casing]
 ---
 
 # Building Multiblocks
@@ -52,7 +54,7 @@ Clicking it during construction stops it.
 Look up the uses of a controller in JEI and open the **Multiblocks** page. It shows the materials and the output for
 each size. Under **Goal**, enter how much you want to make to find the smallest size that reaches it.
 
-## Casings
+## <a name="casings" />Casings
 
 Most machines are built from Machine Casing. The <ItemLink id="drilling_rig" /> and the
 <ItemLink id="particle_collider" /> require Extreme Temperature Casing.

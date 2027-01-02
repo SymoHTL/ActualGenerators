@@ -7,7 +7,9 @@ navigation:
 item_ids:
   - actualgenerators:machine_casing
   - actualgenerators:extreme_temperature_casing
-translated_from: "d239c269"
+item_sections:
+  casings: [machine_casing, extreme_temperature_casing]
+translated_from: "cacfdb70"
 ---
 
 # Multiblöcke bauen
@@ -54,7 +56,7 @@ Lass dir in JEI die Verwendungen eines Controllers anzeigen und öffne die Seite
 Größe die Materialien und den Ertrag. Gib unter **Ziel** ein, wie viel du herstellen willst. Dann zeigt sie dir die
 kleinste Größe, die dafür reicht.
 
-## Gehäuse
+## <a name="casings" />Gehäuse
 
 Die meisten Maschinen bestehen aus Maschinengehäusen. <ItemLink id="drilling_rig" /> und
 <ItemLink id="particle_collider" /> benötigen Extremtemperaturgehäuse.

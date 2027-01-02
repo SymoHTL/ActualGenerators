@@ -42,6 +42,16 @@ item_ids:
   - actualgenerators:ultimate_energy_output_hatch
   - actualgenerators:ultimate_fluid_input_hatch
   - actualgenerators:ultimate_fluid_output_hatch
+item_sections:
+  tiers: [iron_item_input_hatch, iron_item_output_hatch, iron_energy_input_hatch, iron_energy_output_hatch,
+    iron_fluid_input_hatch, iron_fluid_output_hatch, gold_item_input_hatch, gold_item_output_hatch,
+    gold_energy_input_hatch, gold_energy_output_hatch, gold_fluid_input_hatch, gold_fluid_output_hatch,
+    diamond_item_input_hatch, diamond_item_output_hatch, diamond_energy_input_hatch, diamond_energy_output_hatch,
+    diamond_fluid_input_hatch, diamond_fluid_output_hatch, netherite_item_input_hatch, netherite_item_output_hatch,
+    netherite_energy_input_hatch, netherite_energy_output_hatch, netherite_fluid_input_hatch,
+    netherite_fluid_output_hatch, ultimate_item_input_hatch, ultimate_item_output_hatch, ultimate_energy_input_hatch,
+    ultimate_energy_output_hatch, ultimate_fluid_input_hatch, ultimate_fluid_output_hatch]
+  redstone-hatch: [redstone_hatch]
 ---
 
 # Hatches
@@ -77,7 +87,40 @@ on **Auto-input** or **Auto-output**, or to add a <ItemLink id="filter" />.
 
 ![The window of an Item Input Hatch](../pictures/hatch-window.png)
 
-## Tiers
+## <a name="tiers" />Tiers
+
+<ItemGrid>
+  <ItemIcon id="iron_item_input_hatch" />
+  <ItemIcon id="gold_item_input_hatch" />
+  <ItemIcon id="diamond_item_input_hatch" />
+  <ItemIcon id="netherite_item_input_hatch" />
+  <ItemIcon id="ultimate_item_input_hatch" />
+  <ItemIcon id="iron_item_output_hatch" />
+  <ItemIcon id="gold_item_output_hatch" />
+  <ItemIcon id="diamond_item_output_hatch" />
+  <ItemIcon id="netherite_item_output_hatch" />
+  <ItemIcon id="ultimate_item_output_hatch" />
+  <ItemIcon id="iron_energy_input_hatch" />
+  <ItemIcon id="gold_energy_input_hatch" />
+  <ItemIcon id="diamond_energy_input_hatch" />
+  <ItemIcon id="netherite_energy_input_hatch" />
+  <ItemIcon id="ultimate_energy_input_hatch" />
+  <ItemIcon id="iron_energy_output_hatch" />
+  <ItemIcon id="gold_energy_output_hatch" />
+  <ItemIcon id="diamond_energy_output_hatch" />
+  <ItemIcon id="netherite_energy_output_hatch" />
+  <ItemIcon id="ultimate_energy_output_hatch" />
+  <ItemIcon id="iron_fluid_input_hatch" />
+  <ItemIcon id="gold_fluid_input_hatch" />
+  <ItemIcon id="diamond_fluid_input_hatch" />
+  <ItemIcon id="netherite_fluid_input_hatch" />
+  <ItemIcon id="ultimate_fluid_input_hatch" />
+  <ItemIcon id="iron_fluid_output_hatch" />
+  <ItemIcon id="gold_fluid_output_hatch" />
+  <ItemIcon id="diamond_fluid_output_hatch" />
+  <ItemIcon id="netherite_fluid_output_hatch" />
+  <ItemIcon id="ultimate_fluid_output_hatch" />
+</ItemGrid>
 
 Better hatches hold more. An energy hatch adds its capacity to the energy buffer of the machine.
 
@@ -93,7 +136,7 @@ Better hatches hold more. An energy hatch adds its capacity to the energy buffer
 Each tier is crafted from the one before it. A Fluid Hatch keeps its fluid. The tier has no effect on a Flux Vault, a
 Stratum Tank or a Depot.
 
-## Redstone Hatch
+## <a name="redstone-hatch" />Redstone Hatch
 
 In **Control** mode, a redstone signal at the hatch works like a signal at the controller. In the other modes, the
 hatch outputs a signal. It can show that the machine is working, how full its energy buffer is, or the size of the black

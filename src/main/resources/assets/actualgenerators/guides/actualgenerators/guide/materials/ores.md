@@ -28,6 +28,9 @@ item_ids:
   - actualgenerators:rock_salt
   - actualgenerators:salt
   - actualgenerators:salt_block
+item_sections:
+  drops: [raw_lead, raw_nickel, raw_silver, raw_wolframite, raw_bauxite, raw_lead_block, raw_nickel_block,
+    raw_silver_block, raw_wolframite_block, raw_bauxite_block, salt, salt_block]
 ---
 
 # Ores
@@ -74,7 +77,22 @@ Nickel Ore, Silver Ore and Wolframite Ore are rarer on cave walls. Dig your own 
 
 Ores only generate in new chunks. In an existing world, travel to an area you have not visited yet.
 
-## Drops
+## <a name="drops" />Drops
+
+<ItemGrid>
+  <ItemIcon id="raw_lead" />
+  <ItemIcon id="raw_nickel" />
+  <ItemIcon id="raw_silver" />
+  <ItemIcon id="raw_wolframite" />
+  <ItemIcon id="raw_bauxite" />
+  <ItemIcon id="salt" />
+  <ItemIcon id="raw_lead_block" />
+  <ItemIcon id="raw_nickel_block" />
+  <ItemIcon id="raw_silver_block" />
+  <ItemIcon id="raw_wolframite_block" />
+  <ItemIcon id="raw_bauxite_block" />
+  <ItemIcon id="salt_block" />
+</ItemGrid>
 
 Ores drop their raw metal, and Rock Salt drops <ItemLink id="salt" />. Fortune increases the amount. With Silk Touch,
 you get the block itself.
@@ -83,6 +101,8 @@ The <ItemLink id="resonance_crusher" /> makes 2 dusts from each ore or raw metal
 of Rock Salt.
 
 The <ItemLink id="refinery" /> can also make Salt from water.
+
+Nine raw metals make a block, and nine Salt make a Block of Salt.
 
 ## See also
 

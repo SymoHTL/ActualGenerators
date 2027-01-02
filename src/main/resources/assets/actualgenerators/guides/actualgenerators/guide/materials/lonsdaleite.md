@@ -11,6 +11,9 @@ item_ids:
   - actualgenerators:lonsdaleite
   - actualgenerators:lonsdaleite_nugget
   - actualgenerators:lonsdaleite_block
+item_sections:
+  compressed-diamonds: [compressed_diamond, double_compressed_diamond, triple_compressed_diamond]
+  uses: [lonsdaleite_block, lonsdaleite_nugget]
 ---
 
 # Lonsdaleite
@@ -28,7 +31,7 @@ Lonsdaleite is a gem for the end of the game. It is made from a very large numbe
 Lonsdaleite is real. It is diamond with its layers stacked in a hexagon, and it was first found in a meteorite. It forms
 when a meteorite with graphite in it hits the ground.
 
-## Compressed Diamonds
+## <a name="compressed-diamonds" />Compressed Diamonds
 
 Craft nine blocks together for each step. You can craft each block back into nine of the step before.
 
@@ -47,17 +50,19 @@ The [Growth Chamber](../multiblocks/growth-chamber.md) grows 1 Lonsdaleite from 
 - 1 Triple Compressed Diamond
 - 16 Nether Stars
 - 64 Echo Shards
-- 64 buckets of [Corium](components.md)
+- 64 buckets of [Corium](fluids.md)
 
 The [Particle Collider](../multiblocks/particle-collider.md) duplicates Nether Stars and Echo Shards.
 
 You can grow Lonsdaleite in a Growth Chamber of any size. The Corium must fit into the fluid hatches, so use a
 <ItemLink id="gold_fluid_input_hatch" /> or a better one.
 
-## Uses
+## <a name="uses" />Uses
 
-Nine Lonsdaleite make a Block of Lonsdaleite. The [Particle Collider](../multiblocks/particle-collider.md) requires one to
+Nine Lonsdaleite make a <ItemLink id="lonsdaleite_block" />. The [Particle Collider](../multiblocks/particle-collider.md) requires one to
 open a black hole. The block also works as the base of a beacon.
+
+One Lonsdaleite makes nine <ItemLink id="lonsdaleite_nugget" />s for <ItemLink id="compound_pebble" />s.
 
 <Row>
 <RecipeFor id="compressed_diamond" />

@@ -58,6 +58,7 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.util.DeferredSoundType;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -620,7 +621,8 @@ public final class ModBlocks {
                     .mapColor(MapColor.NONE)
                     .strength(-1.0F, 3_600_000.0F)
                     .noLootTable()
-                    .sound(SoundType.AMETHYST)
+                    .sound(new DeferredSoundType(0.4F, 1.0F, ModSounds.CELL_PASSES, ModSounds.CELL_PASSES, ModSounds.CELL_PASSES,
+                            ModSounds.CELL_PASSES, ModSounds.CELL_PASSES))
                     .lightLevel(state -> 8)
                     .forceSolidOn()
                     .dynamicShape()

@@ -5,6 +5,9 @@ navigation:
   icon: actualgenerators:tungsten_ingot
   position: 20
 item_ids:
+  - actualgenerators:iron_dust
+  - actualgenerators:copper_dust
+  - actualgenerators:gold_dust
   - actualgenerators:lead_ingot
   - actualgenerators:lead_block
   - actualgenerators:lead_dust
@@ -25,13 +28,33 @@ item_ids:
   - actualgenerators:coal_dust
   - actualgenerators:calcite_dust
   - actualgenerators:calcite_blend
+item_sections:
+  ingots: [lead_ingot, nickel_ingot, silver_ingot, aluminum_ingot, tungsten_ingot, steel_ingot, constantan_ingot,
+    lead_block, nickel_block, silver_block, aluminum_block, tungsten_block]
+  dusts: [iron_dust, copper_dust, gold_dust, lead_dust, nickel_dust, silver_dust, aluminum_dust, tungsten_dust,
+    coal_dust, calcite_dust, calcite_blend]
 ---
 
 # Metals and Dusts
 
 Lead, nickel, silver, tungsten and aluminum come from [ores](ores.md). Steel and constantan are made from other metals.
 
-## Ingots
+## <a name="ingots" />Ingots
+
+<ItemGrid>
+  <ItemIcon id="lead_ingot" />
+  <ItemIcon id="nickel_ingot" />
+  <ItemIcon id="silver_ingot" />
+  <ItemIcon id="aluminum_ingot" />
+  <ItemIcon id="tungsten_ingot" />
+  <ItemIcon id="steel_ingot" />
+  <ItemIcon id="constantan_ingot" />
+  <ItemIcon id="lead_block" />
+  <ItemIcon id="nickel_block" />
+  <ItemIcon id="silver_block" />
+  <ItemIcon id="aluminum_block" />
+  <ItemIcon id="tungsten_block" />
+</ItemGrid>
 
 | Ingot | Ingredients | Machine |
 |---|---|---|
@@ -43,12 +66,32 @@ Lead, nickel, silver, tungsten and aluminum come from [ores](ores.md). Steel and
 
 Furnaces cannot smelt bauxite or wolframite. The Electric Blast Furnace also makes steel.
 
-## Dusts
+Nine ingots make a block, and a block makes nine ingots.
+
+## <a name="dusts" />Dusts
+
+<ItemGrid>
+  <ItemIcon id="iron_dust" />
+  <ItemIcon id="copper_dust" />
+  <ItemIcon id="gold_dust" />
+  <ItemIcon id="lead_dust" />
+  <ItemIcon id="nickel_dust" />
+  <ItemIcon id="silver_dust" />
+  <ItemIcon id="aluminum_dust" />
+  <ItemIcon id="tungsten_dust" />
+  <ItemIcon id="coal_dust" />
+  <ItemIcon id="calcite_dust" />
+  <ItemIcon id="calcite_blend" />
+</ItemGrid>
 
 The <ItemLink id="resonance_crusher" /> makes 2 dusts from 1 ore or raw metal. In a crafting grid, a
 <ItemLink id="hammer" /> makes 1 dust from 1 ingot or raw metal. It does not work on raw copper and raw gold.
 
-Both also turn coal or charcoal into Coal Dust, and calcite into Calcite Dust. Calcite generates in amethyst geodes.
+Smelt Iron, Copper, Gold, Lead, Nickel and Silver Dust in a normal furnace. Aluminum and Tungsten Dust need an
+<ItemLink id="electric_blast_furnace" />.
+
+The crusher and the Hammer also turn coal or charcoal into Coal Dust, and calcite into Calcite Dust. Calcite generates in
+amethyst geodes.
 
 <Row>
 <RecipeFor id="coal_dust" />

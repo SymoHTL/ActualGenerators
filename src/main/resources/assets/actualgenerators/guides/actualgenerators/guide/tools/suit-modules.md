@@ -18,6 +18,9 @@ item_ids:
   - actualgenerators:damper_module
   - actualgenerators:spring_module
   - actualgenerators:soft_soles_module
+item_sections:
+  modules: [sight_module, breather_module, feeder_module, purifier_module, flight_module, shield_module,
+    long_reach_module, servo_module, fins_module, heat_guard_module, damper_module, spring_module, soft_soles_module]
 ---
 
 # Suit Modules
@@ -27,7 +30,7 @@ Suit modules add abilities to the [Arc Suit](arc-suit.md). Each module fits into
 To install a module, pick it up in your inventory and right-click the piece with it. You can turn every module on
 or off in the settings (<KeyBind id="key.actualgenerators.gear" />).
 
-## Modules
+## <a name="modules" />Modules
 
 The percentages refer to the capacity of the crystal. A time shows how long a full crystal lasts.
 

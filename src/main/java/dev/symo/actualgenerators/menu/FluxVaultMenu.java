@@ -173,7 +173,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     @Override
     public List<Component> rebuildHints() {
         List<Component> hints = new ArrayList<>(super.rebuildHints());
-        if (energyStored() > 0 && previewSize(Extent.WIDTH) < machine.standingSize(Extent.WIDTH)) {
+        if ((energyStored() > 0 || sealed() > 0) && previewSize(Extent.WIDTH) < machine.standingSize(Extent.WIDTH)) {
             hints.add(Component.translatable("gui.actualgenerators.flux_vault.rebuild_smaller").withStyle(ChatFormatting.GOLD));
         }
         if (energyStored() > 0 && rebuildWanted() && round().loses()) {

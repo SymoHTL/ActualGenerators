@@ -151,10 +151,10 @@ public final class Catching {
         return CellShape.controller(middle, front).relative(front).getBottomCenter().add(0, 0.25, 0);
     }
 
-    /** The cell did not close: what stands of it is gone, and the item is its user's again, or lies there for whoever comes. */
+    /** The cell did not close: what stands of it is gone, and the item is its user's again, or lies there when they are gone or dead. */
     void giveBack(ServerLevel level, BlockPos middle) {
         CellShape.takeDown(level, middle);
-        if (level.getServer().getPlayerList().getPlayer(by) instanceof ServerPlayer player) {
+        if (level.getServer().getPlayerList().getPlayer(by) instanceof ServerPlayer player && player.isAlive()) {
             player.getInventory().placeItemBackInInventory(cell.copy());
         } else {
             Vec3 at = front(middle);

@@ -7,6 +7,8 @@ navigation:
 item_ids:
   - actualgenerators:crude_blast_furnace
   - actualgenerators:refractory_bricks
+item_sections:
+  building: [refractory_bricks]
 ---
 
 # Crude Blast Furnace
@@ -26,7 +28,7 @@ multiblock you can build.
   </BlockAnnotationTemplate>
 </Multiblock>
 
-## Building
+## <a name="building" />Building
 
 1. Place the controller and open it. Set the height with the arrows at the bottom.
 2. Build the walls, the floor and the roof from Refractory Bricks. The inside stays empty.

@@ -56,7 +56,7 @@ import org.jetbrains.annotations.Nullable;
  * <li>what a crystal held when the vault took it in goes over to the vault, and no hand and no window
  * takes a crystal out that the charge still needs ({@link #spare}, {@link #hasRoomWithout});</li>
  * <li>a rack that is taken down is filled first, each crystal with what it holds on its own
- * ({@link #fill}), and what the crystals left in the vault have no room for is lost;</li>
+ * ({@link #fill}) out of the part of the charge that is not sealed, and what the crystals left in the vault have no room for is lost;</li>
  * <li>a vault whose shell is opened fills its crystals the same way and keeps the rest in the
  * controller: closed again it has all of it back. It still knows its box, and a rack that leaves it takes
  * its share as it would from one that stands;</li>

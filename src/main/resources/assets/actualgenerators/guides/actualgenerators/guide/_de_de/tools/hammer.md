@@ -7,7 +7,9 @@ navigation:
 item_ids:
   - actualgenerators:hammer
   - actualgenerators:magnet
-translated_from: "5fd2593f"
+item_sections:
+  magnet: [magnet]
+translated_from: "03bcaeeb"
 ---
 
 # Hammer und Magnet
@@ -36,7 +38,7 @@ Der [Resonanzbrecher](../multiblocks/resonance-crusher.md) macht aus jedem Rohme
 
 <RecipeFor id="hammer" />
 
-## Magnet
+## <a name="magnet" />Magnet
 
 Der <ItemLink id="magnet" /> ist eine Zutat. Du brauchst ihn für den Resonanzbrecher, den Hydrostatischen Generator, den
 Stimmbohrer, mehrere Module und weitere Rezepte.

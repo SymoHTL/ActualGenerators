@@ -8,6 +8,8 @@ item_ids:
   - actualgenerators:overclock_upgrade
   - actualgenerators:stack_upgrade
   - actualgenerators:energy_upgrade
+item_sections:
+  which: [speed_upgrade, overclock_upgrade, stack_upgrade, energy_upgrade]
 ---
 
 # Upgrades and Tiers
@@ -15,7 +17,7 @@ item_ids:
 Upgrades make a machine faster or increase its batch size or energy buffer. The batch size is the number of items it processes at once. Not every machine
 accepts every upgrade. See [What Fits Where](compatibility.md).
 
-## Which Upgrade to Use
+## <a name="which" />Which Upgrade to Use
 
 | Upgrade | Effect of each one | Energy per item | Maximum |
 |---|---|---|---|

@@ -42,6 +42,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -157,6 +158,12 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
             case INSIDE -> Requirement.INTERIOR;
             default -> Requirement.SPECIAL;
         };
+    }
+
+    /** The room between the prongs is open to the sky: snow that falls into it is no reason to come apart. */
+    @Override
+    public boolean interiorAccepts(BlockPos pos, BlockState state) {
+        return super.interiorAccepts(pos, state) || state.is(Blocks.SNOW);
     }
 
     @Override

@@ -7,14 +7,12 @@ navigation:
 item_ids:
   - actualgenerators:chemical_reactor
   - actualgenerators:reactor_glass
-  - actualgenerators:thermal_sludge_bucket
-  - actualgenerators:ethylene_bucket
 ---
 
 # Chemical Reactor
 
 The Chemical Reactor makes <ItemLink id="polymer" />, <ItemLink id="circuit_board" />,
-[Corium](../materials/components.md) and Drilling Mud for the [Drilling Rig](drilling-rig.md).
+[Corium](../materials/fluids.md) and Drilling Mud for the [Drilling Rig](drilling-rig.md).
 
 <Multiblock id="chemical_reactor">
   <BlockAnnotationTemplate id="actualgenerators:chemical_reactor">

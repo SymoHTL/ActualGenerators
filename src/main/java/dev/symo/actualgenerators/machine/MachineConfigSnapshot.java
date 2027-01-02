@@ -244,6 +244,11 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
         return !off.contains(part);
     }
 
+    /** What a machine learned means something to its own kind alone, even where another knows the same words. */
+    private List<String> learnedFor(MachineBlockEntity machine) {
+        return kind.isEmpty() || isOf(machine) ? learned : List.of();
+    }
+
     /** What both have, this card and a machine: the switches of the window. */
     public Set<CardPart> partsFor(MachineBlockEntity machine) {
         Set<CardPart> parts = EnumSet.noneOf(CardPart.class);
@@ -253,9 +258,7 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
         if (machine.heedsRedstone() && redstoneMode != NO_MODE) {
             parts.add(CardPart.REDSTONE);
         }
-        if (kind.isEmpty() || isOf(machine)) {
-            learned.forEach(line -> parts.add(partOf(line)));
-        }
+        learnedFor(machine).forEach(line -> parts.add(partOf(line)));
         CardContents contents = CardContents.of(machine);
         for (CardContents.Setting setting : contents.settings()) {
             if (settings.containsKey(setting.key())) {
@@ -274,14 +277,16 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
 
     /** Everything that costs nothing, by nobody: an Energy Injector's network is a player's to choose. */
     public void applyTo(MachineBlockEntity machine) {
-        applySettings(machine, null);
+        applySettings(machine, null, true);
     }
 
     /**
      * Applies what costs nothing to a machine, which is asked first: {@link MachineBlockEntity#mayBeSetBy}. Its upgrades and its
      * Filters are paid for, in {@link dev.symo.actualgenerators.logistics.MachineFitting}, after this: an upgrade may be one a network has.
+     *
+     * @param works whether it is told where and at what to work too
      */
-    public void applySettings(MachineBlockEntity machine, @Nullable Player by) {
+    public void applySettings(MachineBlockEntity machine, @Nullable Player by, boolean works) {
         if (machine.hasSides() && carries(CardPart.SIDES)) {
             machine.takeSides(sideModes);
         }
@@ -290,12 +295,12 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
         }
         for (CardContents.Setting setting : CardContents.of(machine).settings()) {
             String value = settings.get(setting.key());
-            if (value != null && carries(setting.part())) {
+            if (value != null && carries(setting.part()) && (works || setting.part() != CardPart.WORK)) {
                 setting.write().accept(value, by);
             }
         }
-        List<String> known = new ArrayList<>(learned);
-        known.removeIf(line -> !carries(partOf(line)));
+        List<String> known = new ArrayList<>(learnedFor(machine));
+        known.removeIf(line -> !carries(partOf(line)) || !works && partOf(line) == CardPart.WORK);
         machine.applyLearned(known);
         machine.invalidateCapabilitiesOnSideChange();
     }

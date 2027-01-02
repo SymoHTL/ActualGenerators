@@ -7,7 +7,10 @@ navigation:
 item_ids:
   - actualgenerators:collision_timer
   - actualgenerators:quark_glue
-translated_from: "145c4250"
+item_sections:
+  collision-timer: [collision_timer]
+  quark-glue: [quark_glue]
+translated_from: "c97d7691"
 ---
 
 # Kollisionsgeschwindigkeit
@@ -27,7 +30,7 @@ Eine Charge, die schon läuft, wird noch mit der alten Geschwindigkeit fertig.
 | <Number of="particle_collider.topBeam[2]" unit="TeV" /> | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[2] / particle_collider.topBeam[0]" unit="FE/t" /> |
 | <Number of="particle_collider.fullSpeed" unit="TeV" /> | <Number of="particle_collider.fullSpeedEnergy" unit="FE/t" /> |
 
-## Kollisionszeitgeber
+## <a name="collision-timer" />Kollisionszeitgeber
 
 Der Kollisionszeitgeber wählt die Geschwindigkeit, die die Items in der Eingabeluke benötigen. So kann ein Ring mehrere
 Rezepte nacheinander verarbeiten. Nimm ihn in die Hand, schleiche und klicke mit rechts auf ein Gehäuse des Rings, um
@@ -37,7 +40,7 @@ Mit ihm zerbrechen Items nie zu Quarkkleber. Baue ihn aus, wenn du Quarkkleber h
 
 <RecipeFor id="collision_timer" />
 
-## Quarkkleber
+## <a name="quark-glue" />Quarkkleber
 
 Bei der höchsten Geschwindigkeit zerbrechen die Zutaten aller anderen Rezepte. Jedes Paar ergibt 1 Quarkkleber. Nimm
 dafür billige Items wie Blei und Nickel.

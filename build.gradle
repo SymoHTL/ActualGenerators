@@ -1980,6 +1980,67 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
 }
 tasks.named('check') { dependsOn checkTheGuidePagesParse }
 
+// Holding the guide's key on an item opens its page, and on a page about twenty items that alone is nowhere near what was asked.
+// So every item of a shared page either stands at the top of it (in the title, the picture or the words before the first
+// heading), or the page's item_sections names the part that is about it (compat/guideme/ItemSections), and that part shows it:
+// by a tag with its id, or by its name. Both languages send the same items to the same parts.
+def checkAnItemOpensItsPartOfThePage = tasks.register('checkAnItemOpensItsPartOfThePage') {
+    def guide = file('src/main/resources/assets/actualgenerators/guides/actualgenerators/guide')
+    def texts = file('src/generated/resources/assets/actualgenerators/lang')
+    def pages = fileTree(guide) { include '**/*.md' }
+    inputs.files(pages, fileTree(texts))
+    doLast {
+        def top = guide.toPath()
+        def read = { String language -> new groovy.json.JsonSlurper().parse(new File(texts, "${language}.json"), 'UTF-8') }
+        def names = [:].withDefault { String language -> read(language) }
+        def wrong = []
+        def fronts = [:]
+        def shared = 0
+        pages.each { page ->
+            def shown = top.relativize(page.toPath()).toString().replace('\\', '/')
+            def language = shown.startsWith('_') ? shown.substring(1).takeWhile { it != '/' } : 'en_us'
+            def parts = page.getText('UTF-8').replace('\r', '').split('---\n', 3)
+            def items = ((parts[1] =~ /(?ms)^item_ids:\n((?:  - \S+\n)+)/).collect { it[1] }.join('') =~ /actualgenerators:([a-z0-9_]+)/).collect { it[1] }
+            def sections = [:]
+            (parts[1] =~ /(?ms)^item_sections:\n((?: .*?\n)+)/).each { block ->
+                (block[1] =~ /(?s)([a-z0-9-]+):\s*\[([^\]]*)\]/).each { sections[it[1]] = it[2].split(',').collect { it.trim() } }
+            }
+            fronts[shown] = [items, sections]
+            def body = parts[2]
+            sections.each { section, of ->
+                def found = (body =~ /(?m)^#+ <a name="${section}" \/>/).collect { it }
+                if (found.size() != 1) wrong << "${shown}: ${found.size()} headings are named ${section}, and item_sections sends items there"
+                (of - items).each { wrong << "${shown}: item_sections names ${it}, which is not in its item_ids" }
+            }
+            (body =~ /<a name="([^"]*)"/).each { if (!sections.containsKey(it[1])) wrong << "${shown}: no item opens the part named ${it[1]}" }
+            if (items.size() < 2) return
+            shared++
+            def first = body.split(/(?m)^## /, 2)[0]
+            def names_ = names[language]
+            items.each { item ->
+                def section = sections.find { it.value.contains(item) }?.key
+                def text = section == null ? first : body.split(/(?m)^#+ (?=<a name="${section}")/, 2).last().split(/(?m)^## /, 2)[0]
+                def name = names_["item.actualgenerators.${item}".toString()] ?: names_["block.actualgenerators.${item}".toString()]
+                if (!(text =~ /id="(?:actualgenerators:)?${item}"/).find() && !(name != null && text.replaceAll(/\s+/, ' ').contains(name))) {
+                    wrong << "${shown}: ${item} opens ${section == null ? 'the top of the page' : 'the part ' + section}, and that does not show it"
+                }
+            }
+        }
+        fronts.findAll { it.key.startsWith('_') }.each { shown, front ->
+            def english = fronts[shown.replaceFirst('^[^/]+/', '')]
+            if (english != null && english != front) wrong << "${shown}: its item_ids and item_sections are not those of the English page"
+        }
+        if (shared == 0) {
+            throw new GradleException('checkAnItemOpensItsPartOfThePage: no page is about more than one item; nothing was checked')
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkAnItemOpensItsPartOfThePage: an item opens its page far from what the page says of it:\n  " + wrong.join('\n  '))
+        }
+        logger.lifecycle("checkAnItemOpensItsPartOfThePage: ${shared} pages about several items, each of which opens where it stands")
+    }
+}
+tasks.named('check') { dependsOn checkAnItemOpensItsPartOfThePage }
+
 // A page of the guide in another language says what the English page says now. Nobody who changes an English page sees the other
 // one, and a guide that gives last month's number in German is worse than none. Every translated page names the English text it was
 // written from (translated_from in its front matter, a checksum), and this is red until somebody has read it again and run

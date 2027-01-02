@@ -42,7 +42,17 @@ item_ids:
   - actualgenerators:ultimate_energy_output_hatch
   - actualgenerators:ultimate_fluid_input_hatch
   - actualgenerators:ultimate_fluid_output_hatch
-translated_from: "e56e555a"
+item_sections:
+  tiers: [iron_item_input_hatch, iron_item_output_hatch, iron_energy_input_hatch, iron_energy_output_hatch,
+    iron_fluid_input_hatch, iron_fluid_output_hatch, gold_item_input_hatch, gold_item_output_hatch,
+    gold_energy_input_hatch, gold_energy_output_hatch, gold_fluid_input_hatch, gold_fluid_output_hatch,
+    diamond_item_input_hatch, diamond_item_output_hatch, diamond_energy_input_hatch, diamond_energy_output_hatch,
+    diamond_fluid_input_hatch, diamond_fluid_output_hatch, netherite_item_input_hatch, netherite_item_output_hatch,
+    netherite_energy_input_hatch, netherite_energy_output_hatch, netherite_fluid_input_hatch,
+    netherite_fluid_output_hatch, ultimate_item_input_hatch, ultimate_item_output_hatch, ultimate_energy_input_hatch,
+    ultimate_energy_output_hatch, ultimate_fluid_input_hatch, ultimate_fluid_output_hatch]
+  redstone-hatch: [redstone_hatch]
+translated_from: "9697fcc5"
 ---
 
 # Luken
@@ -80,7 +90,40 @@ Seiten einzustellen. Dort schaltest du auch **Auto-Eingang** oder **Auto-Ausgang
 
 ![Das Fenster einer Item-Eingabeluke](../pictures/hatch-window.png)
 
-## Stufen
+## <a name="tiers" />Stufen
+
+<ItemGrid>
+  <ItemIcon id="iron_item_input_hatch" />
+  <ItemIcon id="gold_item_input_hatch" />
+  <ItemIcon id="diamond_item_input_hatch" />
+  <ItemIcon id="netherite_item_input_hatch" />
+  <ItemIcon id="ultimate_item_input_hatch" />
+  <ItemIcon id="iron_item_output_hatch" />
+  <ItemIcon id="gold_item_output_hatch" />
+  <ItemIcon id="diamond_item_output_hatch" />
+  <ItemIcon id="netherite_item_output_hatch" />
+  <ItemIcon id="ultimate_item_output_hatch" />
+  <ItemIcon id="iron_energy_input_hatch" />
+  <ItemIcon id="gold_energy_input_hatch" />
+  <ItemIcon id="diamond_energy_input_hatch" />
+  <ItemIcon id="netherite_energy_input_hatch" />
+  <ItemIcon id="ultimate_energy_input_hatch" />
+  <ItemIcon id="iron_energy_output_hatch" />
+  <ItemIcon id="gold_energy_output_hatch" />
+  <ItemIcon id="diamond_energy_output_hatch" />
+  <ItemIcon id="netherite_energy_output_hatch" />
+  <ItemIcon id="ultimate_energy_output_hatch" />
+  <ItemIcon id="iron_fluid_input_hatch" />
+  <ItemIcon id="gold_fluid_input_hatch" />
+  <ItemIcon id="diamond_fluid_input_hatch" />
+  <ItemIcon id="netherite_fluid_input_hatch" />
+  <ItemIcon id="ultimate_fluid_input_hatch" />
+  <ItemIcon id="iron_fluid_output_hatch" />
+  <ItemIcon id="gold_fluid_output_hatch" />
+  <ItemIcon id="diamond_fluid_output_hatch" />
+  <ItemIcon id="netherite_fluid_output_hatch" />
+  <ItemIcon id="ultimate_fluid_output_hatch" />
+</ItemGrid>
 
 Bessere Luken fassen mehr. Eine Energieluke vergrößert den Energiepuffer der Maschine um ihr Fassungsvermögen.
 
@@ -96,7 +139,7 @@ Bessere Luken fassen mehr. Eine Energieluke vergrößert den Energiepuffer der M
 Jede Stufe wird aus der vorigen hergestellt. Eine Fluidluke behält dabei ihr Fluid. Beim Fluxtresor, Schichttank und Depot
 spielt die Stufe keine Rolle.
 
-## Redstone-Luke
+## <a name="redstone-hatch" />Redstone-Luke
 
 Im Modus **Steuerung** wirkt ein Redstone-Signal an der Luke wie ein Signal am Controller. In den anderen Modi gibt die
 Luke ein Signal aus. Es zeigt zum Beispiel, ob die Maschine arbeitet oder wie voll ihr Energiepuffer ist. An einer

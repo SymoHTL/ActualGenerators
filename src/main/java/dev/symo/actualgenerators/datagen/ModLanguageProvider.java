@@ -724,7 +724,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.everything", "Everything: tamed, named and young mobs, all players too");
         add("gui.actualgenerators.area.mode.players", "Players only, you too");
         add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to the blocks it breaks and slowly wears out. With an Ultimate Tier Upgrade it never wears out.");
-        add("gui.actualgenerators.block_shifter.tool", "Any tool: breaks the blocks it is made for and wears as in your hand. Other blocks are broken without it.");
+        add("gui.actualgenerators.block_shifter.tool", "Any tool: breaks blocks and wears as in your hand. Blocks that drop nothing with it are broken without it.");
         add("gui.actualgenerators.block_shifter.blocks", "Blocks to place");
         add("gui.actualgenerators.block_shifter.learning", "The first block of each type takes longer");
         add("gui.actualgenerators.block_shifter.batch", "%s blocks at a time");
@@ -773,6 +773,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.store.band.mixed", "%3$s counts, the weakest in the band: %1$s of %2$s rings");
         add("gui.actualgenerators.store.band.none", "A closed band of Storage Rings at half height multiplies the capacity");
         add("gui.actualgenerators.multiblock.band.missing", "Band: %1$s \u00d7 %2$s missing");
+        add("gui.actualgenerators.multiblock.band.blocked", "No band: another block is in its place");
         add("gui.actualgenerators.multiblock.band.loses", "Loses its band: %1$s \u00d7 %2$s missing");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
         add("gui.actualgenerators.stratum_tank.total.too_much", "%1$s B / %2$s");

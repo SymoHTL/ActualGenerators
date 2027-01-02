@@ -585,6 +585,7 @@ public final class BlackHoleTests {
             CompoundTag mass = new CompoundTag();
             mass.putDouble("Size", odd);
             mass.putDouble("PiledUp", odd);
+            mass.putDouble("Overfed", odd);
             HoleMass read = HoleMass.load(mass);
             helper.assertTrue(read.size() > 0 && read.size() <= 100, "a size of " + odd + " is read as " + read.size());
             helper.assertTrue(read.piled() >= 0 && !read.ateTooFast(), "a pile of " + odd + " is read as " + read.piled());

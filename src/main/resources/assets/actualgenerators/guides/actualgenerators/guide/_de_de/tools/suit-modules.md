@@ -18,7 +18,10 @@ item_ids:
   - actualgenerators:damper_module
   - actualgenerators:spring_module
   - actualgenerators:soft_soles_module
-translated_from: "d0f8ce95"
+item_sections:
+  modules: [sight_module, breather_module, feeder_module, purifier_module, flight_module, shield_module,
+    long_reach_module, servo_module, fins_module, heat_guard_module, damper_module, spring_module, soft_soles_module]
+translated_from: "22b0ca3b"
 ---
 
 # Rüstungsmodule
@@ -28,7 +31,7 @@ Rüstungsmodule geben der [Lichtbogenrüstung](arc-suit.md) neue Fähigkeiten. J
 Um ein Modul einzusetzen, nimm es im Inventar mit der Maus auf und klicke mit rechts auf das Teil. In den Einstellungen
 (<KeyBind id="key.actualgenerators.gear" />) kannst du jedes Modul ein- oder ausschalten.
 
-## Module
+## <a name="modules" />Module
 
 Die Prozentwerte beziehen sich auf einen vollen Kristall. Eine Zeit gibt an, wie lange ein voller Kristall hält.
 

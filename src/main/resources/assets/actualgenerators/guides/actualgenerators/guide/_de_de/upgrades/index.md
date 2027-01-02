@@ -8,7 +8,9 @@ item_ids:
   - actualgenerators:overclock_upgrade
   - actualgenerators:stack_upgrade
   - actualgenerators:energy_upgrade
-translated_from: "6e22ae67"
+item_sections:
+  which: [speed_upgrade, overclock_upgrade, stack_upgrade, energy_upgrade]
+translated_from: "2cd27764"
 ---
 
 # Upgrades und Stufen
@@ -17,7 +19,7 @@ Upgrades machen eine Maschine schneller oder erhöhen ihre Chargengröße oder i
 an, wie viele Items die Maschine auf einmal verarbeitet. Nicht jede Maschine nimmt jedes Upgrade an. Siehe
 [Was wo passt](compatibility.md).
 
-## Welches Upgrade du brauchst
+## <a name="which" />Welches Upgrade du brauchst
 
 | Upgrade | Wirkung pro Stück | Energie pro Item | Maximum |
 |---|---|---|---|

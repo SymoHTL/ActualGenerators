@@ -4,7 +4,7 @@ navigation:
   parent: multiblocks/index.md
   icon: actualgenerators:exotic_matter
   position: 110
-translated_from: "669e6590"
+translated_from: "07ee54c9"
 ---
 
 # Schwarzes Loch
@@ -23,8 +23,8 @@ sich herum.
 
 Ein Schwarzes Loch, das nicht in einer Zelle steckt, zerstört alle Blöcke in seiner Reichweite. Die Reichweite wächst
 alle <Number of="black_hole.ticksPerBlock" unit="Ticks" /> um einen Block und erreicht höchstens
-<Number of="black_hole.reach" unit="Blöcke" />. Zerstörte Blöcke lassen nichts fallen. Auch die Items in einer
-zerstörten Truhe sind verloren.
+<Number of="black_hole.reach" unit="Blöcke" />. Zerstörte Blöcke lassen nichts fallen. Auch Items in
+zerstörten Truhen sind verloren.
 
 Das Schwarze Loch zieht Items, Kreaturen und Spieler im Umkreis von <Number of="black_hole.pullRange" unit="Blöcken" />
 an. Items, die es berühren, werden zerstört. Kreaturen und Spieler sterben. Fliegende Spieler im Kreativmodus werden
@@ -33,8 +33,10 @@ nicht angezogen.
 Es verschont unzerstörbare Blöcke wie Grundgestein und Blöcke, die sein Besitzer nicht abbauen darf. Gräber anderer
 Mods, Exotische Materie und Eindämmungszellen verschont es ebenfalls. Obsidian wird zerstört.
 
-Ein Schwarzes Loch, das zu viele Blöcke auf einmal zerstört, fällt in sich zusammen und verschwindet. Das passiert, wenn
-es von massivem Gestein umgeben ist. An der Oberfläche passiert es nicht.
+Ein Schwarzes Loch, das zu viel auf einmal verschlingt, fällt in sich zusammen und verschwindet:
+
+- Es ist von massivem Gestein umgeben. An der Oberfläche reichen die Blöcke dafür nicht aus.
+- Es hat eine Größe von 100%, und mehr als <Number of="black_hole.overfedAtMost" unit="Items" /> werden hineingeworfen.
 
 ## Größe
 

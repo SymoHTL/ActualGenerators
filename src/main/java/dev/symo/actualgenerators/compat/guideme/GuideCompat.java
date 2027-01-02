@@ -6,6 +6,7 @@ import guideme.GuideItemSettings;
 import guideme.GuidesCommon;
 import guideme.PageAnchor;
 import guideme.compiler.TagCompiler;
+import guideme.indices.ItemIndex;
 import guideme.scene.element.SceneElementTagCompiler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -35,6 +36,7 @@ public final class GuideCompat {
                 .folder("guides/" + ActualGenerators.MODID + "/guide")
                 .itemSettings(new GuideItemSettings(Optional.of(Component.translatable("guide.actualgenerators.title")),
                         List.of(Component.translatable("guide.actualgenerators.tooltip")), Optional.empty()))
+                .index(ItemIndex.class, new ItemSections())
                 .extension(TagCompiler.EXTENSION_POINT, new NumberTag())
                 .extension(TagCompiler.EXTENSION_POINT, new FactsTag())
                 .extension(TagCompiler.EXTENSION_POINT, new StatusTag())

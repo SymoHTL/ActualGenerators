@@ -6,7 +6,7 @@ navigation:
   position: 30
 item_ids:
   - actualgenerators:config_card
-translated_from: "8cd8a72d"
+translated_from: "219c055b"
 ---
 
 # Konfigurationskarte
@@ -37,10 +37,13 @@ Halte die Karte in der Zweithand, während du Maschinen derselben Art platzierst
 | Zone und Modus | [Maschinen für die Welt](../world/index.md) |
 | Gelernte Blockarten | Blockversetzer |
 | Gewählte Größe | [Multiblöcke](../multiblocks/index.md) |
-| Filter und Redstone-Signal | [Luken](../multiblocks/hatches.md) |
+| Filter | [Maschinen für die Welt](../world/index.md), [Luken](../multiblocks/hatches.md) |
+| Redstone-Signal | [Luken](../multiblocks/hatches.md) |
 | Netzwerk, <ItemLink id="link_range_upgrade" /> und <ItemLink id="unbound_link_card" /> | [Energieinjektor](../logic-pads/energy-injector.md) |
 
-Bücher, Erzkarten und Blöcke in den Slots einer Maschine werden nicht kopiert. Das Fenster zeigt, was nicht auf der Karte ist.
+Jeder kopierte Filter verbraucht einen leeren <ItemLink id="filter" />.
+
+Werkzeuge, Bücher, Erzkarten und Blöcke in den Slots einer Maschine werden nicht kopiert. Das Fenster zeigt, was nicht auf der Karte ist.
 
 Bei einer Maschine anderer Art überträgt die Karte nur die Einstellungen, die beide Maschinen haben.
 

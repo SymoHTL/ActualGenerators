@@ -8,7 +8,9 @@ item_ids:
   - actualgenerators:growth_chamber
   - actualgenerators:pressure_casing
   - actualgenerators:scintillator_crystal
-translated_from: "6558a5c6"
+item_sections:
+  recipes: [scintillator_crystal]
+translated_from: "4b329826"
 ---
 
 # Kristallzuchtkammer
@@ -43,12 +45,15 @@ Die Kristallzuchtkammer züchtet Kristalle wie Netherquarz, Amethystscherben, <I
 | 5×6×5 | 36 | <Number of="energy_tiers.energyPerTick[3] * 36" unit="FE/t" /> |
 | 7×8×7 | 126 | <Number of="energy_tiers.energyPerTick[3] * 126" unit="FE/t" /> |
 
-## Rezepte
+## <a name="recipes" />Rezepte
 
 <Recipes type="growing" />
 
 <ItemLink id="lonsdaleite" /> benötigt Corium. Alle anderen Rezepte benötigen Thermalsole aus dem
 [Geothermischen Spaltzapfer](../generators/geothermal-fissure-tap.md).
+
+<ItemLink id="scintillator_crystal" />e brauchst du für den [Teilchenbeschleuniger](particle-collider.md), für
+Ultimative Stufen-Upgrades und für Ultimative Luken.
 
 Lonsdaleit kannst du in jeder Größe züchten. Das Corium dafür passt nicht in eine einfache Fluid-Eingabeluke. Nimm eine
 <ItemLink id="gold_fluid_input_hatch" /> oder eine bessere.

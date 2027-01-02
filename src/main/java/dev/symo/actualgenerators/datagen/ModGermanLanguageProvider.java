@@ -211,7 +211,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.everything", "Alles: auch zahme, benannte und junge Kreaturen und jeden Spieler");
         add("gui.actualgenerators.area.mode.players", "Nur Spieler, dich eingeschlossen");
         add("gui.actualgenerators.block_shifter.book", "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab. Mit einem Ultimativen Stufen-Upgrade nutzt es sich nie ab.");
-        add("gui.actualgenerators.block_shifter.tool", "Beliebiges Werkzeug: baut die Blöcke ab, für die es gemacht ist, und nutzt sich ab wie in deiner Hand. Andere Blöcke werden ohne es abgebaut.");
+        add("gui.actualgenerators.block_shifter.tool", "Beliebiges Werkzeug: baut ab und nutzt sich ab wie in deiner Hand. Blöcke, die damit nichts fallen lassen, werden ohne es abgebaut.");
         add("gui.actualgenerators.block_shifter.blocks", "Blöcke zum Setzen");
         add("gui.actualgenerators.block_shifter.learning", "Der erste Block jeder Art dauert länger");
         add("gui.actualgenerators.block_shifter.batch", "%s Blöcke auf einmal");
@@ -909,6 +909,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.store.band.mixed", "%3$s zählt, der schwächste im Band: %1$s von %2$s Ringen");
         add("gui.actualgenerators.store.band.none", "Ein geschlossenes Band aus Speicherringen auf halber Höhe vervielfacht den Platz");
         add("gui.actualgenerators.multiblock.band.missing", "Fürs Band noch %1$s × %2$s nötig");
+        add("gui.actualgenerators.multiblock.band.blocked", "Kein Band: An seiner Stelle steht ein anderer Block");
         add("gui.actualgenerators.multiblock.band.loses", "Verliert das Band: noch %1$s × %2$s nötig");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
         add("gui.actualgenerators.stratum_tank.total.too_much", "%1$s B / %2$s");
