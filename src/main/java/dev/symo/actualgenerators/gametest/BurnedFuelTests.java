@@ -26,8 +26,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * A generator that uses something up pays the whole of it, however little of its power is drawn: with room in the
- * buffer for a part of a tick, a part of a tick is burned. The Annihilation Furnace owes what it could not pay
- * ({@code AnnihilationFurnaceTests}); the Geothermal Tap draws no more heat than there is room for.
+ * buffer for a part of a tick, a part of a tick is burned. The Geothermal Tap draws no more heat than there is
+ * room for.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)

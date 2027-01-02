@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlock;
 import dev.symo.actualgenerators.generator.CoriumBlock;
 import dev.symo.actualgenerators.generator.CorrosionCellBlock;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlock;
@@ -263,8 +262,8 @@ public final class ModBlocks {
             shell());
 
     /**
-     * The Annihilation Furnace's wall: the fourth tier of the cost ladder, made out of Geothermal
-     * Casing. Its own surface, so a hatch let into it is rimmed with its plate.
+     * The wall of the Drilling Rig and the Particle Collider: the fourth tier of the cost ladder, made
+     * out of Geothermal Casing. Its own surface, so a hatch let into it is rimmed with its plate.
      */
     public static final DeferredBlock<MultiblockCasingBlock> EXTREME_TEMPERATURE_CASING = BLOCKS.registerBlock(
             "extreme_temperature_casing",
@@ -508,17 +507,6 @@ public final class ModBlocks {
             case COLLIDING -> PARTICLE_COLLIDER.get();
         };
     }
-
-    /** Mass into energy: the controller of a box of casing that eats blocks by their hardness. */
-    public static final DeferredBlock<AnnihilationFurnaceBlock> ANNIHILATION_FURNACE = BLOCKS.registerBlock(
-            "annihilation_furnace",
-            AnnihilationFurnaceBlock::new,
-            BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_PURPLE)
-                    .strength(5.0F, 6.0F)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.NETHERITE_BLOCK)
-                    .pushReaction(PushReaction.BLOCK));
 
     /**
      * The floor a Tesla Array stands on: an insulating polymer plate, wall to wall under the

@@ -3,8 +3,6 @@ package dev.symo.actualgenerators.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -22,10 +20,5 @@ final class FromTheEye {
     /** The twelve edges of a box of the world. */
     static void edges(PoseStack pose, VertexConsumer lines, AABB box, Vec3 eye, float red, float green, float blue, float alpha) {
         LevelRenderer.renderLineBox(pose, lines, box.move(-eye.x, -eye.y, -eye.z), red, green, blue, alpha);
-    }
-
-    /** A box of the world, filled. */
-    static void filled(PoseStack pose, MultiBufferSource buffers, AABB box, Vec3 eye, float red, float green, float blue, float alpha) {
-        DebugRenderer.renderFilledBox(pose, buffers, box.move(-eye.x, -eye.y, -eye.z), red, green, blue, alpha);
     }
 }

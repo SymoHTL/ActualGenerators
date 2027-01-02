@@ -1,0 +1,30 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:gems/emerald"
+    },
+    {
+      "count": 4,
+      "tag": "c:gems/quartz"
+    },
+    {
+      "count": 4,
+      "tag": "c:dusts/aluminum"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:emerald"
+    }
+  ],
+  "ticks": 3000
+}

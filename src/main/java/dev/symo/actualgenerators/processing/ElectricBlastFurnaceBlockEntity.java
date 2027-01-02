@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -49,6 +50,9 @@ import java.util.List;
  * ({@link EnergyTier}) times the lot on copper coils and more on hotter ones by the ratio of the
  * heats, so an item costs the same FE on any coil.
  *
+ * <p><b>Smelting</b>: set to it, it does a plain furnace's recipes instead of its own, a lot of one kind at a time
+ * ({@link PlainSmelting}), at the first heat: on hotter coils faster, for the same FE an item.
+ *
  * <p><b>Upgrades</b>: the one controller that takes the four upgrade items.
  * Speed and overclock shorten an operation as on any machine, at the chassis' superlinear FE;
  * stack upgrades multiply the lot the interior already is. No tier.
@@ -58,9 +62,9 @@ import java.util.List;
  * lot waits where it is and loses nothing. A lot is priced at the heat it started at, so a coil
  * swapped while it runs changes neither its FE nor its ticks; and the controller broken before
  * the work is done gives back the charge, not the products, which FE has not yet paid for. No fluid in any recipe yet (call 8 a), so no fluid
- * hatch: a door to nothing, like an item output hatch on the Annihilation Furnace.
+ * hatch: a door to nothing.
  */
-public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
+public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity implements BlastFurnace {
     private static final String KEY_PENDING = "Pending";
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_LOT = "Lot";
@@ -73,6 +77,11 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
     private int heat;
     /** The heat the running lot started at, which prices it to its end; zero between lots. */
     private int lotHeat;
+    /** Its own recipes, or a plain furnace's. */
+    private final PlainSmelting smelting = new PlainSmelting(() -> {
+        wake();
+        setChanged();
+    });
 
     public ElectricBlastFurnaceBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ELECTRIC_BLAST_FURNACE.get(), pos, state,
@@ -151,17 +160,54 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
         };
     }
 
-    /** Its hatches pull what the recipes at the worst coil's heat take, in their ratio. */
+    /** Its hatches pull what the recipes at the worst coil's heat take, in their ratio, or whatever a furnace smelts. */
     @Override
     protected HatchIntake buildIntake(ServerLevel level) {
+        if (smelting.isOn()) {
+            return HatchIntake.anyOf(PlainSmelting.intake(level));
+        }
         int heat = heat();
         return HatchIntake.recipes(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
                 recipe -> recipe.runsAt(heat), BlastSmeltingRecipe::ingredients));
     }
 
+    /** Nought for smelting, which takes the same at every heat; no furnace with coils in it is at nought. */
     @Override
     protected int intakeKey() {
-        return heat();
+        return smelting.isOn() ? 0 : heat();
+    }
+
+    // ------------------------------------------------------------------ its own recipes, or a plain furnace's
+
+    @Override
+    public BlastMode mode() {
+        return smelting.mode();
+    }
+
+    @Override
+    public void setMode(BlastMode mode) {
+        smelting.setMode(mode);
+    }
+
+    /** Between lots: a mode a click passed through would melt what the mode after it wanted for something else. */
+    @Override
+    protected boolean waitsWhileItIsSet() {
+        return lot == 0;
+    }
+
+    @Override
+    public List<String> learned() {
+        return smelting.learned();
+    }
+
+    @Override
+    public void applyLearned(List<String> learned) {
+        smelting.applyLearned(learned);
+    }
+
+    /** Ticks a lot of plain smelting takes at this heat, before upgrades: a part of one counts whole, so no item is cheaper for it. */
+    public static int smeltingTicksAt(int heat) {
+        return Math.ceilDiv(ServerConfig.valueOr(ServerConfig.EBF_SMELTING_TICKS, 20), Math.max(1, heat));
     }
 
     // ------------------------------------------------------------------ heat
@@ -263,6 +309,10 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
     protected boolean commit(ServerLevel level) {
         HatchItemView hatches = inputItems();
         MultiblockRecipeInput input = MultiblockRecipeInput.of(hatches, 0, hatches.getSlots(), List.of());
+        if (smelting.isOn()) {
+            Halt why = smelting.begin(level, input, (takes, makes) -> start(hatches, input, takes, makes, smeltingTicksAt(heat)));
+            return why == Halt.NONE || stop(why != Halt.NO_RECIPE ? why : whyNothingMatches(input, () -> false));
+        }
         // What stopped the recipe that came nearest to starting: the furnace says it when none starts.
         Halt why = null;
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
@@ -274,25 +324,33 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
                 }
                 continue;
             }
-            List<ItemStack> leaving = Remainders.with(recipe.results(), recipe.ingredients());
-            int batch = roomFor(leaving, Math.min(maxBatch(), input.coverage(recipe)));
-            if (batch <= 0) {
-                // A recipe it could run, had it room, says more than one it is too cold for.
-                if (why == null || why == Halt.TOO_COLD) {
-                    why = whyNoRoom(leaving, List.of());
-                }
-                continue;
+            Halt inTheWay = start(hatches, input, recipe.ingredients(), recipe.results(), lotTicksFor(recipe.ticks(), recipe.heat()));
+            if (inTheWay == Halt.NONE) {
+                return true;
             }
-            items.start(hatches, recipe.ingredients(), recipe.results(), batch);
-            lot = batch;
-            lotHeat = heat;
-            progress = 0;
-            lotTicks = lotTicksFor(recipe.ticks(), recipe.heat());
-            return true;
+            // A recipe it could run, had it room, says more than one it is too cold for.
+            if (why == null || why == Halt.TOO_COLD) {
+                why = inTheWay;
+            }
         }
         return stop(why != null ? why : whyNothingMatches(input, () -> level.getRecipeManager()
                 .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
                         holder.value().itemsOnly() && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
+    }
+
+    /** Takes the biggest lot there is room for and starts the clock; {@link Halt#NONE} then, else why it has no room. */
+    private Halt start(HatchItemView hatches, MultiblockRecipeInput input, List<SizedIngredient> takes, List<ItemStack> makes, int ticks) {
+        List<ItemStack> leaving = Remainders.with(makes, takes);
+        int batch = roomFor(leaving, Math.min(maxBatch(), input.coverage(takes, List.of())));
+        if (batch <= 0) {
+            return whyNoRoom(leaving, List.of());
+        }
+        items.start(hatches, takes, makes, batch);
+        lot = batch;
+        lotHeat = heat;
+        progress = 0;
+        lotTicks = ticks;
+        return Halt.NONE;
     }
 
     @Override
@@ -313,6 +371,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         items.save(tag, KEY_PENDING, KEY_CHARGE, registries);
+        smelting.save(tag);
         tag.putInt(KEY_LOT_HEAT, lotHeat);
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_LOT, lot);
@@ -326,6 +385,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
         lot = SavedCount.of(tag, KEY_LOT);
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
+        smelting.load(tag);
         lotHeat = tag.getInt(KEY_LOT_HEAT);
         progress = SavedCount.of(tag, KEY_PROGRESS);
         lotTicks = SavedCount.of(tag, KEY_LOT_TICKS);

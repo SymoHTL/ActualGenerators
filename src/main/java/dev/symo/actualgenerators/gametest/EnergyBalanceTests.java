@@ -12,7 +12,6 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
@@ -183,9 +182,6 @@ public final class EnergyBalanceTests {
     /** Draws (a generator) or fills (a consumer) the fifth reading makes at the edge, and the ticks between. */
     private static final int DRAINS = 10;
     private static final int DRAIN_EVERY = 5;
-
-    /** The energy output hatch of a furnace row: the middle of the east wall, a face to the open. */
-    private static final BlockPos FURNACE_DOOR = CORNER.offset(2, 4, 1);
 
     /** The crusher's own recipe, taught to it so the reading is a steady run rather than a calibration. */
     private static final String IRON_RECIPE = "actualgenerators:crushing/iron_ore";
@@ -637,78 +633,6 @@ public final class EnergyBalanceTests {
     // ------------------------------------------------------------------ multiblocks
 
     @GameTest(template = ARENA, timeoutTicks = 800)
-    public static void annihilationFurnaceRate(GameTestHelper helper) {
-        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
-        Supplier<AnnihilationFurnaceBlockEntity> furnace =
-                () -> at(helper, controller, AnnihilationFurnaceBlockEntity.class);
-
-        Outlet outlet = pastHatch(helper, FURNACE_DOOR, Direction.EAST);
-
-        measure(helper, helper.startSequence()
-                        .thenExecute(() -> {
-                            MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
-                                    3, 7, 3, pos -> true);
-                            helper.setBlock(CORNER.offset(0, 4, 1), ModBlocks.ITEM_INPUT_HATCH.get());
-                            helper.setBlock(FURNACE_DOOR, ModBlocks.ENERGY_OUTPUT_HATCH.get());
-                            helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
-                        })
-                        .thenIdle(30),
-                "annihilation_furnace", WINDOW, furnace::get,
-                () -> {
-                },
-                () -> stoke(furnace.get(), Items.STONE),
-                rate -> {
-                    AnnihilationFurnaceBlockEntity box = furnace.get();
-                    int widest = box.maxSize(MultiblockControllerBlockEntity.Extent.WIDTH) - 2;
-                    int tallest = box.maxSize(MultiblockControllerBlockEntity.Extent.HEIGHT) - 2;
-                    return "3×7×3 on a corium floor, stone, heat " + box.heatPermille() + "‰, load "
-                            + box.loadPermille() + "‰, " + ceiling(rate, box.maxBatch(),
-                            widest * widest * tallest, "interior blocks");
-                },
-                Expect.MAKES, outlet)
-                .thenSucceed();
-    }
-
-    /**
-     * The same box fed obsidian rather than stone, because obsidian is what a pack with a
-     * cobblestone generator and a few crushers will actually feed it: it is the dearest block the
-     * furnace will take, and it lands on the per-block ceiling rather than on its hardness.
-     */
-    @GameTest(template = ARENA, timeoutTicks = 800)
-    public static void annihilationFurnaceObsidianRate(GameTestHelper helper) {
-        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
-        Supplier<AnnihilationFurnaceBlockEntity> furnace =
-                () -> at(helper, controller, AnnihilationFurnaceBlockEntity.class);
-
-        Outlet outlet = pastHatch(helper, FURNACE_DOOR, Direction.EAST);
-
-        measure(helper, helper.startSequence()
-                        .thenExecute(() -> {
-                            MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
-                                    3, 7, 3, pos -> true);
-                            helper.setBlock(CORNER.offset(0, 4, 1), ModBlocks.ITEM_INPUT_HATCH.get());
-                            helper.setBlock(FURNACE_DOOR, ModBlocks.ENERGY_OUTPUT_HATCH.get());
-                            helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
-                        })
-                        .thenIdle(30),
-                "annihilation_obsidian", WINDOW, furnace::get,
-                () -> {
-                },
-                () -> stoke(furnace.get(), Items.OBSIDIAN),
-                rate -> {
-                    AnnihilationFurnaceBlockEntity box = furnace.get();
-                    int widest = box.maxSize(MultiblockControllerBlockEntity.Extent.WIDTH) - 2;
-                    int tallest = box.maxSize(MultiblockControllerBlockEntity.Extent.HEIGHT) - 2;
-                    return "3×7×3 on a corium floor, obsidian at "
-                            + AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(Items.OBSIDIAN))
-                            + " FE a block, " + ceiling(rate, box.maxBatch(),
-                            widest * widest * tallest, "interior blocks");
-                },
-                Expect.MAKES, outlet)
-                .thenSucceed();
-    }
-
-    @GameTest(template = ARENA, timeoutTicks = 800)
     public static void geothermalTapRate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
@@ -803,7 +727,7 @@ public final class EnergyBalanceTests {
      */
     @GameTest(template = FIELD, timeoutTicks = 800, skyAccess = true)
     public static void teslaArrayStormRate(GameTestHelper helper) {
-        int size = 2;
+        int size = TeslaArrayBlockEntity.seedSize();
         BlockPos controller = MultiblockRigs.arrayPos(FIELD_CENTRE, size);
         Supplier<TeslaArrayBlockEntity> array = () -> at(helper, controller, TeslaArrayBlockEntity.class);
         BlockPos door = deckEdge(size, Direction.EAST);
@@ -1997,7 +1921,7 @@ public final class EnergyBalanceTests {
      * The calculator's page of a multiblock against the machine itself: the plan at the standing
      * box's size, on its coils, bare or fitted as the reading was, has the machine's lot and
      * ticks, and its FE a tick is what the buffer just saw. What the plan reckons with and a rig
-     * does not have is put to it: the furnace's efficiency, the tap's depth, the array's weather.
+     * does not have is put to it: the tap's depth, the array's weather.
      */
     private static void plan(GameTestHelper helper, String name, MachineBlockEntity machine, boolean fitted, double measured) {
         if (!(machine instanceof MultiblockControllerBlockEntity controller)) {
@@ -2012,10 +1936,6 @@ public final class EnergyBalanceTests {
         double share = 1;
         MultiblockPlan.Choice choice;
         switch (controller) {
-            case AnnihilationFurnaceBlockEntity furnace -> {
-                choice = MultiblockPlan.burning(new ItemStack(name.contains("obsidian") ? Items.OBSIDIAN : Items.STONE));
-                share = furnace.heatPermille() / 1000.0 * furnace.loadPermille() / 1000.0;
-            }
             case GeothermalTapBlockEntity tap -> {
                 choice = plan.choices(helper.getLevel().getRecipeManager()).getFirst();
                 share = tap.depthFactor();
@@ -2299,23 +2219,6 @@ public final class EnergyBalanceTests {
                     fill(charger.get().inputHandler(), ModItems.LEAD_FLUX_CRYSTAL.get());
                     empty(charger.get().outputHandler());
                 });
-    }
-
-    /**
-     * A tick of an Annihilation Furnace's upkeep: a batch in the slots and no more. Stuffing them
-     * is what costs efficiency, and a reading wants the ceiling, not a warehouse's worth of
-     * penalty. Slot after slot, because the largest box's batch is more than one slot holds.
-     */
-    static void stoke(AnnihilationFurnaceBlockEntity box, net.minecraft.world.item.Item fuel) {
-        int room = box.maxBatch() - box.held();
-        if (room <= 0) {
-            return;
-        }
-        IItemHandler slots = box.inputItems();
-        ItemStack rest = new ItemStack(fuel, room);
-        for (int slot = 0; slot < slots.getSlots() && !rest.isEmpty(); slot++) {
-            rest = slots.insertItem(slot, rest, false);
-        }
     }
 
     /**

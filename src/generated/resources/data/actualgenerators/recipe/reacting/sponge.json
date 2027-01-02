@@ -1,0 +1,26 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "minecraft:water"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 4,
+      "item": "actualgenerators:polymer"
+    },
+    {
+      "count": 1,
+      "tag": "c:dyes/yellow"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "minecraft:sponge"
+    }
+  ],
+  "ticks": 200
+}

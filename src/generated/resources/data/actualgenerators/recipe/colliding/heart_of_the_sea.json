@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 7,
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:heart_of_the_sea"
+    },
+    {
+      "count": 1,
+      "tag": "c:ingots/darmstadtium"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:heart_of_the_sea"
+    }
+  ],
+  "ticks": 800
+}

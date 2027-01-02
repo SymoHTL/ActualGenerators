@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -28,6 +29,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChunkOres;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
@@ -408,39 +410,37 @@ public final class HardeningTests {
     }
 
     /**
-     * A small box against the side of a larger one, a course higher, with the one wall between them: the hatch
-     * in it works for one of them, however often the other looks, and goes on for the box that stands when the
-     * other is taken down.
+     * Two boxes at right angles with the one wall between them: the hatch in it works for one of them, however often
+     * the other looks, and goes on for the box that stands when the other is taken down.
      */
     @GameTest(template = "arena", timeoutTicks = 200)
     public static void aHatchInASharedWallGoesOnForTheOther(GameTestHelper helper) {
-        BlockPos large = LARGE_BOX;
-        BlockPos small = SMALL_BOX;
-        BlockPos shared = small.offset(2, 2, 0);
-        BlockPos alsoShared = shared.above();
+        BlockPos north = NORTH_BOX;
+        BlockPos west = WEST_BOX;
+        BlockPos alsoShared = SHARED.above(ElectricBlastFurnaceBlockEntity.tall(1) - 1);
         BlockPos[] owner = new BlockPos[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     twoBoxesWithOneWall(helper);
-                    helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(SHARED, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                     helper.setBlock(alsoShared, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
                 .thenExecuteAfter(20, () -> {
-                    for (BlockPos controller : List.of(large, small)) {
+                    for (BlockPos controller : List.of(north, west)) {
                         helper.assertTrue(EnergyBalanceTests.at(helper, controller, MultiblockControllerBlockEntity.class).isFormed(),
                                 "the rig: both boxes stand");
                     }
-                    owner[0] = ownerOf(helper, shared, large, small);
-                    EnergyBalanceTests.at(helper, owner[0].equals(large) ? small : large, MultiblockControllerBlockEntity.class).requestRevalidation();
+                    owner[0] = ownerOf(helper, SHARED, north, west);
+                    EnergyBalanceTests.at(helper, owner[0].equals(north) ? west : north, MultiblockControllerBlockEntity.class).requestRevalidation();
                 })
                 .thenExecuteAfter(5, () -> {
-                    helper.assertValueEqual(ownerOf(helper, shared, large, small), owner[0], "the box the hatch works for once the other has looked at its walls");
-                    assertSaysTheHatchIsTaken(helper, owner[0], owner[0].equals(large) ? small : large);
-                    var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
-                    helper.setBlock(serves.getBlockPos().equals(helper.absolutePos(large)) ? large : small, Blocks.AIR);
+                    helper.assertValueEqual(ownerOf(helper, SHARED, north, west), owner[0], "the box the hatch works for once the other has looked at its walls");
+                    assertSaysTheHatchIsTaken(helper, owner[0], owner[0].equals(north) ? west : north);
+                    var serves = EnergyBalanceTests.at(helper, SHARED, HatchBlockEntity.class).controller();
+                    helper.setBlock(serves.getBlockPos().equals(helper.absolutePos(north)) ? north : west, Blocks.AIR);
                 })
                 .thenExecuteAfter(20, () -> {
-                    var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
+                    var serves = EnergyBalanceTests.at(helper, SHARED, HatchBlockEntity.class).controller();
                     helper.assertTrue(serves != null, "the hatch in the shared wall serves nobody since the other box is gone");
                     helper.assertTrue(serves.hatchEnergyBonus() > 0, "the box that has the hatch now is lent nothing by it");
                     helper.assertValueEqual(serves.takenHatches(), 0, "hatches the box that is left calls taken");
@@ -449,17 +449,16 @@ public final class HardeningTests {
                 .thenSucceed();
     }
 
-    private static final BlockPos LARGE_CORNER = new BlockPos(2, 2, 0);
-    private static final BlockPos LARGE_BOX = MultiblockRigs.controllerPos(LARGE_CORNER, 5);
-    private static final BlockPos SMALL_BOX = new BlockPos(0, 3, 2);
+    private static final BlockPos NORTH_CORNER = new BlockPos(2, 2, 1);
+    private static final BlockPos NORTH_BOX = MultiblockRigs.controllerPos(NORTH_CORNER, 3);
+    private static final BlockPos WEST_BOX = new BlockPos(0, 2, 2);
+    /** In the wall between them, in its bottom course, where a hatch may stand. */
+    private static final BlockPos SHARED = WEST_BOX.east(2);
 
-    /** Two Annihilation Furnaces, their controllers at the two places, whose boxes have a part of a wall in common. */
+    /** Two Electric Blast Furnaces, one that looks north and one that looks west, whose boxes have a wall in common. */
     private static void twoBoxesWithOneWall(GameTestHelper helper) {
-        Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
-        BlockPos.betweenClosed(SMALL_BOX.north(), SMALL_BOX.offset(2, 6, 1)).forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
-        BlockPos.betweenClosed(SMALL_BOX.offset(1, 1, 0), SMALL_BOX.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
-        MultiblockRigs.buildBox(helper, LARGE_CORNER, furnace, 5, 7, 5, pos -> true);
-        helper.setBlock(SMALL_BOX, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+        MultiblockRigs.buildFurnaceFacingWest(helper, WEST_BOX, pos -> true);
+        MultiblockRigs.buildElectricFurnace(helper, NORTH_CORNER, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
     }
 
     /** A box that stands still for another reason names that one, though a hatch it could use as well works for its neighbour. */
@@ -468,17 +467,19 @@ public final class HardeningTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     twoBoxesWithOneWall(helper);
-                    BlockState energy = ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get().defaultBlockState();
-                    helper.setBlock(SMALL_BOX.above(2), energy);
-                    helper.setBlock(LARGE_CORNER.offset(4, 3, 2), energy);
-                    helper.setBlock(SMALL_BOX.offset(2, 2, 0), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(SHARED, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(1, () -> {
+                    for (BlockPos controller : List.of(NORTH_BOX, WEST_BOX)) {
+                        EnergyBalanceTests.at(helper, controller, MultiblockControllerBlockEntity.class).setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                    }
                 })
                 .thenExecuteAfter(25, () -> {
                     int taken = 0;
-                    for (BlockPos controller : List.of(LARGE_BOX, SMALL_BOX)) {
+                    for (BlockPos controller : List.of(NORTH_BOX, WEST_BOX)) {
                         var box = EnergyBalanceTests.at(helper, controller, MultiblockControllerBlockEntity.class);
-                        helper.assertTrue(box.isFormed() && box.hatchEnergyBonus() > 0, "the rig: both boxes stand, each with an energy hatch of its own");
-                        helper.assertValueEqual(box.halt(), Halt.NO_HEAT, "why the box without a coil and with " + box.takenHatches() + " hatches of its neighbour's stands still");
+                        helper.assertTrue(box.isFormed(), "the rig: both boxes stand");
+                        helper.assertValueEqual(box.halt(), Halt.REDSTONE, "why the box without its signal and with " + box.takenHatches() + " hatches of its neighbour's stands still");
                         taken += box.takenHatches();
                     }
                     helper.assertValueEqual(taken, 1, "the rig: hatches in the wall between them that work for the other");

@@ -1,0 +1,19 @@
+{
+  "type": "actualgenerators:reacting",
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "actualgenerators:polymer"
+    },
+    {
+      "count": 1,
+      "tag": "c:strings"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:leather"
+    }
+  ]
+}

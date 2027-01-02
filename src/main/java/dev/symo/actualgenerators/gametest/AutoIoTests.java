@@ -4,7 +4,6 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.phys.BlockHitResult;
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -12,9 +11,11 @@ import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.processing.BlastMode;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -58,10 +59,10 @@ public final class AutoIoTests {
     private static final String ARENA = "arena";
     private static final String PLATFORM = "platform";
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
-    /** In the west wall of a 3x7x3 furnace, half way up. */
-    private static final BlockPos ITEM_HATCH = CORNER.offset(0, 3, 1);
+    /** In the west wall of a 3x3x3 Crude Blast Furnace, half way up. */
+    private static final BlockPos ITEM_HATCH = CORNER.offset(0, 1, 1);
     /** In the south-west edge of that box, half way up: a face free to the west and one to the south. */
-    private static final BlockPos EDGE_HATCH = CORNER.offset(0, 3, 2);
+    private static final BlockPos EDGE_HATCH = CORNER.offset(0, 1, 2);
     private static final long POCKET = 50_000_000L;
 
     private AutoIoTests() {
@@ -72,7 +73,7 @@ public final class AutoIoTests {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
         helper.startSequence()
-                .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
+                .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), 3, 3, 3,
                         pos -> !pos.equals(ITEM_HATCH)))
                 .thenExecute(() -> helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_INPUT_HATCH.get()))
                 .thenExecuteAfter(5, () -> {
@@ -139,7 +140,7 @@ public final class AutoIoTests {
                     player.closeContainer();
 
                     LogicPadTests.rightClick(helper, player, controller, false);
-                    helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu controllerWindow
+                    helper.assertTrue(player.containerMenu instanceof CrudeBlastFurnaceMenu controllerWindow
                             && !controllerWindow.hasSideConfig() && controllerWindow.slots.size() == 36,
                             "the controller's own window has no panel and no slots");
                     player.closeContainer();
@@ -156,7 +157,7 @@ public final class AutoIoTests {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), 3, 3, 3,
                             pos -> !pos.equals(ITEM_HATCH));
                     helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
                 })
@@ -194,6 +195,12 @@ public final class AutoIoTests {
         helper.succeed();
     }
 
+    /** The furnace takes what any furnace smelts, so that its hatches pull cobblestone. */
+    private static void smelts(GameTestHelper helper) {
+        CrudeBlastFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
+        furnace.setMode(BlastMode.SMELTING);
+    }
+
     /** Clicks one face of a block with what is in the main hand, crouching or not, as the game would. */
     private static void clickFace(GameTestHelper helper, ServerPlayer player, BlockPos pos, Direction face, boolean crouching) {
         player.setShiftKeyDown(crouching);
@@ -207,12 +214,13 @@ public final class AutoIoTests {
         BlockPos barrel = ITEM_HATCH.west();
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), 3, 3, 3,
                             pos -> !pos.equals(ITEM_HATCH));
                     helper.setBlock(ITEM_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
                     helper.setBlock(barrel, Blocks.BARREL);
                     BarrelBlockEntity chest = helper.getBlockEntity(barrel);
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
+                    smelts(helper);
                 })
                 .thenExecuteAfter(30, () -> {
                     helper.assertTrue(hatch(helper, ITEM_HATCH).controller() != null, "the box formed");
@@ -221,7 +229,7 @@ public final class AutoIoTests {
                 })
                 .thenExecuteAfter(30, () -> {
                     helper.assertValueEqual(count(helper, barrel), 0, "a pulling hatch emptied the barrel");
-                    AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
+                    CrudeBlastFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
                     IItemHandler inside = hatch(helper, ITEM_HATCH).items();
                     int held = 0;
                     for (int slot = 0; slot < inside.getSlots(); slot++) {
@@ -278,13 +286,14 @@ public final class AutoIoTests {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3,
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), 3, 3, 3,
                             pos -> !pos.equals(EDGE_HATCH));
                     helper.setBlock(EDGE_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
                     helper.setBlock(barrel, Blocks.BARREL);
                     BarrelBlockEntity chest = helper.getBlockEntity(barrel);
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 8));
                     helper.setBlock(power, Blocks.REDSTONE_BLOCK);
+                    smelts(helper);
                 })
                 .thenExecuteAfter(5, () -> {
                     HatchBlockEntity hatch = hatch(helper, EDGE_HATCH);
@@ -361,29 +370,29 @@ public final class AutoIoTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aCrouchedHatchTakesACasingsPlaceAndHandsItBack(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        BlockPos casing = CORNER.offset(2, 3, 1);
+        BlockPos casing = CORNER.offset(2, 1, 1);
         helper.startSequence()
-                .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true))
+                .thenExecute(() -> MultiblockRigs.buildBox(helper, CORNER, ModBlocks.CRUDE_BLAST_FURNACE.get(), 3, 3, 3, pos -> true))
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
+                    CrudeBlastFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
                     helper.assertTrue(furnace.isFormed(), "the plain box formed");
-                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ITEM_OUTPUT_HATCH.get()));
                     // A plain click is a plain block placement against the casing, not a swap.
                     LogicPadTests.rightClick(helper, player, casing, false);
-                    helper.assertBlockPresent(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), casing);
+                    helper.assertBlockPresent(ModBlocks.REFRACTORY_BRICKS.get(), casing);
 
                     LogicPadTests.rightClick(helper, player, casing, true);
-                    helper.assertBlockPresent(ModBlocks.ENERGY_OUTPUT_HATCH.get(), casing);
+                    helper.assertBlockPresent(ModBlocks.ITEM_OUTPUT_HATCH.get(), casing);
                     // The casing comes back into the first free slot, which is the emptied hand: a bucket's way.
-                    helper.assertTrue(!player.getMainHandItem().is(ModItems.ENERGY_OUTPUT_HATCH.get()), "the hatch left the hand");
-                    helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 1, "and the casing came back");
+                    helper.assertTrue(!player.getMainHandItem().is(ModItems.ITEM_OUTPUT_HATCH.get()), "the hatch left the hand");
+                    helper.assertValueEqual(player.getInventory().countItem(ModItems.REFRACTORY_BRICKS.get()), 1, "and the bricks came back");
                 })
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
+                    CrudeBlastFurnaceBlockEntity furnace = helper.getBlockEntity(MultiblockRigs.controllerPos(CORNER, 3));
                     helper.assertTrue(furnace.isFormed(), "the box stands with its new door");
                     helper.assertTrue(hatch(helper, casing).controller() == furnace, "which is on it");
                     // A hatch of the same kind is not swapped for itself: the click reaches the block and opens the window.
-                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ENERGY_OUTPUT_HATCH.get()));
+                    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ITEM_OUTPUT_HATCH.get()));
                     LogicPadTests.rightClick(helper, player, casing, false);
                     helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the same hatch stays in the hand");
                     helper.assertTrue(player.containerMenu instanceof HatchMenu, "and the hatch's window opened");

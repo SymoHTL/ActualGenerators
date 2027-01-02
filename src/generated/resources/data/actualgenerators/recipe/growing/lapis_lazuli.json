@@ -1,0 +1,30 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 50,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:gems/lapis"
+    },
+    {
+      "count": 2,
+      "tag": "c:gems/quartz"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/aluminum"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:lapis_lazuli"
+    }
+  ],
+  "ticks": 400
+}

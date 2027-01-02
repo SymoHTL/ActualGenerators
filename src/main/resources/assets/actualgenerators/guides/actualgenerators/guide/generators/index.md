@@ -7,7 +7,7 @@ navigation:
 
 # Generators
 
-Every generator uses a different source of energy. Most of them are single blocks. The last three in the table are
+Every generator uses a different source of energy. Most of them are single blocks. The last two in the table are
 [multiblocks](../multiblocks/index.md).
 
 Start with the [Corrosion Cell](corrosion-cell.md). It is cheap and only needs copper blocks to run.
@@ -25,7 +25,6 @@ The output applies to generators without upgrades.
 | [Spawner Siphon](spawner-siphon.md) | A monster spawner | <Number of="spawner_siphon.energyPerSpawn * 4 / 500" unit="FE/t" /> | Energy |
 | [Enchantment Combustor](enchantment-combustor.md) | Enchanted items | <Number of="enchantment_combustor.energyPerEnchantmentLevel / enchantment_combustor.ticksPerItem" unit="FE/t" /> per level | All except Stack |
 | [Geothermal Fissure Tap](geothermal-fissure-tap.md) | Heat below the chunk | <Number of="floor(geothermal_tap.energyPerTickAt15x15 * 25 * 25 / 225 / 225)" /> to <Number of="geothermal_tap.energyPerTickAt15x15" unit="FE/t" /> | None |
-| [Annihilation Furnace](annihilation-furnace.md) | Blocks, which it destroys | <Number of="5 * 2 * annihilation_furnace.energyPerHardness / annihilation_furnace.ticksPerOperation" /> to <Number of="325 * 2 * annihilation_furnace.energyPerHardness / annihilation_furnace.ticksPerOperation" unit="FE/t" /> with Cobblestone | None |
 | [Tesla Array](tesla-array.md) | Open sky and weather | <Number of="tesla_array.energyPerCoil * 56" /> to <Number of="tesla_array.energyPerCoil * 3408" unit="FE/t" />, more in rain and thunderstorms | None |
 
 ## Using the Energy

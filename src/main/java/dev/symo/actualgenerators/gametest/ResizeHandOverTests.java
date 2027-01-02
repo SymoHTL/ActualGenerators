@@ -145,35 +145,33 @@ public final class ResizeHandOverTests {
     }
 
     /**
-     * Two furnaces share a wall. The one of five that shrinks leaves it standing, and the one of three that wants to grow
+     * Two tanks share a wall. The one of five that shrinks leaves it standing, and the one of three that wants to grow
      * through it is told that something is in the way. Mutation: {@code partOf} for {@code aloneIn} in {@code eachComingDown}.
      */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aResizeLeavesTheWallOfAnotherBoxAlone(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        int height = AnnihilationFurnaceTests.HEIGHT;
         BlockPos large = new BlockPos(1, 1, 2);
         BlockPos small = large.offset(4, 0, 0);
         BlockPos first = MultiblockRigs.controllerPos(large, 5);
         BlockPos second = MultiblockRigs.controllerPos(small, 3);
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, large, ModBlocks.ANNIHILATION_FURNACE.get(), 5, height, 5, pos -> true);
-                    MultiblockRigs.buildBox(helper, small, ModBlocks.ANNIHILATION_FURNACE.get(), 3, height, 3, pos -> true);
+                    MultiblockRigs.buildBox(helper, large, ModBlocks.STRATUM_TANK.get(), 5, 5, 5, pos -> true);
+                    MultiblockRigs.buildBox(helper, small, ModBlocks.STRATUM_TANK.get(), 3, 3, 3, pos -> true);
                     player.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(first.north())));
-                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
-                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
-                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
                 })
                 .thenWaitUntil(() -> bothStand(helper, first, second))
                 .thenExecute(() -> {
                     MultiblockControllerBlockEntity grows = at(helper, second);
-                    grows.setPreviewSize(Extent.WIDTH, 5);
+                    MultiblockBoxTests.resizeTo(grows, 5);
                     grows.planRebuild(player);
                     helper.assertTrue(grows.planBlocked() > 0, "nothing is in the way of a box that grows through the wall of another");
                     MultiblockControllerBlockEntity shrinks = at(helper, first);
-                    shrinks.setPreviewSize(Extent.WIDTH, 3);
-                    shrinks.setPreviewSize(Extent.DEPTH, 3);
+                    MultiblockBoxTests.resizeTo(shrinks, 3);
                     shrinks.startRebuild(player);
                     helper.assertTrue(shrinks.isBuilding(), "the rig: the Resize runs");
                 })
@@ -181,9 +179,9 @@ public final class ResizeHandOverTests {
                     helper.assertTrue(at(helper, first).isFormed() && at(helper, first).structure().sizeX() == 3, "the box of five is not one of three now");
                     helper.assertTrue(at(helper, second).isFormed(), "the box beside it fell apart: its wall went with the other's");
                     List<BlockPos> left = new ArrayList<>();
-                    for (BlockPos pos : BlockPos.betweenClosed(small.offset(0, 0, 3), small.offset(0, height - 1, 4))) {
+                    for (BlockPos pos : onlyTheLargeOnes(small)) {
                         if (!helper.getBlockState(pos).isAir()) {
-                            left.add(pos.immutable());
+                            left.add(pos);
                         }
                     }
                     helper.assertTrue(left.isEmpty(), left.size() + " blocks of the old wall that no other box uses still stand");
@@ -191,25 +189,35 @@ public final class ResizeHandOverTests {
                 .thenSucceed();
     }
 
+    /** What of the wall between a tank of five and the one of three in its corner belongs to the large one alone. */
+    private static List<BlockPos> onlyTheLargeOnes(BlockPos small) {
+        List<BlockPos> wall = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(small, small.offset(0, 4, 4))) {
+            if (pos.getY() > small.getY() + 2 || pos.getZ() > small.getZ() + 2) {
+                wall.add(pos.immutable());
+            }
+        }
+        return wall;
+    }
+
     /** One shrinks and is stopped, the walls it shares are all that is left of the old box: that one is no reason not to turn it. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aControllerIsTurnedWhereOnlyAnothersWallIsLeft(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        int height = AnnihilationFurnaceTests.HEIGHT;
         BlockPos large = new BlockPos(1, 1, 2);
         BlockPos small = large.offset(4, 0, 0);
         BlockPos first = MultiblockRigs.controllerPos(large, 5);
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, large, ModBlocks.ANNIHILATION_FURNACE.get(), 5, height, 5, pos -> true);
-                    MultiblockRigs.buildBox(helper, small, ModBlocks.ANNIHILATION_FURNACE.get(), 3, height, 3, pos -> true);
+                    MultiblockRigs.buildBox(helper, large, ModBlocks.STRATUM_TANK.get(), 5, 5, 5, pos -> true);
+                    MultiblockRigs.buildBox(helper, small, ModBlocks.STRATUM_TANK.get(), 3, 3, 3, pos -> true);
                     player.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(first.north())));
-                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                    player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
                 })
                 .thenWaitUntil(() -> bothStand(helper, first, MultiblockRigs.controllerPos(small, 3)))
                 .thenExecute(() -> {
                     MultiblockControllerBlockEntity shrinks = at(helper, first);
-                    shrinks.setPreviewSize(Extent.WIDTH, 3);
+                    MultiblockBoxTests.resizeTo(shrinks, 3);
                     shrinks.startRebuild(player);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(!at(helper, first).isFormed(), "the rig: its first blocks are down"))
@@ -217,12 +225,12 @@ public final class ResizeHandOverTests {
                     at(helper, first).startBuild(player);
                     helper.assertTrue(!at(helper, first).isBuilding() && "message.actualgenerators.wrench.half_down".equals(at(helper, first).whyNoTurn()),
                             "the rig: stopped with half of the walls up");
-                    for (BlockPos pos : BlockPos.betweenClosed(large, large.offset(3, height - 1, 4))) {
+                    for (BlockPos pos : BlockPos.betweenClosed(large, large.offset(3, 4, 4))) {
                         if (!pos.equals(first)) {
                             helper.setBlock(pos, Blocks.AIR);
                         }
                     }
-                    for (BlockPos pos : BlockPos.betweenClosed(small.offset(0, 0, 3), small.offset(0, height - 1, 4))) {
+                    for (BlockPos pos : onlyTheLargeOnes(small)) {
                         helper.setBlock(pos, Blocks.AIR);
                     }
                 })

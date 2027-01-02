@@ -43,7 +43,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.IMPACT_DYNAMO.get());
                         output.accept(ModItems.SPAWNER_SIPHON.get());
                         output.accept(ModItems.ENCHANTMENT_COMBUSTOR.get());
-                        output.accept(ModItems.ANNIHILATION_FURNACE.get());
                         output.accept(ModItems.CRUDE_BLAST_FURNACE.get());
                         output.accept(ModItems.REFRACTORY_BRICKS.get());
                         output.accept(ModItems.ELECTRIC_BLAST_FURNACE.get());

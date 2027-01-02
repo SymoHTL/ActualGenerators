@@ -31,11 +31,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
 
     private void part1() {
         add("block.actualgenerators.aluminum_block", "Aluminiumblock");
-        add("block.actualgenerators.annihilation_furnace", "Annihilationsofen");
-        add("block.actualgenerators.annihilation_furnace.floor_empty", "Der Boden ist leer");
-        add("block.actualgenerators.annihilation_furnace.floor_full", "Der Boden ist voll");
-        add("block.actualgenerators.annihilation_furnace.floor_whole_buckets", "Hier geht nur ein ganzer Eimer hinein oder heraus");
-        add("block.actualgenerators.annihilation_furnace.floor_not_this", "Das passt nicht in diesen Behälter");
         add("block.actualgenerators.bauxite_ore", "Bauxiterz");
         add("block.actualgenerators.capacitance_cage", "Kapazitätskäfig");
         add("block.actualgenerators.beam_magnet", "Strahlmagnet");
@@ -162,6 +157,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.blast.fuel", "Reicht für %s Items");
         add("gui.actualgenerators.blast.fuel.hint", "Kohle per Item-Luke. Brennt nur bei Arbeit; ein höherer Ofen ist schneller");
         add("gui.actualgenerators.blast.fuel.one", "Reicht für %s Item");
+        add("gui.actualgenerators.blast.mode", "Was er schmilzt");
+        add("gui.actualgenerators.blast.mode.alloys", "Legierungen: seine eigenen Rezepte, etwa Stahl");
+        add("gui.actualgenerators.blast.mode.smelting", "Schmelzen: was ein Ofen schmilzt, viel auf einmal");
         add("gui.actualgenerators.card.apply.flood", "Dieses und alle zusammenhängenden Pads");
         add("gui.actualgenerators.card.apply.this", "Dieses Pad");
         add("gui.actualgenerators.card.apply.title", "Pad-Setup anwenden auf");
@@ -417,13 +415,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.food.hint", "Er frisst das nächste zuerst");
         add("gui.actualgenerators.frequency", "Frequenz: %s Hz");
         add("gui.actualgenerators.frequency.none", "Frequenz: -");
-        add("gui.actualgenerators.furnace.efficiency", "Effizienz: %s%%");
-        add("gui.actualgenerators.furnace.efficiency.hint", "Wie viel seines Werts jedes Item einbringt");
-        add("gui.actualgenerators.furnace.efficiency.parts", "Hitze %s%% × Last %s%%");
-        add("gui.actualgenerators.furnace.heat", "Hitze: %s%%");
-        add("gui.actualgenerators.furnace.heat.hint", "Corium am Boden: volle Hitze. Lava: weniger. Ein Eimer je Bodenblock");
-        add("gui.actualgenerators.furnace.load", "Last: %s / %s");
-        add("gui.actualgenerators.furnace.load.hint", "Items im Ofen und Chargengröße. Darüber bringt jedes Item weniger");
         add("gui.actualgenerators.halt.buffer_full", "Energiepuffer voll");
         add("gui.actualgenerators.halt.no_crystal", "Kein Kristall");
         add("gui.actualgenerators.halt.no_ore", "Hier ist kein Erz");
@@ -452,6 +443,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_input.help.empty", "Dieser Kristall ist schon leer. Leg einen anderen hinein.");
         add("gui.actualgenerators.halt.no_input.help.blocks", "Leg die Blöcke hinein, die sie setzen soll.");
         add("gui.actualgenerators.halt.no_recipe.help", "Mit dem, was darin ist, kann sie nichts anfangen. Nimm es heraus und gib ihr etwas anderes.");
+        add("gui.actualgenerators.halt.no_recipe.help.alloys", "Aus dem, was in den Eingabeluken liegt, wird keine Legierung. Der Knopf mit den zwei Barren stellt auf Schmelzen um.");
+        add("gui.actualgenerators.halt.no_recipe.help.smelting", "Was in den Eingabeluken liegt, schmilzt kein Ofen. Der Knopf mit der Flamme stellt auf Legierungen um.");
         add("gui.actualgenerators.halt.too_little.help", "Es reicht nicht für einen Durchgang. Leg mehr davon nach.");
         add("gui.actualgenerators.halt.no_room.help", "Leer sie von Hand, mit einem Rohr oder einem Logik-Pad.");
         add("gui.actualgenerators.halt.no_room.help.hatch", "Leer ihre Ausgabeluken von Hand, mit einem Rohr oder einem Logik-Pad.");
@@ -466,7 +459,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_energy_hatch.help", "Energie kommt nicht hinein. Tausch einen ihrer äußeren Blöcke gegen eine Energie-Eingabeluke.");
         add("gui.actualgenerators.halt.no_energy_hatch.help.generator", "Ihre Energie kommt nicht heraus. Tausch einen ihrer äußeren Blöcke gegen eine Energie-Ausgabeluke.");
         add("gui.actualgenerators.halt.no_heat.help", "Ihre Heizspulen geben keine Hitze. Bau bessere ein.");
-        add("gui.actualgenerators.halt.no_heat.help.floor", "Ihr Boden ist kalt. Rechtsklick auf die Maschine mit einem Eimer Corium oder Lava.");
         add("gui.actualgenerators.halt.no_heat.help.depth", "Sie steht zu hoch, um an die Hitze zu kommen. Bau sie nahe der Weltuntergrenze.");
         add("gui.actualgenerators.halt.too_cold.help", "Dieses Rezept braucht mehr Hitze. Bau bessere Heizspulen ein.");
         add("gui.actualgenerators.halt.too_cold.help.crude", "Dieses Rezept braucht die Hitze eines Elektrischen Hochofens.");
@@ -922,7 +914,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.depth", "Tiefe: %s (%s bis %s)");
         add("gui.actualgenerators.multiblock.height", "Höhe: %s (%s bis %s)");
         add("gui.actualgenerators.multiblock.preview", "Struktur-Vorschau");
-        add("gui.actualgenerators.multiblock.preview.hint", "Geister: was zu bauen ist · Rot: im Weg · Orange: Corium · Luke in der Hand: grün, wo sie hindarf");
+        add("gui.actualgenerators.multiblock.preview.hint", "Geister: was zu bauen ist · Rot: im Weg · Luke in der Hand: grün, wo sie hindarf");
         add("gui.actualgenerators.multiblock.preview.label", "%s · %s innen");
         add("gui.actualgenerators.multiblock.rebuild", "Umbauen");
         add("gui.actualgenerators.multiblock.rebuild.ask", "%s zu %s umbauen?");
@@ -1667,7 +1659,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("subtitles.actualgenerators.machine.hum", "Maschine brummt");
         add("subtitles.actualgenerators.crusher.work", "Resonanzbrecher klingt");
         add("subtitles.actualgenerators.furnace.breath", "Kohlenfeuer lodert");
-        add("subtitles.actualgenerators.annihilation.roar", "Annihilationsofen dröhnt");
         add("subtitles.actualgenerators.tap.steam", "Dampf zischt");
         add("subtitles.actualgenerators.electric_furnace.work", "Elektrischer Hochofen funkt");
         add("subtitles.actualgenerators.plant.bubble", "Anlage blubbert");
@@ -1684,7 +1675,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("subtitles.actualgenerators.tool.unlink", "Netzwerk getrennt");
         add("jade.actualgenerators.calibrating", "Kalibriert %s Hz");
         add("jade.actualgenerators.coil_heat", "Hitze %s");
-        add("jade.actualgenerators.efficiency", "Effizienz %s%% (Hitze %s%%)");
         add("jade.actualgenerators.hatch.auto", "auto");
         add("jade.actualgenerators.hatch.serves", "Arbeitet für: %s");
         add("jade.actualgenerators.hatch.unformed", "Nicht aufgebaut");
@@ -1753,8 +1743,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.choice.clear", "Klar");
         add("jei.actualgenerators.calculator.choice.rain", "Regen");
         add("jei.actualgenerators.calculator.choice.storm", "Gewitter");
-        add("jei.actualgenerators.calculator.note.heat.1", "Der ganze Boden");
-        add("jei.actualgenerators.calculator.note.heat.2", "voll Corium");
         add("jei.actualgenerators.calculator.note.depth.1", "Solange Hitze");
         add("jei.actualgenerators.calculator.note.depth.2", "im Boden ist");
         add("jei.actualgenerators.calculator.note.sky.1", "Alle Stäbe frei");

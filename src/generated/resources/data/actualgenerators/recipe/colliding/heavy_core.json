@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 14,
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:heavy_core"
+    },
+    {
+      "count": 1,
+      "tag": "c:ingots/darmstadtium"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:heavy_core"
+    }
+  ],
+  "ticks": 1200
+}

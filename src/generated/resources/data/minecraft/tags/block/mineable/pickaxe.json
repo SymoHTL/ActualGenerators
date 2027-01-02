@@ -80,7 +80,6 @@
     "actualgenerators:beam_tube",
     "actualgenerators:detector",
     "actualgenerators:particle_collider",
-    "actualgenerators:annihilation_furnace",
     "actualgenerators:polymer_decking",
     "actualgenerators:tesla_coil",
     "actualgenerators:capacitance_cage",

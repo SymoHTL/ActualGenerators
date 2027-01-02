@@ -130,7 +130,7 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
 
     /** Air, or what this store keeps inside. */
     @Override
-    public final boolean interiorAccepts(BlockPos pos, BlockState state, boolean floor) {
+    public final boolean interiorAccepts(BlockPos pos, BlockState state) {
         return state.isAir() || interiorPart(state);
     }
 

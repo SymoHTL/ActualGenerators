@@ -20,10 +20,9 @@ import java.util.function.Supplier;
 /**
  * The mod's fluids.
  *
- * <p><b>Corium</b> is the heat the Annihilation Furnace runs on. The Chemical Reactor makes it
- * out of Thermal Sludge, and it is placed on the floor of a furnace where it stays. It behaves
- * like lava that never makes more of itself: no source conversion, so a pool cannot be farmed,
- * and it crawls rather than runs.
+ * <p><b>Corium</b> is the hottest of them: the Chemical Reactor makes it out of Thermal Sludge. It
+ * behaves like lava that never makes more of itself: no source conversion, so a pool cannot be
+ * farmed, and it crawls rather than runs.
  *
  * <p>The <b>chemicals</b> of the Refinery and the Reactor: Ethanol, Ethylene, Thermal Brine (what
  * the Geothermal Fissure Tap fills) and Thermal Sludge. Buckets and blocks like Corium's (call 7

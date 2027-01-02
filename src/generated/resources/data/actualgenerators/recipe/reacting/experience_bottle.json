@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 220,
+      "tag": "c:experience"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:glass_bottle"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "minecraft:experience_bottle"
+    }
+  ]
+}

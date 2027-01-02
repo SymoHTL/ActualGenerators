@@ -16,6 +16,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.BlastFurnace;
+import dev.symo.actualgenerators.processing.BlastMode;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
@@ -185,6 +187,49 @@ public final class HatchIntakeTests {
                             : ratio(held, ModItems.IRON_DUST.get(), 2, ModItems.CALCITE_BLEND.get(), 1, "electric_blast_furnace");
                 },
                 300);
+    }
+
+    /** Set to smelting, either furnace has its hatch pull what a furnace smelts, all kinds of it, and nothing of what only its alloys take. */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void inSmeltingAHatchPullsWhateverAFurnaceSmelts(GameTestHelper helper) {
+        int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
+        Map<BlockPos, BlockPos> doors = Map.of(CORNER.offset(0, 1, 1), MultiblockRigs.controllerPos(CORNER, 3),
+                MultiblockRigs.furnaceInlet(CORNER, stop), MultiblockRigs.controllerPos(CORNER, ElectricBlastFurnaceBlockEntity.side(stop)));
+        var sequence = helper.startSequence();
+        for (boolean crude : List.of(true, false)) {
+            BlockPos inlet = crude ? CORNER.offset(0, 1, 1) : MultiblockRigs.furnaceInlet(CORNER, stop);
+            ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(ModItems.CALCITE_BLEND.get()), new ItemStack(Items.COAL),
+                    new ItemStack(Items.SAND), new ItemStack(ModItems.IRON_DUST.get()));
+            String which = crude ? "the crude furnace" : "the electric furnace";
+            sequence.thenExecute(() -> {
+                        BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 5, 3)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                        ForeignInventories.install(helper, inlet.west(), drawer);
+                        if (crude) {
+                            crudeBox(helper, inlet, CORNER.offset(2, 1, 1));
+                        } else {
+                            MultiblockRigs.buildElectricFurnace(helper, CORNER, stop, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
+                            helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                        }
+                    })
+                    .thenExecuteAfter(5, () -> {
+                        MultiblockControllerBlockEntity furnace = EnergyBalanceTests.at(helper, doors.get(inlet), MultiblockControllerBlockEntity.class);
+                        helper.assertTrue(furnace.isFormed(), "the rig: " + which + " stands");
+                        ((BlastFurnace) furnace).setMode(BlastMode.SMELTING);
+                        EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).setAuto(true);
+                    })
+                    .thenExecuteAfter(100, () -> {
+                        IItemHandler held = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items();
+                        for (Item pulled : List.of(Items.SAND, ModItems.IRON_DUST.get())) {
+                            helper.assertTrue(count(held, pulled) > 0, which + " set to smelting pulls no " + pulled + ": " + contents(held));
+                        }
+                        for (Item left : List.of(Items.DIRT, ModItems.CALCITE_BLEND.get())) {
+                            helper.assertValueEqual(count(held, left), 0, which + " set to smelting: " + left + " in its hatch, which no furnace smelts: " + contents(held));
+                        }
+                        helper.assertValueEqual(count(held, Items.COAL) > 0, crude, which + ": coal in its hatch, which the crude one burns and the electric one has no use for: " + contents(held));
+                        EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).setAuto(false);
+                    });
+        }
+        sequence.thenSucceed();
     }
 
     /**
@@ -452,23 +497,6 @@ public final class HatchIntakeTests {
                 List.of(new Door(hatches.itemOut(), hatches.itemOut().north(), sink())),
                 held -> only(held, "particle_collider", item("lead_ingot"), nickel),
                 300);
-    }
-
-    /** Stone beside sticks: it burns blocks, so the sticks stay in the drawer. */
-    @GameTest(template = ARENA, timeoutTicks = 600)
-    public static void annihilationFurnacePullsOnlyWhatItUses(GameTestHelper helper) {
-        BlockPos inlet = CORNER.offset(0, 4, 1);
-        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Items.STICK), new ItemStack(Items.STONE));
-        pulls(helper, "annihilation_furnace", () -> EnergyBalanceTests.at(helper,
-                        MultiblockRigs.controllerPos(CORNER, 3), MachineBlockEntity.class),
-                () -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
-                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
-                    helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
-                },
-                inlet, inlet.west(), drawer, List.of(),
-                held -> only(held, "annihilation_furnace", Items.STONE),
-                200);
     }
 
     // ------------------------------------------------------------------ the kept slot

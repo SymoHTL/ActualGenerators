@@ -60,7 +60,6 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         for (var hatch : ModBlocks.allHatches()) {
             add(hatch.get(), this::itselfWithItsFluid);
         }
-        dropSelf(ModBlocks.ANNIHILATION_FURNACE.get());
         dropSelf(ModBlocks.CRUDE_BLAST_FURNACE.get());
         dropSelf(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
         dropSelf(ModBlocks.COPPER_HEATING_COIL.get());

@@ -295,9 +295,9 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         return y + 10;
     }
 
-    /** What the figure stands on, in two lines under it: the floor's heat, the ground's or the sky. */
+    /** What the figure stands on, in two lines under it: the ground's heat or the sky. */
     private static void note(Choice choice, List<Line> lines) {
-        String of = choice.key().isEmpty() ? "heat" : choice.key().equals("depth") ? "depth" : "sky";
+        String of = choice.key().equals("depth") ? "depth" : "sky";
         for (int line = 1; line <= 2; line++) {
             lines.add(PadWindowText.line(new Box("note " + line, RIGHT, 127 + line * 9, RIGHT_WIDTH, 9), Tone.MUTED,
                     Component.translatable("jei.actualgenerators.calculator.note." + of + "." + line)));

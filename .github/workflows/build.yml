@@ -52,7 +52,8 @@ jobs:
           else
             git fetch --depth=1 origin "$base"
           fi
-          deleted=$(git diff "$base" HEAD -- frozen-ids.txt frozen-save-keys.txt | grep -E '^-[^-#]' || true)
+          # frozen-retired.txt names the lines that went with a whole block; no other may go.
+          deleted=$(git diff "$base" HEAD -- frozen-ids.txt frozen-save-keys.txt | grep -E '^-[^-#]' | cut -c2- | grep -vxFf frozen-retired.txt || true)
           if [ -n "$deleted" ]; then
             echo "Frozen since $since, and this deletes lines a world keeps by name:"
             echo "$deleted"

@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
@@ -41,8 +40,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemNameBlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -413,29 +410,6 @@ public final class NothingForNothingTests {
 
     // ------------------------------------------------------------------ the generators
 
-    /** Seeds, berries, redstone and string are items to a player, though the game lays a block for them, and food is food: none is fuel. */
-    @GameTest(template = PLATFORM)
-    public static void whatIsEatenOrSownIsNoFuel(GameTestHelper helper) {
-        List<Item> burnt = new ArrayList<>();
-        int walked = 0;
-        for (Item item : BuiltInRegistries.ITEM) {
-            ItemStack stack = new ItemStack(item);
-            if (item instanceof ItemNameBlockItem || stack.has(DataComponents.FOOD)) {
-                walked++;
-                if (AnnihilationFurnaceBlockEntity.energyFor(stack) > 0) {
-                    burnt.add(item);
-                }
-            }
-        }
-        helper.assertTrue(walked > 40, "the rig: food and what is sown were walked, not " + walked);
-        helper.assertTrue(burnt.isEmpty(), "the Annihilation Furnace burns what is eaten or sown: " + burnt);
-        // And no less than before of what is a block to a player as well.
-        for (Item item : List.of(Items.COBBLESTONE, Items.TORCH, Items.OAK_SAPLING, Items.HAY_BLOCK, Items.REDSTONE_BLOCK, Items.LADDER)) {
-            helper.assertTrue(AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(item)) > 0, item + " is a block and burns");
-        }
-        helper.succeed();
-    }
-
     /**
      * Two siphons share a spawner. One that a signal holds takes no share, and let go again it takes it at once: the other one had
      * the whole spawner until its next look, so a short pulse every two seconds paid nearly two spawners for one.
@@ -703,7 +677,7 @@ public final class NothingForNothingTests {
      */
     @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true, batch = "a storm of the world's own")
     public static void aSeedingIsPaidWithItsOwnWaterAndNoneIsSoldInAStorm(GameTestHelper helper) {
-        int size = 2;
+        int size = TeslaArrayBlockEntity.seedSize();
         int water = 64_000;
         BlockPos centre = new BlockPos(12, 1, 12);
         BlockPos controller = MultiblockRigs.arrayPos(centre, size);

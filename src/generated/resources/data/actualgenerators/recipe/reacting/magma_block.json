@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "minecraft:lava"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:cobblestones/normal"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "minecraft:magma_block"
+    }
+  ]
+}

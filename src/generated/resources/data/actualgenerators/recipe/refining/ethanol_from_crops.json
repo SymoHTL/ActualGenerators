@@ -1,0 +1,35 @@
+{
+  "type": "actualgenerators:refining",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "minecraft:water"
+    }
+  ],
+  "fluid_results": [
+    {
+      "amount": 125,
+      "id": "actualgenerators:ethanol"
+    }
+  ],
+  "ingredients": [
+    {
+      "type": "neoforge:compound",
+      "children": [
+        {
+          "tag": "c:crops/potato"
+        },
+        {
+          "tag": "c:crops/wheat"
+        },
+        {
+          "tag": "c:crops/carrot"
+        },
+        {
+          "tag": "c:crops/beetroot"
+        }
+      ],
+      "count": 2
+    }
+  ]
+}

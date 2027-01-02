@@ -14,18 +14,6 @@ config client sounds.machineVolume int
 config client storm.bolts boolean
 config client storm.cloud boolean
 config client storm.rain boolean
-config server annihilation_furnace.capacityPerInteriorBlock long
-config server annihilation_furnace.energyPerHardness int
-config server annihilation_furnace.heatStrongPermille int
-config server annihilation_furnace.heatWeakPermille int
-config server annihilation_furnace.itemsPerInteriorBlock int
-config server annihilation_furnace.loadFloorPermille int
-config server annihilation_furnace.maxEnergyPerBlock long
-config server annihilation_furnace.maxHeight int
-config server annihilation_furnace.maxSize int
-config server annihilation_furnace.minEnergyPerBlock long
-config server annihilation_furnace.minHeight int
-config server annihilation_furnace.ticksPerOperation int
 config server arc_pylon.baseTicks int
 config server arc_pylon.capacity long
 config server arc_pylon.damage int
@@ -57,6 +45,7 @@ config server crude_blast_furnace.fuelTicksPerItem int
 config server crude_blast_furnace.heat int
 config server crude_blast_furnace.maxHeight int
 config server crude_blast_furnace.minHeight int
+config server crude_blast_furnace.smeltingTicks int
 config server crystal_charger.capacity long
 config server crystal_charger.crystalsAtOnce int
 config server crystal_charger.transferRate int
@@ -74,6 +63,7 @@ config server electric_blast_furnace.constantanCoilHeat int
 config server electric_blast_furnace.copperCoilHeat int
 config server electric_blast_furnace.energyPerItemTickPerHeat int
 config server electric_blast_furnace.energyTier int
+config server electric_blast_furnace.smeltingTicks int
 config server enchantment_combustor.capacity long
 config server enchantment_combustor.energyPerEnchantmentLevel int
 config server enchantment_combustor.ticksPerItem int
@@ -310,7 +300,6 @@ config server world_machines.positionsPerTick int
 config server world_machines.refusedAgainTicks int
 minecraft:armor_material actualgenerators:arc_suit
 minecraft:block actualgenerators:aluminum_block
-minecraft:block actualgenerators:annihilation_furnace
 minecraft:block actualgenerators:arc_pylon
 minecraft:block actualgenerators:bauxite_ore
 minecraft:block actualgenerators:beam_magnet
@@ -423,7 +412,6 @@ minecraft:block actualgenerators:ultimate_fluid_output_hatch
 minecraft:block actualgenerators:ultimate_item_input_hatch
 minecraft:block actualgenerators:ultimate_item_output_hatch
 minecraft:block actualgenerators:wolframite_ore
-minecraft:block_entity_type actualgenerators:annihilation_furnace
 minecraft:block_entity_type actualgenerators:arc_pylon
 minecraft:block_entity_type actualgenerators:block_shifter
 minecraft:block_entity_type actualgenerators:chemical_reactor
@@ -494,7 +482,6 @@ minecraft:fluid actualgenerators:thermal_sludge_flowing
 minecraft:item actualgenerators:aluminum_block
 minecraft:item actualgenerators:aluminum_dust
 minecraft:item actualgenerators:aluminum_ingot
-minecraft:item actualgenerators:annihilation_furnace
 minecraft:item actualgenerators:arc_boots
 minecraft:item actualgenerators:arc_caster
 minecraft:item actualgenerators:arc_chestplate
@@ -689,7 +676,6 @@ minecraft:item actualgenerators:uplink_module
 minecraft:item actualgenerators:wide_field_module
 minecraft:item actualgenerators:wolframite_ore
 minecraft:item actualgenerators:wrench
-minecraft:menu actualgenerators:annihilation_furnace
 minecraft:menu actualgenerators:arc_pylon
 minecraft:menu actualgenerators:block_shifter
 minecraft:menu actualgenerators:chemical_reactor
@@ -745,7 +731,6 @@ minecraft:recipe_type actualgenerators:drilling
 minecraft:recipe_type actualgenerators:growing
 minecraft:recipe_type actualgenerators:reacting
 minecraft:recipe_type actualgenerators:refining
-minecraft:sound_event actualgenerators:annihilation.roar
 minecraft:sound_event actualgenerators:chamber.crack
 minecraft:sound_event actualgenerators:chamber.work
 minecraft:sound_event actualgenerators:collider.beam
@@ -853,12 +838,6 @@ number upgrade_slot 0 ENERGY
 number upgrade_slot 1 SPEED
 number upgrade_slot 2 OVERCLOCK
 number upgrade_slot 3 STACK
-state actualgenerators:annihilation_furnace facing=east
-state actualgenerators:annihilation_furnace facing=north
-state actualgenerators:annihilation_furnace facing=south
-state actualgenerators:annihilation_furnace facing=west
-state actualgenerators:annihilation_furnace formed=false
-state actualgenerators:annihilation_furnace formed=true
 state actualgenerators:arc_pylon facing=east
 state actualgenerators:arc_pylon facing=north
 state actualgenerators:arc_pylon facing=south
@@ -1419,3 +1398,5 @@ word machine.multiblock.CoilPiece none
 word machine.multiblock.CoilPiece plain
 word machine.multiblock.CoilPiece ring_x
 word machine.multiblock.CoilPiece ring_z
+word processing.BlastMode alloys
+word processing.BlastMode smelting

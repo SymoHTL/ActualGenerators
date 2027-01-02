@@ -2,7 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
@@ -53,8 +53,8 @@ import java.util.function.Consumer;
 public class HatchTierTests {
     private static final String ARENA = "arena";
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
-    /** The middle of the east wall of a 3x7x3 box. */
-    private static final BlockPos WALL = CORNER.offset(2, 3, 1);
+    /** The middle of the east wall of an Electric Blast Furnace, in the course its hatches stand in. */
+    private static final BlockPos WALL = MultiblockRigs.furnaceOutlet(CORNER, 1);
 
     /**
      * A tier upgrade used while sneaking goes in, or the block says that it takes none. On a machine without tiers the click did
@@ -118,18 +118,18 @@ public class HatchTierTests {
         long[] plain = new long[1];
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> !pos.equals(WALL));
-                    helper.setBlock(WALL, ModBlocks.ENERGY_OUTPUT_HATCH.get());
+                    MultiblockRigs.buildElectricFurnace(helper, CORNER, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> !pos.equals(WALL));
+                    helper.setBlock(WALL, ModBlocks.ENERGY_INPUT_HATCH.get());
                 })
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    ElectricBlastFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertTrue(furnace.isFormed(), "the box stands with a plain energy hatch in its wall");
                     plain[0] = furnace.energyStorage().capacity();
                     helper.assertTrue(lent > 0, "a netherite energy hatch lends something");
-                    helper.setBlock(WALL, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(WALL, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    ElectricBlastFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertTrue(furnace.isFormed(), "a graded hatch is a hatch: the box still stands");
                     helper.assertValueEqual(furnace.energyStorage().capacity(), plain[0] + lent,
                             "and the buffer grew by what the netherite hatch lends");
@@ -137,10 +137,10 @@ public class HatchTierTests {
                     helper.assertTrue(hatch(helper, WALL).energyStorage() == furnace.energyStorage(),
                             "and the hatch's own window shows that buffer");
                     furnace.energyStorage().setEnergy(furnace.energyStorage().capacity());
-                    helper.setBlock(WALL, ModBlocks.ENERGY_OUTPUT_HATCH.get());
+                    helper.setBlock(WALL, ModBlocks.ENERGY_INPUT_HATCH.get());
                 })
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    ElectricBlastFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertValueEqual(furnace.energyStorage().capacity(), plain[0], "the plain hatch back: the plain buffer");
                     helper.assertValueEqual(furnace.energyStorage().stored(), plain[0] + lent,
                             "and every FE that was in it is still in it");
@@ -191,11 +191,11 @@ public class HatchTierTests {
         int each = ServerConfig.hatchItemsPerSlot(MachineTier.NETHERITE);
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> !pos.equals(WALL));
+                    MultiblockRigs.buildElectricFurnace(helper, CORNER, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> !pos.equals(WALL));
                     helper.setBlock(WALL, ModBlocks.ITEM_INPUT_HATCH.get());
                 })
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    ElectricBlastFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertTrue(furnace.isFormed(), "the box stands");
                     helper.assertValueEqual(hatch(helper, WALL).items().getSlots(), plainSlots, "a plain hatch has the plain slots");
                     helper.assertValueEqual(furnace.inputItems().getSlots(), plainSlots, "which are what the furnace works from");
@@ -204,7 +204,7 @@ public class HatchTierTests {
                     helper.setBlock(WALL, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
                 .thenExecuteAfter(5, () -> {
-                    AnnihilationFurnaceBlockEntity furnace = furnace(helper, controller);
+                    ElectricBlastFurnaceBlockEntity furnace = furnace(helper, controller);
                     helper.assertTrue(furnace.isFormed(), "a graded hatch is a hatch");
                     HatchBlockEntity hatch = hatch(helper, WALL);
                     helper.assertValueEqual(hatch.items().getSlots(), slots, "a netherite hatch has the netherite slots");
@@ -213,7 +213,7 @@ public class HatchTierTests {
                     helper.assertValueEqual(furnace.inputItems().capacity(), (long) slots * each, "at that capacity");
                     helper.assertTrue(hatch.items().insertItem(0, new ItemStack(Items.COBBLESTONE, each), false).isEmpty(),
                             "a slot takes the whole count");
-                    helper.assertValueEqual(furnace.held(), each, "which the furnace counts as held");
+                    helper.assertValueEqual(furnace.inputItems().count(), each, "which the furnace counts as held");
                 })
                 .thenSucceed();
     }
@@ -245,7 +245,7 @@ public class HatchTierTests {
                 .thenSucceed();
     }
 
-    private static AnnihilationFurnaceBlockEntity furnace(GameTestHelper helper, BlockPos pos) {
+    private static ElectricBlastFurnaceBlockEntity furnace(GameTestHelper helper, BlockPos pos) {
         return helper.getBlockEntity(pos);
     }
 

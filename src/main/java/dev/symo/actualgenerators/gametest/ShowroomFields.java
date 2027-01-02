@@ -20,9 +20,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The Factory's stone fields, in the {@link ShowroomOre Ore Works} for the crushers and in the
- * {@link ShowroomPower Power House} for the furnace: two rows of cells between water and lava with
- * a Block Shifter in front. A cell it empties is stone again as soon as the lava has run into it.
+ * The stone fields of the Factory's {@link ShowroomOre Ore Works}, for the crushers: two rows of
+ * cells between water and lava with a Block Shifter in front. A cell it empties is stone again as soon as the lava has run into it.
  * The water falls into a hole before it, so it never comes to the lava itself. Glass round it; the
  * lava lights the place.
  */

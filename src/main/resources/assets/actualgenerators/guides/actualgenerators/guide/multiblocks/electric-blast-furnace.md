@@ -14,7 +14,8 @@ item_ids:
 
 The Electric Blast Furnace runs on FE. It makes <ItemLink id="silicon" />, <ItemLink id="constantan_ingot" />,
 <ItemLink id="aluminum_ingot" /> and <ItemLink id="tungsten_ingot" />, and it produces
-<ItemLink id="steel_ingot" /> twice as fast as the <ItemLink id="crude_blast_furnace" />.
+<ItemLink id="steel_ingot" /> twice as fast as the <ItemLink id="crude_blast_furnace" />. It can also do the work of many
+vanilla furnaces.
 
 <Multiblock id="electric_blast_furnace">
   <BlockAnnotationTemplate id="actualgenerators:copper_heating_coil">
@@ -63,13 +64,31 @@ but works faster. The energy per item is the same.
 <RecipeFor id="constantan_heating_coil" />
 </Row>
 
+## Smelting Mode
+
+Click the mode button in the window to switch between two modes:
+
+- **Alloys**: the furnace makes the recipes listed below.
+- **Smelting**: the furnace smelts everything that a vanilla furnace smelts, such as ores, sand and food.
+
+| | Copper Heating Coils | Constantan Heating Coils |
+|---|---|---|
+| Time per batch | <Number of="floor((electric_blast_furnace.smeltingTicks + electric_blast_furnace.copperCoilHeat - 1) / electric_blast_furnace.copperCoilHeat)" unit="ticks" /> | <Number of="floor((electric_blast_furnace.smeltingTicks + electric_blast_furnace.constantanCoilHeat - 1) / electric_blast_furnace.constantanCoilHeat)" unit="ticks" /> |
+| Energy per item | <Number of="floor((electric_blast_furnace.smeltingTicks + electric_blast_furnace.copperCoilHeat - 1) / electric_blast_furnace.copperCoilHeat) * energy_tiers.energyPerTick[2]" unit="FE" /> | <Number of="floor((electric_blast_furnace.smeltingTicks + electric_blast_furnace.constantanCoilHeat - 1) / electric_blast_furnace.constantanCoilHeat) * energy_tiers.energyPerTick[2] * electric_blast_furnace.constantanCoilHeat / electric_blast_furnace.copperCoilHeat" unit="FE" /> |
+
+- A batch contains only one kind of item. If the input hatches hold several kinds, the furnace takes turns.
+- A batch that has already started is finished before the mode changes.
+- You do not get experience for the smelted items.
+- With **Auto-input** on, the input hatches take in everything that can be smelted. Add a <ItemLink id="filter" /> to a hatch
+  to choose what it takes in.
+
 ## Recipes
 
 <Recipes type="blast_smelting" />
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_power, too_cold, no_item_input_hatch, no_item_output_hatch, no_room" />
+<Status ids="not_formed, no_power, too_cold, no_recipe.alloys, no_recipe.smelting, no_item_input_hatch, no_item_output_hatch, no_room" />
 
 ## Crafting
 

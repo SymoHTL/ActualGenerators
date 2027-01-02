@@ -101,7 +101,6 @@ public final class RecipePageTests {
             }
         }
         Map<String, List<Worth>> eaten = new LinkedHashMap<>();
-        eaten.put("annihilation", Worth.annihilation());
         eaten.put("photovore", Worth.photovore());
         eaten.put("combustor", Worth.combustor(helper.getLevel().registryAccess()));
         eaten.put("blast fuel", Worth.blastFuel());
@@ -198,7 +197,7 @@ public final class RecipePageTests {
                 pages.put(what, RecipePage.of(crushing));
             }
         }
-        List.of(Worth.annihilation(), Worth.photovore(), Worth.combustor(helper.getLevel().registryAccess()), Worth.blastFuel(), Worth.brine())
+        List.of(Worth.photovore(), Worth.combustor(helper.getLevel().registryAccess()), Worth.blastFuel(), Worth.brine())
                 .forEach(worths -> worths.forEach(worth -> pages.put(ActualGenerators.MODID + ": what " + worth.name() + " is worth", worth.page())));
         return pages;
     }

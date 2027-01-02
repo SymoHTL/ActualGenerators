@@ -11,7 +11,6 @@ import net.minecraft.world.level.ItemLike;
 
 /** The pages of a machine that eats things: what each is worth to it ({@link Worth}). */
 public class WorthCategory extends PageCategory<Worth> {
-    public static final RecipeType<Worth> ANNIHILATION = type("annihilation");
     public static final RecipeType<Worth> PHOTOVORE = type("photovore");
     public static final RecipeType<Worth> COMBUSTOR = type("combustor");
     public static final RecipeType<Worth> FUEL = type("blast_fuel");

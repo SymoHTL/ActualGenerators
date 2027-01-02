@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.machine;
 import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -52,8 +51,6 @@ public final class MachineSummary {
     /** How many hatches in its walls work for the machine on the other side. */
     private static final String KEY_TAKEN = "Taken";
     private static final String KEY_BATCH = "Batch";
-    private static final String KEY_EFFICIENCY = "Efficiency";
-    private static final String KEY_HEAT = "Heat";
     /** The Electric Blast Furnace's heat: its worst coil, the number that decides what it can make. */
     private static final String KEY_COIL_HEAT = "CoilHeat";
     /** What a chemical plant works on, by registry id, and whether that id is a fluid's. */
@@ -144,10 +141,6 @@ public final class MachineSummary {
                 data.putBoolean(KEY_MAKING_FLUID, plant.makingFluid());
             }
         }
-        if (controller instanceof AnnihilationFurnaceBlockEntity furnace) {
-            data.putInt(KEY_EFFICIENCY, (furnace.efficiencyPermille() + 5) / 10);
-            data.putInt(KEY_HEAT, (furnace.heatPermille() + 5) / 10);
-        }
     }
 
     /** The lines of what {@link #tell} wrote, from the top. */
@@ -191,11 +184,6 @@ public final class MachineSummary {
         Component making = making(data);
         if (making != null) {
             lines.add(new Line(making));
-        }
-        if (data.contains(KEY_EFFICIENCY)) {
-            int efficiency = data.getInt(KEY_EFFICIENCY);
-            lines.add(new Line(Component.translatable("jade.actualgenerators.efficiency", Numbers.grouped(efficiency),
-                    Numbers.grouped(data.getInt(KEY_HEAT))).withStyle(efficiency < 100 ? ChatFormatting.GOLD : ChatFormatting.GREEN)));
         }
         if (data.contains(KEY_FREQUENCY)) {
             // Whether the crusher knows this material yet is the difference between a run that

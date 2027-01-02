@@ -42,7 +42,6 @@ These multiblocks accept no upgrades. Build them larger instead:
 
 - [Crude Blast Furnace](../multiblocks/crude-blast-furnace.md)
 - [Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md)
-- [Annihilation Furnace](../generators/annihilation-furnace.md)
 - [Tesla Array](../generators/tesla-array.md)
 - [Flux Vault](../storage/flux-vault.md), [Stratum Tank](../storage/stratum-tank.md) and [Depot](../storage/depot.md)
 

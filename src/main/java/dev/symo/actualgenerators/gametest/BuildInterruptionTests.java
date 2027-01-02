@@ -1,12 +1,11 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -41,7 +40,7 @@ import java.util.function.Consumer;
  *
  * <p>Seven ways to lose the player (a logout, a death, another dimension, walking off, the
  * controller saved and loaded, a claim that starts saying no, a second press) against three
- * jobs: a build of the smallest furnace, a resize of it to 5x7x5 stopped while the old walls
+ * jobs: a build of a Stratum Tank of five, a resize of it to seven stopped while the old walls
  * come down, and the same resize stopped while the new ones go up. For each of the twenty-one:
  * the job stops, nothing is laid or taken down after the loss, no casing is made or lost
  * (standing, carried and on the ground add up to what there was), the player is told why where
@@ -54,32 +53,38 @@ import java.util.function.Consumer;
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class BuildInterruptionTests {
-    private static final String ARENA = AnnihilationFurnaceTests.ARENA;
-    private static final BlockPos CORNER = AnnihilationFurnaceTests.CORNER;
-    private static final BlockPos CONTROLLER = MultiblockRigs.controllerPos(CORNER, AnnihilationFurnaceTests.WIDTH);
+    private static final String ARENA = MultiblockBoxTests.ARENA;
+    private static final BlockPos CORNER = MultiblockBoxTests.CORNER;
+    /** The small cube and the one it grows into: their walls take more than one tick to come down and to go up. */
+    private static final int SIZE = 5;
+    private static final int LARGER = 7;
+    private static final BlockPos CONTROLLER = MultiblockRigs.controllerPos(CORNER, SIZE);
+    /** Room for both, the floor the larger one's bottom course stands in included. */
+    private static final BlockPos ROOM_FROM = CORNER.offset(-1, 0, 0);
+    private static final BlockPos ROOM_TO = ROOM_FROM.offset(LARGER - 1, LARGER - 1, LARGER - 1);
 
     private static final String STOPPED = "message.actualgenerators.build.stopped";
     private static final String TOO_FAR = "message.actualgenerators.build.tooFar";
     private static final String REFUSED = "message.actualgenerators.build.refused";
 
     /** The small shell and the big one, each without its controller. */
-    private static final int SMALL = 57;
-    private static final int BIG = 129;
-    /** What a resize from the small box to the big one takes down, and lays. */
-    private static final int DOWN = 25;
-    private static final int UP = 97;
+    private static final int SMALL = MultiblockBoxTests.shellOf(SIZE);
+    private static final int BIG = MultiblockBoxTests.shellOf(LARGER);
+    /** What a resize from the small box to the big one takes down, and lays: the front and the floor of the small one stay. */
+    private static final int DOWN = SMALL - (2 * SIZE * SIZE - SIZE - 1);
+    private static final int UP = BIG - (SMALL - DOWN);
 
     private BuildInterruptionTests() {
     }
 
     /** What the controller is doing when its player is lost. */
     private enum Job {
-        /** The smallest furnace out of the inventory, one tick in: sixteen of 57 laid. */
-        BUILD("a build", 1, 64, 0, SMALL),
-        /** A resize one tick in: sixteen of the 25 old casings down, nothing new laid. */
-        COMING_DOWN("a resize taking the old walls down", 1, 128, SMALL, BIG),
-        /** The same resize three ticks in: the old walls are down, 23 of the 97 new casings laid. */
-        GOING_UP("a resize laying the new walls", 3, 128, SMALL, BIG);
+        /** The small box out of the inventory, one tick in: sixteen of 97 laid. */
+        BUILD("a build", 1, 128, 0, SMALL),
+        /** A resize one tick in: sixteen of the 53 old casings down, nothing new laid. */
+        COMING_DOWN("a resize taking the old walls down", 1, 192, SMALL, BIG),
+        /** The same resize five ticks in: the old walls are down, 27 of the 173 new casings laid. */
+        GOING_UP("a resize laying the new walls", 5, 192, SMALL, BIG);
 
         private final String name;
         private final int ticksIn;
@@ -173,7 +178,7 @@ public final class BuildInterruptionTests {
             }
             // A death throws what was carried about; held here, so none of it leaves the test.
             for (ItemEntity item : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(eye, eye).inflate(1.0),
-                    item -> item.getItem().is(ModItems.EXTREME_TEMPERATURE_CASING.get()))) {
+                    item -> item.getItem().is(ModItems.MACHINE_CASING.get()))) {
                 item.setDeltaMovement(Vec3.ZERO);
                 item.setNoGravity(true);
                 dropped.add(item);
@@ -456,7 +461,7 @@ public final class BuildInterruptionTests {
                 .thenExecute(() -> layOut(helper, job, player))
                 .thenExecuteAfter(5, () -> begin(helper, job, player))
                 .thenExecuteAfter(job.ticksIn, () -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
                     int left = machine.buildLeft();
                     boolean midWay = switch (job) {
                         case BUILD -> left > 0 && left < SMALL;
@@ -471,7 +476,7 @@ public final class BuildInterruptionTests {
                             "the rig: casings standing, carried and on the ground as " + loss.name);
                 })
                 .thenExecuteAfter(3, () -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
                     helper.assertTrue(!machine.isBuilding(), what + ": three ticks on it is still at work");
                     helper.assertValueEqual(standing(helper), stoodAtTheLoss[0],
                             what + ": casings standing three ticks on (nothing is laid or taken down without the player)");
@@ -487,19 +492,19 @@ public final class BuildInterruptionTests {
                 })
                 .thenExecuteAfter(40, () -> {
                     loss.over();
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
                     helper.assertTrue(machine.isFormed(), what + ": the next press of the tab does not finish the box ("
                             + standing(helper) + " of " + job.standsLast + " casings stand, " + machine.buildBlocked()
                             + " in the way, " + machine.buildRefused() + " refused)");
                     if (job.resizes()) {
-                        helper.assertValueEqual(machine.structure().sizeX(), 5, what + ": the box's width after the next press");
-                        helper.assertValueEqual(machine.structure().sizeZ(), 5, what + ": the box's depth after the next press");
+                        helper.assertValueEqual(machine.structure().sizeX(), LARGER, what + ": the box's width after the next press");
+                        helper.assertValueEqual(machine.structure().sizeZ(), LARGER, what + ": the box's depth after the next press");
                     }
                     helper.assertValueEqual(standing(helper), job.standsLast, what + ": casings standing in the finished box");
                     helper.assertValueEqual(carried(back[0]), everyCasing - job.standsLast,
                             what + ": casings the player is left with (none made, none lost)");
                     if (back[0] == player && loss.onTheGround() == 0) {
-                        helper.assertValueEqual(LogicPadTests.newsOf(player, ModItems.EXTREME_TEMPERATURE_CASING.get()), carried(player) - job.given,
+                        helper.assertValueEqual(LogicPadTests.newsOf(player, ModItems.MACHINE_CASING.get()), carried(player) - job.given,
                                 what + ": casings the player was told went out of the inventory and came back into it");
                     }
                 })
@@ -509,29 +514,23 @@ public final class BuildInterruptionTests {
     /** What stands before the press, and the casings in the player's hands. */
     private static void layOut(GameTestHelper helper, Job job, ServerPlayer player) {
         // The floor under the bigger box is dug out first, as a player has to.
-        for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, 0, 4))) {
-            helper.setBlock(pos, Blocks.AIR);
-        }
-        AnnihilationFurnaceTests.clearBox(helper);
+        BlockPos.betweenClosed(ROOM_FROM, ROOM_TO).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
         if (job.resizes()) {
-            MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(),
-                    AnnihilationFurnaceTests.WIDTH, AnnihilationFurnaceTests.HEIGHT, AnnihilationFurnaceTests.DEPTH,
-                    pos -> true);
+            MultiblockRigs.buildBox(helper, CORNER, ModBlocks.STRATUM_TANK.get(), SIZE, SIZE, SIZE, pos -> true);
         } else {
-            helper.setBlock(CONTROLLER, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState()
+            helper.setBlock(CONTROLLER, ModBlocks.STRATUM_TANK.get().defaultBlockState()
                     .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
         }
-        player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), job.given));
+        player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), job.given));
     }
 
     /** The press that starts the job, a few ticks after {@link #layOut}. */
     private static void begin(GameTestHelper helper, Job job, ServerPlayer player) {
-        AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+        StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
         if (job.resizes()) {
             helper.assertTrue(machine.isFormed(), "the rig: the small box stands");
-            machine.setPreviewSize(Extent.WIDTH, 5);
-            machine.setPreviewSize(Extent.DEPTH, 5);
         }
+        MultiblockBoxTests.resizeTo(machine, job.resizes() ? LARGER : SIZE);
         helper.assertValueEqual(standing(helper), job.standsFirst, "the rig: casings standing before the press");
         pressTheTab(helper, player);
         helper.assertTrue(machine.isBuilding(), "the rig: the press started " + job.name);
@@ -546,19 +545,19 @@ public final class BuildInterruptionTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void whatOthersLayUnderABuildIsNeitherLaidAgainNorBroken(GameTestHelper helper) {
         ServerPlayer player = builder(helper);
-        BlockPos byHand = CORNER.above(AnnihilationFurnaceTests.HEIGHT - 1);
+        BlockPos byHand = CORNER.above(SIZE - 1);
         BlockPos foreign = byHand.east();
         helper.startSequence()
                 .thenExecute(() -> layOut(helper, Job.BUILD, player))
                 .thenExecuteAfter(5, () -> begin(helper, Job.BUILD, player))
                 .thenExecuteAfter(Job.BUILD.ticksIn, () -> {
                     helper.assertTrue(helper.getBlockState(byHand).isAir() && helper.getBlockState(foreign).isAir(), "the rig: the build is not up there yet");
-                    helper.setBlock(byHand, ModBlocks.EXTREME_TEMPERATURE_CASING.get());
+                    helper.setBlock(byHand, ModBlocks.MACHINE_CASING.get());
                     helper.setBlock(foreign, Blocks.OBSIDIAN);
                 })
                 .thenIdle(20)
                 .thenExecute(() -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
                     helper.assertTrue(!machine.isBuilding() && !machine.isFormed(), "the rig: the build has ended with a hole in it");
                     helper.assertTrue(helper.getBlockState(foreign).is(Blocks.OBSIDIAN), "a block somebody laid under a build is broken by it");
                     helper.assertValueEqual(standing(helper), SMALL - 1, "casings standing beside what was in the way");
@@ -569,30 +568,8 @@ public final class BuildInterruptionTests {
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isFormed(), "the next press leaves the hole");
+                    helper.assertTrue(MultiblockBoxTests.tank(helper, CONTROLLER).isFormed(), "the next press leaves the hole");
                     helper.assertValueEqual(carried(player), Job.BUILD.given - (SMALL - 1), "casings carried with the box whole");
-                })
-                .thenSucceed();
-    }
-
-    /** A bucket emptied where a running Build has a wall to lay is a block in the way as any other: the source was laid over and gone. */
-    @GameTest(template = ARENA, timeoutTicks = 200)
-    public static void aSourcePouredUnderABuildIsNotLaidOver(GameTestHelper helper) {
-        ServerPlayer player = builder(helper);
-        BlockPos poured = CORNER.above(AnnihilationFurnaceTests.HEIGHT - 1).east();
-        helper.startSequence()
-                .thenExecute(() -> layOut(helper, Job.BUILD, player))
-                .thenExecuteAfter(5, () -> begin(helper, Job.BUILD, player))
-                .thenExecuteAfter(Job.BUILD.ticksIn, () -> {
-                    helper.assertTrue(helper.getBlockState(poured).isAir(), "the rig: the build is not up there yet");
-                    helper.setBlock(poured, ModBlocks.CORIUM.get());
-                })
-                .thenIdle(20)
-                .thenExecute(() -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
-                    helper.assertTrue(helper.getLevel().getFluidState(helper.absolutePos(poured)).isSource(), "a source of Corium poured under a build is laid over");
-                    helper.assertTrue(!machine.isBuilding() && !machine.isFormed(), "the rig: the build has ended with a hole in it");
-                    helper.assertValueEqual(machine.buildBlocked(), 1, "spots the window says something is in the way of");
                 })
                 .thenSucceed();
     }
@@ -610,12 +587,12 @@ public final class BuildInterruptionTests {
                     begin(helper, Job.COMING_DOWN, player);
                     // The lowest wall of the old box that is inside the new one: the last to come down.
                     swapped[0] = CORNER.offset(0, 1, 1);
-                    helper.assertTrue(helper.getBlockState(swapped[0]).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get()), "the rig: a wall stands there");
+                    helper.assertTrue(helper.getBlockState(swapped[0]).is(ModBlocks.MACHINE_CASING.get()), "the rig: a wall stands there");
                     helper.setBlock(swapped[0], Blocks.OBSIDIAN);
                 })
                 .thenIdle(30)
                 .thenExecute(() -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
                     helper.assertTrue(!machine.isBuilding(), "the rig: the resize has ended");
                     helper.assertTrue(helper.getBlockState(swapped[0]).is(Blocks.OBSIDIAN), "a block swapped under a resize is taken down with the old walls");
                     helper.assertValueEqual(standing(helper) + carried(player), before[0] - 1, "casings standing and carried, all but the one that was swapped");
@@ -624,7 +601,7 @@ public final class BuildInterruptionTests {
                 })
                 .thenIdle(20)
                 .thenExecute(() -> {
-                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isFormed(), "with it gone the bigger box does not stand");
+                    helper.assertTrue(MultiblockBoxTests.tank(helper, CONTROLLER).isFormed(), "with it gone the bigger box does not stand");
                     helper.assertValueEqual(standing(helper), BIG, "casings of the bigger box");
                     helper.assertValueEqual(standing(helper) + carried(player), before[0] - 1, "casings standing and carried in the end");
                 })
@@ -658,10 +635,10 @@ public final class BuildInterruptionTests {
                 .thenExecuteAfter(job.ticksIn, () -> {
                     LogicPadTests.rightClick(helper, player, CONTROLLER, false);
                     assertFrontAndWord(helper, player, job.name + " under way", Direction.NORTH, "message.actualgenerators.wrench.building");
-                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isBuilding(),
+                    helper.assertTrue(MultiblockBoxTests.tank(helper, CONTROLLER).isBuilding(),
                             job.name + " goes on after the click");
                     pressTheTab(helper, player);
-                    helper.assertTrue(!AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isBuilding(),
+                    helper.assertTrue(!MultiblockBoxTests.tank(helper, CONTROLLER).isBuilding(),
                             "the rig: a second press stops " + job.name);
                     LogicPadTests.rightClick(helper, player, CONTROLLER, false);
                     if (job.resizes()) {
@@ -689,15 +666,14 @@ public final class BuildInterruptionTests {
     }
 
     private static int carried(ServerPlayer player) {
-        return player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get());
+        return player.getInventory().countItem(ModItems.MACHINE_CASING.get());
     }
 
     /** Casings standing anywhere the small box or the big one has a block. */
     private static int standing(GameTestHelper helper) {
         int found = 0;
-        for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0),
-                CORNER.offset(3, AnnihilationFurnaceTests.HEIGHT - 1, 4))) {
-            if (helper.getBlockState(pos).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get())) {
+        for (BlockPos pos : BlockPos.betweenClosed(ROOM_FROM, ROOM_TO)) {
+            if (helper.getBlockState(pos).is(ModBlocks.MACHINE_CASING.get())) {
                 found++;
             }
         }
@@ -709,7 +685,7 @@ public final class BuildInterruptionTests {
      * and its popover's Rebuild): Build while nothing stands, Rebuild while a box does.
      */
     private static void pressTheTab(GameTestHelper helper, ServerPlayer player) {
-        AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+        StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
         if (!(helper.getBlockEntity(CONTROLLER) instanceof MenuProvider provider)) {
             throw new GameTestAssertException("the rig: no window on the controller");
         }
@@ -730,9 +706,9 @@ public final class BuildInterruptionTests {
                 .thenExecuteAfter(5, () -> begin(helper, Job.COMING_DOWN, player))
                 .thenExecuteAfter(Job.COMING_DOWN.ticksIn, () -> {
                     pressTheTab(helper, player);
-                    helper.assertTrue(!AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isBuilding() && standing(helper) > 0,
+                    helper.assertTrue(!MultiblockBoxTests.tank(helper, CONTROLLER).isBuilding() && standing(helper) > 0,
                             "the rig: half of the old walls are up");
-                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, AnnihilationFurnaceTests.HEIGHT - 1, 4))) {
+                    for (BlockPos pos : BlockPos.betweenClosed(ROOM_FROM, ROOM_TO)) {
                         if (!pos.equals(CONTROLLER)) {
                             helper.setBlock(pos, Blocks.AIR);
                         }
@@ -750,7 +726,7 @@ public final class BuildInterruptionTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aBuildWallsNobodyIn(GameTestHelper helper) {
         ServerPlayer player = builder(helper);
-        BlockPos spot = CORNER.above(AnnihilationFurnaceTests.HEIGHT - 1).east();
+        BlockPos spot = CORNER.above(SIZE - 1).east();
         Chicken[] there = new Chicken[1];
         helper.startSequence()
                 .thenExecute(() -> layOut(helper, Job.BUILD, player))
@@ -762,7 +738,7 @@ public final class BuildInterruptionTests {
                 })
                 .thenIdle(20)
                 .thenExecute(() -> {
-                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, CONTROLLER);
                     helper.assertTrue(!machine.isBuilding(), "the rig: the build has ended");
                     helper.assertTrue(helper.getBlockState(spot).isAir(), "a wall is built through the chicken that stands there");
                     helper.assertValueEqual(there[0].getHealth(), there[0].getMaxHealth(), "the chicken's health");
@@ -773,7 +749,7 @@ public final class BuildInterruptionTests {
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isFormed(), "the next press leaves the hole");
+                    helper.assertTrue(MultiblockBoxTests.tank(helper, CONTROLLER).isFormed(), "the next press leaves the hole");
                     helper.assertValueEqual(carried(player), Job.BUILD.given - SMALL, "casings carried with the box whole");
                 })
                 .thenSucceed();

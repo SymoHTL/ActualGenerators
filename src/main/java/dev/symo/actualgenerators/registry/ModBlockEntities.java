@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
@@ -113,10 +112,6 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ArcPylonBlockEntity>> ARC_PYLON =
             registerMachine("arc_pylon", ArcPylonBlockEntity::new, ModBlocks.ARC_PYLON);
-
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnnihilationFurnaceBlockEntity>>
-            ANNIHILATION_FURNACE = registerMachine(
-                    "annihilation_furnace", AnnihilationFurnaceBlockEntity::new, ModBlocks.ANNIHILATION_FURNACE);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrudeBlastFurnaceBlockEntity>>
             CRUDE_BLAST_FURNACE = registerMachine(

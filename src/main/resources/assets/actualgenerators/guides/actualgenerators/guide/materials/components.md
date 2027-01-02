@@ -47,12 +47,12 @@ The Chemical Reactor makes 1 Circuit Board from 1 Polymer, 1 Glass Pane and 1 Co
 ## Lithium Carbonate
 
 The Refinery turns 4 buckets of Thermal Brine into 1 Lithium Carbonate, 4 <ItemLink id="salt" /> and 1 bucket of Thermal
-Sludge. Thermal Brine comes from a <ItemLink id="geothermal_tap" />.
+Sludge. Thermal Brine comes from a <ItemLink id="geothermal_tap" />. This recipe does not accept the brine of other mods.
 
 ## Corium
 
-The Chemical Reactor turns 1 bucket of Thermal Sludge into 1 bucket of Corium. Corium is the best heat source for the
-<ItemLink id="annihilation_furnace" />.
+The Chemical Reactor turns 1 bucket of Thermal Sludge into 1 bucket of Corium. Corium is a fluid that is
+hotter than lava. No recipe uses it yet.
 
 **Do not step into Corium.** It deals <Number of="corium.damagePerHit" unit="damage" /> per hit, while lava deals 4. It also
 destroys items that fall into it. Fire Resistance protects you.

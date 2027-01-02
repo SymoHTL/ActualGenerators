@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.gametest.PipeBenchmark.Moved;
 import dev.symo.actualgenerators.gametest.PipeBenchmark.Setting;
 import dev.symo.actualgenerators.gametest.PipeBenchmark.Step;
 import dev.symo.actualgenerators.gametest.PipeBenchmark.Store;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
@@ -124,7 +123,6 @@ public final class BenchStations {
                 new Empty(),
                 new PadsItems(),
                 new PadsFluidEnergy(),
-                new Furnace(),
                 new BlastFurnace(),
                 new ElectricFurnace(),
                 new ChemicalPlant(ChemicalRecipe.Kind.REFINING),
@@ -581,7 +579,7 @@ public final class BenchStations {
                 case SHELL -> state.is(controller.shellCasing())
                         || state.getBlock() instanceof HatchBlock hatch && controller.acceptsHatch(hatch.kind(), hatch.direction());
                 case SPECIAL -> controller.specialAccepts(min, max, pos, state);
-                case INTERIOR -> controller.interiorAccepts(pos, state, pos.getY() == min.getY() + 1);
+                case INTERIOR -> controller.interiorAccepts(pos, state);
                 default -> true;
             };
             if (!fits) {
@@ -980,80 +978,6 @@ public final class BenchStations {
     }
 
     // ------------------------------------------------------------------ the multiblocks, each at its largest
-
-    /** The Annihilation Furnace at the largest box the config allows, a corium floor, fed stone. */
-    private static final class Furnace extends Station {
-        private final EnergyBalanceTests.Meter meter = new EnergyBalanceTests.Meter();
-
-        Furnace() {
-            super("annihilation_furnace", "burning");
-        }
-
-        private static int width() {
-            return ServerConfig.valueOr(ServerConfig.ANNIHILATION_MAX_SIZE, 7);
-        }
-
-        private static int height() {
-            return ServerConfig.valueOr(ServerConfig.ANNIHILATION_MAX_HEIGHT, 15);
-        }
-
-        @Override
-        public Vec3i claim() {
-            return new Vec3i(width() + 4, height() + 2, width() + 4);
-        }
-
-        @Override
-        void raise(GameTestHelper helper) {
-            int width = width();
-            int height = height();
-            MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), width, height, width, pos -> true);
-            // The netherite grade: a batch of the largest box is more than the plain hatch holds.
-            helper.setBlock(CORNER.offset(0, height / 2, width / 2),
-                    ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
-            for (int x = 1; x < width - 1; x++) {
-                for (int z = 1; z < width - 1; z++) {
-                    helper.setBlock(CORNER.offset(x, 1, z), ModBlocks.CORIUM.get());
-                }
-            }
-        }
-
-        private AnnihilationFurnaceBlockEntity box() {
-            return EnergyBalanceTests.at(helper(), MultiblockRigs.controllerPos(CORNER, width()),
-                    AnnihilationFurnaceBlockEntity.class);
-        }
-
-        @Override
-        void opened() {
-            meter.reset();
-        }
-
-        @Override
-        void tick() {
-            AnnihilationFurnaceBlockEntity box = box();
-            EnergyBalanceTests.run(box, () -> EnergyBalanceTests.stoke(box, Items.STONE), meter);
-        }
-
-        @Override
-        String report() {
-            AnnihilationFurnaceBlockEntity box = box();
-            return String.format(Locale.ROOT, "%,.0f FE a tick, busy %d %%, %dx%dx%d, a batch of %d, heat %d permille",
-                    meter.perTick(), meter.dutyPercent(), box.standingSize(Extent.WIDTH), box.standingSize(Extent.HEIGHT),
-                    box.standingSize(Extent.DEPTH), box.maxBatch(), box.heatPermille());
-        }
-
-        @Override
-        @Nullable String fault() {
-            AnnihilationFurnaceBlockEntity box = box();
-            if (!box.isFormed()) {
-                return "the furnace is not formed";
-            }
-            String size = notTheLargest(box);
-            if (size != null) {
-                return size;
-            }
-            return meter.perTick() > 0 ? null : "it made no power";
-        }
-    }
 
     /** The Crude Blast Furnace at its tallest, charged and emptied every tick. */
     private static final class BlastFurnace extends Station {

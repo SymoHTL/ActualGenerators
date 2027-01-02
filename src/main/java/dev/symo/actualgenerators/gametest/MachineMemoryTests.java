@@ -71,7 +71,7 @@ public final class MachineMemoryTests {
     /** Bytes the others may keep: what they had on 2026-12-31, and a tenth. Of the three stores ten kilobytes are the rings of their statistics. */
     private static final Map<String, Long> MOST = Map.ofEntries(
             Map.entry("logic_pad", 560L), Map.entry("energy_injector", 900L), Map.entry("crate", 200L), Map.entry("flux_rack", 200L),
-            Map.entry("photovore", 1_570L), Map.entry("annihilation_furnace", 1_900L), Map.entry("geothermal_tap", 1_900L),
+            Map.entry("photovore", 1_570L), Map.entry("geothermal_tap", 1_900L),
             Map.entry("tesla_array", 1_900L), Map.entry("crude_blast_furnace", 1_960L), Map.entry("electric_blast_furnace", 2_000L),
             Map.entry("chemical_reactor", 2_160L), Map.entry("refinery", 2_160L), Map.entry("growth_chamber", 2_160L),
             Map.entry("particle_collider", 2_200L), Map.entry("drilling_rig", 2_370L), Map.entry("arc_pylon", 2_640L),

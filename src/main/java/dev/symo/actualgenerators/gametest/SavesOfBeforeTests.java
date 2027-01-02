@@ -40,7 +40,8 @@ import java.util.stream.Stream;
  * wrote down back then comes back with every value it had. The frozen lists see a key that is gone; only this sees one
  * that is read as another type, a constant that has another name or place, a value that is thrown away.
  *
- * <p>A file is only ever added, one a release, and never written again: the version that made it is gone.
+ * <p>A file is only ever added, one a release, and never written again: the version that made it is gone. A sample of a block or
+ * an item that was taken out of the mod ({@code frozen-retired.txt}) is passed over.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -59,6 +60,7 @@ public final class SavesOfBeforeTests {
         Map<ResourceLocation, Resource> files = helper.getLevel().getServer().getResourceManager()
                 .listResources(FOLDER, file -> file.getNamespace().equals(ActualGenerators.MODID));
         everyFileIsRead(files.keySet());
+        Set<String> retired = FrozenIdTests.retired();
         Map<String, String> wrong = new LinkedHashMap<>();
         files.forEach((file, resource) -> {
             ListTag samples;
@@ -69,7 +71,10 @@ public final class SavesOfBeforeTests {
             }
             helper.assertTrue(samples.size() >= FEWEST_SAMPLES, "only " + samples.size() + " samples in " + file);
             for (Tag entry : samples) {
-                sample(file.getPath(), (CompoundTag) entry, registries, wrong);
+                String id = ((CompoundTag) entry).getCompound(SaveRecorder.SAVED).getString("id");
+                if (!retired.contains("minecraft:block_entity_type " + id) && !retired.contains("minecraft:item " + id)) {
+                    sample(file.getPath(), (CompoundTag) entry, registries, wrong);
+                }
             }
         });
         if (!wrong.isEmpty()) {

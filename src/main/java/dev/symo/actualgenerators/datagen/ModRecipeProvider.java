@@ -22,6 +22,7 @@ import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -50,6 +52,7 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 import net.neoforged.neoforge.common.crafting.CompoundIngredient;
+import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
@@ -99,6 +102,20 @@ public class ModRecipeProvider extends RecipeProvider {
         // first because a player always has cobble to spare.
         crush(output, "gravel", Ingredient.of(Items.COBBLESTONE), 1, new ItemStack(Items.GRAVEL), 40);
         crush(output, "sand", Ingredient.of(Items.GRAVEL), 1, new ItemStack(Items.SAND), 40);
+        // Three and not the four it is made of: a tuned crusher shakes one more loose now and then, and that has to stay under
+        // what went in. Gate RecipeLoopTests.
+        crush(output, "sand_from_sandstone", Ingredient.of(Tags.Items.SANDSTONE_UNCOLORED_BLOCKS), 1, new ItemStack(Items.SAND, 3), 40);
+        crush(output, "red_sand_from_sandstone", Ingredient.of(Tags.Items.SANDSTONE_RED_BLOCKS), 1, new ItemStack(Items.RED_SAND, 3), 40);
+
+        // What a hand gets less of out of the same thing in a crafting table.
+        crush(output, "sugar", Ingredient.of(Items.SUGAR_CANE), 1, new ItemStack(Items.SUGAR, 2), 0);
+        crush(output, "bone_meal", Ingredient.of(Tags.Items.BONES), 1, new ItemStack(Items.BONE_MEAL, 5), 0);
+        crush(output, "blaze_powder", Ingredient.of(Tags.Items.RODS_BLAZE), 1, new ItemStack(Items.BLAZE_POWDER, 4), 0);
+        crush(output, "calcite_dust_from_dripstone", Ingredient.of(Items.DRIPSTONE_BLOCK), 1, new ItemStack(ModItems.CALCITE_DUST.get(), 2), 0);
+        // Made of four each: three back, for the same reason.
+        crush(output, "string", Ingredient.of(ItemTags.WOOL), 1, new ItemStack(Items.STRING, 3), 0);
+        crush(output, "magma_cream", Ingredient.of(Items.MAGMA_BLOCK), 1, new ItemStack(Items.MAGMA_CREAM, 3), 0);
+        crush(output, "netherite_scrap", Ingredient.of(Tags.Items.ORES_NETHERITE_SCRAP), 1, new ItemStack(Items.NETHERITE_SCRAP, 2), 200);
 
         // And the way back: a dust is worth exactly one ingot, in either kind of furnace.
         smelt(output, ModTags.Items.DUSTS_IRON, Items.IRON_INGOT, "iron");
@@ -112,8 +129,8 @@ public class ModRecipeProvider extends RecipeProvider {
     }
 
     /**
-     * What the blast furnaces make: steel, two iron dust and a calcite blend.
-     * Nothing else -- the frame, the casing, the magnet and the graded hatches are CRAFTED, from
+     * What the blast furnaces make: metals, and steel first, of two iron dust and a calcite blend.
+     * The frame, the casing, the magnet and the graded hatches are CRAFTED, from
      * that steel, in the grid, never in a blast furnace; the
      * furnace is the progression's first machine because steel comes from it and nowhere else.
      */
@@ -137,12 +154,16 @@ public class ModRecipeProvider extends RecipeProvider {
             blast(output, metal.product() + "_ingot_from_dust", List.of(SizedIngredient.of(metal.dusts(), 1),
                     SizedIngredient.of(ModTags.Items.DUSTS_COAL, 1)), ingot, ticks, heat);
         }
+        // A scrap and two gold less than a crafting table takes.
+        blast(output, "netherite_ingot", List.of(SizedIngredient.of(Items.NETHERITE_SCRAP, 3),
+                SizedIngredient.of(Tags.Items.INGOTS_GOLD, 2)), new ItemStack(Items.NETHERITE_INGOT), 1200, 3);
     }
 
     /**
-     * The Refinery's and the Chemical Reactor's: sugar
+     * The Refinery's and the Chemical Reactor's: sugar or a crop
      * to ethanol to ethylene to Polymer, the thermal brine split into sludge, salt and lithium, the
-     * sludge made into Corium, and the circuit board. Water by the vanilla fluid tag, so any mod's
+     * sludge made into Corium, the circuit board, and what the game gives only to those who go out
+     * and look for it. Water by the vanilla fluid tag, so any mod's
      * water counts; one operation each, the lot multiplies it.
      */
     private void chemistry(RecipeOutput output) {
@@ -150,12 +171,21 @@ public class ModRecipeProvider extends RecipeProvider {
         chemical(output, ChemicalRecipe.Kind.REFINING, "ethanol",
                 List.of(SizedIngredient.of(Items.SUGAR, 1)), List.of(SizedFluidIngredient.of(FluidTags.WATER, 250)),
                 List.of(), List.of(ethanol125), 100);
+        chemical(output, ChemicalRecipe.Kind.REFINING, "ethanol_from_crops",
+                List.of(new SizedIngredient(CompoundIngredient.of(Ingredient.of(Tags.Items.CROPS_POTATO), Ingredient.of(Tags.Items.CROPS_WHEAT),
+                        Ingredient.of(Tags.Items.CROPS_CARROT), Ingredient.of(Tags.Items.CROPS_BEETROOT)), 2)),
+                List.of(SizedFluidIngredient.of(FluidTags.WATER, 250)), List.of(), List.of(ethanol125), 100);
+        chemical(output, ChemicalRecipe.Kind.REFINING, "dragon_breath",
+                List.of(SizedIngredient.of(Items.POPPED_CHORUS_FRUIT, 4), SizedIngredient.of(Items.GLASS_BOTTLE, 4)),
+                List.of(SizedFluidIngredient.of(ModTags.Fluids.ETHANOL, 250)),
+                List.of(new ItemStack(Items.DRAGON_BREATH, 4)), List.of(), 200);
         chemical(output, ChemicalRecipe.Kind.REFINING, "ethylene",
                 List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.ETHANOL, 250)),
                 List.of(), List.of(new FluidStack(ModFluids.ETHYLENE.source().get(), 125),
                         new FluidStack(Fluids.WATER, 125)), 100);
+        // The one way to Corium: our own brine, where every other recipe takes any mod's.
         chemical(output, ChemicalRecipe.Kind.REFINING, "thermal_brine",
-                List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.BRINE, 4000)),
+                List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.THERMAL_BRINE, 4000)),
                 List.of(new ItemStack(ModOres.SALT.get(), 4), new ItemStack(ModItems.LITHIUM_CARBONATE.get())),
                 List.of(new FluidStack(ModFluids.THERMAL_SLUDGE.source().get(), 1000)), 400);
         chemical(output, ChemicalRecipe.Kind.REFINING, "salt_from_water",
@@ -176,6 +206,26 @@ public class ModRecipeProvider extends RecipeProvider {
                 List.of(SizedIngredient.of(Items.CLAY_BALL, 1)), List.of(SizedFluidIngredient.of(FluidTags.WATER, 1000)),
                 List.of(), List.of(new FluidStack(ModFluids.DRILLING_MUD.source().get(), 1000)), 100);
 
+        SizedFluidIngredient water250 = SizedFluidIngredient.of(FluidTags.WATER, 250);
+        react(output, "obsidian", new ItemStack(Items.OBSIDIAN), 100, List.of(),
+                SizedFluidIngredient.of(FluidTags.LAVA, 1000), SizedFluidIngredient.of(FluidTags.WATER, 1000));
+        react(output, "magma_block", new ItemStack(Items.MAGMA_BLOCK), 100,
+                List.of(SizedIngredient.of(Tags.Items.COBBLESTONES_NORMAL, 1)), SizedFluidIngredient.of(FluidTags.LAVA, 250));
+        react(output, "clay_ball", new ItemStack(Items.CLAY_BALL, 8), 100,
+                List.of(SizedIngredient.of(Tags.Items.SANDS, 2), SizedIngredient.of(ModTags.Items.DUSTS_CALCITE, 1)), water250);
+        react(output, "slime_ball", new ItemStack(Items.SLIME_BALL, 4), 100,
+                List.of(SizedIngredient.of(ModItems.POLYMER.get(), 1), SizedIngredient.of(ModOres.SALT_DUSTS, 1)), water250);
+        react(output, "gunpowder", new ItemStack(Items.GUNPOWDER, 4), 100,
+                List.of(SizedIngredient.of(ModTags.Items.DUSTS_COAL, 1), SizedIngredient.of(ModOres.SALT_DUSTS, 1)),
+                SizedFluidIngredient.of(ModFluids.THERMAL_SLUDGE.source().get(), 250));
+        react(output, "leather", new ItemStack(Items.LEATHER, 2), 100,
+                List.of(SizedIngredient.of(ModItems.POLYMER.get(), 1), SizedIngredient.of(Tags.Items.STRINGS, 1)));
+        react(output, "sponge", new ItemStack(Items.SPONGE), 200,
+                List.of(SizedIngredient.of(ModItems.POLYMER.get(), 4), SizedIngredient.of(Tags.Items.DYES_YELLOW, 1)), water250);
+        // Eleven points' worth, the most a bottle ever gives: no thrown bottle brings back more than it was filled with.
+        react(output, "experience_bottle", new ItemStack(Items.EXPERIENCE_BOTTLE), 100,
+                List.of(SizedIngredient.of(Items.GLASS_BOTTLE, 1)), SizedFluidIngredient.of(ModTags.Fluids.EXPERIENCE, 220));
+
         growing(output);
         drilling(output);
         colliding(output);
@@ -184,9 +234,22 @@ public class ModRecipeProvider extends RecipeProvider {
     /**
      * The Growth Chamber's: each crystal round a seed of its
      * own kind, or of the kind below for a Flux Crystal, in a little hot brine. The first of each
-     * is found; from one on they are grown.
+     * is found; from one on they are grown. A diamond or an emerald is the dearest thing in it by
+     * far: what is grown must never be the quick way past the ore.
      */
     private static void growing(RecipeOutput output) {
+        grow(output, "diamond", new ItemStack(Items.DIAMOND, 2), 250, 4000,
+                SizedIngredient.of(Tags.Items.GEMS_DIAMOND, 1), SizedIngredient.of(Tags.Items.STORAGE_BLOCKS_COAL, 4));
+        grow(output, "emerald", new ItemStack(Items.EMERALD, 2), 250, 3000,
+                SizedIngredient.of(Tags.Items.GEMS_EMERALD, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 4),
+                SizedIngredient.of(ModOres.BAUXITE.dusts(), 4));
+        // The salt lapis is made of comes with the brine.
+        grow(output, "lapis_lazuli", new ItemStack(Items.LAPIS_LAZULI, 4), 50, 400,
+                SizedIngredient.of(Tags.Items.GEMS_LAPIS, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 2),
+                SizedIngredient.of(ModOres.BAUXITE.dusts(), 1));
+        grow(output, "prismarine_crystals", new ItemStack(Items.PRISMARINE_CRYSTALS, 4), 10, 200,
+                SizedIngredient.of(Tags.Items.GEMS_PRISMARINE, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 2));
+        grow(output, "calcite", new ItemStack(Items.CALCITE, 3), 100, 400, SizedIngredient.of(Items.CALCITE, 1));
         grow(output, "quartz", new ItemStack(Items.QUARTZ, 4), 10, 200,
                 SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 1), SizedIngredient.of(Tags.Items.SANDS, 4));
         grow(output, "amethyst_shard", new ItemStack(Items.AMETHYST_SHARD, 4), 20, 400,
@@ -253,11 +316,27 @@ public class ModRecipeProvider extends RecipeProvider {
                 SizedIngredient.of(Items.ECHO_SHARD, 1), SizedIngredient.of(Tags.Items.GEMS_AMETHYST, 1));
         collide(output, "nether_star", new ItemStack(Items.NETHER_STAR, 2), 14, 1200,
                 SizedIngredient.of(Tags.Items.NETHER_STARS, 1), SizedIngredient.of(ModTags.Items.INGOTS_DARMSTADTIUM, 1));
+        // What the world holds few of, a second one for an ingot of Darmstadtium.
+        SizedIngredient darmstadtium = SizedIngredient.of(ModTags.Items.INGOTS_DARMSTADTIUM, 1);
+        collide(output, "heavy_core", new ItemStack(Items.HEAVY_CORE, 2), 14, 1200, SizedIngredient.of(Items.HEAVY_CORE, 1), darmstadtium);
+        // A worn one goes in and two new ones come out. An enchanted one is left alone: its enchantments would be gone.
+        collide(output, "elytra", new ItemStack(Items.ELYTRA, 2), 14, 1200, new SizedIngredient(DataComponentIngredient.of(false,
+                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY, Items.ELYTRA), 1), darmstadtium);
+        collide(output, "enchanted_golden_apple", new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2), 14, 1200,
+                SizedIngredient.of(Items.ENCHANTED_GOLDEN_APPLE, 1), darmstadtium);
+        collide(output, "heart_of_the_sea", new ItemStack(Items.HEART_OF_THE_SEA, 2), 7, 800,
+                SizedIngredient.of(Items.HEART_OF_THE_SEA, 1), darmstadtium);
     }
 
     private static void collide(RecipeOutput output, String name, ItemStack result, int beam, int ticks, SizedIngredient... from) {
         accept(output, name, new ChemicalRecipe(ChemicalRecipe.Kind.COLLIDING, List.of(from), List.of(), List.of(result), List.of(),
                 ticks, beam, null));
+    }
+
+    /** One of the Chemical Reactor's that makes one kind of item. */
+    private static void react(RecipeOutput output, String name, ItemStack result, int ticks, List<SizedIngredient> from,
+                              SizedFluidIngredient... fluids) {
+        chemical(output, ChemicalRecipe.Kind.REACTING, name, from, List.of(fluids), List.of(result), List.of(), ticks);
     }
 
     private static void chemical(RecipeOutput output, ChemicalRecipe.Kind kind, String name,
@@ -596,7 +675,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('B', ModItems.CIRCUIT_BOARD.get())
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        // The Drilling Rig is the fourth, on the Annihilation Furnace's wall: girders of steel and
+        // The Drilling Rig is the fourth, on the fourth rung's wall: girders of steel and
         // tungsten round it, the pipe the same wall with tungsten at its ends. A yield of three
         // made the largest rig cheaper than the largest chamber, a tier below it (2026-12-22).
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.DERRICK_FRAME.get())
@@ -723,7 +802,7 @@ public class ModRecipeProvider extends RecipeProvider {
         // iron and brick round the thing it lets through, cheap so the first furnace can be
         // automated, and the graded ones are cast; the controller is the late-game casing recipe.
         // The tap's plate, the third rung: two casings, two copper coils for the heat and Polymer
-        // for the piping, round a block of magma. The Annihilation Furnace's wall, the fourth:
+        // for the piping, round a block of magma. The wall of the Drilling Rig, the fourth:
         // two plates and tungsten, in obsidian. No brine item goes into a wall block: a lithium
         // is four buckets of brine, minutes of the largest tap.
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.GEOTHERMAL_CASING.get())
@@ -776,7 +855,7 @@ public class ModRecipeProvider extends RecipeProvider {
                         ModItems.hatchItem(kind, direction, MachineTier.NETHERITE).get());
             }
         }
-        // The array's blocks are the fifth rung: each is the Annihilation Furnace's wall and
+        // The array's blocks are the fifth rung: each is the fourth rung's wall and
         // the array's own metal. A rod's winding: copper and four walls round an echo shard,
         // eight at a time, so the shards a rod takes stay where they were. The End-tier gate
         // sits on the controller.
@@ -824,11 +903,6 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('D', Items.DRAGON_BREATH)
                 .define('C', ModItems.TESLA_COIL.get())
                 .unlockedBy("has_nether_star", has(Items.NETHER_STAR))
-                .save(output);
-        machine(output, ModItems.ANNIHILATION_FURNACE.get(), " X ", "NFN", " X ")
-                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
-                .define('N', Tags.Items.INGOTS_NETHERITE)
-                .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
         // Storage and processing cost blocks rather than ingots: they are the step up.

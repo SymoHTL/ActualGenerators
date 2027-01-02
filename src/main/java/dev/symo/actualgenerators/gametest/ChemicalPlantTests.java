@@ -77,6 +77,8 @@ public final class ChemicalPlantTests {
     /** 24 by 22 by 24: the Refinery's largest stop is eleven tall, which the arena is not. */
     private static final String FIELD = "field";
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
+    /** How far apart the recipe walk's floors of plants are. */
+    private static final int FLOOR_TO_FLOOR = 8;
     /** A plain fluid hatch's tank. */
     private static final int HATCH_TANK = 8_000;
 
@@ -563,9 +565,9 @@ public final class ChemicalPlantTests {
         return kind == REFINING ? "the Refinery" : "the Chemical Reactor";
     }
 
-    /** Where the recipe walk puts its {@code index}th plant: rows of four, five blocks apart. */
+    /** Where the recipe walk puts its {@code index}th plant: rows of four, five blocks apart, sixteen on a floor. */
     private static BlockPos slot(int index) {
-        return CORNER.offset(5 * (index % 4), 0, 5 * (index / 4));
+        return CORNER.offset(5 * (index % 4), FLOOR_TO_FLOOR * (index / 16), 5 * (index / 4 % 4));
     }
 
     private static List<RecipeHolder<ChemicalRecipe>> recipesOfBothPlants(GameTestHelper helper) {
@@ -574,7 +576,10 @@ public final class ChemicalPlantTests {
             recipes.addAll(helper.getLevel().getRecipeManager().getAllRecipesFor(kind.type()));
         }
         helper.assertTrue(recipes.size() >= 7, "every recipe of ours was found, " + recipes.size());
-        helper.assertTrue(recipes.size() <= 16, "and the field holds them all, " + recipes.size());
+        helper.assertTrue(recipes.size() <= 32, "and the field holds them all, " + recipes.size());
+        for (ChemicalRecipe.Kind kind : List.of(REFINING, REACTING)) {
+            helper.assertTrue(MultiblockRigs.plantTall(kind, MIN_STOP) < FLOOR_TO_FLOOR, "a plant is lower than a floor of them: " + name(kind));
+        }
         return recipes;
     }
 
@@ -587,6 +592,9 @@ public final class ChemicalPlantTests {
             MultiblockRigs.buildPlant(helper, corner, recipe.kind(), MIN_STOP, pos -> true);
             helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
             helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+            if (recipe.fluidIngredients().size() > 1) {
+                helper.setBlock(MultiblockRigs.PlantHatches.secondFluidIn(corner, recipe.kind(), MIN_STOP), ModBlocks.FLUID_INPUT_HATCH.get());
+            }
             helper.setBlock(hatches.itemOut(), ModBlocks.ITEM_OUTPUT_HATCH.get());
             helper.setBlock(hatches.fluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
             helper.setBlock(hatches.secondFluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
@@ -615,7 +623,7 @@ public final class ChemicalPlantTests {
         }
         for (SizedFluidIngredient ingredient : recipe.fluidIngredients()) {
             Fluid fluid = source(ingredient);
-            int took = tank(helper, hatches.fluidIn())
+            int took = tank(helper, ingredient == recipe.fluidIngredients().getFirst() ? hatches.fluidIn() : MultiblockRigs.PlantHatches.secondFluidIn(corner, recipe.kind(), MIN_STOP))
                     .fill(new FluidStack(fluid, ingredient.amount() * lot), IFluidHandler.FluidAction.EXECUTE);
             helper.assertValueEqual(took, ingredient.amount() * lot, holder.id() + ": the input tank takes the "
                     + BuiltInRegistries.FLUID.getKey(fluid));

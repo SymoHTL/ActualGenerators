@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.processing.BlastFurnace;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -54,6 +55,9 @@ public class StatusHelpTests {
                     }
                     if (menu.hasModeButton()) {
                         menu.clickMenuButton(player, menu.modePress(false));
+                    } else if (menu.machine() instanceof BlastFurnace furnace) {
+                        // Its button is there once it stands, which none does in this walk.
+                        furnace.setMode(furnace.mode().other());
                     }
                 }
             }

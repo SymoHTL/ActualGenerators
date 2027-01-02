@@ -1,10 +1,4 @@
 {
-  "annihilation.roar": {
-    "sounds": [
-      "actualgenerators:annihilation_roar"
-    ],
-    "subtitle": "subtitles.actualgenerators.annihilation.roar"
-  },
   "chamber.crack": {
     "sounds": [
       "actualgenerators:chamber_crack"

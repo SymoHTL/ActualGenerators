@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.PadAction;
@@ -13,6 +12,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlock;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
@@ -214,7 +214,7 @@ public final class WorldsEdgeTests {
     @GameTest(template = ARENA)
     public static void aHatchIsSwappedInOnlyUpToTheWorldsEdge(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        Block casing = ModBlocks.EXTREME_TEMPERATURE_CASING.get();
+        Block casing = ModBlocks.MACHINE_CASING.get();
         Block hatch = ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get();
         helper.setBlock(NEAR, casing);
         helper.setBlock(FAR, casing);
@@ -287,19 +287,20 @@ public final class WorldsEdgeTests {
         helper.succeed();
     }
 
-    /** The furnace's third column would stand past the edge: it is told as in the way, and the other two are laid. */
-    @GameTest(template = AnnihilationFurnaceTests.ARENA)
+    /** The tank's third column would stand past the edge: it is told as in the way, and the other two are laid. */
+    @GameTest(template = MultiblockBoxTests.ARENA)
     public static void aBuildLaysNothingPastTheWorldsEdge(GameTestHelper helper) {
-        BlockPos corner = AnnihilationFurnaceTests.CORNER;
-        BlockPos controller = MultiblockRigs.controllerPos(corner, AnnihilationFurnaceTests.WIDTH);
-        BlockPos top = corner.offset(AnnihilationFurnaceTests.WIDTH - 1, AnnihilationFurnaceTests.HEIGHT - 1, AnnihilationFurnaceTests.DEPTH - 1);
-        AnnihilationFurnaceTests.clearBox(helper);
+        BlockPos corner = MultiblockBoxTests.CORNER;
+        BlockPos controller = MultiblockBoxTests.CONTROLLER;
+        int size = MultiblockBoxTests.SIZE;
+        BlockPos top = corner.offset(size - 1, size - 1, size - 1);
+        MultiblockBoxTests.clearBox(helper);
         BlockPos.betweenClosed(corner, corner.offset(2, 0, 2)).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
-        helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get().defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+        helper.setBlock(controller, ModBlocks.STRATUM_TANK.get().defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
-        player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
-        AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, controller);
+        player.getInventory().add(new ItemStack(ModItems.MACHINE_CASING.get(), 64));
+        StratumTankBlockEntity machine = MultiblockBoxTests.tank(helper, controller);
         endingAt(helper, new BlockPos(top.getX() - 1, corner.getY(), corner.getZ()), Direction.EAST, () -> {
             machine.startBuild(player);
             helper.assertTrue(machine.isBuilding(), "the rig: the build starts");
@@ -311,7 +312,7 @@ public final class WorldsEdgeTests {
         int near = 0;
         int past = 0;
         for (BlockPos pos : BlockPos.betweenClosed(corner, top)) {
-            if (helper.getBlockState(pos).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get())) {
+            if (helper.getBlockState(pos).is(ModBlocks.MACHINE_CASING.get())) {
                 if (pos.getX() == top.getX()) {
                     past++;
                 } else {
@@ -320,8 +321,8 @@ public final class WorldsEdgeTests {
             }
         }
         helper.assertValueEqual(past, 0, "casings a build laid past the edge");
-        helper.assertValueEqual(near, 57 - AnnihilationFurnaceTests.HEIGHT * AnnihilationFurnaceTests.DEPTH, "the rig: casings laid up to the edge");
-        helper.assertValueEqual(player.getInventory().countItem(ModItems.EXTREME_TEMPERATURE_CASING.get()), 64 - near, "casings still carried");
+        helper.assertValueEqual(near, MultiblockBoxTests.shellOf(size) - size * size, "the rig: casings laid up to the edge");
+        helper.assertValueEqual(player.getInventory().countItem(ModItems.MACHINE_CASING.get()), 64 - near, "casings still carried");
         helper.succeed();
     }
 }

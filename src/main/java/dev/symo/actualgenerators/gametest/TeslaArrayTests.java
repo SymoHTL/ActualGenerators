@@ -61,7 +61,7 @@ import java.util.List;
 @PrefixGameTestTemplate(false)
 public final class TeslaArrayTests {
     private static final String ARENA = "arena";
-    /** Room for a size 2 array, which is twenty-one blocks across and eighteen tall. */
+    /** Room for the floor of a size 3 array, which is twenty-three blocks wide; its rods stand out of the top. */
     private static final String FIELD = "field";
     /** The middle of the field template's floor; an array is laid out round it. */
     private static final BlockPos CENTRE = new BlockPos(12, 1, 12);
@@ -72,7 +72,7 @@ public final class TeslaArrayTests {
     private static final long SEED_ENERGY = 10_000_000L;
     private static final double RAIN_FACTOR = 2.0;
     private static final double STORM_FACTOR = 20.0;
-    private static final int SEED_SIZE = 2;
+    private static final int SEED_SIZE = 3;
 
     private TeslaArrayTests() {
     }
@@ -442,7 +442,7 @@ public final class TeslaArrayTests {
                 })
                 .thenExecuteAfter(5, () -> {
                     TeslaArrayBlockEntity entity = array(helper, controller);
-                    helper.assertTrue(entity.isFormed(), "a size two array stands");
+                    helper.assertTrue(entity.isFormed(), "the array stands");
                     helper.assertValueEqual(entity.size(), SEED_SIZE, "which is the size a seeding needs");
                     helper.assertValueEqual(entity.seedMode(), SeedMode.OFF, "and it seeds nothing by itself");
                     helper.assertValueEqual(entity.seedMode().next(), SeedMode.WHEN_READY, "the button walks on");
@@ -532,6 +532,61 @@ public final class TeslaArrayTests {
                     helper.assertValueEqual(entity.weatherFactor(), 1.0, "and a clear sky is the rating itself");
                 })
                 .thenExecute(() -> helper.getLevel().setWeatherParameters(6_000, 0, false, false))
+                .thenSucceed();
+    }
+
+    /**
+     * One size too small, with the water and the FE there: no storm by the button, by itself or for a signal, and nothing of
+     * either spent. The window has the size it asks for, and everything else about the array is as it was: a storm that came over
+     * it before is paid to its end.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true)
+    public static void anArrayBelowTheSizeCallsNoStormAndLosesNothingElse(GameTestHelper helper) {
+        int size = SEED_SIZE - 1;
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, size);
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(size).radius() - 1);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.getLevel().setWeatherParameters(6_000, 0, false, false);
+                    MultiblockRigs.buildArray(helper, CENTRE, size, pos -> !pos.equals(hatch));
+                    helper.setBlock(hatch, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertValueEqual(entity.size(), size, "the rig: the size that stands");
+                    helper.assertValueEqual(entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE),
+                            SEED_WATER, "the rig: water for one storm");
+                    entity.energyStorage().generate(SEED_ENERGY);
+                    TeslaArrayMenu window = (TeslaArrayMenu) entity.createMenu(1, player.getInventory(), player);
+                    window.clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED);
+                    helper.assertTrue(!entity.hasLocalStorm() && !window.canSeed(), "a size " + size + " array calls a storm by the button");
+                    helper.assertValueEqual(window.seedSize(), SEED_SIZE, "the size its window asks for");
+                    helper.assertTrue(window.size() < window.seedSize(), "and the window knows that this one is smaller");
+                    entity.setSeedMode(SeedMode.WHEN_READY);
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertTrue(!array(helper, controller).hasLocalStorm(), "a size " + size + " array calls a storm by itself");
+                    array(helper, controller).setSeedMode(SeedMode.WITH_SIGNAL);
+                    helper.setBlock(controller.north(), Blocks.REDSTONE_BLOCK);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertTrue(!entity.hasLocalStorm(), "a size " + size + " array calls a storm for a signal");
+                    helper.assertValueEqual(entity.waterHeld(), SEED_WATER, "its water");
+                    helper.assertTrue(entity.energyStorage().stored() >= SEED_ENERGY, "its FE: " + entity.energyStorage().stored());
+                    helper.assertValueEqual(entity.ratedEnergyPerTick(), TeslaShape.layout(size).coils() * ServerConfig.TESLA_FE_PER_COIL.get(),
+                            "what it makes under a clear sky");
+                    long until = helper.getLevel().getGameTime() + 1_000;
+                    Saves.reload(helper, controller, saved -> saved.putLong("StormUntil", until));
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertTrue(array(helper, controller).hasLocalStorm(), "a storm from before goes on over it");
+                    helper.assertValueEqual(array(helper, controller).weatherFactor(), STORM_FACTOR, "and pays as one");
+                })
                 .thenSucceed();
     }
 
@@ -654,7 +709,7 @@ public final class TeslaArrayTests {
                 })
                 .thenExecuteAfter(5, () -> {
                     TeslaArrayBlockEntity entity = array(helper, controller);
-                    helper.assertTrue(entity.isFormed(), "a size two array stands");
+                    helper.assertTrue(entity.isFormed(), "the array stands");
                     stood.putAll(standing(helper));
                     entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
                     entity.energyStorage().generate(SEED_ENERGY);

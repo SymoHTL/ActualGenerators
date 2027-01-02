@@ -88,7 +88,7 @@ class Canvas:
 
 
 # Corium: a melt that turns over, bright where a cell wells up, a void skin where two cells meet
-# and sink: the two accents of the Annihilation Furnace's front in one fluid. The frames are one slow
+# and sink. The frames are one slow
 # breath, printed by the sheet's own script and pasted here: this script is the
 # one that writes the texture, and a frame touched by hand is held to corium_check().
 CORIUM = [(20, 8, 30), (58, 20, 80), (150, 36, 120), (240, 110, 40), (255, 200, 84), (255, 248, 220)]

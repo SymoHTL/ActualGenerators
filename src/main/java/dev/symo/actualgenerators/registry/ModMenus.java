@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
@@ -76,9 +75,6 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<TeslaArrayMenu>> TESLA_ARRAY =
             MENUS.register("tesla_array", () -> IMenuTypeExtension.create(TeslaArrayMenu::new));
-
-    public static final DeferredHolder<MenuType<?>, MenuType<AnnihilationFurnaceMenu>> ANNIHILATION_FURNACE =
-            MENUS.register("annihilation_furnace", () -> IMenuTypeExtension.create(AnnihilationFurnaceMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<CrudeBlastFurnaceMenu>> CRUDE_BLAST_FURNACE =
             MENUS.register("crude_blast_furnace", () -> IMenuTypeExtension.create(CrudeBlastFurnaceMenu::new));

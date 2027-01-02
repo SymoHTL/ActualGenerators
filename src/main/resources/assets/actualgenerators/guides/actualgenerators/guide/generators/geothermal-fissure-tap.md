@@ -71,8 +71,8 @@ The tap has to [warm up](index.md). It accepts no upgrades.
 The tap also produces Thermal Brine while it generates energy. A small tap generates little energy, but it still
 produces a useful amount of brine.
 
-A [Refinery](../multiblocks/refinery.md) turns the brine into Salt, Lithium Carbonate and Thermal Sludge. If the
-Fluid Output Hatch is full or missing, the brine is lost.
+A [Refinery](../multiblocks/refinery.md) turns the brine into Salt, Lithium Carbonate and Thermal Sludge. Brine of
+other mods does not work for this. If the Fluid Output Hatch is full or missing, the brine is lost.
 
 ## Troubleshooting
 

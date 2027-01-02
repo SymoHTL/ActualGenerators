@@ -114,13 +114,31 @@ public final class MultiblockRigs {
                                      Predicate<BlockPos> place) {
         int side = ElectricBlastFurnaceBlockEntity.side(stop);
         int tall = ElectricBlastFurnaceBlockEntity.tall(stop);
-        buildBox(helper, corner, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), pos -> {
-            int course = pos.getY() - corner.getY();
-            if (course == 0 || course == tall - 1) {
-                return ModBlocks.MACHINE_CASING.get();
+        buildBox(helper, corner, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), pos -> furnaceCourse(pos.getY() - corner.getY(), tall, coil),
+                side, tall, side, place);
+    }
+
+    /** What a course of an Electric Blast Furnace's walls is made of, counted from the bottom. */
+    private static Block furnaceCourse(int course, int tall, Block coil) {
+        if (course == 0 || course == tall - 1) {
+            return ModBlocks.MACHINE_CASING.get();
+        }
+        return course % 2 == 0 ? coil : ModBlocks.REFRACTORY_BRICKS.get();
+    }
+
+    /** An Electric Blast Furnace at its first stop whose controller stands at {@code controller} and looks west out of it. */
+    static void buildFurnaceFacingWest(GameTestHelper helper, BlockPos controller, Predicate<BlockPos> place) {
+        int tall = ElectricBlastFurnaceBlockEntity.tall(ElectricBlastFurnaceBlockEntity.MIN_STOP);
+        for (BlockPos pos : BlockPos.betweenClosed(controller.north(), controller.offset(2, tall - 1, 1))) {
+            int course = pos.getY() - controller.getY();
+            if (pos.getX() == controller.getX() + 1 && pos.getZ() == controller.getZ() && course > 0 && course < tall - 1) {
+                helper.setBlock(pos, Blocks.AIR);
+            } else if (place.test(pos) && !pos.equals(controller)) {
+                helper.setBlock(pos, furnaceCourse(course, tall, ModBlocks.COPPER_HEATING_COIL.get()));
             }
-            return course % 2 == 0 ? coil : ModBlocks.REFRACTORY_BRICKS.get();
-        }, side, tall, side, place);
+        }
+        helper.setBlock(controller, ModBlocks.ELECTRIC_BLAST_FURNACE.get().defaultBlockState()
+                .setValue(MultiblockControllerBlock.FACING, Direction.WEST));
     }
 
     /** The middle of an Electric Blast Furnace's west wall in its bottom course: the rigs' item input hatch. */
@@ -254,6 +272,11 @@ public final class MultiblockRigs {
                 case COLLIDING -> new PlantHatches(corner.offset(middle - 1, 0, 0), null, corner.offset(middle + 1, 0, 0),
                         null, null, corner.offset(middle - 1, 2, 0), true);
             };
+        }
+
+        /** Where a plant whose recipe takes two fluids has the hatch for the second: over its controller, in the top course. */
+        static BlockPos secondFluidIn(BlockPos corner, ChemicalRecipe.Kind kind, int stop) {
+            return corner.offset(plantSide(kind, stop) / 2, plantTall(kind, stop) - 1, 0);
         }
 
         Direction powerAway() {

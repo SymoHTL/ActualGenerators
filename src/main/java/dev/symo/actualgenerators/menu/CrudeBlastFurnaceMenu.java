@@ -18,15 +18,15 @@ import java.util.List;
 /**
  * The furnace's window: no slots (the hatches are the doors), three lines on the left -- the
  * fire, the box, the batch -- the progress arrow, a flame beside it for the fuel in hand, and
- * the preview row along the bottom. No energy bar: there is no energy.
+ * along the bottom the preview row, or the mode button once it stands. No energy bar: there is no energy.
  */
-public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFurnaceBlockEntity> {
-    public static final int DATA_PROGRESS_PERMILLE = MULTIBLOCK_DATA_SIZE;
-    public static final int DATA_FUEL_LO = MULTIBLOCK_DATA_SIZE + 1;
-    public static final int DATA_FUEL_HI = MULTIBLOCK_DATA_SIZE + 2;
-    public static final int DATA_LIT = MULTIBLOCK_DATA_SIZE + 3;
-    public static final int DATA_DRAFT_PERMILLE = MULTIBLOCK_DATA_SIZE + 4;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 5;
+public class CrudeBlastFurnaceMenu extends BlastFurnaceMenu<CrudeBlastFurnaceBlockEntity> {
+    public static final int DATA_PROGRESS_PERMILLE = BLAST_DATA_SIZE;
+    public static final int DATA_FUEL_LO = BLAST_DATA_SIZE + 1;
+    public static final int DATA_FUEL_HI = BLAST_DATA_SIZE + 2;
+    public static final int DATA_LIT = BLAST_DATA_SIZE + 3;
+    public static final int DATA_DRAFT_PERMILLE = BLAST_DATA_SIZE + 4;
+    public static final int DATA_SIZE = BLAST_DATA_SIZE + 5;
 
     /** The flame, right of the bar in its row; drawn only while the box stands. */
     public static final MachineLayout.Box FLAME = new MachineLayout.Box("flame", 86, 58, 11, 14);
@@ -106,6 +106,7 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
         @Override
         protected int own(int index) {
             return switch (index) {
+                case DATA_MODE -> machine.mode().ordinal();
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_FUEL_LO -> low(machine.fuelPool());
                 case DATA_FUEL_HI -> high(machine.fuelPool());

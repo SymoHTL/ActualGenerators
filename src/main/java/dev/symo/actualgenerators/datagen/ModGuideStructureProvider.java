@@ -54,7 +54,6 @@ import java.util.concurrent.CompletableFuture;
  * picture is generated from the same conventions rather than saved from a world.
  */
 public class ModGuideStructureProvider implements DataProvider {
-    public static final String ANNIHILATION_FURNACE = "annihilation_furnace";
     public static final String CRUDE_BLAST_FURNACE = "crude_blast_furnace";
     /** One per stop: {@code electric_blast_furnace_1} to {@code _3}. */
     public static final String ELECTRIC_BLAST_FURNACE = "electric_blast_furnace_";
@@ -80,7 +79,6 @@ public class ModGuideStructureProvider implements DataProvider {
     @Override
     public CompletableFuture<?> run(CachedOutput output) {
         return CompletableFuture.runAsync(() -> {
-            write(output, ANNIHILATION_FURNACE, furnace());
             write(output, CRUDE_BLAST_FURNACE, crude());
             for (int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP; stop <= ElectricBlastFurnaceBlockEntity.MAX_STOP; stop++) {
                 write(output, ELECTRIC_BLAST_FURNACE + stop, electric(stop));
@@ -294,26 +292,6 @@ public class ModGuideStructureProvider implements DataProvider {
             tag.put(FluxRackBlockEntity.cellKey(cell), crystal);
         }
         return tag;
-    }
-
-    /** A 3×7×3 furnace on a bucket of corium, an item hatch left, an energy hatch right, a redstone hatch behind. */
-    private static Structure furnace() {
-        Structure box = new Structure(3, 7, 3);
-        for (int x = 0; x < 3; x++) {
-            for (int y = 0; y < 7; y++) {
-                for (int z = 0; z < 3; z++) {
-                    if (x == 0 || y == 0 || z == 0 || x == 2 || y == 6 || z == 2) {
-                        box.put(x, y, z, formed(ModBlocks.EXTREME_TEMPERATURE_CASING.get()));
-                    }
-                }
-            }
-        }
-        box.put(1, 0, 0, controller(ModBlocks.ANNIHILATION_FURNACE.get()));
-        box.put(1, 1, 1, ModBlocks.CORIUM.get().defaultBlockState());
-        box.put(0, 3, 1, formed(ModBlocks.ITEM_INPUT_HATCH.get()));
-        box.put(2, 3, 1, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
-        box.put(1, 3, 2, formed(ModBlocks.REDSTONE_HATCH.get()));
-        return box;
     }
 
     /** A 5×5 plate under the 3×3 cap, the tap in the cap's front, a fluid hatch left of it and an energy hatch right. */

@@ -15,6 +15,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.processing.BlastMode;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -49,8 +51,10 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -463,18 +467,38 @@ public final class SideSettingTests {
         List<Door> doors = MultiblockRigs.PlantHatches.of(CORNER, kind, 1).doors().stream()
                 .map(door -> new Door(door.at(), door.away(), door.kind(), door.direction())).toList();
         MultiblockRigs.buildPlant(helper, CORNER, kind, 1, pos -> doors.stream().noneMatch(door -> door.at().equals(pos)));
-        // No recipe there asks for the neighbour's cobblestone, and a hatch pulls nothing else: the furnace below burns it.
+        // No recipe there asks for the neighbour's cobblestone, and a hatch pulls nothing else: the furnace below smelts it.
         hatchesDo(helper, MultiblockRigs.plantController(CORNER, kind, 1), doors, true, HatchKind.ITEM);
     }
 
-    /** What the Refinery has not: a hatch that pulls what is burned, and one that lets out the power that makes. */
+    /** What the Refinery has not: a hatch that pulls cobblestone, which a blast furnace set to smelting does. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void everyFaceOfAHatchDoesWhatItIsSetToInAFurnace(GameTestHelper helper) {
-        BlockPos in = CORNER.offset(0, 3, 1);
-        BlockPos out = CORNER.offset(2, 3, 1);
-        MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> !pos.equals(in) && !pos.equals(out));
-        hatchesDo(helper, MultiblockRigs.controllerPos(CORNER, 3), List.of(new Door(in, Direction.WEST, HatchKind.ITEM, HatchDirection.INPUT),
-                new Door(out, Direction.EAST, HatchKind.ENERGY, HatchDirection.OUTPUT)), false, null);
+        smelter(helper, CORNER);
+        hatchesDo(helper, MultiblockRigs.controllerPos(CORNER, 3), List.of(smeltersDoor(CORNER)), false, null);
+    }
+
+    /** And one that lets out the power it makes. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void everyFaceOfAHatchDoesWhatItIsSetToInATap(GameTestHelper helper) {
+        MultiblockRigs.buildTap(helper, CORNER, TAP_SIDE, TAP_SIDE, pos -> true);
+        hatchesDo(helper, MultiblockRigs.tapPos(CORNER, TAP_SIDE, TAP_SIDE), List.of(tapsDoor(CORNER)), false, null);
+    }
+
+    private static final int TAP_SIDE = 5;
+
+    /** A Crude Blast Furnace set to smelting, which wants cobblestone. */
+    private static void smelter(GameTestHelper helper, BlockPos corner) {
+        MultiblockRigs.buildBox(helper, corner, ModBlocks.CRUDE_BLAST_FURNACE.get(), 3, 3, 3, pos -> true);
+        EnergyBalanceTests.at(helper, MultiblockRigs.controllerPos(corner, 3), CrudeBlastFurnaceBlockEntity.class).setMode(BlastMode.SMELTING);
+    }
+
+    private static Door smeltersDoor(BlockPos corner) {
+        return new Door(corner.offset(0, 1, 1), Direction.WEST, HatchKind.ITEM, HatchDirection.INPUT);
+    }
+
+    private static Door tapsDoor(BlockPos corner) {
+        return new Door(MultiblockRigs.capCentre(corner, TAP_SIDE, TAP_SIDE).east(), Direction.EAST, HatchKind.ENERGY, HatchDirection.OUTPUT);
     }
 
     /** The hatches of the three stores hold nothing: they are doors into the store, and into all of it at once. */
@@ -726,28 +750,28 @@ public final class SideSettingTests {
     /** What a block that offers no store has behind it. */
     private static final Object NOTHING = new Object();
     private static final BlockPos FURNACE = new BlockPos(12, 1, 12);
+    private static final BlockPos TAP = new BlockPos(12, 1, 2);
 
-    /** Every kind of hatch with a door of its own, both ways, in a Refinery and an Annihilation Furnace: laid here, walked once they stand. */
+    /** Every kind of hatch with a door of its own, both ways, in a Refinery, a blast furnace and a tap: laid here, walked once they stand. */
     static Runnable everyHatchAsksItsNeighbourAgain(GameTestHelper helper) {
         ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REFINING;
-        // No recipe there asks for the neighbour's cobblestone; the furnace burns it.
-        List<Door> refinery = MultiblockRigs.PlantHatches.of(CORNER, kind, 1).doors().stream()
+        Map<Door, BlockPos> all = new LinkedHashMap<>();
+        // No recipe there asks for the neighbour's cobblestone; the furnace smelts it.
+        MultiblockRigs.PlantHatches.of(CORNER, kind, 1).doors().stream()
                 .filter(door -> door.kind() != HatchKind.ITEM || door.direction() == HatchDirection.OUTPUT)
-                .map(door -> new Door(door.at(), door.away(), door.kind(), door.direction())).toList();
-        List<Door> furnace = List.of(new Door(FURNACE.offset(0, 3, 1), Direction.WEST, HatchKind.ITEM, HatchDirection.INPUT),
-                new Door(FURNACE.offset(2, 3, 1), Direction.EAST, HatchKind.ENERGY, HatchDirection.OUTPUT));
+                .forEach(door -> all.put(new Door(door.at(), door.away(), door.kind(), door.direction()), MultiblockRigs.plantController(CORNER, kind, 1)));
+        all.put(smeltersDoor(FURNACE), MultiblockRigs.controllerPos(FURNACE, 3));
+        all.put(tapsDoor(TAP), MultiblockRigs.tapPos(TAP, TAP_SIDE, TAP_SIDE));
         MultiblockRigs.buildPlant(helper, CORNER, kind, 1, pos -> true);
-        MultiblockRigs.buildBox(helper, FURNACE, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
-        List<Door> all = new ArrayList<>(refinery);
-        all.addAll(furnace);
-        for (Door door : all) {
+        smelter(helper, FURNACE);
+        MultiblockRigs.buildTap(helper, TAP, TAP_SIDE, TAP_SIDE, pos -> true);
+        for (Door door : all.keySet()) {
             helper.setBlock(door.at(), ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get());
         }
         return () -> {
             List<String> wrong = new ArrayList<>();
-            for (Door door : all) {
-                MultiblockControllerBlockEntity controller = EnergyBalanceTests.at(helper, refinery.contains(door)
-                        ? MultiblockRigs.plantController(CORNER, kind, 1) : MultiblockRigs.controllerPos(FURNACE, 3), MultiblockControllerBlockEntity.class);
+            for (Door door : all.keySet()) {
+                MultiblockControllerBlockEntity controller = EnergyBalanceTests.at(helper, all.get(door), MultiblockControllerBlockEntity.class);
                 helper.assertTrue(controller.isFormed(), "the rig: the structure stands");
                 HatchBlockEntity hatch = EnergyBalanceTests.at(helper, door.at(), HatchBlockEntity.class);
                 card(IoMode.BOTH).applyTo(hatch);

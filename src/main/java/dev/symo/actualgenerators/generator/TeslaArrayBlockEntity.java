@@ -579,7 +579,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
 
     /** The smallest array that may seed a storm at all. */
     public static int seedSize() {
-        return ServerConfig.valueOr(ServerConfig.TESLA_SEED_SIZE, 2);
+        return ServerConfig.valueOr(ServerConfig.TESLA_SEED_SIZE, 3);
     }
 
     /** Ticks until the next seeding is allowed; zero when it is. */

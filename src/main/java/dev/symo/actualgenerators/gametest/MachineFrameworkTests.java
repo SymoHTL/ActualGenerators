@@ -41,7 +41,6 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
@@ -1071,7 +1070,6 @@ public final class MachineFrameworkTests {
                 ModBlocks.IMPACT_DYNAMO,
                 ModBlocks.SPAWNER_SIPHON,
                 ModBlocks.ENCHANTMENT_COMBUSTOR,
-                ModBlocks.ANNIHILATION_FURNACE,
                 ModBlocks.CRUDE_BLAST_FURNACE,
                 ModBlocks.ELECTRIC_BLAST_FURNACE,
                 ModBlocks.REFINERY,
@@ -1250,8 +1248,8 @@ public final class MachineFrameworkTests {
                 }
             }
         }
-        // A text line drawn in a box the menu also lists is one thing, not two (the Annihilation
-        // Furnace's heat line): the same box twice is dropped, a different one in the same place is not.
+        // A text line drawn in a box the menu also lists is one thing, not two: the same box twice is
+        // dropped, a different one in the same place is not.
         // A slot the window does not show is neither drawn nor clicked: the Electric Blast
         // Furnace's upgrade rows are no part of its window while nothing stands.
         assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
@@ -2062,7 +2060,7 @@ public final class MachineFrameworkTests {
         fresh.put(ModBlocks.PUMP.get(), Halt.NO_SOURCE);
         fresh.put(ModBlocks.ARC_PYLON.get(), Halt.NO_TARGET);
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
-                ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
+                ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(),
                 ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
                 ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get(), ModBlocks.STRATUM_TANK.get(),
                 ModBlocks.FLUX_VAULT.get(), ModBlocks.DEPOT.get())) {
@@ -2917,8 +2915,7 @@ public final class MachineFrameworkTests {
     /**
      * The words a window places that are neither a readout nor a line of the pad windows, which
      * the screens used to put at an x of their own: every machine window's name and "Inventory",
-     * the percentage on the ramp bar and on the Annihilation Furnace's efficiency bar, the side
-     * panel's tabs, faces and toggles with their letters (every cell inside the panel, no two
+     * the percentage on the ramp bar, the side panel's tabs, faces and toggles with their letters (every cell inside the panel, no two
      * meeting, every letter inside its own cell), the redstone hatch's name, mode names and
      * the level it gives off (a name and a level never meeting on a row), the Tesla Array's
      * weather figure over the config's whole range, the Flux Coupler's rate up to no cap at
@@ -2967,10 +2964,6 @@ public final class MachineFrameworkTests {
         });
 
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
-            PadWindowTests.LineCheck efficiency = words(language, failures, measured, AnnihilationFurnaceMenu.EFFICIENCY_BAR);
-            for (int permille = 0; permille <= 2000; permille += 5) {
-                efficiency.fitsAsWritten("the furnace's efficiency", AnnihilationFurnaceMenu.efficiencyLine(permille));
-            }
             PadWindowTests.LineCheck weather = words(language, failures, measured, TeslaArrayMenu.WEATHER_LABEL);
             for (int permille : new int[] {0, 500, 1000, 1500, 2000, 12_500, 20_000, 999_900, 1_000_000}) {
                 weather.fitsAsWritten("the array's weather at " + permille, TeslaArrayMenu.weatherLine(permille));

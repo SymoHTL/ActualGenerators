@@ -45,7 +45,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -82,7 +81,7 @@ import java.util.stream.Stream;
  *
  * <p>The box is what a player builds: a cuboid shell of {@link MultiblockCasingBlock casing} and
  * {@link HatchBlock hatches} with this block set into the front wall facing out, and nothing but
- * air inside — or whatever else the machine says it accepts on the floor. Each of the three
+ * air inside — or whatever else the machine says it accepts. Each of the three
  * extents has its own smallest and largest size ({@link #minSize}, {@link #maxSize}), and the
  * interior volume is the machine's grade: a bigger box does more per operation, which is what
  * tiers do for the single-block machines.
@@ -101,7 +100,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private static final String KEY_STRUCTURE = "Structure";
     private static final String KEY_PREVIEW = "Preview";
     private static final String KEY_HALF_DOWN = "HalfDown";
-    private static final String KEY_LAST_FLOOR = "LastFloor";
 
     /** The three sizes of a box, as the player sees them from the front. */
     public enum Extent {
@@ -176,10 +174,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * spots inside that {@link #interiorPart} blocks the player carries may go into.
      */
     private record Plan(List<BlockPos> wanted, int inTheWay, List<BlockPos> inside) {
-        /** With this many more spots in the way. */
-        private Plan with(int more) {
-            return new Plan(wanted, inTheWay + more, inside);
-        }
     }
 
     /** A rebuild: what comes down, what goes up, and the box it makes. */
@@ -248,11 +242,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * for good. Gone once a structure stands, or once none of its walls is left.
      */
     private @Nullable Structure halfDown;
-    /**
-     * The box that stood here last, of a controller whose floor takes a fluid ({@link #floorTakesFluid}): what was poured on it lies
-     * there still, however the box came down, and a build would lay its walls over it. Gone once a structure stands.
-     */
-    private @Nullable Structure lastFloor;
     @NotSaved("the last build's count for its answer; a build is not saved either")
     private int blockedByBuild;
     /** Spots something else's protection refused, and the chunks it refused them in. */
@@ -386,10 +375,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /**
      * Whether a block strictly inside the shell is allowed there. Air, unless the machine says
-     * otherwise; {@code floor} is true on the lowest interior layer, where a furnace takes its
-     * heating fluid.
+     * otherwise.
      */
-    public boolean interiorAccepts(BlockPos pos, BlockState state, boolean floor) {
+    public boolean interiorAccepts(BlockPos pos, BlockState state) {
         return state.isAir();
     }
 
@@ -453,16 +441,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     @Override
     public boolean hasRamp() {
         return isFormed() && super.hasRamp();
-    }
-
-    /** Whether the preview shows the floor wanting a fluid poured on it. */
-    public boolean floorTakesFluid() {
-        return false;
-    }
-
-    /** Whether this is a bucket somebody poured on the floor for it: no wall of its own is laid over one. */
-    protected boolean isPoured(FluidState fluid) {
-        return false;
     }
 
     private @Nullable HatchIntake intake;
@@ -887,7 +865,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         super.turned();
         // Turned, so nothing is left of it ({@link #whyNoTurn}), and the next box stands somewhere else.
         halfDown = null;
-        lastFloor = null;
         requestRevalidation();
     }
 
@@ -941,14 +918,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         BlockPos[] corners = previewBounds();
         // What a resize that stopped part-way left standing of the old box comes down first.
         Rebuild rest = rebuildPlan(server, player);
-        int poured = pouredWhereNoFloorIs(server, corners[0], corners[1]).size();
-        Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of()).with(poured);
-        if (poured > 0) {
-            countAnew(plan);
-            tellWhatIsInTheWay(player, plan);
-            setChanged();
-            return;
-        }
+        Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
         List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
         building = plan.wanted().isEmpty() && down.isEmpty() ? null
                 : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1], thrownDownFor(server, player));
@@ -1060,7 +1030,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (!cleared && isRight(min, max, pos, there, around)) {
                 continue;
             }
-            if (!cleared && (!there.canBeReplaced() || isPoured(there.getFluidState()) || !server.mayInteract(player, pos)
+            if (!cleared && (!there.canBeReplaced() || !server.mayInteract(player, pos)
                     || server.isOutsideBuildHeight(pos))) {
                 inTheWay++;
                 continue;
@@ -1211,37 +1181,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         // Worked from its end too: the top course comes down first.
         down.sort(java.util.Comparator.comparingInt(BlockPos::getY));
-        Plan up = plan(server, player, min, max, new HashSet<>(down)).with(pouredWhereNoFloorIs(server, min, max).size());
+        Plan up = plan(server, player, min, max, new HashSet<>(down));
         return new Rebuild(old, down, up, min, max);
-    }
-
-    /**
-     * The sources on the floor of the box that stands or stood last which a box from {@code min} to {@code max} would leave to
-     * run out beside it. Each is a bucket somebody poured: in the way, as a block of theirs would be. What another box holds by now
-     * is that one's.
-     */
-    public List<BlockPos> pouredWhereNoFloorIs(Level level, BlockPos min, BlockPos max) {
-        List<BlockPos> poured = new ArrayList<>();
-        Structure last = structure != null ? structure : lastFloor != null ? lastFloor : halfDown;
-        if (floorTakesFluid() && last != null) {
-            Collection<MultiblockControllerBlockEntity> all = controllersIn(level);
-            for (BlockPos pos : last.floor()) {
-                if (!within(min, max, 0, pos) && isPoured(level.getFluidState(pos)) && !anotherHolds(all, pos)) {
-                    poured.add(pos.immutable());
-                }
-            }
-        }
-        return poured;
-    }
-
-    private boolean anotherHolds(Collection<MultiblockControllerBlockEntity> all, BlockPos pos) {
-        for (MultiblockControllerBlockEntity controller : all) {
-            Structure box = controller.structure;
-            if (controller != this && box != null && box.contains(pos)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** What stands, or what is left of the box a resize began taking down; null for neither. */
@@ -1605,7 +1546,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return null;
         }
         BlockState there = level.getBlockState(pos);
-        if (!there.canBeReplaced() || isPoured(there.getFluidState())) {
+        if (!there.canBeReplaced()) {
             build.left().remove(build.left().size() - 1);
             blockedByBuild++;
             return null;
@@ -1973,7 +1914,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (found != null) {
             lookOwed = false;
             halfDown = null;
-            lastFloor = null;
             BlockPos min = found.min();
             BlockPos max = found.max();
             shapes.removeIf(known -> !known.covers(min, max));
@@ -1992,7 +1932,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (structure != null) {
             onStructureLeaving(level);
             detach(level, structure, found);
-            lastFloor = found == null && floorTakesFluid() ? structure : null;
         }
         structure = found;
         if (found != null) {
@@ -2083,7 +2022,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private boolean takes(BlockPos min, BlockPos max, BlockPos pos, Requirement need, BlockState state) {
         return switch (need) {
             case FREE -> true;
-            case INTERIOR -> interiorAccepts(pos, state, pos.getY() == min.getY() + 1);
+            case INTERIOR -> interiorAccepts(pos, state);
             case SPECIAL -> specialAccepts(min, max, pos, state);
             case SHELL -> isWall(state);
         };
@@ -2587,9 +2526,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (halfDown != null) {
             tag.putLongArray(KEY_HALF_DOWN, corners(halfDown));
         }
-        if (lastFloor != null) {
-            tag.putLongArray(KEY_LAST_FLOOR, corners(lastFloor));
-        }
     }
 
     @Override
@@ -2601,7 +2537,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             System.arraycopy(savedPreview, 0, preview, 0, preview.length);
         }
         halfDown = between(tag.getLongArray(KEY_HALF_DOWN));
-        lastFloor = between(tag.getLongArray(KEY_LAST_FLOOR));
         super.loadAdditional(tag, registries);
     }
 
@@ -2648,17 +2583,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         /** Blocks inside the shell. */
         public int interior() {
             return (sizeX() - 2) * (sizeY() - 2) * (sizeZ() - 2);
-        }
-
-        /** Blocks on the lowest interior layer: the floor a furnace is heated from. */
-        public int floorArea() {
-            return (sizeX() - 2) * (sizeZ() - 2);
-        }
-
-        /** The lowest interior layer, corner to corner. */
-        public Iterable<BlockPos> floor() {
-            return BlockPos.betweenClosed(min.getX() + 1, min.getY() + 1, min.getZ() + 1,
-                    max.getX() - 1, min.getY() + 1, max.getZ() - 1);
         }
 
         /** Inside the box, shell included. */

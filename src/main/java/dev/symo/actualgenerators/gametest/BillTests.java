@@ -21,7 +21,6 @@ import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
-import dev.symo.actualgenerators.registry.ModRecipes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -107,9 +106,12 @@ public final class BillTests {
     /**
      * Gathered as they are, though a recipe makes them too: a bill that turned leather into
      * rabbit hide or a magma block into slime and blaze powder would describe nobody's route,
-     * and water and lava come out of the world, never out of a plant.
+     * and water and lava come out of the world, never out of a plant. Clay and calcite are dug:
+     * the Reactor's clay and the chamber's calcite come long after the first furnace's bricks, and
+     * are for who builds by the thousand.
      */
-    private static final Set<Object> GATHERED = Set.of(Items.LEATHER, Items.MAGMA_BLOCK, Fluids.WATER, Fluids.LAVA);
+    private static final Set<Object> GATHERED = Set.of(Items.LEATHER, Items.MAGMA_BLOCK, Items.CLAY_BALL, Items.CALCITE,
+            Fluids.WATER, Fluids.LAVA);
 
     /**
      * What a thing made only out of itself counts as when it is taken as gathered (a honey
@@ -122,7 +124,7 @@ public final class BillTests {
      * The cost tier of every machine, and of the Flux Coupler, which is carried rather than
      * placed: the tier whose gate opens it. The cost climbs exponentially, by about five times a
      * tier. 1 is what comes before the Electric Blast Furnace, 2 the furnace and the plants, 3 what
-     * the plants' products open, 4 the Annihilation Furnace, 5 the Tesla Array.
+     * the plants' products open, 4 the Drilling Rig, 5 the Tesla Array.
      */
     private static final Map<String, Integer> COST_TIER = Map.ofEntries(
             Map.entry("crude_blast_furnace", 1), Map.entry("resonance_crusher", 1),
@@ -133,12 +135,11 @@ public final class BillTests {
             Map.entry("block_shifter", 1), Map.entry("harvester", 1), Map.entry("pump", 1),
             Map.entry("arc_pylon", 3),
             Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
-            // The chamber grows in the tap's brine, the rig stands on the Annihilation Furnace's
-            // casing, and the ring takes what both of them bring.
+            // The chamber grows in the tap's brine, the rig stands on Extreme Temperature Casing, and
+            // the ring takes what both of them bring.
             Map.entry("growth_chamber", 3), Map.entry("drilling_rig", 4), Map.entry("particle_collider", 5),
             Map.entry("geothermal_tap", 3), Map.entry("surge_bank", 3), Map.entry("photovore", 3),
             Map.entry("flux_coupler", 3),
-            Map.entry("annihilation_furnace", 4),
             Map.entry("tesla_array", 5),
             Map.entry("stratum_tank", 2), Map.entry("flux_vault", 3), Map.entry("depot", 3));
 
@@ -149,6 +150,13 @@ public final class BillTests {
      */
     private static final double LADDER_FLOOR = 2.5;
     private static final double LADDER_CEILING = 10;
+    /**
+     * The machines that stand lower than their tier: most of each is Polymer, which is sugar cane, and a crusher gets two sugar out
+     * of one. Each has a floor of its own just under what it costs, so that none of them falls further unseen.
+     */
+    private static final Map<String, Double> LOWER_FLOOR = Map.of("depot", 1.8, "growth_chamber", 2.3);
+    /** How many of a small machine the ladder has made at once, so that nothing is left over of what comes by the eight. */
+    private static final long IN_A_ROW = 64;
 
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void everyMachinesBillComesDownToWhatTheGroundGives(GameTestHelper helper) {
@@ -219,9 +227,11 @@ public final class BillTests {
      * The cost ladder: a multiblock at its largest and fully fitted, a one-block machine alone
      * (its upgrades are the same for every machine and would flatten the ladder), each in items
      * gathered, fluids left out; a carried thing {@link #COST_TIER} names is priced alone with
-     * the one-block machines. Within each of the two, every machine of a cost tier costs at
+     * the one-block machines. A small machine is priced as one of {@link #IN_A_ROW}: a recipe gives its
+     * bricks by the eight, and what one machine leaves over of them is not its price.
+     * Within each of the two, every machine of a cost tier costs at
      * least {@link #LADDER_FLOOR} times the dearest machine of the nearest tier below that has
-     * one, and the dearest at most {@link #LADDER_CEILING} times; a machine with no tier is red.
+     * one ({@link #LOWER_FLOOR} for those it names), and the dearest at most {@link #LADDER_CEILING} times; a machine with no tier is red.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void everyCostTierCostsSeveralTimesTheOneBelow(GameTestHelper helper) {
@@ -236,8 +246,7 @@ public final class BillTests {
             String name = entry.getId().getPath();
             machines.add(name);
             Parts parts = parts(helper, entry.get());
-            Map<Object, Long> demand = parts.multiblock() ? parts.demand() : Map.of(entry.get().asItem(), 1L);
-            long items = gatheredItems(ways, demand);
+            long items = parts.multiblock() ? gatheredItems(ways, parts.demand()) : gatheredForOne(ways, entry.get().asItem());
             Integer tier = COST_TIER.get(name);
             ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[ladder] %s | tier %s | %s | %d items",
                     name, tier == null ? "none" : tier, parts.multiblock() ? "multiblock" : "one block", items));
@@ -258,8 +267,7 @@ public final class BillTests {
                 wrong.add("BillTests.COST_TIER names " + name + ", which is nothing of ours");
                 continue;
             }
-            Map<Object, Long> alone = Map.of(BuiltInRegistries.ITEM.get(id), 1L);
-            long items = gatheredItems(ways, alone);
+            long items = gatheredForOne(ways, BuiltInRegistries.ITEM.get(id));
             ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[ladder] %s | tier %d | carried | %d items",
                     name, named.getValue(), items));
             ladders.computeIfAbsent(false, key -> new java.util.TreeMap<>())
@@ -272,8 +280,11 @@ public final class BillTests {
                 Priced dearest = tier.stream().max(Comparator.comparingLong(Priced::items)).orElseThrow();
                 if (below != null) {
                     for (Priced machine : tier) {
-                        if (machine.items() < LADDER_FLOOR * below.items()) {
-                            wrong.add(String.format(Locale.ROOT, "%s costs under %s times %s", machine, LADDER_FLOOR, below));
+                        double floor = LOWER_FLOOR.getOrDefault(machine.name(), LADDER_FLOOR);
+                        if (machine.items() < floor * below.items()) {
+                            wrong.add(String.format(Locale.ROOT, "%s costs under %s times %s", machine, floor, below));
+                        } else if (floor < LADDER_FLOOR && machine.items() >= LADDER_FLOOR * below.items()) {
+                            wrong.add(machine + " is high enough for its tier: take it out of BillTests.LOWER_FLOOR");
                         }
                     }
                     if (dearest.items() > LADDER_CEILING * below.items()) {
@@ -287,6 +298,11 @@ public final class BillTests {
             throw new GameTestAssertException(String.join("\n", wrong));
         }
         helper.succeed();
+    }
+
+    /** What one of these costs when {@link #IN_A_ROW} are made. */
+    private static long gatheredForOne(Ways ways, Item item) {
+        return Math.round(gatheredItems(ways, Map.of(item, IN_A_ROW)) / (double) IN_A_ROW);
     }
 
     /** What a player gathers for {@code demand}, in items: fluids left out. */
@@ -364,10 +380,6 @@ public final class BillTests {
             blocks.put(controller.shellCasing(), Math.max(0, casings - hatches));
         }
         blocks.forEach((wanted, count) -> demand.merge(wanted.asItem(), count, Long::sum));
-        Structure standing = new Structure(box[0], box[1], List.of(), List.of());
-        if (controller.floorTakesFluid()) {
-            demand.merge(ModFluids.CORIUM.get(), standing.floorArea() * 1000L, Long::sum);
-        }
         String size = controller.sizeName(controller.previewSize(Extent.WIDTH), controller.previewSize(Extent.HEIGHT),
                 controller.previewSize(Extent.DEPTH)).getString();
         return new Parts(size, demand, true);

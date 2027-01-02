@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
@@ -9,7 +8,6 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -19,52 +17,38 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.List;
 
 /**
- * The Factory's Power House: an Annihilation Furnace burns the cobblestone of its own two stone
- * fields and what the Warehouse and the crushers leave over; a Hydrostatic Generator and a Spawner
- * Siphon, the first day's generators, feed the same Flux Vault, which stands between them and the
- * machines; the Energy Injector beside the vault pays for the network. The Tesla Array waits for
- * the lever at the street, whose signal goes over a pad channel. It makes the network, so it is
- * built first.
+ * The Factory's Power House: two Tesla Arrays of the smallest size under the open sky, and a
+ * Hydrostatic Generator and a Spawner Siphon, the first day's generators, feed one Flux Vault, which
+ * stands between them and the machines; the Energy Injector beside the vault pays for the network.
+ * A third array waits for the lever at the street, whose signal goes over a pad channel. It makes
+ * the network, so it is built first.
  */
 public final class ShowroomPower extends ShowroomFactory.Hall {
     private static final int VAULT_SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(3, 2, 7);
     private static final BlockPos INJECTOR = VAULT.offset(VAULT_SIZE / 2, 0, VAULT_SIZE);
-    /** Silver Flux Crystals: what a base with an Annihilation Furnace has. */
+    /** Silver Flux Crystals in its racks. */
     private static final int CRYSTALS = 2;
     /** What the vault still holds at the end, with every machine of the Factory at work for minutes. */
     private static final long SPARE_FE = 10_000_000;
     /** Range upgrades of the injector: 128 blocks from the middle of the network's pads, the Factory from end to end. */
     private static final int RANGE = 3;
 
-    private static final int FURNACE_WIDTH = 5;
-    private static final int FURNACE_HEIGHT = 7;
-    private static final BlockPos FURNACE = new BlockPos(13, 2, 7);
-    /**
-     * A chest of what a mine leaves over in front of a hatch that pulls: it burns with no pad and no
-     * power, which is what starts the Factory. Some 150 million FE, for the injector and for every
-     * machine's box to fill once.
-     */
-    private static final BlockPos START_HATCH = FURNACE.offset(0, 1, 1);
-    private static final BlockPos START_CHEST = START_HATCH.west(2);
-    private static final Item LEFT_OVER = Items.COBBLED_DEEPSLATE;
-
     private static final BlockPos HYDROSTATIC = new BlockPos(9, 2, 7);
     private static final BlockPos SIPHON = new BlockPos(9, 2, 12);
 
     private static final int ARRAY_SIZE = TeslaShape.MIN_SIZE;
+    /** The ones that always run: 56,000 FE a tick each under a clear sky, where the whole Factory with its Workshop takes about as much as one. */
+    private static final List<BlockPos> RUNNING = List.of(new BlockPos(17, 2, 15), new BlockPos(28, 2, 15));
+    /** The one behind the lever. */
     private static final BlockPos ARRAY = new BlockPos(44, 2, 15);
     /** Water for one storm, which the array takes only when nobody else wants it. */
     private static final int STORM_WATER = 64_000;
@@ -79,19 +63,16 @@ public final class ShowroomPower extends ShowroomFactory.Hall {
     void furnish(GameTestHelper helper) {
         factory.open(helper);
         vault(helper);
-        furnace(helper);
-        stone.lay(helper);
         ShowroomStations.hydrostatic(helper, HYDROSTATIC);
         ShowroomStations.send(pad("Hydrostatic out", HYDROSTATIC, Direction.SOUTH), ShowroomFactory.GENERATORS, TransferKind.ENERGY);
         ShowroomStations.siphon(helper, SIPHON);
         ShowroomStations.send(pad("Siphon out", SIPHON, Direction.UP), ShowroomFactory.GENERATORS, TransferKind.ENERGY);
+        running(helper);
         array(helper);
         sign(5, 4, "Flux Vault:", "generators in,", "out to the", "injector first");
         sign(9, 4, "Hydrostatic", "Generator and", "Spawner Siphon:", "> Flux Vault");
-        sign(15, 4, "Annihilation", "Furnace: burns", "the cobblestone", "left over");
-        sign(21, 4, "Two more stone", "fields, only to", "be burned", "");
-        sign(12, 6, "Deepslate out", "of a mine: this", "starts it all,", "no power needed");
-        sign(32, 4, "Tesla Array:", "the endgame.", "Pull the lever", "to start it");
+        sign(17, 4, "Tesla Arrays:", "power out of", "the open sky", "> Flux Vault");
+        sign(32, 4, "One more array:", "it waits. Pull", "the lever", "to start it");
     }
 
     private static StoreRigs.Store store(GameTestHelper helper) {
@@ -114,26 +95,22 @@ public final class ShowroomPower extends ShowroomFactory.Hall {
         if (LogicPadTests.manager(helper).joinInjector(injector, factory.network()) == null) {
             throw new GameTestAssertException("the rig: the Factory's injector could not join its network");
         }
-        // Before every machine: they have room for more than the start gives, and a network whose
-        // injector is empty moves no cobblestone to the furnace that would fill it.
+        // Before every machine: they have room for more than the first minutes give, and a network
+        // whose injector is empty moves no item.
         powered("Injector first", INJECTOR, Direction.UP).link(ShowroomFactory.MACHINES, TransferKind.ENERGY)
                 .setPriority(PadChannel.MAX_PRIORITY);
     }
 
-    private void furnace(GameTestHelper helper) {
-        stands("Annihilation Furnace", MultiblockRigs.controllerPos(FURNACE, FURNACE_WIDTH),
-                ShowroomStations.annihilation(helper, FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT));
-        IItemHandler chest = ShowroomStations.chest(helper, START_CHEST);
-        ShowroomStations.stock(chest, 0, chest.getSlots(), () -> new ItemStack(LEFT_OVER, 64));
-        helper.setBlock(START_CHEST.below(), Blocks.CHISELED_STONE_BRICKS);
-        helper.setBlock(START_CHEST.east().below(), Blocks.CHISELED_STONE_BRICKS);
-        helper.setBlock(START_HATCH, ModBlocks.ITEM_INPUT_HATCH.get());
-        EnergyBalanceTests.at(helper, START_HATCH, HatchBlockEntity.class).setAuto(true);
-        // No priority of its own: the crushers and the Depot are served before it, so it gets what is over.
-        ShowroomStations.take(pad("Burns what is over", ShowroomStations.annihilationIn(FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT),
-                Direction.WEST), ShowroomFactory.STONE, TransferKind.ITEM, ShowroomStations.KEEP);
-        ShowroomStations.send(pad("Annihilation out", ShowroomStations.annihilationOut(FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT),
-                Direction.EAST), ShowroomFactory.GENERATORS, TransferKind.ENERGY);
+    private static String name(BlockPos running) {
+        return "Tesla Array " + (RUNNING.indexOf(running) + 1) + " of the Power House";
+    }
+
+    private void running(GameTestHelper helper) {
+        for (BlockPos centre : RUNNING) {
+            ShowroomStations.ArrayDoors doors = ShowroomStations.array(helper, centre, ARRAY_SIZE);
+            stands(name(centre), MultiblockRigs.arrayPos(centre, ARRAY_SIZE), doors.lamp());
+            ShowroomStations.send(pad("Tesla Array out", doors.power(), Direction.EAST), ShowroomFactory.GENERATORS, TransferKind.ENERGY);
+        }
     }
 
     private void array(GameTestHelper helper) {
@@ -155,26 +132,15 @@ public final class ShowroomPower extends ShowroomFactory.Hall {
         ShowroomStations.take(pad("Array switch", controller.west(), Direction.NORTH), ShowroomFactory.ARRAY, TransferKind.REDSTONE, 0);
     }
 
-    private final ShowroomFields stone = new ShowroomFields(this, new BlockPos(20, 2, 6), new BlockPos(20, 2, 16));
-
     @Override
     void look(GameTestHelper helper, long now) {
-        stone.look(helper, now);
         for (BlockPos at : List.of(HYDROSTATIC, SIPHON)) {
             watch.drawn(helper.getBlockState(at).getBlock().getName().getString() + " of the Power House",
                     EnergyBalanceTests.at(helper, at, MachineBlockEntity.class), now);
         }
-        IItemHandler over = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(
-                ShowroomStations.annihilationIn(FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT)), Direction.WEST);
-        watch.see("cobblestone that is left over in the Annihilation Furnace's hatch", over != null
-                && ShowroomStations.holds(over, Items.COBBLESTONE), now);
-        watch.drawn("Annihilation Furnace", EnergyBalanceTests.at(helper, MultiblockRigs.controllerPos(FURNACE, FURNACE_WIDTH),
-                AnnihilationFurnaceBlockEntity.class), now);
-    }
-
-    private static boolean startIsBurned(GameTestHelper helper) {
-        IItemHandler chest = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(START_CHEST), null);
-        return chest != null && !ShowroomStations.holds(chest, LEFT_OVER);
+        for (BlockPos centre : RUNNING) {
+            watch.drawn(name(centre), EnergyBalanceTests.at(helper, MultiblockRigs.arrayPos(centre, ARRAY_SIZE), TeslaArrayBlockEntity.class), now);
+        }
     }
 
     private long vaultHolds() {
@@ -182,13 +148,9 @@ public final class ShowroomPower extends ShowroomFactory.Hall {
     }
 
     /**
-     * The generators keep up: the start is burned long ago, every machine has worked, and the vault
-     * is not empty. Without the hall's two stone fields the Workshop drew it down to nothing.
+     * The generators keep up: every machine has worked, and the vault is not empty.
      */
     void assertItKeepsUp() {
-        if (!startIsBurned(helper())) {
-            throw new GameTestAssertException("the chest that starts the Factory is not empty yet, so nothing says its generators keep up");
-        }
         if (vaultHolds() < SPARE_FE) {
             throw new GameTestAssertException("the Factory's generators do not keep up: with every machine at work the Flux Vault holds "
                     + vaultHolds() + " FE, less than " + SPARE_FE);
@@ -197,7 +159,6 @@ public final class ShowroomPower extends ShowroomFactory.Hall {
 
     @Override
     void takenDown(GameTestHelper helper) {
-        stone.takenDown();
         factory.close(helper);
     }
 

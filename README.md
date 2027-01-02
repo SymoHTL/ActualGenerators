@@ -7,7 +7,7 @@ Pads, which move items, fluids and energy without pipes.
 
 ## What the Mod Adds
 
-- **Generators.** Nine generators that use the world around them. The Impact Dynamo catches falling blocks, the
+- **Generators.** Eight generators that use the world around them. The Impact Dynamo catches falling blocks, the
   Hydrostatic Generator uses the pressure of a water column, and the Tesla Array collects energy from the sky.
 - **Multiblocks.** Furnaces, chemical plants, a Growth Chamber, a Drilling Rig and a Particle Collider. Most of them come
   in several sizes, and the controller can place the blocks for you.

@@ -195,7 +195,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
      */
     private void multiblock() {
         casing(ModBlocks.MACHINE_CASING.get(), "machine_casing", "machine_casing", CASING_SHARES);
-        // The Annihilation Furnace's wall: the casing's plate and tiles, soot-dark and glowing.
+        // The fourth rung's wall: the casing's plate and tiles, soot-dark and glowing.
         casing(ModBlocks.EXTREME_TEMPERATURE_CASING.get(), "extreme_temperature_casing", "extreme_temperature_casing", CASING_SHARES);
         coil(ModBlocks.GEOTHERMAL_CASING.get(), "geothermal_casing");
         // Four detail tiles, the casing's own trick: a deck is thousands of blocks and one
@@ -220,15 +220,6 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/geothermal_tap_top"));
         // It stands in a side of the cap, so formed it is rimmed with the Machine Casing round it.
         controller(ModBlocks.GEOTHERMAL_TAP.get(), "geothermal_tap", tapIdle, "geothermal_tap_front_formed", "machine_casing", NO_DETAILS);
-
-        ModelFile furnaceIdle = models().orientableWithBottom(
-                "annihilation_furnace",
-                modLoc("block/extreme_temperature_casing"),
-                modLoc("block/annihilation_furnace_front"),
-                modLoc("block/extreme_temperature_casing"),
-                modLoc("block/extreme_temperature_casing"));
-        controller(ModBlocks.ANNIHILATION_FURNACE.get(), "annihilation_furnace", furnaceIdle, "annihilation_furnace_front_formed",
-                "extreme_temperature_casing", NO_DETAILS);
 
         ModelFile crudeIdle = models().orientableWithBottom(
                 "crude_blast_furnace",

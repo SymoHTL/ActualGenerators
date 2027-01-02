@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:colliding",
+  "beam": 14,
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:enchanted_golden_apple"
+    },
+    {
+      "count": 1,
+      "tag": "c:ingots/darmstadtium"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:enchanted_golden_apple"
+    }
+  ],
+  "ticks": 1200
+}

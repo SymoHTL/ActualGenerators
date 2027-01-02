@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -16,7 +16,9 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.BlastMode;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -283,20 +285,18 @@ public final class PerTickStoreTests {
     private static final int MOST_PULLERS = 10;
 
     /**
-     * An Annihilation Furnace's energy output hatch, its one auto flag on, into a cable past it:
+     * A Geothermal Tap's energy output hatch, its one auto flag on, into a cable past it:
      * a hatch's door is uncapped, so the cable is what it is read against.
      */
     @GameTest(template = ARENA, timeoutTicks = SETTLE + WINDOW + 80)
     public static void anEnergyOutputHatchFillsACableAtTheCablesRate(GameTestHelper helper) {
-        BlockPos door = CORNER.offset(2, 4, 1);
-        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
+        BlockPos door = MultiblockRigs.capCentre(CORNER, 5, 5).east();
+        BlockPos controller = MultiblockRigs.tapPos(CORNER, 5, 5);
         hatch(helper, true, door, Direction.EAST,
-                () -> EnergyBalanceTests.at(helper, controller, AnnihilationFurnaceBlockEntity.class),
+                () -> EnergyBalanceTests.at(helper, controller, GeothermalTapBlockEntity.class),
                 () -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
-                    helper.setBlock(CORNER.offset(0, 4, 1), ModBlocks.ITEM_INPUT_HATCH.get());
+                    MultiblockRigs.buildTap(helper, CORNER, 5, 5, pos -> true);
                     helper.setBlock(door, ModBlocks.ENERGY_OUTPUT_HATCH.get());
-                    helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
                 });
     }
 
@@ -362,20 +362,19 @@ public final class PerTickStoreTests {
                 });
     }
 
-    /** Stone off a belt into an Annihilation Furnace's item input hatch, held empty. */
+    /** Stone off a belt into the item input hatch of an Electric Blast Furnace set to smelting, held empty. */
     @GameTest(template = ARENA, timeoutTicks = 2 * SETTLE + WINDOW + 80)
     public static void anItemInputHatchDrainsABeltAtTheBeltsRate(GameTestHelper helper) {
-        BlockPos inlet = CORNER.offset(0, 4, 1);
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, 1);
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
         ForeignInventories.Belt belt = new ForeignInventories.Belt(helper.getLevel()::getGameTime, BELT,
                 new ItemStack(Items.STONE));
         goods(helper, false, inlet, Direction.WEST,
-                () -> EnergyBalanceTests.at(helper, controller, AnnihilationFurnaceBlockEntity.class),
+                () -> EnergyBalanceTests.at(helper, controller, ElectricBlastFurnaceBlockEntity.class),
                 () -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
+                    MultiblockRigs.buildElectricFurnace(helper, CORNER, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
                     helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
-                    helper.setBlock(CORNER.offset(2, 4, 1), ModBlocks.ENERGY_OUTPUT_HATCH.get());
-                    helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
+                    EnergyBalanceTests.at(helper, controller, ElectricBlastFurnaceBlockEntity.class).setMode(BlastMode.SMELTING);
                 },
                 belt, BELT, "items", () -> belt.received + belt.given,
                 hatch -> {

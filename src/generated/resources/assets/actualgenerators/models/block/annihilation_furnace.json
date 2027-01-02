@@ -1,9 +1,0 @@
-{
-  "parent": "minecraft:block/orientable_with_bottom",
-  "textures": {
-    "bottom": "actualgenerators:block/extreme_temperature_casing",
-    "front": "actualgenerators:block/annihilation_furnace_front",
-    "side": "actualgenerators:block/extreme_temperature_casing",
-    "top": "actualgenerators:block/extreme_temperature_casing"
-  }
-}

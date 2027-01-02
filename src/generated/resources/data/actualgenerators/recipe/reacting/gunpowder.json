@@ -1,0 +1,25 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "fluid": "actualgenerators:thermal_sludge"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "tag": "c:dusts/coal"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/salt"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:gunpowder"
+    }
+  ]
+}

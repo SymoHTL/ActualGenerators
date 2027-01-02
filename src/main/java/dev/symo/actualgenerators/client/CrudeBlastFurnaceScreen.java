@@ -19,7 +19,7 @@ import net.minecraft.world.entity.player.Inventory;
  * meant in every furnace window since there were furnaces, so it is drawn with the same sprite.
  * The preview row along the bottom, as every controller has.
  */
-public class CrudeBlastFurnaceScreen extends MultiblockScreen<CrudeBlastFurnaceMenu> {
+public class CrudeBlastFurnaceScreen extends BlastFurnaceScreen<CrudeBlastFurnaceMenu> {
     /** A piece of coal's worth: the flame is full at one coal in hand and never fuller. */
     private static final int FLAME_FULL = 1600;
 

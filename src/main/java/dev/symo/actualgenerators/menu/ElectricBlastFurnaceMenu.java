@@ -16,14 +16,14 @@ import java.util.List;
 
 /**
  * The furnace's window: the crude furnace's three lines and arrow, the energy bar, and once the
- * box stands, a chassis' bottom row: the four upgrade slots and the ramp. While nothing stands
+ * box stands, a chassis' bottom row: the four upgrade slots, the mode button and the ramp. While nothing stands
  * that row is the preview's, as on every controller. No item slots: the hatches are the doors.
  */
-public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricBlastFurnaceBlockEntity> {
-    public static final int DATA_PROGRESS_PERMILLE = MULTIBLOCK_DATA_SIZE;
-    public static final int DATA_HEAT = MULTIBLOCK_DATA_SIZE + 1;
-    public static final int DATA_LOT = MULTIBLOCK_DATA_SIZE + 2;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 3;
+public class ElectricBlastFurnaceMenu extends BlastFurnaceMenu<ElectricBlastFurnaceBlockEntity> {
+    public static final int DATA_PROGRESS_PERMILLE = BLAST_DATA_SIZE;
+    public static final int DATA_HEAT = BLAST_DATA_SIZE + 1;
+    public static final int DATA_LOT = BLAST_DATA_SIZE + 2;
+    public static final int DATA_SIZE = BLAST_DATA_SIZE + 3;
 
     /** Server side: reads live values straight off the machine. */
     public ElectricBlastFurnaceMenu(int containerId, Inventory playerInventory, ElectricBlastFurnaceBlockEntity machine) {
@@ -81,6 +81,7 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
         @Override
         protected int own(int index) {
             return switch (index) {
+                case DATA_MODE -> machine.mode().ordinal();
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_HEAT -> machine.heat();
                 case DATA_LOT -> machine.lot();

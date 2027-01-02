@@ -1,7 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
@@ -147,8 +145,8 @@ public final class ShowroomStations {
     private static final BlockPos ELECTRIC = new BlockPos(9, 2, 2);
     private static final int STOP = ElectricBlastFurnaceBlockEntity.MIN_STOP;
 
-    private static final BlockPos ANNIHILATION = new BlockPos(16, 2, 2);
-    private static final int ANNIHILATION_WIDTH = 3;
+    /** Breaks the cobblestone of the {@link ShowroomWorld world machines} to gravel. */
+    private static final BlockPos STONE_CRUSHER = new BlockPos(17, 2, 4);
 
     private static final BlockPos TESLA_CENTRE = new BlockPos(27, 2, 6);
     private static final int TESLA_SIZE = TeslaShape.MIN_SIZE;
@@ -157,8 +155,6 @@ public final class ShowroomStations {
     private static final int SUPPLY_ROW = 8;
     private static final BlockPos STEEL_SUPPLY = new BlockPos(2, 2, SUPPLY_ROW);
     private static final BlockPos BAUXITE_SUPPLY = new BlockPos(9, 2, SUPPLY_ROW);
-    private static final BlockPos COBBLE_SUPPLY = new BlockPos(14, 2, SUPPLY_ROW);
-    private static final BlockPos MORE_COBBLE = new BlockPos(17, 2, SUPPLY_ROW);
     private static final BlockPos PRODUCT_CHEST = new BlockPos(20, 2, SUPPLY_ROW);
 
     /** The single-block machines, each with a pad on top and its supply chest north of it. */
@@ -191,10 +187,6 @@ public final class ShowroomStations {
     private ShowroomStations() {
     }
 
-    private static int annihilationHeight() {
-        return ServerConfig.valueOr(ServerConfig.ANNIHILATION_MIN_HEIGHT, 7);
-    }
-
     /** The corner of a tap station's room in a chunk: its plate then lies inside that one chunk. */
     public static BlockPos tapOrigin(ChunkPos chunk, int y) {
         return new BlockPos(chunk.getMinBlockX() + 2, y, chunk.getMinBlockZ() + 2);
@@ -220,7 +212,7 @@ public final class ShowroomStations {
 
         @Override
         public Vec3i claim() {
-            int tall = Math.max(Math.max(annihilationHeight(), WATER_ABOVE + 1), TeslaShape.layout(TESLA_SIZE).height()) + 3;
+            int tall = Math.max(WATER_ABOVE + 1, TeslaShape.layout(TESLA_SIZE).height()) + 3;
             return new Vec3i(BANK.getX() + 3, tall, MACHINE_ROW + 5);
         }
 
@@ -243,7 +235,6 @@ public final class ShowroomStations {
 
             crudeBlastFurnace(helper);
             electricBlastFurnace(helper);
-            annihilationFurnace(helper);
             teslaArray(helper);
             supplies(helper);
             machines(helper);
@@ -269,15 +260,6 @@ public final class ShowroomStations {
             take(pad(helper, MultiblockRigs.furnacePower(ELECTRIC, STOP).south(), Direction.NORTH), POWER, TransferKind.ENERGY, 0);
         }
 
-        private void annihilationFurnace(GameTestHelper helper) {
-            int height = annihilationHeight();
-            lamps.put("Annihilation Furnace", annihilation(helper, ANNIHILATION, ANNIHILATION_WIDTH, height));
-            take(pad(helper, annihilationIn(ANNIHILATION, ANNIHILATION_WIDTH, height).west(), Direction.EAST), COBBLE,
-                    TransferKind.ITEM, KEEP);
-            send(pad(helper, annihilationOut(ANNIHILATION, ANNIHILATION_WIDTH, height).east(), Direction.WEST), POWER,
-                    TransferKind.ENERGY);
-        }
-
         private void teslaArray(GameTestHelper helper) {
             ArrayDoors doors = array(helper, TESLA_CENTRE, TESLA_SIZE);
             // Poured in once, as a player pours buckets; seeding is off until the player turns it on.
@@ -297,11 +279,6 @@ public final class ShowroomStations {
             stock(chest(helper, BAUXITE_SUPPLY), 0, 54, () -> new ItemStack(ModOres.BAUXITE.raw().get(), 64));
             send(pad(helper, BAUXITE_SUPPLY.south(), Direction.NORTH), ALUMINIUM_CHARGE, TransferKind.ITEM);
 
-            for (BlockPos cobble : List.of(COBBLE_SUPPLY, MORE_COBBLE)) {
-                stock(chest(helper, cobble), 0, 54, () -> new ItemStack(Items.COBBLESTONE, 64));
-                send(pad(helper, cobble.south(), Direction.NORTH), COBBLE, TransferKind.ITEM);
-            }
-
             chest(helper, PRODUCT_CHEST);
             take(pad(helper, PRODUCT_CHEST.south(), Direction.NORTH), PRODUCTS, TransferKind.ITEM, 0);
         }
@@ -320,6 +297,12 @@ public final class ShowroomStations {
             take(coalPad, COAL, TransferKind.ITEM, 0);
             send(coalPad, ALUMINIUM_CHARGE, TransferKind.ITEM);
             supply(helper, COAL_CRUSHER, COAL, () -> new ItemStack(Items.COAL, 64));
+
+            machine(helper, STONE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
+            PadFace stonePad = onTop(helper, STONE_CRUSHER);
+            take(stonePad, POWER, TransferKind.ENERGY, 0);
+            take(stonePad, COBBLE, TransferKind.ITEM, 0);
+            send(stonePad, PRODUCTS, TransferKind.ITEM);
 
             machine(helper, CELL, ModBlocks.CORROSION_CELL.get(), CorrosionCellBlockEntity.class);
             PadFace cellPad = onTop(helper, CELL);
@@ -433,13 +416,10 @@ public final class ShowroomStations {
                     CrudeBlastFurnaceBlockEntity.class);
             ElectricBlastFurnaceBlockEntity electric = EnergyBalanceTests.at(helper,
                     MultiblockRigs.controllerPos(ELECTRIC, ElectricBlastFurnaceBlockEntity.side(STOP)), ElectricBlastFurnaceBlockEntity.class);
-            AnnihilationFurnaceBlockEntity annihilation = EnergyBalanceTests.at(helper,
-                    MultiblockRigs.controllerPos(ANNIHILATION, ANNIHILATION_WIDTH), AnnihilationFurnaceBlockEntity.class);
             TeslaArrayBlockEntity tesla = EnergyBalanceTests.at(helper, MultiblockRigs.arrayPos(TESLA_CENTRE, TESLA_SIZE),
                     TeslaArrayBlockEntity.class);
             watch.stands("Crude Blast Furnace", crude, now);
             watch.stands("Electric Blast Furnace", electric, now);
-            watch.stands("Annihilation Furnace", annihilation, now);
             watch.stands("Tesla Array", tesla, now);
             // This array once filled up behind a pad that said 8.4 MFE/t: first the receiving
             // pads' own Amount held every send to 20,480 FE, then, among the pack's mods, the
@@ -471,7 +451,6 @@ public final class ShowroomStations {
             watch.see("the Crystal Charger charging", EnergyBalanceTests.at(helper, CHARGER, CrystalChargerBlockEntity.class).isWorking(), now);
             watch.see("the Surge Bank holding power", EnergyBalanceTests.at(helper, BANK, SurgeBankBlockEntity.class).energyStorage().stored() > 0, now);
 
-            watch.drawn("Annihilation Furnace", annihilation, now);
             watch.drawn("Tesla Array", tesla, now);
             watch.drawn("Corrosion Cell", EnergyBalanceTests.at(helper, CELL, MachineBlockEntity.class), now);
             watch.drawn("Enchantment Combustor", EnergyBalanceTests.at(helper, COMBUSTOR, MachineBlockEntity.class), now);
@@ -665,28 +644,6 @@ public final class ShowroomStations {
         helper.setBlock(MultiblockRigs.furnaceOutlet(corner, stop), ModBlocks.ITEM_OUTPUT_HATCH.get());
         helper.setBlock(MultiblockRigs.furnacePower(corner, stop), ModBlocks.ENERGY_INPUT_HATCH.get());
         return signal(helper, roof, roof.above());
-    }
-
-    /** An Annihilation Furnace with Corium on its whole floor, a hatch of every kind it takes and a lamp behind it; hands back the lamp. */
-    static BlockPos annihilation(GameTestHelper helper, BlockPos corner, int width, int height) {
-        MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(), width, height, width, pos -> true);
-        for (BlockPos at : BlockPos.betweenClosed(corner.offset(1, 1, 1), corner.offset(width - 2, 1, width - 2))) {
-            helper.setBlock(at, ModBlocks.CORIUM.get());
-        }
-        helper.setBlock(annihilationIn(corner, width, height), ModBlocks.ITEM_INPUT_HATCH.get());
-        helper.setBlock(annihilationOut(corner, width, height), ModBlocks.ENERGY_OUTPUT_HATCH.get());
-        BlockPos signal = corner.offset(width / 2, height / 2, width - 1);
-        return signal(helper, signal, signal.south());
-    }
-
-    /** Its item hatch, half way up the west wall. */
-    static BlockPos annihilationIn(BlockPos corner, int width, int height) {
-        return corner.offset(0, height / 2, width / 2);
-    }
-
-    /** Its energy hatch, half way up the east wall. */
-    static BlockPos annihilationOut(BlockPos corner, int width, int height) {
-        return corner.offset(width - 1, height / 2, width / 2);
     }
 
     /** Where a Tesla Array gives its power, takes its water, and shows that it works. */

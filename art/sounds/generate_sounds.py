@@ -270,15 +270,6 @@ def furnace_breath():
     return steady(out, lambda x: room(x, 1.0, 0.18))
 
 
-def annihilation_roar():
-    """The burn as a throb: a deep tone that swells twice a second, the roar behind it."""
-    throb = times(steady(held(4.0, 65, "saw"), lambda x: low(low(x, 300), 420)),
-                  [0.35 + 0.65 * (0.5 + 0.5 * math.sin(TAU * 8 * index / (4 * RATE))) ** 2 for index in range(4 * RATE)])
-    out = wrap(silence(4.0), throb, 0, 0.8)
-    wrap(out, times(steady(hiss(4.0, 151), lambda x: low(low(x, 260), 500)), gusts(4.0, 152, least=0.6)), 0, 2.0)
-    return steady(out, lambda x: room(x, 1.7, 0.28))
-
-
 def tap_steam():
     """Steam out of a crack in the ground: it hisses evenly over a rumble, and rises once in twenty seconds."""
     steam = steady(hiss(20.0, 61), lambda x: low(low(high(x, 420), 1900), 3200))
@@ -318,7 +309,6 @@ CLIPS = {
     "crusher_work": (LOOP, crusher_work, "Resonance Crusher (another material, another note)"),
     "electric_furnace_work": (LOOP, electric_furnace_work, "Electric Blast Furnace"),
     "furnace_breath": (LOOP, furnace_breath, "Crude Blast Furnace"),
-    "annihilation_roar": (LOOP, annihilation_roar, "Annihilation Furnace"),
     "tap_steam": (LOOP, tap_steam, "Geothermal Fissure Tap"),
     "rig_work": (LOOP, rig_work, "Drilling Rig"),
     "rig_clank": (STRIKE, rig_clank, "Drilling Rig, another pipe goes down"),

@@ -82,7 +82,6 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         }
         registration.addRecipeCategories(
                 new WorthCategory(helper, WorthCategory.FUEL, Component.translatable("jei.actualgenerators.fuel"), Items.COAL),
-                named(helper, WorthCategory.ANNIHILATION, ModBlocks.ANNIHILATION_FURNACE.get()),
                 named(helper, WorthCategory.PHOTOVORE, ModBlocks.PHOTOVORE.get()),
                 named(helper, WorthCategory.COMBUSTOR, ModBlocks.ENCHANTMENT_COMBUSTOR.get()),
                 named(helper, WorthCategory.BRINE, ModBlocks.GEOTHERMAL_TAP.get()),
@@ -232,9 +231,6 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         if (crude != null) {
             registration.addRecipes(WorthCategory.FUEL, Worth.blastFuel());
         }
-        if (calculators.of(ModBlocks.ANNIHILATION_FURNACE.get()) != null) {
-            registration.addRecipes(WorthCategory.ANNIHILATION, Worth.annihilation());
-        }
         if (calculators.of(ModBlocks.GEOTHERMAL_TAP.get()) != null) {
             registration.addRecipes(WorthCategory.BRINE, Worth.brine());
         }
@@ -287,10 +283,12 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         controllerRuns(registration, ModBlocks.CRUDE_BLAST_FURNACE.get(), WorthCategory.FUEL);
         // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.
         controllerRuns(registration, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
+        // Set to Smelting, both of them do what a plain furnace does.
+        controllerRuns(registration, ModBlocks.CRUDE_BLAST_FURNACE.get(), RecipeTypes.SMELTING);
+        controllerRuns(registration, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), RecipeTypes.SMELTING);
         for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
             controllerRuns(registration, ModBlocks.plant(kind), ChemicalCategory.type(kind));
         }
-        controllerRuns(registration, ModBlocks.ANNIHILATION_FURNACE.get(), WorthCategory.ANNIHILATION);
         registration.addRecipeCatalyst(ModBlocks.PHOTOVORE.get(), WorthCategory.PHOTOVORE);
         registration.addRecipeCatalyst(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), WorthCategory.COMBUSTOR);
         controllerRuns(registration, ModBlocks.GEOTHERMAL_TAP.get(), WorthCategory.BRINE);

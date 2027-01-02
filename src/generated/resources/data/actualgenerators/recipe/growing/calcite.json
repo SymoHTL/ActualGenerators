@@ -1,0 +1,22 @@
+{
+  "type": "actualgenerators:growing",
+  "fluid_ingredients": [
+    {
+      "amount": 100,
+      "tag": "c:brine"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "minecraft:calcite"
+    }
+  ],
+  "results": [
+    {
+      "count": 3,
+      "id": "minecraft:calcite"
+    }
+  ],
+  "ticks": 400
+}

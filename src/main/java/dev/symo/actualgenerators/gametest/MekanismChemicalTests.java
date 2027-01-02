@@ -11,7 +11,6 @@ import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
@@ -25,13 +24,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -106,36 +100,6 @@ public final class MekanismChemicalTests {
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(held(helper, NEAR, HYDROGEN), FILL, "all of it crosses, by its tag"))
                 .thenExecute(() -> helper.assertValueEqual(held(helper, SOURCE, HYDROGEN), 0L, "and none stays behind"))
-                .thenSucceed();
-    }
-
-    /**
-     * Mekanism's Gauge Dropper takes less than a bucket a click: the lava on an Annihilation
-     * Furnace's floor stays where it is, and the click says why. No chemical, but Mekanism's own item.
-     */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA)
-    public static void aGaugeDropperLeavesTheLavaOnAFurnacesFloor(GameTestHelper helper) {
-        ServerPlayer player = LogicPadTests.testPlayer(helper);
-        BlockPos corner = AnnihilationFurnaceTests.CORNER;
-        BlockPos controller = MultiblockRigs.controllerPos(corner, AnnihilationFurnaceTests.WIDTH);
-        BlockPos floor = corner.offset(1, 1, 1);
-        helper.startSequence()
-                .thenExecute(() -> MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(),
-                        AnnihilationFurnaceTests.WIDTH, AnnihilationFurnaceTests.HEIGHT, AnnihilationFurnaceTests.DEPTH, pos -> true))
-                .thenExecuteAfter(2, () -> {
-                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, controller).isFormed(), "the rig: the box stands");
-                    helper.setBlock(floor, Blocks.LAVA);
-                    ItemStack dropper = new ItemStack(item("mekanism:gauge_dropper"));
-                    int takes = FluidUtil.getFluidHandler(dropper.copy()).map(tank -> tank.fill(new FluidStack(Fluids.LAVA, 1_000),
-                            IFluidHandler.FluidAction.SIMULATE)).orElse(0);
-                    helper.assertTrue(takes > 0 && takes < 1_000, "the rig: a gauge dropper takes a part of a bucket, and took " + takes);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, dropper);
-                    AnnihilationFurnaceTests.clickFront(helper, player, controller);
-                    helper.assertBlock(floor, block -> block == Blocks.LAVA, "the lava is still on the floor");
-                    helper.assertTrue(FluidUtil.getFluidContained(player.getMainHandItem()).isEmpty(), "and none is in the dropper");
-                    helper.assertValueEqual(LogicPadTests.heard(player),
-                            List.of("block.actualgenerators.annihilation_furnace.floor_whole_buckets"), "what the click said");
-                })
                 .thenSucceed();
     }
 

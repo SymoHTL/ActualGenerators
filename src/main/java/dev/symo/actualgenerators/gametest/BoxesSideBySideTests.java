@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * Multiblocks with the same casing going on beside them: a second one wall to wall, a floor of it, a ceiling of it.
  *
- * <p>Found on 2026-12-30 by a rig that would not stand. The Crude Blast Furnace and the Annihilation Furnace measured their box
+ * <p>Found on 2026-12-30 by a rig that would not stand. The Crude Blast Furnace measured its box
  * by the row of casing through the controller, and that row went on along the front of the furnace beside it. Two in one line
  * with their walls touching never both stood, and neither did one on a floor of its own casing.
  */
@@ -292,8 +292,8 @@ public final class BoxesSideBySideTests {
     public static void aStandingBoxIsNotLeftForAnotherUnderIt(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         var sequence = helper.startSequence();
-        for (Block block : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ANNIHILATION_FURNACE.get())) {
-            int tall = block == ModBlocks.CRUDE_BLAST_FURNACE.get() ? 3 : AnnihilationFurnaceTests.HEIGHT;
+        for (Block block : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.STRATUM_TANK.get())) {
+            int tall = 3;
             BlockPos corner = CORNER.above(tall - 1);
             BlockPos controller = MultiblockRigs.controllerPos(corner, 3);
             sequence.thenExecute(() -> MultiblockRigs.buildBox(helper, corner, block, 3, tall, 3, pos -> true))

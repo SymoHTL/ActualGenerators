@@ -45,7 +45,7 @@ public final class ShowroomWarehouse extends ShowroomFactory.Hall {
 
     /** The iron dust that stays in the Depot for the furnace that makes ingots of it. */
     private static final int FOR_THE_INGOTS = 16;
-    /** What the Depot takes of a kind before its senders wait, and of the cobblestone, whose surplus is burned. */
+    /** What the Depot takes of a kind before its senders wait, and of the cobblestone, of which nobody needs much. */
     private static final int OF_A_KIND = 4_096;
     private static final int OF_THE_STONE = 512;
     private static final int OF_THE_WATER = 256_000;

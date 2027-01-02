@@ -42,7 +42,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("subtitles.actualgenerators.machine.hum", "Machine hums");
         add("subtitles.actualgenerators.crusher.work", "Resonance Crusher rings");
         add("subtitles.actualgenerators.furnace.breath", "Coal fire roars");
-        add("subtitles.actualgenerators.annihilation.roar", "Annihilation Furnace roars");
         add("subtitles.actualgenerators.tap.steam", "Steam hisses");
         add("subtitles.actualgenerators.electric_furnace.work", "Electric Blast Furnace arcs");
         add("subtitles.actualgenerators.plant.bubble", "Plant bubbles");
@@ -87,7 +86,6 @@ public class ModLanguageProvider extends LanguageProvider {
             String grade = hatch.tier() == MachineTier.NONE ? "" : title(hatch.tier().name()) + " ";
             add(hatch, grade + title(hatch.kind().name()) + " " + title(hatch.direction().id()) + " Hatch");
         }
-        add(ModBlocks.ANNIHILATION_FURNACE.get(), "Annihilation Furnace");
         add(ModBlocks.CRUDE_BLAST_FURNACE.get(), "Crude Blast Furnace");
         add(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), "Electric Blast Furnace");
         add(ModBlocks.COPPER_HEATING_COIL.get(), "Copper Heating Coil");
@@ -530,6 +528,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_input.help.empty", "This crystal is empty already. Put in another one.");
         add("gui.actualgenerators.halt.no_input.help.blocks", "Put in the blocks it should place.");
         add("gui.actualgenerators.halt.no_recipe.help", "It can do nothing with what is in it. Take that out and put in something else.");
+        add("gui.actualgenerators.halt.no_recipe.help.alloys", "What is in its input hatches makes no alloy. The button with the two bars switches it to Smelting.");
+        add("gui.actualgenerators.halt.no_recipe.help.smelting", "No furnace can smelt what is in its input hatches. The button with the flame switches it to Alloys.");
         add("gui.actualgenerators.halt.too_little.help", "There is not enough for one run. Add more of what is in it.");
         add("gui.actualgenerators.halt.no_room.help", "Empty it by hand, by pipe or with a Logic Pad.");
         add("gui.actualgenerators.halt.no_room.help.hatch", "Empty its output hatches by hand, by pipe or with a Logic Pad.");
@@ -544,7 +544,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_energy_hatch.help", "Its energy cannot get in. Swap one of its outer blocks for an Energy Input Hatch.");
         add("gui.actualgenerators.halt.no_energy_hatch.help.generator", "Its energy cannot get out. Swap one of its outer blocks for an Energy Output Hatch.");
         add("gui.actualgenerators.halt.no_heat.help", "Its heating coils give no heat. Install better ones.");
-        add("gui.actualgenerators.halt.no_heat.help.floor", "Its floor is cold. Right-click the machine with a bucket of Corium or lava.");
         add("gui.actualgenerators.halt.no_heat.help.depth", "It stands too high to reach the heat. Build it near the bottom of the world.");
         add("gui.actualgenerators.halt.too_cold.help", "This recipe needs more heat. Install better heating coils.");
         add("gui.actualgenerators.halt.too_cold.help.crude", "This recipe needs the heat of an Electric Blast Furnace.");
@@ -796,6 +795,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");
         add("jei.actualgenerators.dimension.minecraft.the_end", "End");
         add("gui.actualgenerators.ebf.preview.label", "Size %s · %s · %s inside");
+        add("gui.actualgenerators.blast.mode", "What it melts");
+        add("gui.actualgenerators.blast.mode.alloys", "Alloys: its own recipes, such as steel");
+        add("gui.actualgenerators.blast.mode.smelting", "Smelting: whatever a furnace smelts, many at once");
         add("gui.actualgenerators.blast.fuel", "Fuel for %s items");
         add("gui.actualgenerators.blast.fuel.one", "Fuel for %s item");
         add("gui.actualgenerators.blast.draft", "Draft %s%%");
@@ -849,8 +851,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.choice.clear", "Clear sky");
         add("jei.actualgenerators.calculator.choice.rain", "Rain");
         add("jei.actualgenerators.calculator.choice.storm", "Storm");
-        add("jei.actualgenerators.calculator.note.heat.1", "With Corium on");
-        add("jei.actualgenerators.calculator.note.heat.2", "the whole floor");
         add("jei.actualgenerators.calculator.note.depth.1", "While the heat");
         add("jei.actualgenerators.calculator.note.depth.2", "below it lasts");
         add("jei.actualgenerators.calculator.note.sky.1", "Every rod under");
@@ -872,7 +872,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.find", "Find the box");
         add("gui.actualgenerators.progress.recipes", "Click: show the recipes");
         add("gui.actualgenerators.multiblock.preview", "Show preview");
-        add("gui.actualgenerators.multiblock.preview.hint", "Ghosts: what to build · Red: in the way · Orange: Corium · Hatch in hand: green where it may go");
+        add("gui.actualgenerators.multiblock.preview.hint", "Ghosts: what to build · Red: in the way · Hatch in hand: green where it may go");
         add("gui.actualgenerators.multiblock.preview.label", "%s \u00b7 %s inside");
         add("gui.actualgenerators.multiblock.size", "Size: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.width", "Width: %s (%s to %s)");
@@ -883,17 +883,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.multiblock.height", "Height: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.depth", "Depth: %s (%s to %s)");
         add("gui.actualgenerators.multiblock.stepper.hint", "Arrows: %s · Shift or right click: %s");
-        add("gui.actualgenerators.furnace.heat", "Heat: %s%%");
-        add("gui.actualgenerators.furnace.heat.hint", "Corium on the floor: full heat. Lava: less. A bucket per floor block");
-        add("gui.actualgenerators.furnace.load", "Load: %s / %s");
-        add("gui.actualgenerators.furnace.load.hint", "Items inside vs. batch size. Above it, each yields less");
-        add("gui.actualgenerators.furnace.efficiency", "Efficiency: %s%%");
-        add("gui.actualgenerators.furnace.efficiency.parts", "Heat %s%% \u00d7 load %s%%");
-        add("gui.actualgenerators.furnace.efficiency.hint", "How much of its value each item yields");
-        add("block.actualgenerators.annihilation_furnace.floor_full", "The floor is full");
-        add("block.actualgenerators.annihilation_furnace.floor_empty", "Nothing on the floor to take");
-        add("block.actualgenerators.annihilation_furnace.floor_whole_buckets", "Only whole buckets can be poured or taken");
-        add("block.actualgenerators.annihilation_furnace.floor_not_this", "This cannot hold what is on the floor");
         add("jade.actualgenerators.hatch.unformed", "Not formed");
         add("gui.actualgenerators.hatch.no_structure", "No structure");
         add("gui.actualgenerators.hatch.geothermal_tap", "Fissure Tap");
@@ -960,7 +949,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.seed.mode.off", "by hand");
         add("gui.actualgenerators.tesla.seed.mode.when_ready", "whenever it can");
         add("gui.actualgenerators.tesla.seed.mode.with_signal", "on a redstone signal");
-        add("jade.actualgenerators.efficiency", "Efficiency %s%% (heat %s%%)");
         add("jade.actualgenerators.coil_heat", "Heat %s");
         add("gui.actualgenerators.upgrade.installed", "Installed: %s / %s");
         add("gui.actualgenerators.upgrade.next", "→ %s");

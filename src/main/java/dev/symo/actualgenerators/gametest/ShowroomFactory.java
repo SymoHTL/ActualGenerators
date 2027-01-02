@@ -29,12 +29,11 @@ import java.util.UUID;
  * five halls on two streets, all on one pad network called {@link #NETWORK}. What one hall makes the
  * next one uses: the {@link ShowroomOre Ore Works} and the {@link ShowroomFarm Farm} fill the stores
  * of the {@link ShowroomWarehouse Warehouse}, the {@link ShowroomWorkshop Workshop}'s AE2 network
- * crafts out of them by itself, and the {@link ShowroomPower Power House} burns the cobblestone that
- * is left over and pays for all of it.
+ * crafts out of them by itself, and the {@link ShowroomPower Power House} pays for all of it out of
+ * the open sky.
  *
  * <p>Built once and left alone, as the base is. What a player would have dug before lies in one
- * chest, the sugar cane of earlier harvests in another, what a mine leaves over in a third to start
- * the Annihilation Furnace with; the cane stands ripe and the oaks are grown.
+ * chest, the sugar cane of earlier harvests in another; the cane stands ripe and the oaks are grown.
  */
 public final class ShowroomFactory {
     /** What the network is called in the Linking Tool's list. */

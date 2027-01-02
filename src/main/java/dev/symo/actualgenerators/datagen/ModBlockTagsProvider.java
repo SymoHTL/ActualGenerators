@@ -53,10 +53,6 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
         tag(ModTags.Blocks.PHOTOVORE_FOOD_PRECIOUS).add(
                 Blocks.OCHRE_FROGLIGHT, Blocks.VERDANT_FROGLIGHT, Blocks.PEARLESCENT_FROGLIGHT);
 
-        // What the Annihilation Furnace will not eat whatever it weighs: a shulker box goes in
-        // with everything in it. Packs add their own.
-        tag(ModTags.Blocks.ANNIHILATION_REFUSED).addTag(BlockTags.SHULKER_BOXES);
-
         // What a Block Shifter leaves alone. What holds something of its own it leaves alone by
         // itself; this is for blocks another part of which does, and what other mods say must
         // not be moved. Packs add their own.

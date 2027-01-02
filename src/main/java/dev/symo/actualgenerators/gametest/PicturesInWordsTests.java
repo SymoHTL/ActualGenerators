@@ -37,7 +37,7 @@ public class PicturesInWordsTests {
     /** Every line that names JEI. */
     private static final Set<String> NAME_JEI = Set.of("gui.actualgenerators.filter.add.hint.jei", "gui.actualgenerators.filter.entry.new.item.three");
     /** What the pictures are called in the German texts; one that is new there is added here, and its English word is looked up. */
-    private static final Map<String, String> IN_ENGLISH = Map.of("Hebel", "lever", "Blöcken", "blocks");
+    private static final Map<String, String> IN_ENGLISH = Map.of("Hebel", "lever", "Blöcken", "blocks", "zwei", "two", "Flamme", "flame");
 
     /** Every picture a text or the guide names is one a button wears. */
     @GameTest(template = "empty")

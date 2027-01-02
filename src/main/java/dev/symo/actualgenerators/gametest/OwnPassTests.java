@@ -597,22 +597,6 @@ public final class OwnPassTests {
                 null, null, 400);
     }
 
-    /** Stone from a store into its item input hatch; it makes power, so nothing comes back out. */
-    @GameTest(template = ARENA, timeoutTicks = 900)
-    public static void annihilationFurnaceRunsOnItsOwnPass(GameTestHelper helper) {
-        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
-        BlockPos inlet = CORNER.offset(0, 4, 1);
-        multiblock(helper, "annihilation_furnace",
-                () -> EnergyBalanceTests.at(helper, controller, MachineBlockEntity.class),
-                () -> {
-                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
-                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
-                    helper.setBlock(CORNER.offset(1, 1, 1), ModBlocks.CORIUM.get());
-                },
-                List.of(new Door(inlet, inlet.west(), source(new ItemStack(Items.STONE)))),
-                null, null, WINDOW);
-    }
-
     /**
      * Its brine is a by-product, a millibucket a configured hundred thousand FE, and what the
      * hatches cannot hold is lost by design; what the reading asks is that the output hatch hands

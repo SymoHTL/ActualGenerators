@@ -25,6 +25,8 @@ Wolframite uses the `tungsten` tags, and bauxite uses the `aluminum` tags.
 The fluid tags are `c:ethanol`, `c:ethylene`, `c:brine` and `c:experience`. Liquid Experience is worth
 <Number of="arc_pylon.experienceMillibuckets" unit="mB">20 mB</Number> per experience point.
 
+The recipe for Thermal Sludge, and with it Corium, does not use `c:brine`. It uses `actualgenerators:thermal_brine`.
+
 ## Tags That Change Machines
 
 These tags start with `actualgenerators:`.
@@ -35,7 +37,6 @@ These tags start with `actualgenerators:`.
 | `photovore_food/rich`, `photovore_food/precious` | Light sources that generate more energy. They must also be in `photovore_food`. |
 | `heating_coils` | Blocks that count as coils in the Electric Blast Furnace. Blocks you add have the heat level of Copper Heating Coils. |
 | `tesla_core` | Blocks allowed inside the coils of the Tesla Array. By default, all copper blocks. |
-| `annihilation_refused` | Blocks that the Annihilation Furnace does not accept. By default, shulker boxes. |
 | `block_shifter_refused` | Blocks that the Block Shifter does not break or place. It includes `c:relocation_not_supported`. |
 | `harvested_at_full_age` | Plants that the Harvester cuts at their highest `age` and replants. By default, nether wart and cocoa. Crops that extend the vanilla crop block do not need this tag. |
 | `harvested_as_column` | Plants that the Harvester cuts down to the lowest block. By default, sugar cane, cactus and bamboo. |
@@ -45,8 +46,7 @@ These tags start with `actualgenerators:`.
 |---|---|
 | `blast_fuel` (items) | Fuel for the Crude Blast Furnace. The item also needs a burn time. |
 | `endless_in_large_pools` (fluids) | Fluids a Pump can take from a large pool without removing it. By default, water and lava. |
-| `annihilation_heat/strong` (fluids) | Strong heat sources for the Annihilation Furnace. By default, Corium. |
-| `annihilation_heat/weak` (fluids) | Weak heat sources. By default, lava. |
+| `thermal_brine` (fluids) | Brines that the Refinery turns into Thermal Sludge. By default, only the Thermal Brine of this mod. |
 | `purified` (effects) | Effects that the Purification Module removes |
 
 ## See also

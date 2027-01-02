@@ -74,28 +74,18 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue COMBUSTOR_CAPACITY;
     public static final ModConfigSpec.IntValue COMBUSTOR_TRANSFER;
 
-    public static final ModConfigSpec.IntValue ANNIHILATION_MAX_SIZE;
-    public static final ModConfigSpec.IntValue ANNIHILATION_FE_PER_HARDNESS;
-    public static final ModConfigSpec.LongValue ANNIHILATION_MIN_FE_PER_BLOCK;
-    public static final ModConfigSpec.LongValue ANNIHILATION_MAX_FE_PER_BLOCK;
-    public static final ModConfigSpec.IntValue ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK;
-    public static final ModConfigSpec.IntValue ANNIHILATION_TICKS_PER_OPERATION;
-    public static final ModConfigSpec.LongValue ANNIHILATION_CAPACITY;
-    public static final ModConfigSpec.IntValue ANNIHILATION_MIN_HEIGHT;
-    public static final ModConfigSpec.IntValue ANNIHILATION_MAX_HEIGHT;
-    public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_STRONG_PERMILLE;
-    public static final ModConfigSpec.IntValue ANNIHILATION_HEAT_WEAK_PERMILLE;
-    public static final ModConfigSpec.IntValue ANNIHILATION_LOAD_FLOOR_PERMILLE;
     public static final ModConfigSpec.IntValue CORIUM_DAMAGE;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_MIN_HEIGHT;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_MAX_HEIGHT;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_FUEL_TICKS_PER_ITEM;
     public static final ModConfigSpec.IntValue CRUDE_FURNACE_HEAT;
+    public static final ModConfigSpec.IntValue CRUDE_FURNACE_SMELTING_TICKS;
     public static final ModConfigSpec.LongValue EBF_CAPACITY;
     public static final ModConfigSpec.IntValue EBF_ENERGY_PER_ITEM_TICK_PER_HEAT;
     public static final ModConfigSpec.IntValue EBF_ENERGY_TIER;
     public static final ModConfigSpec.IntValue EBF_COPPER_COIL_HEAT;
     public static final ModConfigSpec.IntValue EBF_CONSTANTAN_COIL_HEAT;
+    public static final ModConfigSpec.IntValue EBF_SMELTING_TICKS;
 
     public static final ModConfigSpec.LongValue REFINERY_CAPACITY;
     public static final ModConfigSpec.IntValue REFINERY_ENERGY_PER_OPERATION_TICK;
@@ -658,6 +648,12 @@ public final class ServerConfig {
                 "Hotter ones wait for the Electric Blast Furnace.");
         CRUDE_FURNACE_HEAT = BUILDER.defineInRange("heat", 1, 1, 10);
 
+        BUILDER.comment(
+                "Set to Smelting, the furnace does what a plain furnace smelts, as many items at a time as it does",
+                "operations. Ticks such a batch takes in the shortest box; a taller one is faster as above. Each item",
+                "costs fuelTicksPerItem.");
+        CRUDE_FURNACE_SMELTING_TICKS = BUILDER.defineInRange("smeltingTicks", 20, 1, 72000);
+
         BUILDER.pop();
 
         BUILDER.push("electric_blast_furnace");
@@ -681,6 +677,12 @@ public final class ServerConfig {
                 "recipes with a heat up to it run there. The Crude Blast Furnace fires heat 1.");
         EBF_COPPER_COIL_HEAT = BUILDER.defineInRange("copperCoilHeat", 2, 1, 10);
         EBF_CONSTANTAN_COIL_HEAT = BUILDER.defineInRange("constantanCoilHeat", 3, 1, 10);
+
+        BUILDER.comment(
+                "Set to Smelting, the furnace does what a plain furnace smelts, a batch of one kind at a time. Ticks such",
+                "a batch takes at heat 1: a hotter furnace divides them by its heat. At the default an item costs 5,000 FE",
+                "on copper coils.");
+        EBF_SMELTING_TICKS = BUILDER.defineInRange("smeltingTicks", 20, 1, 72000);
 
         BUILDER.pop();
 
@@ -786,60 +788,6 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
-        BUILDER.push("annihilation_furnace");
-
-        BUILDER.comment(
-                "The widest and deepest the box may be, outer casing to outer casing. The interior",
-                "volume is the items per operation. A bigger limit is a bigger walk when a casing",
-                "changes -- there is no other cost.");
-        ANNIHILATION_MAX_SIZE = BUILDER.defineInRange("maxSize", 7, 3, 15);
-
-        BUILDER.comment(
-                "The shortest and tallest the box may be. It is a tall furnace: the heat is on the",
-                "floor and the work is stacked above it, so 3x7x3 is the smallest that runs.");
-        ANNIHILATION_MIN_HEIGHT = BUILDER.defineInRange("minHeight", 7, 3, 15);
-        ANNIHILATION_MAX_HEIGHT = BUILDER.defineInRange("maxHeight", 15, 3, 15);
-
-        BUILDER.comment(
-                "Heat, in thousandths, from a source block of Corium (actualgenerators:annihilation_heat/strong)",
-                "or of lava (annihilation_heat/weak) on one floor block. The floor's heat is the average over it,",
-                "and every item pays heat times load out of its worth. No heat, nothing burns.");
-        ANNIHILATION_HEAT_STRONG_PERMILLE = BUILDER.defineInRange("heatStrongPermille", 1000, 0, 1000);
-        ANNIHILATION_HEAT_WEAK_PERMILLE = BUILDER.defineInRange("heatWeakPermille", 400, 0, 1000);
-
-        BUILDER.comment(
-                "Load, in thousandths, with the slots stuffed full. Up to one batch held the load is a thousand;",
-                "past that it falls in a straight line to this. Keep the slots at the batch and nothing is lost.");
-        ANNIHILATION_LOAD_FLOOR_PERMILLE = BUILDER.defineInRange("loadFloorPermille", 250, 0, 1000);
-
-        BUILDER.comment(
-                "FE per point of block hardness. Cobblestone is 2.0, deepslate 3.0, obsidian 50.0;",
-                "the block's own hardness is its mass, so a pack's blocks need no recipe.",
-                "This and ticksPerOperation move together: quartering both leaves the FE/t exactly",
-                "where it was and makes the furnace eat four times as fast, which is the point of it.");
-        ANNIHILATION_FE_PER_HARDNESS = BUILDER.defineInRange("energyPerHardness", 12_500, 0, 100_000_000);
-
-        BUILDER.comment("The least a block is worth, whatever its hardness. Torches and saplings land here.");
-        ANNIHILATION_MIN_FE_PER_BLOCK = BUILDER.defineInRange("minEnergyPerBlock", 6_250L, 0L, Long.MAX_VALUE);
-
-        BUILDER.comment("The most a block is worth. Obsidian, netherite and ancient debris land here.");
-        ANNIHILATION_MAX_FE_PER_BLOCK = BUILDER.defineInRange("maxEnergyPerBlock", 500_000L, 0L, Long.MAX_VALUE);
-
-        BUILDER.comment("Items one operation eats per block of air inside the shell.");
-        ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK = BUILDER.defineInRange("itemsPerInteriorBlock", 1, 1, 64);
-
-        BUILDER.comment(
-                "Ticks one operation takes, whatever its size. The FE for the batch is paid out evenly",
-                "over them. Short on purpose: blocks are cheap and the furnace is a trash can, so it",
-                "should be visibly eating. Raising this without raising energyPerHardness with it",
-                "lowers the rate.");
-        ANNIHILATION_TICKS_PER_OPERATION = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72000);
-
-        BUILDER.comment("Internal FE buffer per block of interior.");
-        ANNIHILATION_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 1_000_000L, 0L, Long.MAX_VALUE);
-
-        BUILDER.pop();
-
         BUILDER.push("corium");
         BUILDER.comment(
                 "What Corium takes off whatever lives and stands in it, a hit, in half hearts. Lava takes 4,",
@@ -878,7 +826,7 @@ public final class ServerConfig {
                 "time and leaves the other half to earn the FE for the next one.");
         TESLA_SEED_WATER = BUILDER.defineInRange("stormSeedWater", 64_000, 0, Integer.MAX_VALUE);
         TESLA_SEED_ENERGY = BUILDER.defineInRange("stormSeedEnergy", 10_000_000L, 0L, Long.MAX_VALUE);
-        TESLA_SEED_SIZE = BUILDER.defineInRange("stormSeedSize", 2, 1, 5);
+        TESLA_SEED_SIZE = BUILDER.defineInRange("stormSeedSize", 3, 1, 5);
         TESLA_SEED_COOLDOWN = BUILDER.defineInRange("stormSeedCooldownTicks", 48_000, 0, 1_000_000);
         TESLA_STORM_TICKS = BUILDER.defineInRange("stormTicks", 24_000, 1, 1_000_000);
 

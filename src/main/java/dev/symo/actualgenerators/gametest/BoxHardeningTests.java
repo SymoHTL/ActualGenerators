@@ -13,7 +13,6 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
@@ -326,12 +325,12 @@ public final class BoxHardeningTests {
     public static void aReportingHatchDoesNotBlinkWhenAnotherBlockOfTheWallIsExchanged(GameTestHelper helper) {
         BlockPos corner = new BlockPos(4, 1, 4);
         BlockPos controller = MultiblockRigs.controllerPos(corner, 3);
-        BlockPos reports = corner.offset(0, 3, 1);
+        BlockPos reports = corner.offset(0, 2, 1);
         BlockPos bulb = reports.west();
         boolean[] lit = new boolean[1];
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
+                    MultiblockRigs.buildBox(helper, corner, ModBlocks.STRATUM_TANK.get(), 3, 3, 3, pos -> true);
                     helper.setBlock(reports, ModBlocks.REDSTONE_HATCH.get());
                     helper.setBlock(bulb, Blocks.COPPER_BULB);
                 })
@@ -340,7 +339,7 @@ public final class BoxHardeningTests {
                     helper.assertTrue(box(helper, controller).isFormed() && hatch(helper, reports).emitted() == 15, "the rig: it stands and the hatch says so");
                     helper.assertTrue(helper.getBlockState(bulb).getValue(CopperBulbBlock.POWERED), "the rig: the bulb hears the hatch");
                     lit[0] = helper.getBlockState(bulb).getValue(CopperBulbBlock.LIT);
-                    helper.setBlock(corner.offset(2, 3, 1), ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(corner.offset(2, 2, 1), ModBlocks.FLUID_INPUT_HATCH.get());
                 })
                 .thenExecuteAfter(5, () -> {
                     helper.assertTrue(box(helper, controller).isFormed() && box(helper, controller).structure().hatches().size() == 2, "the rig: it stands with the new hatch");
@@ -360,42 +359,39 @@ public final class BoxHardeningTests {
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void aHatchInASharedWallStaysWithTheBoxWhoseChunkIsAway(GameTestHelper helper) {
         HeldChunks chunk = new HeldChunks(helper, -74_500, -71_100);
-        BlockPos large = chunk.of(1, 100, 4);
-        BlockPos largeAt = MultiblockRigs.controllerPos(large, 5);
-        BlockPos smallAt = chunk.of(-1, 101, 6);
-        BlockPos shared = smallAt.offset(2, 2, 0);
-        Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
+        BlockPos corner = chunk.of(1, 100, 4);
+        BlockPos stays = MultiblockRigs.controllerPos(corner, 3);
+        BlockPos leaves = chunk.of(-1, 100, 5);
+        BlockPos shared = leaves.offset(2, 0, 0);
         MultiblockControllerBlockEntity[] here = new MultiblockControllerBlockEntity[1];
         chunk.hold(HeldChunks.TICKED);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && isThere(helper, smallAt), "both chunks are there"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && isThere(helper, leaves), "both chunks are there"))
                 .thenExecute(() -> {
-                    BlockPos.betweenClosed(smallAt.north(), smallAt.offset(2, 6, 1)).forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
-                    BlockPos.betweenClosed(smallAt.offset(1, 1, 0), smallAt.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
-                    helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
-                    helper.setBlock(smallAt, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+                    MultiblockRigs.buildFurnaceFacingWest(helper, leaves, pos -> !pos.equals(shared));
+                    helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
-                .thenWaitUntil(() -> helper.assertTrue(box(helper, smallAt).hatchEnergyBonus() > 0, "the rig: the small box stands and has the hatch"))
-                .thenExecute(() -> MultiblockRigs.buildBox(helper, large, furnace, 5, 7, 5, pos -> !pos.equals(shared)))
-                .thenWaitUntil(() -> helper.assertTrue(box(helper, largeAt).isFormed(), "the rig: the large box stands"))
+                .thenWaitUntil(() -> helper.assertTrue(box(helper, leaves).hatchEnergyBonus() > 0, "the rig: the box whose chunk will go stands and has the hatch"))
+                .thenExecute(() -> MultiblockRigs.buildElectricFurnace(helper, corner, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> !pos.equals(shared)))
+                .thenWaitUntil(() -> helper.assertTrue(box(helper, stays).isFormed(), "the rig: the box that stays stands"))
                 .thenExecute(() -> {
-                    here[0] = box(helper, largeAt);
-                    helper.assertValueEqual(here[0].takenHatches(), 1, "the rig: hatches of the large box that work for the small one");
+                    here[0] = box(helper, stays);
+                    helper.assertValueEqual(here[0].takenHatches(), 1, "the rig: hatches of the box that stays that work for the other");
                     chunk.hold(HeldChunks.ALONE);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !isThere(helper, smallAt), "the small box's controller is away"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !isThere(helper, leaves), "the other box's controller is away"))
                 .thenExecute(() -> {
                     here[0].requestRevalidation();
                     here[0].serverTick(helper.getLevel(), here[0].getBlockPos(), here[0].getBlockState());
-                    helper.assertTrue(here[0].isFormed(), "the rig: the large box looked and stands");
-                    helper.assertValueEqual(here[0].hatchEnergyBonus(), 0L, "FE lent to the large box by a hatch that works for the small one, whose chunk is away");
-                    helper.assertValueEqual(here[0].takenHatches(), 1, "hatches the large box says are its neighbour's");
+                    helper.assertTrue(here[0].isFormed(), "the rig: the box that stays looked and stands");
+                    helper.assertValueEqual(here[0].hatchEnergyBonus(), 0L, "FE lent to the box that stays by a hatch that works for the one whose chunk is away");
+                    helper.assertValueEqual(here[0].takenHatches(), 1, "hatches the box that stays says are its neighbour's");
                     chunk.hold(HeldChunks.TICKED);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(isThere(helper, smallAt), "the small box's chunk is back"))
+                .thenWaitUntil(() -> helper.assertTrue(isThere(helper, leaves), "the other box's chunk is back"))
                 .thenExecuteAfter(40, () -> {
-                    helper.assertTrue(box(helper, smallAt).hatchEnergyBonus() > 0, "the small box lost its hatch while its chunk was away");
-                    helper.assertValueEqual(box(helper, largeAt).hatchEnergyBonus(), 0L, "FE the hatch lends the large box too");
+                    helper.assertTrue(box(helper, leaves).hatchEnergyBonus() > 0, "the box lost its hatch while its chunk was away");
+                    helper.assertValueEqual(box(helper, stays).hatchEnergyBonus(), 0L, "FE the hatch lends the other box too");
                     chunk.letGo();
                 })
                 .thenSucceed();
@@ -410,15 +406,15 @@ public final class BoxHardeningTests {
         HeldChunks chunk = new HeldChunks(helper, -74_500, -71_300);
         BlockPos corner = chunk.of(1, 100, 4);
         BlockPos controller = MultiblockRigs.controllerPos(corner, 5);
-        BlockPos shared = corner.offset(0, 3, 2);
+        BlockPos shared = corner.offset(0, 0, 2);
         BlockPos gone = chunk.at(-1, 101, 6);
         chunk.hold(HeldChunks.ALONE);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
-                    helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                     Saves.reload(helper, shared, tag -> tag.putLong("Controller", gone.asLong()));
-                    MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(), 5, 7, 5, pos -> !pos.equals(shared));
+                    MultiblockRigs.buildElectricFurnace(helper, corner, 2, ModBlocks.COPPER_HEATING_COIL.get(), pos -> !pos.equals(shared));
                 })
                 // A block entity laid now is one of the level's from the next tick on, and looks at its box then anyway.
                 .thenExecuteAfter(3, () -> {
@@ -484,9 +480,9 @@ public final class BoxHardeningTests {
         ServerConfig.invalidate();
         helper.startSequence()
                 .thenExecute(() -> {
-                    MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
+                    MultiblockRigs.buildElectricFurnace(helper, corner, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
                     for (int x : new int[] {0, 2}) {
-                        helper.setBlock(corner.offset(x, 3, 1), ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.ULTIMATE).get());
+                        helper.setBlock(corner.offset(x, 0, 1), ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.ULTIMATE).get());
                     }
                 })
                 .thenExecuteAfter(5, () -> {
@@ -607,7 +603,7 @@ public final class BoxHardeningTests {
         HeldChunks chunk = new HeldChunks(helper, -74_500, -71_700);
         BlockPos stands = chunk.of(12, 100, 4);
         BlockPos builds = chunk.of(12, 100, 11);
-        Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
+        Block tank = ModBlocks.STRATUM_TANK.get();
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         MultiblockControllerBlockEntity[] box = new MultiblockControllerBlockEntity[2];
         List<String> loading = new ArrayList<>();
@@ -616,14 +612,14 @@ public final class BoxHardeningTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
                 .thenExecute(() -> {
-                    BlockPos.betweenClosed(stands.north(), stands.offset(2, 6, 1)).forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
-                    BlockPos.betweenClosed(stands.offset(1, 1, 0), stands.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
-                    BlockState west = furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST);
+                    BlockPos.betweenClosed(stands.north(), stands.offset(2, 2, 1)).forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(tank)));
+                    helper.setBlock(stands.offset(1, 1, 0), Blocks.AIR);
+                    BlockState west = tank.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST);
                     helper.setBlock(stands, west);
                     helper.setBlock(builds, west);
                     player.setPos(helper.absoluteVec(Vec3.atCenterOf(builds.offset(-2, 0, 0))));
                     for (int stack = 0; stack < 4; stack++) {
-                        player.getInventory().add(new ItemStack(MultiblockRigs.shellOf(furnace), 64));
+                        player.getInventory().add(new ItemStack(MultiblockRigs.shellOf(tank), 64));
                     }
                 })
                 .thenWaitUntil(() -> helper.assertTrue(box(helper, stands).isFormed(), "the rig: the one to resize stands"))
@@ -631,9 +627,7 @@ public final class BoxHardeningTests {
                     box[0] = box(helper, stands);
                     box[1] = box(helper, builds);
                     for (MultiblockControllerBlockEntity one : box) {
-                        one.setPreviewSize(Extent.WIDTH, 5);
-                        one.setPreviewSize(Extent.HEIGHT, 7);
-                        one.setPreviewSize(Extent.DEPTH, 5);
+                        MultiblockBoxTests.resizeTo(one, MultiblockBoxTests.LARGER);
                         helper.assertTrue(one.previewBounds()[1].getX() == chunk.at(16, 0, 0).getX(), "the rig: a box five deep reaches the next chunk");
                     }
                     box[1].startBuild(player);

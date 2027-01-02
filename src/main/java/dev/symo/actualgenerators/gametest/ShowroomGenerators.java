@@ -1,7 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -46,9 +47,8 @@ import java.util.UUID;
  * <p>From the west: a Spawner Siphon beside its spawner; a Photovore and the Block Shifter that sets it a torch out of a Crate
  * whenever the last is eaten; a Corrosion Cell that takes copper out of a chest and lays it back a stage older, until every block
  * went through it three times; an Enchantment Combustor on a Crate of books; an Impact Dynamo under a Block Shifter that drops the
- * sand the pads bring up again. Behind them: a Block Shifter that digs the stone of a lava and water trough for an Annihilation
- * Furnace, the vault, and a Hydrostatic Generator, which starts the network. The Geothermal Tap stands at the bottom of the world
- * and has a sign here.
+ * sand the pads bring up again. Behind them: the smallest Tesla Array, the vault, and a Hydrostatic Generator, which starts the
+ * network. The Geothermal Tap stands at the bottom of the world and has a sign here.
  */
 public final class ShowroomGenerators extends BenchStations.Station {
     public static final String GENERATORS = "showroom_generators";
@@ -56,8 +56,7 @@ public final class ShowroomGenerators extends BenchStations.Station {
     public static final String NETWORK = "Showroom Generators";
 
     private static final int POWER = 0;
-    private static final int STONE = 1;
-    private static final int SAND = 2;
+    private static final int SAND = 1;
     private static final int RANGE = 3;
 
     // ------------------------------------------------------------------ the plan: x east, z south; y 1 is the ground
@@ -88,11 +87,8 @@ public final class ShowroomGenerators extends BenchStations.Station {
     private static final int SAND_STOCK = 32;
 
     private static final int BACK = 12;
-    // The trough, from the west: water, the hole it runs into, the stone, lava.
-    private static final BlockPos STONE_AT = new BlockPos(4, 2, BACK);
-    private static final int FURNACE_WIDTH = 3;
-    private static final int FURNACE_HEIGHT = 7;
-    private static final BlockPos FURNACE = new BlockPos(9, 2, BACK - 1);
+    private static final int ARRAY_SIZE = TeslaShape.MIN_SIZE;
+    private static final BlockPos ARRAY = new BlockPos(6, 2, BACK + 1);
 
     private static final int VAULT_SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(15, 2, BACK - 1);
@@ -138,7 +134,6 @@ public final class ShowroomGenerators extends BenchStations.Station {
         UUID made = manager.create(NETWORK, helper.getLevel().dimension());
         network = made;
         manager.setChannelName(made, POWER, "Power");
-        manager.setChannelName(made, STONE, "Cobblestone");
         manager.setChannelName(made, SAND, "Sand");
         vault(helper);
         ShowroomStations.hydrostatic(helper, HYDROSTATIC);
@@ -149,7 +144,7 @@ public final class ShowroomGenerators extends BenchStations.Station {
         cell(helper);
         combustor(helper);
         dynamo(helper);
-        furnace(helper);
+        array(helper);
         signs(helper);
         manager.wake(made);
     }
@@ -260,19 +255,11 @@ public final class ShowroomGenerators extends BenchStations.Station {
         }
     }
 
-    /** Lava that runs up to water turns to cobblestone, for ever; what the Block Shifter digs there goes to the furnace. */
-    private void furnace(GameTestHelper helper) {
-        BlockPos shifter = ShowroomWorld.trough(helper, STONE_AT);
-        ShowroomStations.openTop(helper, shifter, IoMode.OUTPUT);
-        PadFace digs = pad(shifter, Direction.UP);
-        ShowroomStations.take(digs, POWER, TransferKind.ENERGY, 0);
-        ShowroomStations.send(digs, STONE, TransferKind.ITEM);
-
-        ShowroomStations.annihilation(helper, FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT);
-        ShowroomStations.take(pad(ShowroomStations.annihilationIn(FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT), Direction.WEST), STONE, TransferKind.ITEM,
-                ShowroomStations.KEEP);
-        ShowroomStations.send(pad(ShowroomStations.annihilationOut(FURNACE, FURNACE_WIDTH, FURNACE_HEIGHT), Direction.EAST), POWER, TransferKind.ENERGY);
-        generators.put("Annihilation Furnace", MultiblockRigs.controllerPos(FURNACE, FURNACE_WIDTH));
+    /** Under the open sky, by day and by night. Of this size it calls no storm. */
+    private void array(GameTestHelper helper) {
+        ShowroomStations.ArrayDoors doors = ShowroomStations.array(helper, ARRAY, ARRAY_SIZE);
+        ShowroomStations.send(pad(doors.power(), Direction.EAST), POWER, TransferKind.ENERGY);
+        generators.put("Tesla Array", MultiblockRigs.arrayPos(ARRAY, ARRAY_SIZE));
     }
 
     private static void signs(GameTestHelper helper) {
@@ -284,8 +271,7 @@ public final class ShowroomGenerators extends BenchStations.Station {
         ShowroomStations.sign(helper, new BlockPos(COMBUSTOR.getX(), 2, row), north, "Combustor: burns", "these books. No", "machine makes", "new ones yet");
         ShowroomStations.sign(helper, new BlockPos(DYNAMO.getX(), 2, row), north, "Impact Dynamo:", "sand falls down,", "pads bring it", "up again");
         int back = BACK - 3;
-        ShowroomStations.sign(helper, new BlockPos(STONE_AT.getX(), 2, back), north, "Lava and water", "make stone, the", "Block Shifter", "digs it up");
-        ShowroomStations.sign(helper, new BlockPos(FURNACE.getX() + 1, 2, back), north, "Annihilation", "Furnace: burns", "that stone,", "without end");
+        ShowroomStations.sign(helper, new BlockPos(ARRAY.getX(), 2, back), north, "Tesla Array:", "the open sky", "is enough, rain", "gives more");
         ShowroomStations.sign(helper, new BlockPos(VAULT.getX() + 2, 2, back), north, "Flux Vault:", "fills up with", "what all of", "them make");
         ShowroomStations.sign(helper, new BlockPos(HYDROSTATIC.getX(), 2, back), north, "Hydrostatic", "Generator: the", "water over it", "is enough");
         ShowroomStations.sign(helper, new BlockPos(SIZE.getX() - 2, 2, back), north, "Geothermal Tap:", "needs nothing,", "/showroom go", "tap");
@@ -304,8 +290,7 @@ public final class ShowroomGenerators extends BenchStations.Station {
         long now = helper.getLevel().getGameTime();
         watch.see("every pad of the generators in reach", !pads.isEmpty() && pads.stream().allMatch(PadFace::inReach), now,
                 ShowroomStations.outOfReach(helper, pads));
-        watch.stands("the generators' Annihilation Furnace", EnergyBalanceTests.at(helper, MultiblockRigs.controllerPos(FURNACE, FURNACE_WIDTH),
-                AnnihilationFurnaceBlockEntity.class), now);
+        watch.stands("the generators' Tesla Array", EnergyBalanceTests.at(helper, MultiblockRigs.arrayPos(ARRAY, ARRAY_SIZE), TeslaArrayBlockEntity.class), now);
         watch.stands("the generators' Flux Vault", store(helper).vault(), now);
         generators.forEach((name, at) -> watch.drawn(name + " of the generators", machine(at), now));
         // Each of them goes round: what it was given at the start is used up by now, or gone through once.

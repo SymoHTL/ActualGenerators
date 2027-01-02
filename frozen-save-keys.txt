@@ -63,11 +63,6 @@ field PadArea first
 field PadArea second
 field Tuning block
 field Tuning cut
-key AnnihilationFurnaceBlockEntity Duration
-key AnnihilationFurnaceBlockEntity Heat
-key AnnihilationFurnaceBlockEntity Pending
-key AnnihilationFurnaceBlockEntity Progress
-key AnnihilationFurnaceBlockEntity Rate
 key ArcPylonBlockEntity Arcs
 key ArcPylonBlockEntity Progress
 key ArcPylonBlockEntity actualgenerators:dies_for
@@ -206,7 +201,6 @@ key MachineItemHandler Size
 key MachineItemHandler Slot
 key MultiblockControllerBlockEntity HalfDown
 key MultiblockControllerBlockEntity Hatches
-key MultiblockControllerBlockEntity LastFloor
 key MultiblockControllerBlockEntity Max
 key MultiblockControllerBlockEntity Min
 key MultiblockControllerBlockEntity Preview
@@ -276,6 +270,7 @@ key ParticleColliderBlockEntity Speed
 key PhotovoreBlockEntity Owed
 key PhotovoreBlockEntity Placer
 key PhotovoreBlockEntity Progress
+key PlainSmelting BlastMode
 key PumpBlockEntity Fill
 key ResonanceCrusherBlockEntity Input
 key ResonanceCrusherBlockEntity Lot

@@ -29,7 +29,7 @@ import java.util.List;
  * brings with it, such as the other half of a bed, is asked about with it, every position of it, and
  * goes with it. Gates {@code AsPlayerTests},
  * {@code WrenchOnMachinesTests.aRefusedTurnIsToldToNoNeighbour},
- * {@code AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock} and
+ * {@code MultiblockBoxTests.aBuildAsksPermissionForEveryBlock} and
  * {@code HatchTierTests.aHatchSwapTheClaimRefusesToPlaceGivesTheOldHatchBack}.
  */
 public final class AsPlayer {

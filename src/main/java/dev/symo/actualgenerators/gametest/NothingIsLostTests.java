@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -17,7 +16,6 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.KeepsContents;
-import dev.symo.actualgenerators.world.LaidByAMachine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -453,24 +451,6 @@ public final class NothingIsLostTests {
             }
         }
         helper.assertTrue(looked > 100 && wrong.isEmpty(), "washed away by a fluid, of " + looked + " states: " + wrong);
-        helper.succeed();
-    }
-
-    /** The Annihilation Furnace gives nothing back, so it burns nothing that a hand would have something left of. */
-    @GameTest(template = EMPTY)
-    public static void theAnnihilationFurnaceBurnsNoContainer(GameTestHelper helper) {
-        List<String> wrong = new ArrayList<>();
-        int burned = 0;
-        for (Item item : BuiltInRegistries.ITEM) {
-            ItemStack stack = new ItemStack(item);
-            if (AnnihilationFurnaceBlockEntity.energyFor(stack) > 0) {
-                burned++;
-                if (stack.hasCraftingRemainingItem() || !LaidByAMachine.leavesBehind(stack).isEmpty()) {
-                    wrong.add(BuiltInRegistries.ITEM.getKey(item).toString());
-                }
-            }
-        }
-        helper.assertTrue(burned > 500 && wrong.isEmpty(), "burned with their container, of " + burned + ": " + wrong);
         helper.succeed();
     }
 

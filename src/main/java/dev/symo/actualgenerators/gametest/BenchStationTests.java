@@ -56,11 +56,6 @@ public final class BenchStationTests {
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
-    public static void theLargestAnnihilationFurnaceBurnsAtItsStation(GameTestHelper helper) {
-        BenchStations.prove(helper, "annihilation_furnace");
-    }
-
-    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
     public static void theTallestCrudeBlastFurnaceSmeltsAtItsStation(GameTestHelper helper) {
         BenchStations.prove(helper, "crude_blast_furnace");
     }

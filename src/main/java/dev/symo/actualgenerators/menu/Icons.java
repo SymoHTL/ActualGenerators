@@ -828,7 +828,23 @@ public final class Icons {
             "......#......",
             "......#......");
 
-    /** A flame over a glowing bar: the Induction module. */
+    /** Two bars that run into one: a blast furnace set to its own recipes. */
+    public static final Icon ALLOY = new Icon("two bars that run into one",
+            ".............",
+            ".####...++++.",
+            ".####...++++.",
+            ".####...++++.",
+            "...#.....+...",
+            "....#...+....",
+            ".....#.+.....",
+            "......#......",
+            ".............",
+            "..#+#+#+#+#..",
+            ".#+#+#+#+#+#.",
+            ".+#+#+#+#+#+.",
+            ".............");
+
+    /** A flame over a glowing bar: the Smelting Module, and a blast furnace set to smelting. */
     public static final Icon SMELT = new Icon("a flame over a bar",
             "......#......",
             "......##.....",

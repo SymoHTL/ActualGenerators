@@ -1,6 +1,5 @@
-// 1.21.1	2026-12-30T17:42:33.2228464	Loot Tables
+// 1.21.1	2027-01-02T13:56:35.5980257	Loot Tables
 c3789d45c1565da0a7a527bb260141397d3b8fd8 data/actualgenerators/loot_table/blocks/aluminum_block.json
-6587c6e13de2c56dec0a32e68387e231e777f8b4 data/actualgenerators/loot_table/blocks/annihilation_furnace.json
 0ae1d10a0186ea030943f72a292d2d70c1b0f916 data/actualgenerators/loot_table/blocks/arc_pylon.json
 e9bf0a1dee9f80a4ba4f098001e2e5d8b08b033b data/actualgenerators/loot_table/blocks/bauxite_ore.json
 a0846e9ad5fe4b3817c6d16156bf2f1ac93901f3 data/actualgenerators/loot_table/blocks/beam_magnet.json

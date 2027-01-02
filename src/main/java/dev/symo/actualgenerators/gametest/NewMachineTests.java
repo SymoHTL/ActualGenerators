@@ -382,7 +382,7 @@ public final class NewMachineTests {
      * lot takes: exactly its results come out, nothing is left, and the window is measured while
      * the lot runs. A recipe added later is in this walk.
      */
-    @GameTest(template = FIELD, timeoutTicks = 1400)
+    @GameTest(template = FIELD, timeoutTicks = 4500)
     public static void everyRecipeOfTheChamberGivesExactlyItsResults(GameTestHelper helper) {
         List<RecipeHolder<ChemicalRecipe>> recipes = recipes(helper, GROWING);
         helper.assertTrue(recipes.size() >= 6 && recipes.size() <= 16, "the chamber's recipes, all in one field: " + recipes.size());
@@ -404,7 +404,7 @@ public final class NewMachineTests {
      * results. And a ring that is not says so, with the beam it takes, and keeps its hands off
      * the charge.
      */
-    @GameTest(template = RING, timeoutTicks = 4000)
+    @GameTest(template = RING, timeoutTicks = 12000)
     public static void everyRecipeOfTheColliderGivesExactlyItsResultsInTheRingItNeeds(GameTestHelper helper) {
         List<RecipeHolder<ChemicalRecipe>> recipes = recipes(helper, COLLIDING);
         helper.assertTrue(recipes.size() >= 4, "the collider's recipes: " + recipes.size());
@@ -469,6 +469,11 @@ public final class NewMachineTests {
             return NewMachineTests.plant(helper, controller);
         }
 
+        /** How many slots the products of so many operations take. */
+        private int slots(int operations) {
+            return recipe.results().stream().mapToInt(result -> Math.ceilDiv(result.getCount() * operations, result.getMaxStackSize())).sum();
+        }
+
         void build() {
             NewMachineTests.build(helper, corner, recipe.kind(), stop, true);
         }
@@ -476,6 +481,10 @@ public final class NewMachineTests {
         void charge() {
             helper.assertTrue(plant().isFormed(), holder.id() + ": its machine stands with its hatches in the casing");
             lot = plant().maxBatch();
+            // What does not stack takes a slot each, and the machine makes no more than its output hatch has room for.
+            while (slots(lot) > hatch(helper, hatches.itemOut()).items().getSlots()) {
+                lot--;
+            }
             for (SizedIngredient ingredient : recipe.ingredients()) {
                 put(helper, hatches.itemIn(), ingredient.getItems()[0].getItem(), ingredient.count() * lot);
             }

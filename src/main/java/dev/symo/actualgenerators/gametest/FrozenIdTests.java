@@ -49,6 +49,7 @@ import java.util.TreeSet;
  * The list is {@code frozen-ids.txt} in the project; a line that is no longer registered is
  * red, and so is an id registered without a line, so a new id goes into the list in the same
  * commit and a removed one shows as a deleted line in its diff.
+ * What went with a whole block before the first release stands in {@code frozen-retired.txt} and never comes back under its name.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -84,7 +85,7 @@ public final class FrozenIdTests {
             "machine.multiblock.MultiblockControllerBlockEntity$Walk", "menu.BoxLeft", "menu.DepotMenu$Refusal",
             "menu.DepotMenu$Take", "menu.FilterTermsLayout$Term", "menu.LogicPadMenu$Held", "menu.LogicPadMenu$Part",
             "menu.NetworkOverviewMenu$Tab", "menu.PadWindowText$Align", "menu.PadWindowText$Tone",
-            "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.BeamNews$What",
+            "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.BeamNews$What", "processing.BlastMode",
             "processing.ChemicalPlantBlockEntity$Note", "processing.DrillingRigBlockEntity$MapState",
             "processing.PlantShape$Part", "recipe.Calculator$Act", "recipe.Calculator$Tab", "recipe.ChemicalRecipe$Kind",
             "registry.ModOres$Pick", "stats.Range", "world.SearchingMachineBlockEntity$Outcome");
@@ -164,10 +165,29 @@ public final class FrozenIdTests {
             wrong.add(unlisted.size() + " lines are registered or defined but not in frozen-ids.txt; add them in the same commit: "
                     + shown(unlisted));
         }
+        List<String> back = new ArrayList<>(retired());
+        back.retainAll(now);
+        if (!back.isEmpty()) {
+            wrong.add(back.size() + " lines of frozen-retired.txt are registered or defined again, and an older world reads its old values for them: "
+                    + shown(back));
+        }
         if (!wrong.isEmpty()) {
             throw new GameTestAssertException(String.join(" | ", wrong));
         }
         helper.succeed();
+    }
+
+    /** The lines that left the frozen lists with a whole block. */
+    static SortedSet<String> retired() {
+        Path file = Path.of(System.getProperty(LIST)).resolveSibling("frozen-retired.txt");
+        try {
+            SortedSet<String> lines = new TreeSet<>();
+            Files.readAllLines(file, StandardCharsets.UTF_8).stream().map(String::strip).filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                    .forEach(lines::add);
+            return lines;
+        } catch (IOException failed) {
+            throw new GameTestAssertException("could not read " + file + ": " + failed);
+        }
     }
 
     /** Every id of ours in every built-in registry, and every value of every state property of our blocks. */

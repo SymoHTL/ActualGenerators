@@ -1,0 +1,34 @@
+# Lines taken out of frozen-ids.txt and frozen-save-keys.txt with a whole block, before the first release of the mod.
+# CI lets exactly these lines go and no other; nothing may be registered, defined or saved under one of them again
+# (FrozenIdTests, checkSaveKeysAreFrozen): an older world would read its old values for it.
+#
+# The Annihilation Furnace. Block, item and what was in it are gone from a world that had one; nothing beside it is.
+config server annihilation_furnace.capacityPerInteriorBlock long
+config server annihilation_furnace.energyPerHardness int
+config server annihilation_furnace.heatStrongPermille int
+config server annihilation_furnace.heatWeakPermille int
+config server annihilation_furnace.itemsPerInteriorBlock int
+config server annihilation_furnace.loadFloorPermille int
+config server annihilation_furnace.maxEnergyPerBlock long
+config server annihilation_furnace.maxHeight int
+config server annihilation_furnace.maxSize int
+config server annihilation_furnace.minEnergyPerBlock long
+config server annihilation_furnace.minHeight int
+config server annihilation_furnace.ticksPerOperation int
+minecraft:block actualgenerators:annihilation_furnace
+minecraft:block_entity_type actualgenerators:annihilation_furnace
+minecraft:item actualgenerators:annihilation_furnace
+minecraft:menu actualgenerators:annihilation_furnace
+minecraft:sound_event actualgenerators:annihilation.roar
+state actualgenerators:annihilation_furnace facing=east
+state actualgenerators:annihilation_furnace facing=north
+state actualgenerators:annihilation_furnace facing=south
+state actualgenerators:annihilation_furnace facing=west
+state actualgenerators:annihilation_furnace formed=false
+state actualgenerators:annihilation_furnace formed=true
+key AnnihilationFurnaceBlockEntity Duration
+key AnnihilationFurnaceBlockEntity Heat
+key AnnihilationFurnaceBlockEntity Pending
+key AnnihilationFurnaceBlockEntity Progress
+key AnnihilationFurnaceBlockEntity Rate
+key MultiblockControllerBlockEntity LastFloor

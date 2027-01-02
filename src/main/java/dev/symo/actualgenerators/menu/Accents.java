@@ -25,7 +25,6 @@ public final class Accents {
             Map.entry("impact_dynamo", 0xFFE3B341),
             Map.entry("spawner_siphon", 0xFF45C4B0),
             Map.entry("enchantment_combustor", 0xFFA06BE0),
-            Map.entry("annihilation_furnace", 0xFFF0508C),
             Map.entry("crude_blast_furnace", 0xFFE08A3C),
             Map.entry("electric_blast_furnace", 0xFFF07A3C),
             Map.entry("refinery", 0xFF5FC8C0),

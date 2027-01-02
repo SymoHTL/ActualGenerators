@@ -84,7 +84,7 @@ public final class MultiblockStateTests {
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 5);
         helper.startSequence()
                 .thenExecute(() -> {
-                    furnaceBox(helper, 5);
+                    tank(helper, 5);
                     helper.setBlock(middle, Blocks.STONE);
                 })
                 .thenExecuteAfter(1, () -> controller(helper, controller).requestRevalidation())
@@ -105,7 +105,7 @@ public final class MultiblockStateTests {
         var player = LogicPadTests.testPlayer(helper, "builder");
         helper.startSequence()
                 .thenExecute(() -> {
-                    furnaceBox(helper, 5);
+                    tank(helper, 5);
                     helper.setBlock(middle, Blocks.STONE);
                 })
                 .thenExecuteAfter(1, () -> controller(helper, controller).requestRevalidation())
@@ -114,7 +114,7 @@ public final class MultiblockStateTests {
                             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     MultiblockControllerBlockEntity box = controller(helper, controller);
                     box.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 5);
-                    box.setPreviewSize(MultiblockControllerBlockEntity.Extent.HEIGHT, 7);
+                    box.setPreviewSize(MultiblockControllerBlockEntity.Extent.HEIGHT, 5);
                     box.setPreviewSize(MultiblockControllerBlockEntity.Extent.DEPTH, 5);
                     helper.assertTrue(!box.isFormed(), "the rig: nobody has told the controller");
                     player.setPos(helper.absoluteVec(net.minecraft.world.phys.Vec3.atCenterOf(controller)));
@@ -132,10 +132,10 @@ public final class MultiblockStateTests {
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aControlHatchThatLoadsLaterIsRead(GameTestHelper helper) {
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
-        BlockPos hatch = CORNER.offset(0, 3, 1);
+        BlockPos hatch = CORNER.offset(0, 2, 1);
         helper.startSequence()
                 .thenExecute(() -> {
-                    furnaceBox(helper, 3);
+                    tank(helper, 3);
                     helper.setBlock(hatch, ModBlocks.REDSTONE_HATCH.get());
                 })
                 .thenExecuteAfter(3, () -> {
@@ -159,7 +159,7 @@ public final class MultiblockStateTests {
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
         BlockPos elsewhere = new BlockPos(8, 2, 8);
         helper.startSequence()
-                .thenExecute(() -> furnaceBox(helper, 3))
+                .thenExecute(() -> tank(helper, 3))
                 .thenExecuteAfter(3, () -> {
                     var level = helper.getLevel();
                     MultiblockControllerBlockEntity box = controller(helper, controller);
@@ -486,8 +486,8 @@ public final class MultiblockStateTests {
 
     // ------------------------------------------------------------------ the rig
 
-    private static void furnaceBox(GameTestHelper helper, int side) {
-        MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), side, 7, side, pos -> true);
+    private static void tank(GameTestHelper helper, int side) {
+        MultiblockRigs.buildBox(helper, CORNER, ModBlocks.STRATUM_TANK.get(), side, side, side, pos -> true);
     }
 
     private static MultiblockControllerBlockEntity controller(GameTestHelper helper, BlockPos pos) {

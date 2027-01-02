@@ -606,21 +606,6 @@ ALONE_IN = {"tesla_array": "machine_casing"}
 
 # Its wall, its lights, and the twelve by twelve pixels inside the edge.
 CONTROLLERS = {
-    # Four claws press a block to a point of light.
-    "annihilation_furnace": ("extreme_temperature_casing", "rose", None, [
-        "abbbbbbbbbba",
-        "b554kkkk443b",
-        "b54kkkkkk32b",
-        "b4kxxkkxxk2b",
-        "bkkxkyykxkkb",
-        "bkkkyzzykkkb",
-        "bkkkyzzykkkb",
-        "bkkxkyykxkkb",
-        "b4kwxkkxwk2b",
-        "b43kkkkkk21b",
-        "b432kkkk221b",
-        "abbbbbbbbbba",
-    ]),
     # A flask, the brew bubbling in it.
     "chemical_reactor": ("machine_casing", "lime", None, [
         "abbbbbbbbbba",

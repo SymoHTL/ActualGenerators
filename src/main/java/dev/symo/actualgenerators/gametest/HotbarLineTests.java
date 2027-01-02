@@ -91,8 +91,7 @@ public class HotbarLineTests {
         languages.forEach((language, lines) -> {
             Set<String> said = new TreeSet<>(Set.of("gui." + ActualGenerators.MODID + ".link.no_access",
                     "gui." + ActualGenerators.MODID + ".gear.module.slot", PadSnapshot.LOCKED_MESSAGE, PadSnapshot.TOO_BIG_MESSAGE));
-            lines.keySet().stream().filter(key -> key.startsWith("message." + ActualGenerators.MODID + ".")
-                    || key.startsWith("block." + ActualGenerators.MODID + ".annihilation_furnace.floor_")).forEach(said::add);
+            lines.keySet().stream().filter(key -> key.startsWith("message." + ActualGenerators.MODID + ".")).forEach(said::add);
             BY_ITEMS.forEach(key -> said.add("item." + ActualGenerators.MODID + "." + key));
             Arrays.stream(WindowAnswer.values()).filter(answer -> answer != WindowAnswer.NONE)
                     .forEach(answer -> said.add(((TranslatableContents) answer.whole().getContents()).getKey()));

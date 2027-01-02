@@ -12,6 +12,7 @@ import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,23 +42,26 @@ import java.util.function.Predicate;
  */
 public final class HatchIntake {
     /** A controller that has not said what its hatches take: anything, as before. */
-    public static final HatchIntake ANYTHING = new HatchIntake(List.of(), stack -> true, Integer.MAX_VALUE, false);
+    public static final HatchIntake ANYTHING = new HatchIntake(List.of(), stack -> true, Integer.MAX_VALUE, false, null);
 
     private final List<List<SizedIngredient>> recipes;
     private final Predicate<ItemStack> loose;
     private final int looseSlots;
     private final boolean keepsASlotForTheLoose;
+    /** Pulled after all of this, with a slot kept for it while the hatch holds none of it. */
+    private final @Nullable HatchIntake beside;
     /** Per recipe: whether every ingredient of it matches by item alone, so the table may answer for it. */
     private final boolean[] byItem;
     /** Per item kind: for every recipe, the ingredient it is (the first it fits), or -1. */
     private final Map<Item, int[]> table = new IdentityHashMap<>();
 
     private HatchIntake(List<List<SizedIngredient>> recipes, Predicate<ItemStack> loose, int looseSlots,
-                        boolean keepsASlotForTheLoose) {
+                        boolean keepsASlotForTheLoose, @Nullable HatchIntake beside) {
         this.recipes = recipes.stream().filter(list -> !list.isEmpty()).map(List::copyOf).toList();
         this.loose = loose;
         this.looseSlots = looseSlots;
         this.keepsASlotForTheLoose = keepsASlotForTheLoose;
+        this.beside = beside;
         this.byItem = new boolean[this.recipes.size()];
         for (int recipe = 0; recipe < byItem.length; recipe++) {
             byItem[recipe] = this.recipes.get(recipe).stream().allMatch(sized -> sized.ingredient().isSimple());
@@ -69,7 +73,7 @@ public final class HatchIntake {
      * controller sorts them by (a tie between two recipes goes to the first).
      */
     public static HatchIntake recipes(List<List<SizedIngredient>> recipes) {
-        return new HatchIntake(recipes, stack -> false, 0, false);
+        return new HatchIntake(recipes, stack -> false, 0, false, null);
     }
 
     /**
@@ -77,12 +81,21 @@ public final class HatchIntake {
      * slot kept for it while the hatch holds none: the Crude Blast Furnace's fuel.
      */
     public static HatchIntake recipesAndFuel(List<List<SizedIngredient>> recipes, Predicate<ItemStack> fuel) {
-        return new HatchIntake(recipes, fuel, 1, true);
+        return new HatchIntake(recipes, fuel, 1, true, null);
     }
 
-    /** No recipe, only what passes {@code takes}, into every slot: what the Annihilation Furnace burns. */
+    /** No recipe, only what passes {@code takes}, into every slot, a slot for each kind there is before a second for one: what a furnace smelts. */
     public static HatchIntake anyOf(Predicate<ItemStack> takes) {
-        return new HatchIntake(List.of(), takes, Integer.MAX_VALUE, false);
+        return new HatchIntake(List.of(), takes, Integer.MAX_VALUE, false, null);
+    }
+
+    /**
+     * What passes {@code takes}, into every slot, and beside it the fuel as in {@link #recipesAndFuel}: into one slot at most,
+     * with one kept for it while the hatch holds none. The Crude Blast Furnace set to smelting.
+     */
+    public static HatchIntake anyOfAndFuel(Predicate<ItemStack> takes, Predicate<ItemStack> fuel) {
+        return new HatchIntake(List.of(), stack -> takes.test(stack) && !fuel.test(stack), Integer.MAX_VALUE, false,
+                new HatchIntake(List.of(), fuel, 1, false, null));
     }
 
     /**
@@ -113,7 +126,7 @@ public final class HatchIntake {
                 return true;
             }
         }
-        return loose.test(stack);
+        return loose.test(stack) || beside != null && beside.takes(stack);
     }
 
     /**
@@ -143,10 +156,23 @@ public final class HatchIntake {
                 }
             }
         }
+        if (beside != null && !beside.isIn(hatch)) {
+            keep++;
+        }
         if (looseSlots > 0) {
             moved |= pullLoose(hatch, store, keep, floor);
         }
-        return moved;
+        return beside != null && beside.pull(hatch, store, floor) || moved;
+    }
+
+    /** Whether the hatch holds anything of this already. */
+    private boolean isIn(IItemHandler hatch) {
+        for (int slot = 0; slot < hatch.getSlots(); slot++) {
+            if (takes(hatch.getStackInSlot(slot))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ which recipe
@@ -463,7 +489,8 @@ public final class HatchIntake {
     /**
      * What passes {@link #loose} and is no recipe's ingredient: into the slots already holding it,
      * and into empty ones while the hatch holds it in fewer than {@link #looseSlots} slots and
-     * the slots kept for missing ingredients stay empty.
+     * the slots kept for missing ingredients stay empty. Where it may have every slot, each kind the store has gets one
+     * before any gets a second: a store with no end of sand would leave none for the ore beside it.
      */
     private boolean pullLoose(MachineItemHandler hatch, IItemHandler store, int keep, Consumer<ItemStack> floor) {
         int holding = 0;
@@ -479,6 +506,14 @@ public final class HatchIntake {
         int newSlots = looseSlots == Integer.MAX_VALUE ? empty : Math.max(0, looseSlots - holding);
         int[] budget = {Math.max(0, Math.min(newSlots, empty - keep))};
         boolean moved = false;
+        for (int slot = 0; looseSlots == Integer.MAX_VALUE && budget[0] > 0 && slot < store.getSlots(); slot++) {
+            ItemStack stack = store.getStackInSlot(slot);
+            if (!stack.isEmpty() && isLoose(stack) && !holds(hatch, stack)) {
+                int[] one = {1};
+                moved |= move(hatch, store, slot, Long.MAX_VALUE, this::isLoose, one, floor) > 0;
+                budget[0] -= 1 - one[0];
+            }
+        }
         for (int slot = 0; slot < store.getSlots(); slot++) {
             ItemStack stack = store.getStackInSlot(slot);
             if (!stack.isEmpty() && isLoose(stack)) {
@@ -486,6 +521,15 @@ public final class HatchIntake {
             }
         }
         return moved;
+    }
+
+    private static boolean holds(IItemHandler hatch, ItemStack stack) {
+        for (int slot = 0; slot < hatch.getSlots(); slot++) {
+            if (ItemStack.isSameItemSameComponents(hatch.getStackInSlot(slot), stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isLoose(ItemStack stack) {

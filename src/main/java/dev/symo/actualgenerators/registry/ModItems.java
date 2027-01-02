@@ -268,9 +268,6 @@ public final class ModItems {
         return items;
     }
 
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> ANNIHILATION_FURNACE =
-            ITEMS.registerSimpleBlockItem(ModBlocks.ANNIHILATION_FURNACE);
-
     public static final DeferredItem<net.minecraft.world.item.BlockItem> REFRACTORY_BRICKS =
             ITEMS.registerSimpleBlockItem(ModBlocks.REFRACTORY_BRICKS);
 

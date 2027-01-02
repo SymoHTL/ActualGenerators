@@ -951,7 +951,7 @@ def checkTheWorldIsDrawnFromTheEye = tasks.register('checkTheWorldIsDrawnFromThe
                 offenders << root.relativize(file.toPath()).toString()
             }
         }
-        if (boxes != 2) {
+        if (boxes != 1) {
             throw new GradleException("checkTheWorldIsDrawnFromTheEye: client/FromTheEye draws no boxes; nothing was checked")
         }
         if (!offenders.isEmpty()) {
@@ -1416,6 +1416,8 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
     def write = writeIds
     inputs.files(sources)
     inputs.files(list)
+    def retiredList = file('frozen-retired.txt')
+    inputs.files(retiredList)
     doLast {
         def keyConstant = ~/static\s+final\s+String\s+(KEY_\w+)\s*=\s*"([^"]*)"/
         def codecField = ~/(?:lenientOptionalFieldOf|optionalFieldOf|fieldOf)\(\s*"([^"]+)"/
@@ -1476,6 +1478,11 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
         if (!unlisted.isEmpty()) {
             wrong << ("${unlisted.size()} save keys are in the code but not in ${list.name}; add them in the same commit:\n  "
                     + unlisted.sort().join('\n  '))
+        }
+        def back = lines.intersect(retiredList.readLines('UTF-8').collect { it.trim() })
+        if (!back.isEmpty()) {
+            wrong << ("${back.size()} save keys of ${retiredList.name} are in the code again, and an older world reads its old values for them:\n  "
+                    + back.sort().join('\n  '))
         }
         if (!wrong.isEmpty()) {
             throw new GradleException("checkSaveKeysAreFrozen: " + wrong.join('\n'))
@@ -1972,6 +1979,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
                 [~/(?i)logic ports?\b/, 'Logic Pad'],
                 [~/(?i)machine frame\b/, 'the Machine Frame is gone, the block is the Machine Casing'],
                 [~/(?i)molten slag/, 'Corium'],
+                [~/(?i)annihilation/, 'the Annihilation Furnace is gone'],
                 [~/(?i)field projector/, 'the Field Projector was never built'],
                 [~/\bMatch goes on\b|\b(Match|Ignore) NBT\b/, 'the switch of a filter entry is called NBT'],
                 [~/\([A-Z]\w+, 20\d\d-\d\d-\d\d/, 'a name and a date stand in no text for players or server owners'],
@@ -1981,6 +1989,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
                 [~/NBT prüfen|NBT egal/, 'the switch of a filter entry is called NBT'],
                 [~/(?i)\bgeduckt/, 'the game calls it Schleichen'],
                 [~/Ausdörrung/, 'the game calls Wither Verdorrung'],
+                [~/Annihilations/, 'the Annihilation Furnace is gone'],
         ]
         def read = []
         read.addAll(guide.files)

@@ -18,16 +18,14 @@ guide is in English.
 - **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
   its rating growing with the square of the plate; brings up Thermal Brine by the area of it, so a
   small tap makes little power and brine that is of use.
-- **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava. Corium
-  burns whoever stands in it ten times as hard as lava and what is dropped into it as lava
-  does, lights nothing and leaves water alone.
 - **Tesla Array**: the endgame. A hexagonal deck under one huge coil, paid day and night, double
-  in rain, twenty times in a storm, and it can seed a storm over itself.
+  in rain, twenty times in a storm, and from size 3 on it can seed a storm over itself.
 
 ### Machines
 
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
-  heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
+  heat), both with a button that has them smelt what a furnace smelts, a batch at once, **Refinery** and
+  **Chemical Reactor** (items and fluids through hatches),
   **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
   **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four; up to three
   **Ore Maps** in it make it bring up more of the ore you want),
@@ -37,6 +35,12 @@ guide is in English.
   five **Flux Crystals** (Lead, Nickel, Silver, Lithium and Darmstadtium, each made out of two of
   the one before and four times its size and rate) and the **Flux Coupler**, which charges what you carry and wear from the
   crystals in it, or with an Uplink Module from your networks' Energy Injectors; with Curios it has its own slot there.
+- They make what the game gives only to those who go out and look for it. The crusher: sand, sugar, bone meal, string, magma cream
+  and two scrap out of an Ancient Debris. The plants: clay, slime, gunpowder, leather, sponges, obsidian, magma, dragon's breath and
+  Bottles o' Enchanting. Out of one of its own the Growth Chamber grows lapis, prismarine, calcite and, slowly, diamonds and
+  emeralds, and the Particle Collider makes a second Heavy Core, Elytra, Enchanted Golden Apple or Heart of the Sea.
+- **Corium**, made in the Chemical Reactor of the Thermal Brine of our own tap alone, burns whoever stands in it ten times as hard
+  as lava and what is dropped into it as lava does, lights nothing and leaves water alone.
 - Four machines that work in a box of the world, its size and offset set for each axis and drawn
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
   Silk Touch or Fortune book, which an Ultimate Tier Upgrade never uses up), the **Pump** (draws from a pool that never runs dry and leaves it, or

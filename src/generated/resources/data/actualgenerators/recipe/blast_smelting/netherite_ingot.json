@@ -1,0 +1,21 @@
+{
+  "type": "actualgenerators:blast_smelting",
+  "heat": 3,
+  "ingredients": [
+    {
+      "count": 3,
+      "item": "minecraft:netherite_scrap"
+    },
+    {
+      "count": 2,
+      "tag": "c:ingots/gold"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "minecraft:netherite_ingot"
+    }
+  ],
+  "ticks": 1200
+}

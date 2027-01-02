@@ -103,9 +103,8 @@ public final class ModClientEvents {
         event.register(ModMenus.IMPACT_DYNAMO.get(), ImpactDynamoScreen::new);
         event.register(ModMenus.SPAWNER_SIPHON.get(), MachineScreen<SpawnerSiphonMenu>::new);
         event.register(ModMenus.ENCHANTMENT_COMBUSTOR.get(), MachineScreen<EnchantmentCombustorMenu>::new);
-        event.register(ModMenus.ANNIHILATION_FURNACE.get(), AnnihilationFurnaceScreen::new);
         event.register(ModMenus.CRUDE_BLAST_FURNACE.get(), CrudeBlastFurnaceScreen::new);
-        event.register(ModMenus.ELECTRIC_BLAST_FURNACE.get(), MultiblockScreen<ElectricBlastFurnaceMenu>::new);
+        event.register(ModMenus.ELECTRIC_BLAST_FURNACE.get(), BlastFurnaceScreen<ElectricBlastFurnaceMenu>::new);
         event.register(ModMenus.REFINERY.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.CHEMICAL_REACTOR.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.GROWTH_CHAMBER.get(), MultiblockScreen<ChemicalPlantMenu>::new);

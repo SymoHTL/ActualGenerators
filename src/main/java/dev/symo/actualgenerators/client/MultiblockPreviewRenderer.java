@@ -52,9 +52,9 @@ import java.util.Map;
  *
  * <p>For every controller with a preview switched on ({@link MultiblockPreview}), a ghost of every
  * block the structure still needs, drawn with the block's own model at half strength: Machine
- * Casing where casing goes, the machine's own casing where that goes; an orange slab on a floor
- * that wants a fluid; and red, through walls, on anything standing where the structure wants
- * something else, because what is in the way is usually behind the wall you are looking at.
+ * Casing where casing goes, the machine's own casing where that goes; and red, through walls, on
+ * anything standing where the structure wants something else, because what is in the way is
+ * usually behind the wall you are looking at.
  * What is already right is not drawn, so a structure being built empties its own picture as it
  * goes. The whole outline and a label sit over it.
  *
@@ -76,7 +76,7 @@ import java.util.Map;
  *       second, which is what a chunk rebuild costs anyway.</li>
  * </ul>
  * What is left per frame is two draw calls per preview (the ghosts, and the red and amber boxes,
- * baked the same way) plus the outline, the label and the floor slabs. The read every
+ * baked the same way) plus the outline and the label. The read every
  * {@link #CHECK_INTERVAL} keeps a verdict per block state, so the geometry behind "is this
  * right" runs only where a block changed; the hatch frames come from a list worked out when the
  * camera is in another block, over a range a hatch is actually placed from.
@@ -87,7 +87,6 @@ import java.util.Map;
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class MultiblockPreviewRenderer {
-    private static final int FLOOR = 0xE8A24C;
     private static final float WRONG_RED = 0.88F;
     private static final float WRONG_GREEN = 0.25F;
     private static final float WRONG_BLUE = 0.25F;
@@ -468,7 +467,6 @@ public final class MultiblockPreviewRenderer {
         private final List<BlockPos> wrong = new ArrayList<>();
         /** Blocks of the standing structure a rebuild to this size takes down. */
         private final List<BlockPos> down = new ArrayList<>();
-        private final List<BlockPos> floor = new ArrayList<>();
         private @Nullable VertexBuffer mesh;
         /** The red and amber boxes, baked; {@code markedHash} is what the last bake was of. */
         private @Nullable VertexBuffer marks;
@@ -575,8 +573,7 @@ public final class MultiblockPreviewRenderer {
         private static final byte RIGHT = 0;
         private static final byte MISSING = 1;
         private static final byte WRONG = 2;
-        private static final byte FLOOR = 3;
-        private static final byte OWN = 4;
+        private static final byte OWN = 3;
 
         /**
          * What the world has at those positions now, and a bake if what is missing or marked has
@@ -586,7 +583,6 @@ public final class MultiblockPreviewRenderer {
          */
         private void read(Level level, MultiblockControllerBlockEntity controller) {
             wrong.clear();
-            floor.clear();
             down.clear();
             MultiblockControllerBlockEntity.Structure standing = controller.structure();
             beside = standing == null ? List.of() : controller.standingIn(level, standing);
@@ -620,7 +616,6 @@ public final class MultiblockPreviewRenderer {
                         wrong.add(pos);
                         marked = marked * 31 + pos.hashCode();
                     }
-                    case FLOOR -> floor.add(pos);
                     default -> {
                     }
                 }
@@ -629,13 +624,6 @@ public final class MultiblockPreviewRenderer {
             // shape does not want where they are, the ones outside its box included (a shrink).
             // The positions are the structure's, cached with it (the array's is eight thousand);
             // the verdict per block state is kept the same way as above.
-            // What a smaller box would leave to run out is in the way; what its walls would go over is red already.
-            for (BlockPos pos : controller.pouredWhereNoFloorIs(level, min, max)) {
-                if (!wrong.contains(pos)) {
-                    wrong.add(pos);
-                    marked = marked * 31 + pos.hashCode();
-                }
-            }
             if (standing != null) {
                 List<BlockPos> own = shellOf(controller, standing).own;
                 if (ownSeen.length != own.size()) {
@@ -670,11 +658,7 @@ public final class MultiblockPreviewRenderer {
         private byte judge(MultiblockControllerBlockEntity controller, Spot spot, BlockState there) {
             BlockPos pos = spot.pos();
             if (spot.need() == Requirement.INTERIOR) {
-                boolean isFloor = pos.getY() == min.getY() + 1;
-                if (!controller.interiorAccepts(pos, there, isFloor)) {
-                    return standingOwn(controller, pos, there) ? OWN : WRONG;
-                }
-                return isFloor && there.isAir() && controller.floorTakesFluid() ? FLOOR : RIGHT;
+                return controller.interiorAccepts(pos, there) ? RIGHT : standingOwn(controller, pos, there) ? OWN : WRONG;
             }
             if (controller.isRight(min, max, pos, there, around)) {
                 return RIGHT;
@@ -796,14 +780,8 @@ public final class MultiblockPreviewRenderer {
             mesh.drawWithShader(model, projection, shader);
         }
 
-        /** The floor slabs, the outline and the label: a handful of quads, cheap enough per frame. */
+        /** The outline and the label: a handful of quads, cheap enough per frame. */
         private void drawTiles(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 cam) {
-            for (BlockPos pos : floor) {
-                FromTheEye.filled(pose, buffers, new AABB(pos.getX() + INSET, pos.getY() + INSET, pos.getZ() + INSET,
-                                pos.getX() + 1 - INSET, pos.getY() + 0.2 - INSET, pos.getZ() + 1 - INSET), cam,
-                        ((FLOOR >> 16) & 0xFF) / 255.0F, ((FLOOR >> 8) & 0xFF) / 255.0F,
-                        (FLOOR & 0xFF) / 255.0F, ALPHA);
-            }
             VertexConsumer lines = buffers.getBuffer(RenderType.lines());
             AABB outline = AABB.encapsulatingFullBlocks(min, max).inflate(0.01);
             FromTheEye.edges(pose, lines, outline, cam, 1.0F, 1.0F, 1.0F, 0.8F);

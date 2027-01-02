@@ -1,0 +1,25 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 250,
+      "tag": "minecraft:water"
+    }
+  ],
+  "ingredients": [
+    {
+      "count": 1,
+      "item": "actualgenerators:polymer"
+    },
+    {
+      "count": 1,
+      "tag": "c:dusts/salt"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:slime_ball"
+    }
+  ]
+}

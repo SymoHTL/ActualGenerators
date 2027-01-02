@@ -53,16 +53,17 @@ public final class ModTags {
     }
 
     public static final class Fluids {
-        /** Full heat on an Annihilation Furnace floor: Corium. */
-        public static final TagKey<Fluid> ANNIHILATION_HEAT_STRONG = tag("annihilation_heat/strong");
-        /** Poor heat: lava. Enough to run, not enough to run well. */
-        public static final TagKey<Fluid> ANNIHILATION_HEAT_WEAK = tag("annihilation_heat/weak");
         /** What a Pump draws from without end once a pool of it is large enough: water and lava, and what a pack adds. */
         public static final TagKey<Fluid> ENDLESS_IN_LARGE_POOLS = tag("endless_in_large_pools");
         /** The chemicals under the common names other mods use, so their ethanol runs our Refinery and ours their machines. */
         public static final TagKey<Fluid> ETHANOL = common("ethanol");
         public static final TagKey<Fluid> ETHYLENE = common("ethylene");
         public static final TagKey<Fluid> BRINE = common("brine");
+        /**
+         * The brine the Refinery splits into the sludge Corium is made of: our own and no other mod's, so there is no Corium
+         * without a Geothermal Fissure Tap. A pack that wants it otherwise adds to this tag.
+         */
+        public static final TagKey<Fluid> THERMAL_BRINE = tag("thermal_brine");
 
         /** Experience as a fluid, under the name the mods that have one share. */
         public static final TagKey<Fluid> EXPERIENCE = common("experience");
@@ -102,12 +103,6 @@ public final class ModTags {
          */
         public static final TagKey<Block> PHOTOVORE_FOOD_RICH = tag("photovore_food/rich");
         public static final TagKey<Block> PHOTOVORE_FOOD_PRECIOUS = tag("photovore_food/precious");
-
-        /**
-         * Blocks the Annihilation Furnace turns away whatever their hardness says: shulker boxes
-         * by default, since a full one would take its contents with it. Packs add what they like.
-         */
-        public static final TagKey<Block> ANNIHILATION_REFUSED = tag("annihilation_refused");
 
         /**
          * Blocks another mod puts where a block was for a moment while it moves or swaps it

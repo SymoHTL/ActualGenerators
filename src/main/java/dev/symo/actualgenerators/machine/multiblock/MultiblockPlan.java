@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaShape;
@@ -60,11 +59,6 @@ import java.util.Map;
 public final class MultiblockPlan {
     /** What a minute is, for "a minute". */
     private static final int TICKS_A_MINUTE = 1200;
-    /** The blocks an Annihilation Furnace is reckoned with: soft, middling, hard. The refused are left out. */
-    private static final List<Block> FUEL_SAMPLES = List.of(net.minecraft.world.level.block.Blocks.COBBLESTONE,
-            net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE, net.minecraft.world.level.block.Blocks.IRON_BLOCK,
-            net.minecraft.world.level.block.Blocks.OBSIDIAN);
-
     /** One thing that goes in or comes out: every item or fluid that will do, each with the amount one operation takes. */
     public record Stream(List<ItemStack> items, List<FluidStack> fluids, boolean made) {
         public boolean fluid() {
@@ -332,13 +326,12 @@ public final class MultiblockPlan {
 
     /** Whether it is paid for what it does rather than paying: it makes FE. */
     public boolean generates() {
-        return controller instanceof AnnihilationFurnaceBlockEntity || controller instanceof GeothermalTapBlockEntity
-                || controller instanceof TeslaArrayBlockEntity;
+        return controller instanceof GeothermalTapBlockEntity || controller instanceof TeslaArrayBlockEntity;
     }
 
-    /** Whether it is rated by the tick and has no lot to speak of: the tap and the array. */
+    /** Whether it is rated by the tick and has no lot to speak of: every one that makes FE. */
     public boolean continuous() {
-        return controller instanceof GeothermalTapBlockEntity || controller instanceof TeslaArrayBlockEntity;
+        return generates();
     }
 
     /** Whether it burns coal instead of drawing FE. */
@@ -368,13 +361,6 @@ public final class MultiblockPlan {
                     choices.add(choice(holder.value()));
                 }
             }
-        } else if (controller instanceof AnnihilationFurnaceBlockEntity) {
-            for (Block fuel : FUEL_SAMPLES) {
-                ItemStack stack = new ItemStack(fuel);
-                if (AnnihilationFurnaceBlockEntity.energyFor(stack) > 0) {
-                    choices.add(burning(stack));
-                }
-            }
         } else if (controller instanceof GeothermalTapBlockEntity) {
             choices.add(brine());
         } else if (controller instanceof TeslaArrayBlockEntity) {
@@ -389,12 +375,6 @@ public final class MultiblockPlan {
     public static Choice brine() {
         return new Choice("depth", List.of(new Stream(List.of(),
                 List.of(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1)), true)), 1, 0, 1);
-    }
-
-    /** The Annihilation Furnace on nothing but this. */
-    public static Choice burning(ItemStack stack) {
-        return new Choice("", List.of(new Stream(List.of(stack), List.of(), false)),
-                AnnihilationFurnaceBlockEntity.baseTicksPerOperation(), 0, AnnihilationFurnaceBlockEntity.energyFor(stack));
     }
 
     public static Choice choice(ChemicalRecipe recipe) {
@@ -456,10 +436,6 @@ public final class MultiblockPlan {
             // A millibucket every so many FE's worth: as many millibuckets as that worth a tick, in as many ticks as FE a millibucket.
             return new Figures((int) Math.min(Integer.MAX_VALUE, GeothermalTapBlockEntity.brineWorth(rated, plates)),
                     (int) Math.min(Integer.MAX_VALUE, GeothermalTapBlockEntity.energyPerBrineMillibucket()), rated);
-        }
-        if (controller instanceof AnnihilationFurnaceBlockEntity) {
-            int lot = Math.max(1, box.interior() * ServerConfig.valueOr(ServerConfig.ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK, 1));
-            return new Figures(lot, choice.ticks(), (long) (choice.factor() * lot / choice.ticks()));
         }
         int lot = (controller instanceof ChemicalPlantBlockEntity plant ? plant.operationsIn(box)
                 : CrudeBlastFurnaceBlockEntity.batchFor(box.interior())) * tuning.maxBatch(upgrades(UpgradeType.STACK));

@@ -32,8 +32,8 @@ import java.util.UUID;
 
 /**
  * The showroom's station for the machines that work an area, west of the base and on its network:
- * a Block Shifter in front of a cobblestone generator, whose stone feeds the Annihilation
- * Furnace; a Harvester in the middle of a field, water under it; and an Arc Pylon in a dark room
+ * a Block Shifter in front of a cobblestone generator, whose stone one of the base's Resonance
+ * Crushers breaks to gravel; a Harvester in the middle of a field, water under it; and an Arc Pylon in a dark room
  * with a zombie spawner, its area as wide as the room by an Iron Tier Upgrade. What the last two
  * bring in goes into the base's product chest. The fourth, the Pump, stands among the plants and
  * gives the Refinery its water ({@link ShowroomPlants}).
@@ -216,6 +216,7 @@ public final class ShowroomWorld extends BenchStations.Station {
                 "it says " + harvester.halt());
         IItemHandler products = base.products();
         watch.see("the Harvester's wheat in the product chest", products != null && ShowroomStations.holds(products, Items.WHEAT), now);
+        watch.see("gravel out of the Block Shifter's cobblestone in the product chest", products != null && ShowroomStations.holds(products, Items.GRAVEL), now);
 
         ArcPylonBlockEntity pylon = EnergyBalanceTests.at(helper, PYLON, ArcPylonBlockEntity.class);
         watch.see("a zombie's experience in the Arc Pylon's tank", pylon.tank().getFluidAmount() > 0, now, "it says " + pylon.halt());

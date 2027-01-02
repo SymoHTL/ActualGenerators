@@ -32,10 +32,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -58,8 +60,11 @@ import java.util.function.Consumer;
  * times the batch at the moment the charge is taken -- nothing burns while the furnace waits.
  * Consume first: the charge and the fuel are gone when the operation starts, and the products
  * land when it ends.
+ *
+ * <p>Set to Smelting, it does a plain furnace's recipes instead of its own, on the same fuel and the same draft
+ * ({@link PlainSmelting}).
  */
-public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
+public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntity implements BlastFurnace, MenuProvider {
     private static final String KEY_PENDING = "Pending";
     private static final String KEY_CHARGE = "Charge";
     private static final String KEY_PROGRESS = "Progress";
@@ -72,6 +77,11 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     private int duration;
     /** Burn ticks in hand. Fuel is only taken when this cannot cover an operation. */
     private int fuelPool;
+    /** Its own recipes, or a plain furnace's. */
+    private final PlainSmelting smelting = new PlainSmelting(() -> {
+        wake();
+        setChanged();
+    });
 
     public CrudeBlastFurnaceBlockEntity(BlockPos pos, BlockState state) {
         // No buffer and no face rate: nothing electric happens in a brick furnace.
@@ -126,17 +136,52 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         return kind == HatchKind.ITEM || kind == HatchKind.REDSTONE;
     }
 
-    /** Its hatches pull what the recipes at its heat take, in their ratio, and coal into one slot. */
+    /** Its hatches pull what the recipes at its heat take, in their ratio, or whatever a furnace smelts, and coal into one slot. */
     @Override
     protected HatchIntake buildIntake(ServerLevel level) {
+        if (smelting.isOn()) {
+            return HatchIntake.anyOfAndFuel(PlainSmelting.intake(level), CrudeBlastFurnaceBlockEntity::isFuel);
+        }
         int heat = heat();
         return HatchIntake.recipesAndFuel(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
                 recipe -> recipe.runsAt(heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
     }
 
+    /** Nought for smelting, which takes the same at every heat; the heat in the config is never nought. */
     @Override
     protected int intakeKey() {
-        return heat();
+        return smelting.isOn() ? 0 : heat();
+    }
+
+    @Override
+    public BlastMode mode() {
+        return smelting.mode();
+    }
+
+    @Override
+    public void setMode(BlastMode mode) {
+        smelting.setMode(mode);
+    }
+
+    /** Between lots: a mode a click passed through would melt what the mode after it wanted for something else. */
+    @Override
+    protected boolean waitsWhileItIsSet() {
+        return items.owed().isEmpty();
+    }
+
+    @Override
+    public List<String> learned() {
+        return smelting.learned();
+    }
+
+    @Override
+    public void applyLearned(List<String> learned) {
+        smelting.applyLearned(learned);
+    }
+
+    /** Ticks a lot of plain smelting takes in the shortest box. */
+    public static int smeltingTicks() {
+        return ServerConfig.valueOr(ServerConfig.CRUDE_FURNACE_SMELTING_TICKS, 20);
     }
 
     /** Operations at a time: one per block of interior. */
@@ -255,6 +300,10 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     private boolean commit(ServerLevel level) {
         HatchItemView charge = inputItems();
         MultiblockRecipeInput input = MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of());
+        if (smelting.isOn()) {
+            Halt why = smelting.begin(level, input, (takes, makes) -> start(charge, input, takes, makes, smeltingTicks()));
+            return why == Halt.NONE || stop(why != Halt.NO_RECIPE ? why : nothingMatches(input, () -> false));
+        }
         int heat = heat();
         // What stopped the recipe that came nearest to starting: the furnace says it when none starts.
         Halt why = null;
@@ -267,46 +316,56 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 }
                 continue;
             }
-            List<ItemStack> leaving = Remainders.with(recipe.results(), recipe.ingredients());
-            int batch = roomFor(leaving, Math.min(maxBatch(), input.coverage(recipe)));
-            if (batch <= 0) {
-                if (why == null || why == Halt.TOO_COLD) {
-                    why = whyNoRoom(leaving, List.of());
-                }
-                continue;
+            Halt inTheWay = start(charge, input, recipe.ingredients(), recipe.results(), recipe.ticks());
+            if (inTheWay == Halt.NONE) {
+                return true;
             }
-            batch = stoke(batch);
-            if (batch <= 0) {
-                why = Halt.NO_FUEL;
-                continue;
-            }
-            // The fuel came out of the same hatches as the charge: a recipe that takes coal may
-            // have lost part of its lot to the fire. The lot is what is left after the burn, and
-            // the fire's ticks for the part that is not there go back into the pool.
-            // And what a fuel leaves behind may lie where the products were to go.
-            int left = roomFor(leaving,
-                    Math.min(batch, MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(recipe)));
-            fuelPool = bank((long) fuelTicksPerItem() * (batch - left));
-            batch = left;
-            if (batch <= 0) {
-                why = Halt.TOO_LITTLE;
-                continue;
-            }
-            items.start(charge, recipe.ingredients(), recipe.results(), batch);
-            progress = 0;
-            duration = ticksAtHeight(recipe.ticks(), structure().sizeY());
-            return true;
-        }
-        if (why == null) {
-            why = whyNothingMatches(input, () -> level.getRecipeManager()
-                    .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
-                            holder.value().runsAt(heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of())));
-            // Coal alone is fuel waiting for a charge, not a thing the furnace has no recipe for.
-            if (why == Halt.NO_RECIPE && input.items().stream().allMatch(stack -> stack.isEmpty() || isFuel(stack))) {
-                why = Halt.NO_INPUT;
+            if (why == null || why == Halt.TOO_COLD || inTheWay == Halt.NO_FUEL || inTheWay == Halt.TOO_LITTLE) {
+                why = inTheWay;
             }
         }
-        return stop(why);
+        return stop(why != null ? why : nothingMatches(input, () -> level.getRecipeManager()
+                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
+                        holder.value().runsAt(heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
+    }
+
+    /**
+     * Takes the biggest lot the box, the charge, the room and the fire allow, and starts the clock.
+     *
+     * @param ticks what it takes in the shortest box
+     * @return {@link Halt#NONE} once it runs, else what is in the way
+     */
+    private Halt start(HatchItemView charge, MultiblockRecipeInput input, List<SizedIngredient> takes, List<ItemStack> makes, int ticks) {
+        List<ItemStack> leaving = Remainders.with(makes, takes);
+        int batch = roomFor(leaving, Math.min(maxBatch(), input.coverage(takes, List.of())));
+        if (batch <= 0) {
+            return whyNoRoom(leaving, List.of());
+        }
+        batch = stoke(batch);
+        if (batch <= 0) {
+            return Halt.NO_FUEL;
+        }
+        // The fuel came out of the same hatches as the charge: a recipe that takes coal may
+        // have lost part of its lot to the fire. The lot is what is left after the burn, and
+        // the fire's ticks for the part that is not there go back into the pool.
+        // And what a fuel leaves behind may lie where the products were to go.
+        int left = roomFor(leaving, Math.min(batch,
+                MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(takes, List.of())));
+        fuelPool = bank((long) fuelTicksPerItem() * (batch - left));
+        if (left <= 0) {
+            return Halt.TOO_LITTLE;
+        }
+        items.start(charge, takes, makes, left);
+        progress = 0;
+        duration = ticksAtHeight(ticks, structure().sizeY());
+        return Halt.NONE;
+    }
+
+    /** As {@link #whyNothingMatches}; coal alone is fuel waiting for a charge, not a thing the furnace has no recipe for. */
+    private Halt nothingMatches(MultiblockRecipeInput input, BooleanSupplier someOfEach) {
+        Halt why = whyNothingMatches(input, someOfEach);
+        boolean onlyFuel = input.items().stream().allMatch(stack -> stack.isEmpty() || isFuel(stack));
+        return why == Halt.NO_RECIPE && onlyFuel ? Halt.NO_INPUT : why;
     }
 
     /** The pool with these burn ticks on top. A pack's fuel may burn for longer than the pool can count: it is full then. */
@@ -379,6 +438,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_DURATION, duration);
         tag.putInt(KEY_FUEL, fuelPool);
+        smelting.save(tag);
     }
 
     @Override
@@ -388,5 +448,6 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         progress = SavedCount.of(tag, KEY_PROGRESS);
         duration = SavedCount.of(tag, KEY_DURATION);
         fuelPool = SavedCount.of(tag, KEY_FUEL);
+        smelting.load(tag);
     }
 }

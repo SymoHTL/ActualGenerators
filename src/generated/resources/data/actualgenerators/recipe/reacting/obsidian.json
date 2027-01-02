@@ -1,0 +1,19 @@
+{
+  "type": "actualgenerators:reacting",
+  "fluid_ingredients": [
+    {
+      "amount": 1000,
+      "tag": "minecraft:lava"
+    },
+    {
+      "amount": 1000,
+      "tag": "minecraft:water"
+    }
+  ],
+  "results": [
+    {
+      "count": 1,
+      "id": "minecraft:obsidian"
+    }
+  ]
+}

@@ -53,8 +53,8 @@ each size. Enter a rate under **Goal** to find the smallest size that reaches it
 
 ## Casings
 
-Most machines are built from Machine Casing. The <ItemLink id="drilling_rig" />, the
-<ItemLink id="particle_collider" /> and the <ItemLink id="annihilation_furnace" /> require Extreme Temperature Casing.
+Most machines are built from Machine Casing. The <ItemLink id="drilling_rig" /> and the
+<ItemLink id="particle_collider" /> require Extreme Temperature Casing.
 
 <Row>
 <RecipeFor id="machine_casing" />

@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.recipe;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
@@ -41,12 +40,6 @@ import java.util.function.ToLongFunction;
  * @param fluid what a machine brings up, or empty
  */
 public record Worth(String name, List<ItemStack> items, List<ItemStack> left, FluidStack fluid, RecipePage page) {
-
-    /** Every block the Annihilation Furnace takes, by what it is worth. */
-    public static List<Worth> annihilation() {
-        int ticks = AnnihilationFurnaceBlockEntity.baseTicksPerOperation();
-        return grouped("annihilation/", AnnihilationFurnaceBlockEntity::energyFor, fe -> RecipePage.worth(ticks, true, false, fe(fe)));
-    }
 
     /** Every light the Photovore eats. A meal has no time of its own: it pays when it is eaten. */
     public static List<Worth> photovore() {

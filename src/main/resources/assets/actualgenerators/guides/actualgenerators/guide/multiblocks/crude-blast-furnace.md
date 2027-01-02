@@ -44,16 +44,26 @@ Coal, charcoal and blocks of coal work as fuel. One piece of coal is enough for
 
 All other blast furnace recipes require an [Electric Blast Furnace](electric-blast-furnace.md).
 
+## Smelting Mode
+
+Click the mode button in the window to switch between two modes:
+
+- **Alloys**: the furnace makes steel.
+- **Smelting**: the furnace smelts everything that a vanilla furnace smelts, such as ores, sand and food.
+
+One piece of coal smelts <Number of="1600 / crude_blast_furnace.fuelTicksPerItem" /> items, the same as in a vanilla furnace.
+A batch contains only one kind of item. You do not get experience for the smelted items.
+
 ## Sizes
 
-| Size | Batch size | Time per batch |
-|---|---|---|
-| 3×<Number of="crude_blast_furnace.minHeight" />×3 | <Number of="crude_blast_furnace.minHeight - 2" /> | 400 ticks |
-| 3×<Number of="crude_blast_furnace.maxHeight" />×3 | <Number of="crude_blast_furnace.maxHeight - 2" /> | <Number of="400 * crude_blast_furnace.minHeight / crude_blast_furnace.maxHeight" unit="ticks" /> |
+| Size | Batch size | Steel, per batch | Smelting, per batch |
+|---|---|---|---|
+| 3×<Number of="crude_blast_furnace.minHeight" />×3 | <Number of="crude_blast_furnace.minHeight - 2" /> | 400 ticks | <Number of="crude_blast_furnace.smeltingTicks" unit="ticks" /> |
+| 3×<Number of="crude_blast_furnace.maxHeight" />×3 | <Number of="crude_blast_furnace.maxHeight - 2" /> | <Number of="400 * crude_blast_furnace.minHeight / crude_blast_furnace.maxHeight" unit="ticks" /> | <Number of="crude_blast_furnace.smeltingTicks * crude_blast_furnace.minHeight / crude_blast_furnace.maxHeight" unit="ticks" /> |
 
 ## Troubleshooting
 
-<Status ids="not_formed, no_fuel, too_little, no_item_input_hatch, no_item_output_hatch, no_room" />
+<Status ids="not_formed, no_fuel, too_little, no_recipe.alloys, no_recipe.smelting, no_item_input_hatch, no_item_output_hatch, no_room" />
 
 ## Crafting
 
