@@ -150,7 +150,8 @@ public final class AreaMachineTests {
         for (Block block : machines(helper)) {
             for (Direction looks : Direction.Plane.HORIZONTAL) {
                 AreaMachineBlockEntity[] machine = new AreaMachineBlockEntity[1];
-                BooleanSupplier[] taken = new BooleanSupplier[1];
+                // A step that fails is followed by the next in the same tick, which would end the whole server on a null.
+                BooleanSupplier[] taken = {() -> false};
                 long[] put = new long[1];
                 long[] emptyFor = new long[1];
                 steps.thenExecute(() -> {
@@ -285,7 +286,8 @@ public final class AreaMachineTests {
         if (machine instanceof ArcPylonBlockEntity) {
             BlockPos ground = at.offset(2, -1, 0);
             helper.setBlock(ground, Blocks.STONE);
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ZOMBIE_SPAWN_EGG));
+            // Nothing rides on a creeper or brings one along; one zombie in four hundred comes on a chicken.
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CREEPER_SPAWN_EGG));
             LogicPadTests.rightClick(helper, player, ground, false);
             List<Mob> mobs = Plot.all(helper, Mob.class);
             helper.assertValueEqual(mobs.size(), 1, "the rig: mobs out of the egg");
