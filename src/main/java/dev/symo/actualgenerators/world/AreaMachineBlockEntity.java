@@ -156,12 +156,7 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         return true;
     }
 
-    /** Speed comes from the upgrades alone, and the batch from them and {@link #atOnce}. */
-    @Override
-    protected MachineTier workTier() {
-        return MachineTier.NONE;
-    }
-
+    /** What the upgrades make of it, times what the tier does. */
     @Override
     public int maxBatch() {
         return super.maxBatch() * atOnce(tier());

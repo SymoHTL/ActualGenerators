@@ -153,6 +153,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue CRUSHER_CALIBRATION_MULTIPLIER;
     public static final ModConfigSpec.IntValue CRUSHER_BONUS_PERMILLE;
     public static final ModConfigSpec.LongValue CRUSHER_CAPACITY;
+    public static final ModConfigSpec.LongValue CRUSHER_CAPACITY_PER_OPERATION;
     public static final ModConfigSpec.IntValue CRUSHER_TRANSFER;
 
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> AREA_EDGE_PER_TIER;
@@ -383,22 +384,11 @@ public final class ServerConfig {
                 "capped by its batch and nothing else; more here is more buffer, not more speed.");
         SLOT_OPERATIONS = BUILDER.defineInRange("slotOperations", 8, 2, 256);
 
-        BUILDER.comment(
-                "Speed multiplier per tier of the machine block itself: none, iron, gold, diamond,",
-                "netherite, ultimate. Unlike a speed upgrade this is free: FE per operation does not change,",
-                "which is the whole reason to build the better machine.",
-                "The top of the ladder is set so that a netherite block with every speed and",
-                "overclock upgrade in it finishes an operation every tick on a hundred-tick recipe.",
-                "Past that only batch raises throughput, which is the ceiling the whole design is",
-                "built around -- a fully fitted machine should stand exactly on it. Ultimate keeps",
-                "netherite's speed, since more would only be paid for past that one operation a tick;",
-                "its batch is what it buys.");
+        BUILDER.comment("No longer read: the machines that take a tier work an area, and world_machines says what it buys them.");
         MACHINE_TIER_SPEED_MULTIPLIER = BUILDER.<Number>defineList("tierSpeedMultiplier",
                 List.of(1.0, 2.0, 4.0, 8.0, 12.0, 12.0), entry -> entry instanceof Number);
 
-        BUILDER.comment(
-                "Batch multiplier per tier of the machine block itself. A tier makes one operation",
-                "bigger; it never adds a second processing line, so the per-tick cost is unchanged.");
+        BUILDER.comment("No longer read: world_machines.atOncePerTier says how much a machine with a tier takes at once.");
         MACHINE_TIER_BATCH_MULTIPLIER = BUILDER.<Number>defineList("tierBatchMultiplier",
                 List.of(1, 1, 2, 2, 3, 6), entry -> entry instanceof Number);
 
@@ -437,7 +427,7 @@ public final class ServerConfig {
                 "What the machines that make things draw. Each of them names its tier (energyTier in",
                 "its own section), 1 the simplest to 5 the hardest, and draws that tier's FE a tick",
                 "for one operation, bare: a multiblock draws it for every item of its batch, and speed,",
-                "overclock and the tier upgrade scale on top.").push("energy_tiers");
+                "overclock and the batch scale on top.").push("energy_tiers");
         BUILDER.comment("FE a tick of one operation at tiers 1 to 5:");
         ENERGY_TIER_PER_TICK = BUILDER.<Number>defineList("energyPerTick",
                 dev.symo.actualgenerators.machine.EnergyTier.shipped(), entry -> entry instanceof Number);
@@ -924,10 +914,15 @@ public final class ServerConfig {
                 "an untuned one. 0 makes tuning worth only the time it saves.");
         CRUSHER_BONUS_PERMILLE = BUILDER.defineInRange("tunedBonusPermille", 250, 0, 1000);
 
-        BUILDER.comment("Internal FE buffer, before energy upgrades.");
+        BUILDER.comment(
+                "Internal FE buffer for every ore of a batch (9, 45 or 175 by size), before energy upgrades",
+                "and energy hatches.");
+        CRUSHER_CAPACITY_PER_OPERATION = BUILDER.defineInRange("capacityPerOperation", 16_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("No longer read: the crusher is a multiblock, and capacityPerOperation sets its buffer.");
         CRUSHER_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
 
-        BUILDER.comment("FE/t each face may move, before energy upgrades.");
+        BUILDER.comment("No longer read: FE comes in through the energy hatches.");
         CRUSHER_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();

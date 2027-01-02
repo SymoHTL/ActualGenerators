@@ -1,19 +1,34 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.MultiblockRigs.Fork;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Requirement;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.processing.PlantShape;
+import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,41 +36,240 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import static dev.symo.actualgenerators.processing.LotMachineBlockEntity.MAX_STOP;
+import static dev.symo.actualgenerators.processing.LotMachineBlockEntity.MIN_STOP;
 
 /**
- * Tests for the crusher and the mechanic it is built around: a material has to be calibrated once
- * before it is crushed properly, and that calibration is worth carrying around.
+ * The Resonance Crusher: a tuning fork of three sizes, and the mechanic it is built around. A material has to be calibrated
+ * once, on a single ore, before it is crushed properly and by the lot, and that calibration is worth carrying around.
  *
- * <p>The bonus a tuned crusher shakes loose is random, so nothing here asserts an exact yield on a
- * tuned run. What is asserted instead is what must hold every time: a calibration run pays the
- * plain yield and nothing more, the batch never promises the output slot more than it can hold,
- * and no operation ever runs on power the machine does not have.
+ * <p>The bonus a tuned crusher shakes loose is random, so nothing here asserts an exact yield on a tuned lot. What is asserted
+ * instead is what must hold every time: a calibration pays the plain yield and nothing more, a lot pays between its plain yield
+ * and one more an ore, an ore costs the same FE in every lot, and what the one-block machine of before held is there once.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class ResonanceCrusherTests {
-    private static final String PLATFORM = "platform";
-    private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
-    private static final BlockPos SECOND_MACHINE = new BlockPos(0, 1, 0);
+    private static final String EMPTY = "empty";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
     private static final String IRON_RECIPE = "actualgenerators:crushing/iron_ore";
+    private static final String GOLD_RECIPE = "actualgenerators:crushing/gold_ore";
+    private static final String COPPER_RECIPE = "actualgenerators:crushing/copper_ore";
+    private static final String COAL_RECIPE = "actualgenerators:crushing/coal_ore";
+    /** FE one ore costs, before upgrades. */
+    private static final int AN_ORE = 2_000;
+    private static final Fork FORK = new Fork(new BlockPos(1, 1, 4), MIN_STOP);
+    private static final Fork BESIDE = new Fork(new BlockPos(6, 1, 4), MIN_STOP);
+
+    private ResonanceCrusherTests() {
+    }
+
+    // ------------------------------------------------------------------ the shape
+
+    private record Drawn(int across, int tall, int deep, int operations, int casing, int coils, int gap) {
+    }
+
+    /** What the sheet of the fork counts beside the controller, size by size. */
+    private static final List<Drawn> SHEET = List.of(new Drawn(3, 4, 1, 9, 6, 2, 3),
+            new Drawn(5, 7, 1, 45, 14, 2, 18), new Drawn(7, 11, 3, 175, 137, 12, 81));
+
+    /**
+     * What the hologram, Build and the calculator lay at every size is the fork on the sheet, and the gap its crumbs fall in and
+     * its hum comes from is the room between its prongs, all of it.
+     */
+    @GameTest(template = EMPTY)
+    public static void everySizeOfTheForkHasTheBlocksOfItsSheet(GameTestHelper helper) {
+        for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
+            MultiblockPlan plan = new Fork(BlockPos.ZERO, stop).plan();
+            Structure box = plan.box();
+            Map<Block, Integer> blocks = new HashMap<>();
+            for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                Block block = plan.blockAt(box, pos);
+                if (block != null) {
+                    blocks.merge(block, 1, Integer::sum);
+                }
+            }
+            PlantShape shape = PlantShape.fork(stop);
+            int gap = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, shape.across() - 1, shape.tall() - 1, shape.deep() - 1)) {
+                gap += shape.partAt(pos.getX(), pos.getY(), pos.getZ()) == Part.INSIDE ? 1 : 0;
+            }
+            Drawn laid = new Drawn(box.sizeX(), box.sizeY(), box.sizeZ(), shape.operations(), blocks.remove(ModBlocks.MACHINE_CASING.get()),
+                    blocks.remove(ModBlocks.COPPER_HEATING_COIL.get()), gap);
+            helper.assertValueEqual(laid, SHEET.get(stop - 1), "the fork at size " + stop);
+            helper.assertValueEqual(blocks, Map.of(plan.block(), 1), "and what else is in it at size " + stop);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Every size facing every way: it stands, reads as its size and crushes what its size says; only coil at the foot of a prong,
+     * of copper and no other; and nothing between the prongs.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 800)
+    public static void theForkStandsAtEverySizeFacingEveryWay(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        BlockPos controller = new BlockPos(11, 1, 11);
+        for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
+            for (Rotation turn : Rotation.values()) {
+                stands(helper, sequence, controller, stop, turn);
+            }
+        }
+        sequence.thenSucceed();
+    }
+
+    private static void stands(GameTestHelper helper, GameTestSequence sequence, BlockPos controller, int stop, Rotation turn) {
+        MultiblockPlan plan = new Fork(BlockPos.ZERO, stop).plan();
+        Structure box = plan.box();
+        PlantShape shape = PlantShape.fork(stop);
+        Direction front = turn.rotate(Direction.NORTH);
+        String what = "size " + stop + " facing " + front;
+        Map<BlockPos, Block> laid = new HashMap<>();
+        Map<Part, BlockPos> one = new HashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+            BlockPos at = controller.offset(pos.rotate(turn));
+            Block block = plan.blockAt(box, pos);
+            Part part = shape.partAt(BlockPos.ZERO, Direction.NORTH, pos);
+            if (block != null) {
+                laid.put(at, block);
+            }
+            if (block != plan.block()) {
+                one.putIfAbsent(part, at);
+            }
+        }
+        sequence.thenExecute(() -> {
+                    laid.forEach((pos, block) -> helper.setBlock(pos, block));
+                    helper.setBlock(controller, plan.block().defaultBlockState().setValue(MultiblockControllerBlock.FACING, front));
+                })
+                .thenExecuteAfter(2, () -> {
+                    ResonanceCrusherBlockEntity crusher = at(helper, controller);
+                    helper.assertTrue(crusher.isFormed(), what + ": it stands");
+                    helper.assertValueEqual(crusher.stop(), stop, what + ": and reads as that size");
+                    helper.assertValueEqual(crusher.maxBatch(), SHEET.get(stop - 1).operations(), what + ": ores at a time");
+                    BlockPos[] gap = crusher.gap();
+                    helper.assertTrue(gap != null, what + ": a fork that stands has a gap");
+                    for (BlockPos pos : BlockPos.betweenClosed(crusher.structure().min(), crusher.structure().max())) {
+                        boolean inside = pos.getX() >= gap[0].getX() && pos.getX() <= gap[1].getX() && pos.getY() >= gap[0].getY()
+                                && pos.getY() <= gap[1].getY() && pos.getZ() >= gap[0].getZ() && pos.getZ() <= gap[1].getZ();
+                        helper.assertValueEqual(inside, crusher.requirementAt(crusher.structure().min(), crusher.structure().max(), pos)
+                                == Requirement.INTERIOR, what + ": whether " + pos + " is between the prongs");
+                    }
+                    AABB room = AABB.encapsulatingFullBlocks(gap[0], gap[1]).deflate(0.1);
+                    for (int crumb = 0; crumb < 300; crumb++) {
+                        Vec3 from = ResonanceCrusherBlockEntity.crumb(gap, helper.getLevel().getRandom());
+                        helper.assertTrue(room.contains(from), what + ": a crumb comes loose at " + from + " and not between the prongs, " + room);
+                    }
+                    helper.setBlock(one.get(Part.COIL), ModBlocks.CONSTANTAN_HEATING_COIL.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(at(helper, controller).isFormed(), what + ": another coil at the foot of a prong and it stands");
+                    helper.setBlock(one.get(Part.COIL), ModBlocks.MACHINE_CASING.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(at(helper, controller).isFormed(), what + ": casing at the foot of a prong and it stands");
+                    helper.setBlock(one.get(Part.COIL), ModBlocks.COPPER_HEATING_COIL.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(at(helper, controller).isFormed(), what + ": its own coil back in its place, it stands");
+                    helper.setBlock(one.get(Part.INSIDE), Blocks.GLASS);
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(at(helper, controller).isFormed(), what + ": glass between the prongs and it stands");
+                    helper.setBlock(one.get(Part.INSIDE), Blocks.AIR);
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(at(helper, controller).isFormed(), what + ": the gap free again, it stands");
+                    laid.keySet().forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                });
+    }
+
+    /**
+     * Hatches stand anywhere in the casing of the beam and of the prongs and nowhere in the coils, at every size: asked of every
+     * place of it, laid by hand in one of each, and swapped in by a sneaking player, who is told where there is no place for one.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void hatchesStandInTheBeamAndTheProngsAndInNoCoil(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        GameTestSequence sequence = helper.startSequence();
+        Block hatch = ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get();
+        for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
+            Fork fork = new Fork(new BlockPos(2, 1, 2), stop);
+            int foot = PlantShape.overTheBeam(stop);
+            String what = "size " + stop;
+            BlockPos prong = fork.far();
+            BlockPos coil = fork.corner().above(foot);
+            sequence.thenExecute(() -> fork.buildBare(helper))
+                    .thenExecuteAfter(2, () -> {
+                        ResonanceCrusherBlockEntity crusher = fork.crusher(helper);
+                        helper.assertTrue(crusher.isFormed(), what + ": the rig: it stands");
+                        Structure box = crusher.structure();
+                        int places = 0;
+                        for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                            Requirement need = crusher.requirementAt(box.min(), box.max(), pos);
+                            boolean coils = pos.getY() - box.min().getY() == foot && need != Requirement.INTERIOR;
+                            helper.assertTrue(need != Requirement.SPECIAL || coils, what + ": no hatch has a place in the casing at " + pos);
+                            helper.assertTrue(need != Requirement.SHELL || !coils, what + ": a hatch has a place in a coil, at " + pos);
+                            places += need == Requirement.SHELL ? 1 : 0;
+                        }
+                        helper.assertValueEqual(places, SHEET.get(crusher.stop() - 1).casing() + 1, what + ": places of casing and controller");
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(hatch, 4));
+                        LogicPadTests.rightClick(helper, player, coil, true);
+                        helper.assertBlockPresent(ModBlocks.COPPER_HEATING_COIL.get(), coil);
+                        helper.assertValueEqual(player.getMainHandItem().getCount(), 4, what + ": hatches in hand after a click on a coil");
+                        for (BlockPos at : List.of(fork.itemIn(), fork.power(), prong)) {
+                            LogicPadTests.rightClick(helper, player, at, true);
+                            helper.assertBlockPresent(hatch, at);
+                        }
+                    })
+                    .thenExecuteAfter(2, () -> {
+                        helper.assertTrue(fork.crusher(helper).isFormed(), what + ": it stands on with hatches in its beam and its prongs");
+                        helper.setBlock(coil, hatch);
+                    })
+                    .thenExecuteAfter(2, () -> {
+                        helper.assertFalse(fork.crusher(helper).isFormed(), what + ": a hatch at the foot of a prong and it stands");
+                        fork.clear(helper);
+                    });
+        }
+        sequence.thenExecute(() -> {
+            List<String> told = LogicPadTests.heard(player);
+            helper.assertValueEqual(told.stream().filter("message.actualgenerators.hatch.not_here"::equals).count(), (long) MAX_STOP,
+                    "times the player was told a coil takes no hatch, of " + told);
+        }).thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the work
 
     /**
      * A batch as large as a server's config allows is over in no time and still gets its share: each item of four million
      * rolled for one by one held the tick up for some 30 ms.
      */
-    @GameTest(template = PLATFORM)
+    @GameTest(template = EMPTY)
     public static void theBonusOfAHugeBatchIsItsShare(GameTestHelper helper) {
         RandomSource random = RandomSource.create(42);
         for (int batch : new int[] {1, 54, 256, 257, 300, 4_097_000, Integer.MAX_VALUE}) {
@@ -77,87 +291,375 @@ public final class ResonanceCrusherTests {
         helper.succeed();
     }
 
-    private ResonanceCrusherTests() {
-    }
-
     /**
-     * The whole loop end to end: an ore goes in, twice as much raw material comes out, and the
-     * crusher comes away knowing a frequency it did not know before.
+     * The whole loop: of twenty ores the first is calibrated alone, in four times the time, for its plain two of dust and not one
+     * more; after it the crusher knows the material and takes nine at a time, in the plain time, for between two and three each.
+     * The whole costs the calibration and 2,000 FE an ore, which is what it took out of a buffer that was filled once.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 800)
-    public static void crushingAnOreCalibratesItAndPaysDouble(GameTestHelper helper) {
+    @GameTest(template = ARENA, timeoutTicks = 1000)
+    public static void theFirstOreIsCalibratedAloneAndTheRestGoesByTheLot(GameTestHelper helper) {
+        int known = 100;
+        int multiplier = ResonanceCrusherBlockEntity.calibrationMultiplier();
+        long[] full = new long[1];
         helper.startSequence()
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
-
-                    helper.assertTrue(!crusher.isTuned(), "a new crusher knows no frequencies");
-                    helper.assertValueEqual(crusher.baseTicksPerOperation(),
-                            100 * ResonanceCrusherBlockEntity.calibrationMultiplier(),
-                            "so the first run is a calibration and takes that much longer");
-                    helper.assertTrue(crusher.frequency() > 0, "it can still read the frequency off the ore");
+                .thenExecute(() -> FORK.build(helper, MachineTier.NETHERITE))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(FORK.crusher(helper).isFormed(), "the rig: the fork stands with its hatches");
+                    FORK.power(helper);
+                    full[0] = FORK.crusher(helper).energyStorage().stored();
+                    FORK.give(helper, new ItemStack(Items.IRON_ORE, 20));
                 })
-                .thenExecuteFor(500, () -> keepPowered(helper, MACHINE))
+                .thenExecuteAfter(3, () -> {
+                    ResonanceCrusherBlockEntity crusher = FORK.crusher(helper);
+                    helper.assertValueEqual(crusher.lot(), 1, "ores in the first lot of a material the crusher does not know");
+                    helper.assertValueEqual(crusher.duration(), known * multiplier, "ticks of that lot");
+                    helper.assertFalse(crusher.isTuned(), "the crusher knows the frequency before the first ore is through");
+                    helper.assertTrue(crusher.frequency() > 0, "the frequency it works out is told");
+                    MachineFrameworkTests.assertWindowFits(helper, FORK.controller(), "resonance_crusher calibrating");
+                    helper.assertValueEqual(count(FORK.inlet(helper).items(), Items.IRON_ORE), 19, "ores still in the hatch");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(FORK.crusher(helper).learned().contains(IRON_RECIPE), "the calibration is not through"))
+                .thenExecute(() -> helper.assertValueEqual(dust(helper, FORK), 2, "dust out of the calibrated ore"))
+                .thenExecuteAfter(3, () -> {
+                    ResonanceCrusherBlockEntity crusher = FORK.crusher(helper);
+                    helper.assertValueEqual(crusher.lot(), 9, "ores in a lot of a material it knows");
+                    helper.assertValueEqual(crusher.duration(), known, "ticks of that lot");
+                    helper.assertTrue(crusher.isTuned(), "and it says that it knows it");
+                    MachineFrameworkTests.assertWindowFits(helper, FORK.controller(), "resonance_crusher tuned");
+                    String says = WindowSays.wrong(helper.getLevel(), helper.absolutePos(FORK.controller()));
+                    helper.assertTrue(says == null, "its window while a lot runs: " + says);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(FORK.crusher(helper).lot() == 0, "a lot runs");
+                    helper.assertTrue(count(FORK.inlet(helper).items(), Items.IRON_ORE) == 0, "ore is left");
+                })
                 .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    ItemStack output = crusher.outputHandler().getStackInSlot(0);
-
-                    helper.assertTrue(output.is(ModItems.IRON_DUST.get()), "iron ore crushes into iron dust");
-                    helper.assertValueEqual(output.getCount(), 2,
-                            "the calibration run pays the plain yield, with no bonus on top");
-                    helper.assertTrue(crusher.inputHandler().getStackInSlot(0).isEmpty(), "and eats the ore");
-                    helper.assertTrue(crusher.learned().contains(IRON_RECIPE), "and the frequency is now known");
-
-                    // What "known" is worth, read the way the machine reads it: with ore loaded.
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
-                    helper.assertTrue(crusher.isTuned(), "so the next ore of the same kind is familiar");
-                    helper.assertValueEqual(crusher.baseTicksPerOperation(), 100,
-                            "and takes the ordinary time rather than the calibration one");
+                    int made = dust(helper, FORK);
+                    helper.assertTrue(made >= 40 && made <= 59, "dust of one calibrated ore and nineteen more: " + made);
+                    long spent = full[0] - FORK.crusher(helper).energyStorage().stored();
+                    helper.assertValueEqual(spent, (long) AN_ORE * (multiplier + 19), "FE for the calibration and the nineteen after it");
                 })
                 .thenSucceed();
     }
 
     /**
-     * Raw ore is crushable too, which is the whole reason the dust tier exists.
-     *
-     * <p>Raw iron cannot crush into more raw iron without minting metal, so it crushes into a dust
-     * that smelts back into exactly one ingot — and the doubling lives in the crusher rather than
-     * in the furnace.
+     * A material the crusher does not know goes first, one ore of it, however much there is of the others; and when it knows them
+     * all, the one it can take the most of, whatever lies in the first slot.
      */
-    @GameTest(template = PLATFORM)
-    public static void rawOreCrushesToo(GameTestHelper helper) {
-        ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-
-        for (ItemStack raw : List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.RAW_COPPER),
-                new ItemStack(Items.RAW_GOLD))) {
-            crusher.inputHandler().extractItem(0, 64, false);
-            crusher.inputHandler().insertItem(0, raw, false);
-
-            helper.assertTrue(crusher.frequency() > 0, raw.getHoverName().getString() + " has to ring somewhere");
-            helper.assertValueEqual(crusher.currentBatch(), 1,
-                    "and be something the crusher will actually take on");
-        }
-
-        helper.succeed();
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void whatItDoesNotKnowGoesFirstAndThenWhatThereIsMostOf(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    FORK.build(helper, MachineTier.NETHERITE);
+                    BESIDE.build(helper, MachineTier.NETHERITE);
+                })
+                .thenExecuteAfter(2, () -> {
+                    FORK.crusher(helper).applyLearned(List.of(IRON_RECIPE, GOLD_RECIPE));
+                    BESIDE.crusher(helper).applyLearned(List.of(IRON_RECIPE, GOLD_RECIPE, COPPER_RECIPE));
+                    for (Fork fork : List.of(FORK, BESIDE)) {
+                        fork.power(helper);
+                        IItemHandler slots = fork.inlet(helper).items();
+                        slots.insertItem(0, new ItemStack(Items.GOLD_ORE, 3), false);
+                        slots.insertItem(1, new ItemStack(Items.IRON_ORE, 6), false);
+                        slots.insertItem(2, new ItemStack(Items.COPPER_ORE, 2), false);
+                    }
+                })
+                .thenExecuteAfter(3, () -> {
+                    ResonanceCrusherBlockEntity learning = FORK.crusher(helper);
+                    helper.assertTrue(learning.crushing().is(Items.COPPER_ORE), "a crusher that knows iron and gold is at " + learning.crushing());
+                    helper.assertValueEqual(learning.lot(), 1, "ores it takes of what it does not know");
+                    ResonanceCrusherBlockEntity knowing = BESIDE.crusher(helper);
+                    helper.assertTrue(knowing.crushing().is(Items.IRON_ORE), "a crusher that knows all three is at " + knowing.crushing());
+                    helper.assertValueEqual(knowing.lot(), 6, "ores it takes of what there is most of");
+                })
+                .thenSucceed();
     }
 
     /**
+     * Three materials that never run out take turns, and a few ores of a fourth are through before long: with the largest batch
+     * always first, and always the same of several as large, one endless material would keep all the others waiting.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 700)
+    public static void noMaterialWaitsForAnotherThatNeverRunsOut(GameTestHelper helper) {
+        List<Item> endless = List.of(Items.IRON_ORE, Items.GOLD_ORE, Items.COPPER_ORE);
+        Map<Item, Integer> crushed = new HashMap<>();
+        helper.startSequence()
+                .thenExecute(() -> FORK.build(helper, MachineTier.NETHERITE))
+                .thenExecuteAfter(2, () -> {
+                    ResonanceCrusherBlockEntity crusher = FORK.crusher(helper);
+                    crusher.applyLearned(List.of(IRON_RECIPE, GOLD_RECIPE, COPPER_RECIPE, COAL_RECIPE));
+                    crusher.upgradeInventory().setStackInSlot(UpgradeType.SPEED.ordinal(), new ItemStack(ModItems.SPEED_UPGRADE.get(),
+                            crusher.upgradeInventory().getSlotLimit(UpgradeType.SPEED.ordinal())));
+                    for (Item ore : endless) {
+                        FORK.give(helper, new ItemStack(ore, 64));
+                    }
+                    FORK.give(helper, new ItemStack(Items.COAL_ORE, 2));
+                })
+                .thenExecuteFor(600, () -> {
+                    FORK.power(helper);
+                    IItemHandler slots = FORK.inlet(helper).items();
+                    for (int slot = 0; slot < slots.getSlots(); slot++) {
+                        ItemStack there = slots.getStackInSlot(slot);
+                        if (endless.contains(there.getItem())) {
+                            crushed.merge(there.getItem(), 64 - there.getCount(), Integer::sum);
+                            slots.insertItem(slot, there.copyWithCount(64 - there.getCount()), false);
+                        }
+                    }
+                    IItemHandler out = FORK.outlet(helper).items();
+                    for (int slot = 0; slot < out.getSlots(); slot++) {
+                        out.extractItem(slot, Integer.MAX_VALUE, false);
+                    }
+                })
+                .thenExecute(() -> {
+                    int all = crushed.values().stream().mapToInt(Integer::intValue).sum();
+                    helper.assertTrue(all >= 12 * 9, "the rig: ores of the endless three crushed, " + crushed);
+                    helper.assertValueEqual(count(FORK.inlet(helper).items(), Items.COAL_ORE), 0, "coal ores still waiting beside three endless ores");
+                    int most = endless.stream().mapToInt(ore -> crushed.getOrDefault(ore, 0)).max().orElseThrow();
+                    int least = endless.stream().mapToInt(ore -> crushed.getOrDefault(ore, 0)).min().orElseThrow();
+                    helper.assertTrue(least > 0 && most - least <= 2 * 9, "three endless ores were crushed unevenly: " + crushed);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The room in the output hatches is the limit: a tuned crusher may shake one more loose from every ore, and a lot is no larger
+     * than what would have room if it did from all of them. With room for ten that is three ores; with room for two it waits,
+     * takes nothing and says so.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aLotIsNeverLargerThanTheRoomForItAndItsBonus(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    FORK.build(helper, MachineTier.NONE);
+                    BESIDE.build(helper, MachineTier.NONE);
+                })
+                .thenExecuteAfter(2, () -> {
+                    for (Fork fork : List.of(FORK, BESIDE)) {
+                        fork.crusher(helper).applyLearned(List.of(IRON_RECIPE));
+                        fork.power(helper);
+                        MachineItemHandler out = fork.outlet(helper).items();
+                        for (int slot = 1; slot < out.getSlots(); slot++) {
+                            out.setStackInSlot(slot, new ItemStack(Items.DIRT, 64));
+                        }
+                        out.setStackInSlot(0, new ItemStack(ModItems.IRON_DUST.get(), fork == FORK ? 54 : 62));
+                        fork.give(helper, new ItemStack(Items.IRON_ORE, 9));
+                    }
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(FORK.crusher(helper).lot(), 3, "ores in a lot with room for ten of dust");
+                    ResonanceCrusherBlockEntity full = BESIDE.crusher(helper);
+                    helper.assertValueEqual(full.lot(), 0, "ores in a lot with room for two of dust");
+                    helper.assertValueEqual(full.halt(), Halt.NO_ROOM, "what it says it waits for");
+                    helper.assertValueEqual(count(BESIDE.inlet(helper).items(), Items.IRON_ORE), 9, "its ore is still in the hatch");
+                })
+                .thenExecuteFor(110, () -> FORK.power(helper))
+                .thenExecute(() -> {
+                    int made = dust(helper, FORK) - 54;
+                    helper.assertTrue(made >= 6 && made <= 9, "dust of three ores: " + made);
+                })
+                .thenSucceed();
+    }
+
+    /** What is put in while a lot runs waits for the next one: the lot was paid for as it began. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void anOperationCrushesTheBatchItStartedWith(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> FORK.build(helper, MachineTier.NONE))
+                .thenExecuteAfter(2, () -> {
+                    FORK.crusher(helper).applyLearned(List.of(IRON_RECIPE));
+                    FORK.power(helper);
+                    FORK.give(helper, new ItemStack(Items.IRON_ORE));
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(FORK.crusher(helper).lot(), 1, "the rig: one ore is under way");
+                    FORK.give(helper, new ItemStack(Items.IRON_ORE, 7));
+                })
+                .thenExecuteAfter(20, () -> helper.assertValueEqual(FORK.crusher(helper).lot(), 1, "ores in the lot after seven more came"))
+                .thenWaitUntil(() -> helper.assertTrue(dust(helper, FORK) > 0, "the lot is not through"))
+                .thenExecute(() -> {
+                    helper.assertTrue(dust(helper, FORK) <= 3, "dust of one ore: " + dust(helper, FORK));
+                    helper.assertValueEqual(count(FORK.inlet(helper).items(), Items.IRON_ORE), 7, "ores that wait for the next lot");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A lot keeps its progress, and the crusher what it is at, through a chunk unload and load: a long calibration under a player
+     * who walks away and back never finished.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void anOperationKeepsItsProgressThroughAReload(GameTestHelper helper) {
+        double[] before = new double[1];
+        int[] frequency = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> FORK.build(helper, MachineTier.NONE))
+                .thenExecuteAfter(2, () -> {
+                    FORK.power(helper);
+                    FORK.give(helper, new ItemStack(Items.COBBLESTONE, 4));
+                })
+                .thenExecuteAfter(60, () -> {
+                    before[0] = FORK.crusher(helper).progressFraction();
+                    frequency[0] = FORK.crusher(helper).frequency();
+                    helper.assertTrue(before[0] > 0.1 && frequency[0] > 0, "the rig: the cobble is well under way, " + before[0]);
+                    Saves.reload(helper, FORK.controller());
+                })
+                .thenExecuteAfter(3, () -> {
+                    ResonanceCrusherBlockEntity crusher = FORK.crusher(helper);
+                    helper.assertTrue(crusher.progressFraction() >= before[0], "a reload keeps the progress: " + before[0] + " before, "
+                            + crusher.progressFraction() + " three ticks after");
+                    helper.assertValueEqual(crusher.lot(), 1, "ores in the lot after a reload");
+                    helper.assertValueEqual(crusher.frequency(), frequency[0], "the frequency it is at after a reload");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Without power a lot waits and loses nothing; broken in the middle of its work, or of a calibration, a crusher gives back every
+     * ore it took and not one dust, which no FE has paid for.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aCrusherBrokenWhileItWorksGivesTheOreBackAndNoDust(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    FORK.build(helper, MachineTier.NONE);
+                    BESIDE.build(helper, MachineTier.NONE);
+                })
+                .thenExecuteAfter(2, () -> {
+                    FORK.crusher(helper).applyLearned(List.of(IRON_RECIPE));
+                    for (Fork fork : List.of(FORK, BESIDE)) {
+                        fork.crusher(helper).energyStorage().setEnergy(0);
+                        fork.give(helper, new ItemStack(Items.IRON_ORE, 12));
+                    }
+                })
+                .thenExecuteAfter(5, () -> {
+                    ResonanceCrusherBlockEntity crusher = FORK.crusher(helper);
+                    helper.assertValueEqual(crusher.lot(), 9, "ores a crusher without power has taken");
+                    helper.assertTrue(crusher.progressFraction() == 0 && crusher.halt() == Halt.NO_POWER,
+                            "and it waits for power, at " + crusher.progressFraction() + " and saying " + crusher.halt());
+                })
+                .thenExecuteFor(60, () -> {
+                    FORK.power(helper);
+                    BESIDE.power(helper);
+                })
+                .thenExecute(() -> {
+                    for (Fork fork : List.of(FORK, BESIDE)) {
+                        ResonanceCrusherBlockEntity crusher = fork.crusher(helper);
+                        int took = fork == FORK ? 9 : 1;
+                        helper.assertTrue(crusher.progressFraction() > 0, "the rig: it works");
+                        helper.assertValueEqual(crusher.lot(), took, "the rig: ores in the lot");
+                        helper.destroyBlock(fork.controller());
+                        helper.assertValueEqual(takeUp(helper, fork.controller(), Items.IRON_ORE), took, "ores a crusher gives back that was broken over "
+                                + (fork == FORK ? "a lot" : "a calibration"));
+                        helper.assertValueEqual(takeUp(helper, fork.controller(), ModItems.IRON_DUST.get()), 0, "dust it gives for them");
+                        helper.assertValueEqual(count(fork.inlet(helper).items(), Items.IRON_ORE), 12 - took, "ores still in the hatch");
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What falls between the prongs is a picture of what is crushed, and a client is told of it once a material and not once a
+     * lot: one that read the block as it was sent sees the ore of the first lot, and nothing more is sent for the second.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aClientIsToldWhatIsCrushedOnceAMaterial(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(FORK.controller());
+        helper.startSequence()
+                .thenExecute(() -> FORK.build(helper, MachineTier.NONE))
+                .thenExecuteAfter(2, () -> {
+                    FORK.crusher(helper).applyLearned(List.of(IRON_RECIPE, GOLD_RECIPE));
+                    FORK.power(helper);
+                    FORK.give(helper, new ItemStack(Items.IRON_ORE, 20));
+                })
+                .thenExecuteAfter(4, () -> {
+                    ResonanceCrusherBlockEntity seen = new ResonanceCrusherBlockEntity(at, level.getBlockState(at));
+                    seen.setLevel(level);
+                    seen.handleUpdateTag(FORK.crusher(helper).getUpdateTag(level.registryAccess()), level.registryAccess());
+                    helper.assertTrue(seen.crushing().is(Items.IRON_ORE), "what a client sees falling: " + seen.crushing());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(count(FORK.inlet(helper).items(), Items.IRON_ORE) == 2, "the second lot has not begun"))
+                .thenExecute(() -> helper.assertFalse(Told.queued(helper, at), "a second lot of the same ore sends the block again"))
+                .thenWaitUntil(() -> helper.assertTrue(FORK.crusher(helper).lot() == 0, "the ore is not through"))
+                .thenExecute(() -> {
+                    FORK.power(helper);
+                    FORK.give(helper, new ItemStack(Items.GOLD_ORE, 2));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(FORK.crusher(helper).lot() == 2, "the gold has not begun"))
+                .thenExecute(() -> {
+                    ResonanceCrusherBlockEntity seen = new ResonanceCrusherBlockEntity(at, level.getBlockState(at));
+                    seen.setLevel(level);
+                    seen.handleUpdateTag(FORK.crusher(helper).getUpdateTag(level.registryAccess()), level.registryAccess());
+                    helper.assertTrue(seen.crushing().is(Items.GOLD_ORE), "what a client sees falling after the gold came: " + seen.crushing());
+                })
+                .thenSucceed();
+    }
+
+    /** It hums between its prongs, at every size: the middle of the whole, where every structure is heard from, lies in the gap. */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void itHumsBetweenItsProngs(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
+            Fork fork = new Fork(new BlockPos(2, 1, 2), stop);
+            String what = "size " + stop;
+            sequence.thenExecute(() -> fork.buildBare(helper))
+                    .thenExecuteAfter(2, () -> {
+                        ResonanceCrusherBlockEntity crusher = fork.crusher(helper);
+                        helper.assertTrue(crusher.isFormed(), what + ": the rig: it stands");
+                        BlockPos[] gap = crusher.gap();
+                        AABB between = AABB.encapsulatingFullBlocks(gap[0], gap[1]);
+                        helper.assertTrue(between.contains(crusher.soundPlace().at()), what + ": it is heard from " + crusher.soundPlace().at()
+                                + ", and between its prongs is " + between);
+                        fork.clear(helper);
+                    });
+        }
+        sequence.thenSucceed();
+    }
+
+    /** A pack's recipe may crush a bucketful: the bucket comes back as out of a crafting grid, with the dust. */
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "crushes_a_bucketful")
+    public static void aBucketThatIsCrushedComesBackEmpty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        RecipeManager real = level.getRecipeManager();
+        RecipeManager with = new RecipeManager(level.registryAccess());
+        List<RecipeHolder<?>> recipes = new ArrayList<>(real.getRecipes());
+        recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "a_packs_bucketful"),
+                new CrushingRecipe(Ingredient.of(Items.LAVA_BUCKET), 1, new ItemStack(Items.OBSIDIAN), 5)));
+        with.replaceRecipes(recipes);
+        Reload.swap(level.getServer(), with);
+        helper.startSequence()
+                .thenExecute(() -> FORK.build(helper, MachineTier.NONE))
+                .thenExecuteAfter(2, () -> {
+                    FORK.power(helper);
+                    FORK.give(helper, new ItemStack(Items.LAVA_BUCKET));
+                })
+                .thenExecuteAfter(60, () -> {
+                    Reload.swap(level.getServer(), real);
+                    IItemHandler out = FORK.outlet(helper).items();
+                    helper.assertValueEqual(count(out, Items.OBSIDIAN), 1, "the rig: obsidian out of the crushed lava");
+                    helper.assertValueEqual(count(out, Items.BUCKET), 1, "empty buckets beside it");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ what it has learned
+
+    /**
      * What a crusher has learned leaves with it on its item, whichever way it comes off, and is
-     * there again where it is placed: the calibration is done once. The README said so from the
-     * first day and the block forgot it all (found by an acceptance judge, 2026-12-23). Two that
+     * there again where it is placed: the calibration is done once. Two that
      * know the same, learned in another order, are one stack.
      */
-    @GameTest(template = PLATFORM)
+    @GameTest(template = ARENA)
     public static void aCrusherTakenUpStillKnowsItsMaterials(GameTestHelper helper) {
-        String gold = "actualgenerators:crushing/gold_ore";
-        BlockPos under = MACHINE;
-        BlockPos spot = MACHINE.above();
+        BlockPos under = new BlockPos(2, 1, 2);
+        BlockPos spot = under.above();
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.setBlock(under, Blocks.STONE);
         List<ItemStack> taken = new ArrayList<>();
         for (boolean wrench : new boolean[]{false, true}) {
             String how = wrench ? "a wrench" : "a pickaxe";
-            place(helper, spot).applyLearned(wrench ? List.of(gold, IRON_RECIPE) : List.of(IRON_RECIPE, gold));
+            helper.setBlock(spot, ModBlocks.RESONANCE_CRUSHER.get());
+            at(helper, spot).applyLearned(wrench ? List.of(GOLD_RECIPE, IRON_RECIPE) : List.of(IRON_RECIPE, GOLD_RECIPE));
             player.getInventory().clearContent();
             player.setItemInHand(InteractionHand.MAIN_HAND, wrench ? ModItems.WRENCH.toStack() : new ItemStack(Items.NETHERITE_PICKAXE));
             ItemStack crusher = ItemStack.EMPTY;
@@ -179,7 +681,7 @@ public final class ResonanceCrusherTests {
 
             player.setItemInHand(InteractionHand.MAIN_HAND, crusher);
             LogicPadTests.rightClick(helper, player, under, false);
-            helper.assertValueEqual(crusher(helper, spot).learned().stream().sorted().toList(), List.of(gold, IRON_RECIPE),
+            helper.assertValueEqual(at(helper, spot).learned().stream().sorted().toList(), List.of(GOLD_RECIPE, IRON_RECIPE),
                     "what a crusher taken up with " + how + " and placed back knows");
             helper.setBlock(spot, Blocks.AIR);
         }
@@ -197,286 +699,246 @@ public final class ResonanceCrusherTests {
         helper.succeed();
     }
 
-    /** Knowing one frequency is not knowing another: calibration is per material. */
-    @GameTest(template = PLATFORM)
-    public static void calibrationIsPerMaterial(GameTestHelper helper) {
-        ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-        crusher.applyLearned(List.of(IRON_RECIPE));
-
-        crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
-        helper.assertTrue(crusher.isTuned(), "the frequency it was taught is the one it knows");
-        int ironFrequency = crusher.frequency();
-
-        crusher.inputHandler().extractItem(0, 64, false);
-        crusher.inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE), false);
-        helper.assertTrue(!crusher.isTuned(), "cobble is a different material and needs its own calibration");
-        helper.assertTrue(crusher.frequency() != ironFrequency, "and it rings at its own frequency");
-
-        helper.succeed();
-    }
-
     /** The point of writing a frequency down: a card carries it to the next crusher on the base. */
-    @GameTest(template = PLATFORM)
+    @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aConfigCardCarriesTheCalibration(GameTestHelper helper) {
-        ResonanceCrusherBlockEntity taught = place(helper, MACHINE);
-        taught.applyLearned(List.of(IRON_RECIPE));
-
-        ResonanceCrusherBlockEntity fresh = place(helper, SECOND_MACHINE);
-        fresh.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
-        helper.assertTrue(!fresh.isTuned(), "the second crusher starts knowing nothing");
-
-        MachineConfigSnapshot.copyOf(taught).applyTo(fresh);
-
-        helper.assertTrue(fresh.isTuned(), "pasting the card teaches it what the first one worked out");
-        helper.assertValueEqual(fresh.baseTicksPerOperation(), 100,
-                "so it never pays the calibration for a material somebody already did");
-
-        helper.succeed();
-    }
-
-    /** No power, no crushing — and, just as important, no quiet progress towards a free one. */
-    @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void anUnpoweredCrusherDoesNothingAtAll(GameTestHelper helper) {
         helper.startSequence()
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-                    crusher.energyStorage().setEnergy(0);
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, 4), false);
+                .thenExecute(() -> BESIDE.build(helper, MachineTier.NONE))
+                .thenExecuteAfter(2, () -> {
+                    helper.setBlock(FORK.controller(), ModBlocks.RESONANCE_CRUSHER.get());
+                    ResonanceCrusherBlockEntity taught = FORK.crusher(helper);
+                    taught.applyLearned(List.of(IRON_RECIPE));
+                    ResonanceCrusherBlockEntity fresh = BESIDE.crusher(helper);
+                    fresh.applyLearned(List.of(GOLD_RECIPE));
+                    MachineConfigSnapshot.copyOf(taught).applyTo(fresh);
+                    helper.assertValueEqual(fresh.learned(), List.of(GOLD_RECIPE, IRON_RECIPE), "what the second crusher knows after the card");
+                    BESIDE.power(helper);
+                    BESIDE.give(helper, new ItemStack(Items.IRON_ORE, 9));
                 })
-                .thenIdle(100)
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertValueEqual(crusher.progress(), 0, "an unpowered crusher makes no progress");
-                    helper.assertValueEqual(crusher.inputHandler().getStackInSlot(0).getCount(), 4,
-                            "and eats nothing");
-                    helper.assertTrue(crusher.outputHandler().getStackInSlot(0).isEmpty(), "and pays nothing");
-                })
+                .thenExecuteAfter(3, () -> helper.assertValueEqual(BESIDE.crusher(helper).lot(), 9,
+                        "ores in the first lot of a crusher that was taught them"))
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ the guide's set-up
+
     /**
-     * The output slot is the limit, not a suggestion.
-     *
-     * <p>A tuned crusher may shake an extra item loose per item in the batch, so the room it needs
-     * is the yield <em>plus</em> the bonus that might all land at once. With less room than that it
-     * has to wait rather than start an operation it cannot pay out.
+     * What the guide's page on ores tells a player to build, with the settings it names and no others: one end of the smallest
+     * fork on a furnace, a Corrosion Cell at the other, a hopper and a chest under it all. Ore goes into the hatch in a prong,
+     * and ingots lie in the chest.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void aBatchIsNeverBiggerThanTheOutputSlotCanTake(GameTestHelper helper) {
+    @GameTest(template = ARENA, timeoutTicks = 1_500)
+    public static void theSetupOfTheGuideMakesIngots(GameTestHelper helper) {
+        BlockPos chest = new BlockPos(2, 1, 4);
+        BlockPos furnace = chest.east().above();
+        Fork fork = new Fork(furnace.above(), MIN_STOP);
+        BlockPos dustOut = fork.corner();
+        BlockPos power = dustOut.east(2);
+        BlockPos oreIn = power.above(2);
+        BlockPos cell = power.east();
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-                    crusher.applyLearned(List.of(IRON_RECIPE));
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, 8), false);
-                    // Two spaces left: not enough for one ore's two raw iron plus a possible bonus.
-                    crusher.outputHandler().insertItem(0, new ItemStack(Items.RAW_IRON, 62), false);
-
-                    helper.assertValueEqual(crusher.currentBatch(), 0,
-                            "with less room than the worst case there is no batch to run");
+                    helper.setBlock(chest, Blocks.CHEST);
+                    helper.setBlock(chest.east(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.WEST));
+                    helper.setBlock(furnace, Blocks.FURNACE);
+                    fork.buildBare(helper);
+                    helper.setBlock(dustOut, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NONE).get());
+                    helper.setBlock(power, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get());
+                    helper.setBlock(oreIn, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get());
+                    helper.setBlock(cell, ModBlocks.CORROSION_CELL.get());
                 })
-                .thenExecuteFor(100, () -> keepPowered(helper, MACHINE))
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertValueEqual(crusher.outputHandler().getStackInSlot(0).getCount(), 62,
-                            "so nothing is crushed into a slot that cannot hold the result");
-                    helper.assertValueEqual(crusher.inputHandler().getStackInSlot(0).getCount(), 8,
-                            "and the ore is still there waiting for room");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * A slot holds a configured number of operations' worth, rounded up to whole stacks, so the
-     * batch is the only cap on what a machine can be fed: a pattern provider pushes until the slot
-     * says no, and a fitted machine visibly holds more than a bare one. Vanilla's stack codec stops
-     * at ninety-nine, so the count is saved beside the item, and the old shape still loads.
-     */
-    @GameTest(template = PLATFORM, timeoutTicks = 100)
-    public static void slotsGrowWithTheBatchAndACountPastAStackSurvivesASave(GameTestHelper helper) {
-        ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-        helper.assertValueEqual(crusher.inputHandler().getSlotLimit(0), 64, "an unupgraded crusher's slot is a plain stack");
-
-        crusher.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
-        crusher.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(), new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
-        int batch = crusher.maxBatch();
-        helper.assertTrue(batch > 1, "a stack row and a netherite tier make a real batch, got " + batch);
-        int operations = MachineBlockEntity.slotOperations();
-        helper.assertValueEqual(crusher.inputHandler().getSlotLimit(0), crusher.inputSlotLimit(), "the input slot follows the machine's sizing");
-        helper.assertValueEqual(crusher.inputSlotLimit(), Math.ceilDiv(operations * batch, 64) * 64,
-                "which is the configured operations' worth of ore, in whole stacks");
-        helper.assertTrue(crusher.inputSlotLimit() > 64,
-                "so a netherite machine with a full stack row holds more than a stack, at " + crusher.inputSlotLimit());
-        helper.assertTrue(crusher.outputHandler().getSlotLimit(0) >= operations * batch * 3,
-                "and the output slot holds as many operations of two raw ore plus a bonus each");
-
-        // The handler on its own, sized past a stack, since the default balance stops short of it.
-        HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        MachineItemHandler big = new MachineItemHandler(1, () -> 300, () -> { });
-        ItemStack refused = big.insertItem(0, new ItemStack(Items.IRON_ORE, 305), false);
-        helper.assertValueEqual(refused.getCount(), 5, "a slot takes exactly its limit, past a vanilla stack");
-        helper.assertValueEqual(big.extractItem(0, 200, false).getCount(), 200,
-                "and hands a whole operation out at once, past the vanilla cap on extraction");
-        big.insertItem(0, new ItemStack(Items.IRON_ORE, 200), false);
-        MachineItemHandler loaded = new MachineItemHandler(1, () -> 300, () -> { });
-        loaded.deserializeNBT(registries, big.serializeNBT(registries));
-        helper.assertValueEqual(loaded.getStackInSlot(0).getCount(), 300,
-                "a count past ninety-nine survives a save, which vanilla's stack codec would refuse");
-
-        ItemStackHandler old = new ItemStackHandler(1);
-        old.setStackInSlot(0, new ItemStack(Items.IRON_ORE, 7));
-        MachineItemHandler reader = new MachineItemHandler(1, () -> 64, () -> { });
-        reader.deserializeNBT(registries, old.serializeNBT(registries));
-        helper.assertValueEqual(reader.getStackInSlot(0).getCount(), 7, "and the shape a plain handler wrote still loads");
-        helper.succeed();
-    }
-
-    /**
-     * The batch is what the operation started with. Sized afresh every tick, an operation begun
-     * on one ore paid one ore's power for all but its last tick and then crushed the whole batch
-     * a pad had just topped the slot up to: the batch could grow and the bill could not.
-     */
-    @GameTest(template = PLATFORM, timeoutTicks = 600)
-    public static void anOperationCrushesTheBatchItStartedWith(GameTestHelper helper) {
-        int[] batch = new int[1];
-        helper.startSequence()
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-                    crusher.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
-                    crusher.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(),
-                            new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
-                    batch[0] = crusher.maxBatch();
-                    helper.assertTrue(batch[0] > 1, "a fitted crusher runs a real batch, got " + batch[0]);
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
-                })
-                .thenExecuteFor(3, () -> keepPowered(helper, MACHINE))
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertTrue(crusher.progress() > 0 && crusher.currentBatch() == 1,
-                            "one ore is under way as a batch of one");
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, batch[0] - 1), false);
-                    helper.assertValueEqual(crusher.currentBatch(), 1, "and a top-up does not join it");
+                .thenExecuteAfter(3, () -> {
+                    helper.assertTrue(fork.crusher(helper).isFormed(), "the rig: it stands on the furnace");
+                    autoOutput(helper, player, dustOut, TransferKind.ITEM);
+                    autoOutput(helper, player, cell, TransferKind.ENERGY);
+                    put(helper, cell, 0, new ItemStack(Items.COPPER_BLOCK, 16));
+                    FurnaceBlockEntity smelts = helper.getBlockEntity(furnace);
+                    smelts.setItem(1, new ItemStack(Items.COAL, 4));
+                    put(helper, oreIn, 0, new ItemStack(Items.IRON_ORE));
                 })
                 .thenWaitUntil(() -> {
-                    keepPowered(helper, MACHINE);
-                    helper.assertTrue(!crusher(helper, MACHINE).outputHandler().getStackInSlot(0).isEmpty(),
-                            "the operation has not finished yet");
-                })
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertValueEqual(crusher.outputHandler().getStackInSlot(0).getCount(), 2,
-                            "the operation gave one ore's raw iron (a calibration, so no bonus)");
-                    helper.assertValueEqual(crusher.inputHandler().getStackInSlot(0).getCount(), batch[0] - 1,
-                            "and the top-up waits for the next one");
+                    ChestBlockEntity ingots = helper.getBlockEntity(chest);
+                    helper.assertValueEqual(ingots.countItem(Items.IRON_INGOT), 2, "ingots of one ore in the guide's chest");
                 })
                 .thenSucceed();
     }
 
-    /**
-     * Progress belongs to the material it was earned on.
-     *
-     * <p>Otherwise a player could nearly finish a cheap crush, swap in something expensive, and
-     * have the machine hand it over on the next tick.
-     */
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
-    public static void progressDoesNotCarryOverToADifferentMaterial(GameTestHelper helper) {
-        helper.startSequence()
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = place(helper, MACHINE);
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 4), false);
-                })
-                .thenExecuteFor(60, () -> keepPowered(helper, MACHINE))
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertTrue(crusher.progress() > 10, "the cobble should be well under way");
-                    // The same figure the arrow and the Jade tooltip both read.
-                    helper.assertTrue(crusher.progressFraction() > 0 && crusher.progressFraction() < 1,
-                            "and be part of the way through, not none of it and not all of it");
+    /** As a player who opens its window and turns on the button labeled Out. */
+    private static void autoOutput(GameTestHelper helper, ServerPlayer player, BlockPos at, TransferKind kind) {
+        LogicPadTests.rightClick(helper, player, at, false);
+        helper.assertTrue(player.containerMenu.clickMenuButton(player, MachineMenu.BUTTON_AUTO_START + kind.ordinal() * 2 + 1),
+                "the button labeled Out of " + helper.getBlockState(at).getBlock() + " takes a press");
+        player.closeContainer();
+    }
 
-                    crusher.inputHandler().extractItem(0, 64, false);
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE), false);
-                })
-                .thenExecuteFor(2, () -> keepPowered(helper, MACHINE))
-                .thenExecute(() -> {
-                    ResonanceCrusherBlockEntity crusher = crusher(helper, MACHINE);
-                    helper.assertTrue(crusher.progress() <= 2 * crusher.tickOf(crusher.baseTicksPerOperation()),
-                            "swapping the material starts the clock again, it does not inherit it");
-                    helper.assertTrue(crusher.progressFraction() < 0.1,
-                            "so the readout starts over with it");
-                    helper.assertTrue(crusher.outputHandler().getStackInSlot(0).isEmpty(),
-                            "so nothing falls out for free");
-                })
-                .thenSucceed();
+    private static void put(GameTestHelper helper, BlockPos at, int slot, ItemStack stack) {
+        IItemHandler slots = MachineFrameworkTests.slotsOf(EnergyBalanceTests.at(helper, at, MachineBlockEntity.class), "autoInputHandler");
+        helper.assertTrue(slots != null && slots.insertItem(slot, stack, false).isEmpty(), "the rig: no room for " + stack + " at " + at);
+    }
+
+    // ------------------------------------------------------------------ the one-block machine of before
+
+    private static final int OLD_ORE = 300;
+    private static final int OLD_DUST = 130;
+    private static final long OLD_CHARGE = 2_000_000;
+
+    /** As the one-block machine was saved in the middle of its work, with everything in it. */
+    private static ResonanceCrusherBlockEntity anOldOne(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos, ModBlocks.RESONANCE_CRUSHER.get());
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        return (ResonanceCrusherBlockEntity) Saves.reload(helper, pos, saved -> {
+            for (String since : List.of("Charge", "Pending", "LotTicks")) {
+                saved.remove(since);
+            }
+            saved.put("Input", slot(registries, new ItemStack(Items.IRON_ORE, OLD_ORE)));
+            saved.put("Output", slot(registries, new ItemStack(ModItems.IRON_DUST.get(), OLD_DUST)));
+            ItemStackHandler tier = new ItemStackHandler(1);
+            tier.setStackInSlot(0, ModItems.ULTIMATE_TIER_UPGRADE.toStack());
+            saved.put("Tier", tier.serializeNBT(registries));
+            saved.putInt("Progress", 1_000);
+            saved.putInt("Lot", 54);
+            saved.putString("WorkingOn", IRON_RECIPE);
+            net.minecraft.nbt.ListTag tuned = new net.minecraft.nbt.ListTag();
+            tuned.add(net.minecraft.nbt.StringTag.valueOf(IRON_RECIPE));
+            saved.put("Tuned", tuned);
+            CompoundTag energy = new CompoundTag();
+            energy.putLong("Energy", OLD_CHARGE);
+            saved.put("Energy", energy);
+            ItemStackHandler upgrades = new ItemStackHandler(UpgradeType.values().length);
+            upgrades.setStackInSlot(UpgradeType.SPEED.ordinal(), new ItemStack(ModItems.SPEED_UPGRADE.get(), 5));
+            saved.put("Upgrades", upgrades.serializeNBT(registries));
+        });
+    }
+
+    private static CompoundTag slot(HolderLookup.Provider registries, ItemStack stack) {
+        MachineItemHandler slot = new MachineItemHandler(1, () -> MachineItemHandler.MOST_PER_SLOT, () -> { });
+        slot.setStackInSlot(0, stack);
+        return slot.serializeNBT(registries);
     }
 
     /**
-     * A crush keeps its progress through a chunk unload and load. The progress was saved and the
-     * recipe it was earned on was not, so the first tick after every load took it for another
-     * material's and started the operation again (found by {@code SavedFieldTests}, 2026-12-13):
-     * a long calibration under a player who walks away and back never finished.
+     * A crusher that was a machine of one block still has its ore, its dust and its tier upgrade, which the fork has no place for.
+     * Whoever opens its window has them, once: in the inventory, and before their feet what has no room there. A spectator gets
+     * nothing. What it knew, its charge and its upgrades it keeps, and the run it was in did not happen: its ore was still there.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 300)
-    public static void anOperationKeepsItsProgressThroughAReload(GameTestHelper helper) {
-        int[] before = new int[1];
+    @GameTest(template = ARENA)
+    public static void whatTheOneBlockMachineHeldGoesToWhoeverOpensIt(GameTestHelper helper) {
+        BlockPos pos = FORK.controller();
+        ResonanceCrusherBlockEntity crusher = anOldOne(helper, pos);
+        helper.assertFalse(crusher.isFormed(), "a crusher of one block stands for a multiblock");
+        helper.assertValueEqual(crusher.lot(), 0, "ores in a lot nobody took out of the slot");
+        helper.assertTrue(crusher.progressFraction() == 0, "and how far that is");
+        helper.assertValueEqual(crusher.learned(), List.of(IRON_RECIPE), "what it knows");
+        helper.assertValueEqual(crusher.energyStorage().stored(), OLD_CHARGE, "its charge");
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(helper.absoluteVec(pos.north(2).getBottomCenter()));
+        player.getInventory().clearContent();
+        player.setGameMode(GameType.SPECTATOR);
+        LogicPadTests.rightClick(helper, player, pos, false);
+        player.closeContainer();
+        helper.assertTrue(player.getInventory().isEmpty(), "a spectator took " + player.getInventory().items);
+        player.setGameMode(GameType.SURVIVAL);
+        // Two slots free: the rest falls before the player's feet.
+        for (int slot = 2; slot < player.getInventory().items.size(); slot++) {
+            player.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
+        }
+        LogicPadTests.heard(player);
+        for (int time = 0; time < 2; time++) {
+            LogicPadTests.rightClick(helper, player, pos, false);
+            helper.assertTrue(player.containerMenu != player.inventoryMenu, "the rig: its window opened");
+            player.closeContainer();
+        }
+        Map<Item, Integer> has = new HashMap<>();
+        player.getInventory().items.forEach(stack -> has.merge(stack.getItem(), stack.getCount(), Integer::sum));
+        for (ItemEntity entity : Plot.all(helper, ItemEntity.class)) {
+            has.merge(entity.getItem().getItem(), entity.getItem().getCount(), Integer::sum);
+            entity.discard();
+        }
+        helper.assertValueEqual(has.getOrDefault(Items.IRON_ORE, 0), OLD_ORE, "ores handed over");
+        helper.assertValueEqual(has.getOrDefault(ModItems.IRON_DUST.get(), 0), OLD_DUST, "dust handed over");
+        helper.assertValueEqual(has.getOrDefault(ModItems.ULTIMATE_TIER_UPGRADE.get(), 0), 1, "tier upgrades handed over");
+        helper.assertValueEqual(LogicPadTests.heard(player).stream().filter("message.actualgenerators.crusher.handed_back"::equals).count(), 1L,
+                "times the player was told");
+        helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+        Map<Item, Integer> left = lying(helper);
+        helper.assertValueEqual(left, Map.of(ModBlocks.RESONANCE_CRUSHER.get().asItem(), 1, ModItems.SPEED_UPGRADE.get(), 5),
+                "what is left in it and falls out with the block");
+        helper.succeed();
+    }
+
+    /** And if nobody opened it, all of that falls out with the block, whoever breaks it. */
+    @GameTest(template = ARENA)
+    public static void whatTheOneBlockMachineHeldFallsOutWithIt(GameTestHelper helper) {
+        BlockPos pos = FORK.controller();
+        anOldOne(helper, pos);
+        // Once more through a save of this version, as a world that was opened and closed again.
+        Saves.reload(helper, pos);
+        helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+        helper.assertValueEqual(lying(helper), Map.of(ModBlocks.RESONANCE_CRUSHER.get().asItem(), 1, Items.IRON_ORE, OLD_ORE,
+                ModItems.IRON_DUST.get(), OLD_DUST, ModItems.ULTIMATE_TIER_UPGRADE.get(), 1, ModItems.SPEED_UPGRADE.get(), 5),
+                "what falls out of a crusher of one block");
+        helper.succeed();
+    }
+
+    /** A wall laid round an old one makes a fork of it, and its tier upgrade does nothing in there until it is handed back. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void anOldCrusherBecomesAForkWithNoTier(GameTestHelper helper) {
         helper.startSequence()
-                .thenExecute(() -> place(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 4), false))
-                .thenExecuteFor(60, () -> keepPowered(helper, MACHINE))
                 .thenExecute(() -> {
-                    before[0] = crusher(helper, MACHINE).progress();
-                    helper.assertTrue(before[0] > 10, "the rig: the cobble is well under way, " + before[0]);
-                    Saves.reload(helper, MACHINE);
+                    FORK.build(helper, MachineTier.NONE);
+                    helper.setBlock(FORK.controller(), Blocks.AIR);
+                    anOldOne(helper, FORK.controller());
                 })
-                .thenExecuteFor(2, () -> keepPowered(helper, MACHINE))
-                .thenExecute(() -> {
-                    int after = crusher(helper, MACHINE).progress();
-                    helper.assertTrue(after >= before[0], "a reload keeps the operation's progress: "
-                            + before[0] + " before, " + after + " two ticks after");
+                .thenExecuteAfter(3, () -> {
+                    ResonanceCrusherBlockEntity crusher = FORK.crusher(helper);
+                    helper.assertTrue(crusher.isFormed(), "the rig: a fork round an old crusher stands, facing "
+                            + helper.getBlockState(FORK.controller()).getValue(MultiblockControllerBlock.FACING));
+                    helper.assertValueEqual(crusher.maxBatch(), 9, "ores at a time with a tier upgrade left in it");
+                    ResonanceCrusherBlockEntity plain = new ResonanceCrusherBlockEntity(crusher.getBlockPos(), crusher.getBlockState());
+                    EnergyBalanceTests.fit(plain, false);
+                    plain.upgradeInventory().setStackInSlot(UpgradeType.SPEED.ordinal(), new ItemStack(ModItems.SPEED_UPGRADE.get(), 5));
+                    helper.assertValueEqual(crusher.ticksForOperation(100), plain.ticksForOperation(100), "ticks of a lot with a tier upgrade left in it");
                 })
                 .thenSucceed();
     }
 
     // ------------------------------------------------------------------ helpers
 
-    /** A pack's recipe may crush a bucketful: the bucket comes back as out of a crafting grid, beside the dust if there is no room with it. */
-    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "crushes_a_bucketful")
-    public static void aBucketThatIsCrushedComesBackEmpty(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        RecipeManager real = level.getRecipeManager();
-        RecipeManager with = new RecipeManager(level.registryAccess());
-        List<RecipeHolder<?>> recipes = new ArrayList<>(real.getRecipes());
-        recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "a_packs_bucketful"),
-                new CrushingRecipe(Ingredient.of(Items.LAVA_BUCKET), 1, new ItemStack(Items.OBSIDIAN), 5)));
-        with.replaceRecipes(recipes);
-        Reload.swap(level.getServer(), with);
-        helper.startSequence()
-                .thenExecute(() -> place(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.LAVA_BUCKET), false))
-                .thenExecuteFor(100, () -> keepPowered(helper, MACHINE))
-                .thenExecute(() -> {
-                    Reload.swap(level.getServer(), real);
-                    helper.assertTrue(crusher(helper, MACHINE).outputHandler().getStackInSlot(0).is(Items.OBSIDIAN), "the rig: it crushed the lava");
-                    int buckets = helper.getEntities(EntityType.ITEM, MACHINE, 4).stream().map(ItemEntity::getItem)
-                            .filter(stack -> stack.is(Items.BUCKET)).mapToInt(ItemStack::getCount).sum();
-                    helper.assertValueEqual(buckets, 1, "empty buckets beside the machine");
-                })
-                .thenSucceed();
-    }
-
-    private static ResonanceCrusherBlockEntity place(GameTestHelper helper, BlockPos pos) {
-        helper.setBlock(pos, ModBlocks.RESONANCE_CRUSHER.get());
-        ResonanceCrusherBlockEntity crusher = crusher(helper, pos);
-        crusher.energyStorage().setEnergy(crusher.energyStorage().capacity());
-        return crusher;
-    }
-
-    private static ResonanceCrusherBlockEntity crusher(GameTestHelper helper, BlockPos pos) {
-        if (helper.getBlockEntity(pos) instanceof ResonanceCrusherBlockEntity crusher) {
-            return crusher;
+    private static Map<Item, Integer> lying(GameTestHelper helper) {
+        Map<Item, Integer> lying = new HashMap<>();
+        for (ItemEntity entity : Plot.all(helper, ItemEntity.class)) {
+            lying.merge(entity.getItem().getItem(), entity.getItem().getCount(), Integer::sum);
+            entity.discard();
         }
-        throw new GameTestAssertException("no resonance crusher at " + pos);
+        return lying;
     }
 
-    /** Stands in for a grid: the crusher spends power every tick and something has to supply it. */
-    private static void keepPowered(GameTestHelper helper, BlockPos pos) {
-        ResonanceCrusherBlockEntity crusher = crusher(helper, pos);
-        crusher.energyStorage().setEnergy(crusher.energyStorage().capacity());
+    /** How many of an item lie round a place, taken away. */
+    private static int takeUp(GameTestHelper helper, BlockPos round, Item item) {
+        int found = 0;
+        for (ItemEntity entity : helper.getEntities(EntityType.ITEM, round, 2)) {
+            if (entity.getItem().is(item)) {
+                found += entity.getItem().getCount();
+                entity.discard();
+            }
+        }
+        return found;
+    }
+
+    private static int count(IItemHandler slots, Item item) {
+        int found = 0;
+        for (int slot = 0; slot < slots.getSlots(); slot++) {
+            found += slots.getStackInSlot(slot).is(item) ? slots.getStackInSlot(slot).getCount() : 0;
+        }
+        return found;
+    }
+
+    private static int dust(GameTestHelper helper, Fork fork) {
+        return count(fork.outlet(helper).items(), ModItems.IRON_DUST.get());
+    }
+
+    private static ResonanceCrusherBlockEntity at(GameTestHelper helper, BlockPos pos) {
+        return EnergyBalanceTests.at(helper, pos, ResonanceCrusherBlockEntity.class);
     }
 }

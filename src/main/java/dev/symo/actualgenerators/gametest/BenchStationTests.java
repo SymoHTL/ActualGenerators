@@ -66,6 +66,11 @@ public final class BenchStationTests {
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theLargestResonanceCrusherCrushesAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "resonance_crusher");
+    }
+
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
     public static void theLargestRefineryRefinesAtItsStation(GameTestHelper helper) {
         BenchStations.prove(helper, "refinery");
     }

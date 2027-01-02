@@ -18,6 +18,9 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+
+import java.util.List;
 
 /**
  * One thing the Resonance Crusher knows how to shake apart.
@@ -47,6 +50,11 @@ public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result,
     /** Where a frequency stands between the lowest there is (0) and the highest (1). */
     public static double shareOf(int frequency) {
         return (frequency - LOWEST) / (double) (SPAN - 1);
+    }
+
+    /** What one operation takes, as the recipes of a multiblock say it. */
+    public List<SizedIngredient> ingredients() {
+        return List.of(new SizedIngredient(input, Math.max(1, inputCount)));
     }
 
     /** Whether a stack could feed this recipe at all, ignoring how many of it there are. */

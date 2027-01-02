@@ -17,8 +17,10 @@ import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.DrillingRigBlockEntity;
 import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.LotRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -39,6 +41,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -58,6 +62,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.TreeMap;
@@ -91,7 +96,8 @@ public final class RandomLotTests {
         List<MultiblockPlan> all = MultiblockPlan.all().stream().filter(plan -> {
             BlockEntity machine = ((MultiblockControllerBlock) plan.block()).newBlockEntity(BlockPos.ZERO, plan.block().defaultBlockState());
             return machine instanceof LotMachineBlockEntity || machine instanceof CrudeBlastFurnaceBlockEntity;
-        }).toList();
+            // What a machine is played with goes with its place here: with the crusher last, the others are played with what has them at work.
+        }).sorted(Comparator.comparing(plan -> plan.block() == ModBlocks.RESONANCE_CRUSHER.get())).toList();
         List<String> wrong = new ArrayList<>();
         TreeMap<String, Integer> made = new TreeMap<>();
         int[] tick = {0};
@@ -124,7 +130,7 @@ public final class RandomLotTests {
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " machines went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
-            helper.assertTrue(all.size() >= 7, "every machine that runs recipes in batches: " + all.size());
+            helper.assertTrue(all.size() >= 8, "every machine that runs recipes in batches: " + all.size());
             helper.assertTrue(ConfigAtItsEdge.inUse() || made.values().stream().mapToInt(Integer::intValue).sum() > rounds, "they work: " + made);
         }).thenSucceed();
     }
@@ -141,6 +147,56 @@ public final class RandomLotTests {
 
         boolean working() {
             return !done() || !pending.isEmpty() || !pendingFluids.isEmpty();
+        }
+    }
+
+    /** What the crusher runs, said as the recipes of the others are. What it shakes loose on top stands in none of them. */
+    private record Crushing(CrushingRecipe recipe) implements LotRecipe {
+        @Override
+        public List<SizedIngredient> ingredients() {
+            return recipe.ingredients();
+        }
+
+        @Override
+        public List<SizedFluidIngredient> fluidIngredients() {
+            return List.of();
+        }
+
+        @Override
+        public List<ItemStack> results() {
+            return List.of(recipe.result());
+        }
+
+        @Override
+        public List<FluidStack> fluidResults() {
+            return List.of();
+        }
+
+        @Override
+        public RecipeSerializer<?> getSerializer() {
+            return recipe.getSerializer();
+        }
+
+        @Override
+        public RecipeType<?> getType() {
+            return recipe.getType();
+        }
+
+        /** What one of its products counts as, and how much of it. */
+        private String counted() {
+            return CrudeBlastFurnaceBlockEntity.isFuel(recipe.result()) ? BURN : BuiltInRegistries.ITEM.getKey(recipe.result().getItem()).toString();
+        }
+
+        private long each() {
+            return CrudeBlastFurnaceBlockEntity.isFuel(recipe.result()) ? recipe.result().getBurnTime(null) : 1;
+        }
+
+        /** Counts what came on top of its products in {@code makes}, where {@code there} has no more of it than one for every time. */
+        private void addTheBonus(Tally makes, Tally there, int times) {
+            long more = there.many(counted()) - makes.many(counted());
+            if (more > 0 && more <= times * each()) {
+                makes.add(counted(), more);
+            }
         }
     }
 
@@ -210,10 +266,16 @@ public final class RandomLotTests {
             }
             known.addAll(standing instanceof ChemicalPlantBlockEntity plant
                     ? level.getRecipeManager().getAllRecipesFor(plant.recipeKind().type()).stream().map(holder -> (LotRecipe) holder.value()).toList()
+                    : standing instanceof ResonanceCrusherBlockEntity
+                    ? level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()).stream().map(holder -> (LotRecipe) new Crushing(holder.value())).toList()
                     : level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().map(holder -> (LotRecipe) holder.value()).toList());
-            List<LotRecipe> runs = known.stream().filter(recipe -> recipe instanceof ChemicalRecipe chemical
-                    ? ((ChemicalPlantBlockEntity) standing).reaches(chemical.beam())
-                    : ((BlastSmeltingRecipe) recipe).runsAt(standing instanceof CrudeBlastFurnaceBlockEntity ? CrudeBlastFurnaceBlockEntity.heat() : 2)).toList();
+            if (standing instanceof ResonanceCrusherBlockEntity crusher && random.nextInt(4) != 0) {
+                // One that knows nothing yet takes one ore in four hundred ticks: most know it all, and take a batch.
+                crusher.applyLearned(level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()).stream().map(holder -> holder.id().toString()).toList());
+            }
+            List<LotRecipe> runs = known.stream().filter(recipe -> recipe instanceof Crushing || recipe instanceof ChemicalRecipe chemical
+                    && ((ChemicalPlantBlockEntity) standing).reaches(chemical.beam())
+                    || recipe instanceof BlastSmeltingRecipe smelting && smelting.runsAt(standing instanceof CrudeBlastFurnaceBlockEntity ? CrudeBlastFurnaceBlockEntity.heat() : 2)).toList();
             for (int left = 1 + random.nextInt(3); left > 0; left--) {
                 // With a config at its edge none may be in reach: then the machine is fed all the same, and runs nothing.
                 recipes.add(runs.isEmpty() ? known.get(random.nextInt(known.size())) : runs.get(random.nextInt(runs.size())));
@@ -224,7 +286,10 @@ public final class RandomLotTests {
             bag.add(ModItems.NETHERITE_TIER_UPGRADE.toStack());
             bag.add(ModItems.IRON_TIER_UPGRADE.toStack());
             if (random.nextInt(4) != 0) {
-                standing.tierSlot().setStackInSlot(0, take(ModItems.NETHERITE_TIER_UPGRADE.get(), 1));
+                if (!(standing instanceof ResonanceCrusherBlockEntity)) {
+                    // A crusher gives it to whoever opens its window, and its window is looked at here.
+                    standing.tierSlot().setStackInSlot(0, take(ModItems.NETHERITE_TIER_UPGRADE.get(), 1));
+                }
                 bag.add(standing.upgradeInventory().insertItem(UpgradeType.SPEED.ordinal(), take(ModItems.SPEED_UPGRADE.get(), 1 + random.nextInt(16)), false));
                 upgrade();
             }
@@ -648,13 +713,16 @@ public final class RandomLotTests {
         /** Whether what lies elsewhere now is a recipe's two sides, the same number of times; it is what is expected from here on. */
         private boolean isDoneAtOnce(Tally now) {
             for (LotRecipe recipe : known) {
-                int times = timesMade(recipe, now);
+                int times = recipe instanceof Crushing ? timesTaken(recipe, now) : timesMade(recipe, now);
                 if (times <= 0) {
                     continue;
                 }
                 Tally then = new Tally(expected);
                 recipe.results().forEach(stack -> add(then, stack, times));
                 recipe.fluidResults().forEach(fluid -> add(then, fluid, (long) fluid.getAmount() * times));
+                if (recipe instanceof Crushing crushing) {
+                    crushing.addTheBonus(then, now, times);
+                }
                 if (standing() instanceof CrudeBlastFurnaceBlockEntity) {
                     then.add(BURN, -(long) CrudeBlastFurnaceBlockEntity.fuelTicksPerItem() * times);
                 }
@@ -689,6 +757,17 @@ public final class RandomLotTests {
                 then.add(what, -gone * each);
                 left -= gone;
             }
+        }
+
+        /** How often it was, by what is gone of the one thing it takes: what came of it says it only to a bonus. */
+        private int timesTaken(LotRecipe recipe, Tally now) {
+            SizedIngredient part = recipe.ingredients().getFirst();
+            long gone = 0;
+            for (ItemStack one : part.ingredient().getItems()) {
+                String what = BuiltInRegistries.ITEM.getKey(one.getItem()).toString();
+                gone += Math.max(0, expected.many(what) - now.many(what));
+            }
+            return (int) Math.min(Integer.MAX_VALUE, gone / part.count());
         }
 
         /** How often the recipe was made, by the first of its products there is more of than it takes itself. */
@@ -737,6 +816,9 @@ public final class RandomLotTests {
                 Tally makes = new Tally();
                 recipe.results().forEach(stack -> add(makes, stack, times));
                 recipe.fluidResults().forEach(fluid -> add(makes, fluid, (long) fluid.getAmount() * times));
+                if (recipe instanceof Crushing crushing) {
+                    crushing.addTheBonus(makes, owed, times);
+                }
                 if (owed.equals(makes)) {
                     if (standing() instanceof CrudeBlastFurnaceBlockEntity) {
                         expected.add(BURN, -(long) CrudeBlastFurnaceBlockEntity.fuelTicksPerItem() * times);

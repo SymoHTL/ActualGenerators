@@ -15,24 +15,12 @@ item_ids:
 # Tiers
 
 A Tier Upgrade lets a block do more work without using more energy per item. You can use it on the
-[Resonance Crusher](../machines/resonance-crusher.md), on the four [World Machines](../world/index.md) and on
-[Logic Pads](../logic-pads/index.md).
+four [World Machines](../world/index.md) and on [Logic Pads](../logic-pads/index.md).
 
 ## Installing a Tier
 
 Sneak and right-click the block with the Tier Upgrade, or put it into the tier slot in the window. A block can only
 have one tier. If you install a higher tier, you get the old one back.
-
-## Resonance Crusher
-
-| Tier | Speed | Batch size |
-|---|---|---|
-| None | ×<Number of="machines.tierSpeedMultiplier[0]" /> | ×<Number of="machines.tierBatchMultiplier[0]" /> |
-| Iron | ×<Number of="machines.tierSpeedMultiplier[1]" /> | ×<Number of="machines.tierBatchMultiplier[1]" /> |
-| Gold | ×<Number of="machines.tierSpeedMultiplier[2]" /> | ×<Number of="machines.tierBatchMultiplier[2]" /> |
-| Diamond | ×<Number of="machines.tierSpeedMultiplier[3]" /> | ×<Number of="machines.tierBatchMultiplier[3]" /> |
-| Netherite | ×<Number of="machines.tierSpeedMultiplier[4]" /> | ×<Number of="machines.tierBatchMultiplier[4]" /> |
-| Ultimate | ×<Number of="machines.tierSpeedMultiplier[5]" /> | ×<Number of="machines.tierBatchMultiplier[5]" /> |
 
 ## World Machines
 

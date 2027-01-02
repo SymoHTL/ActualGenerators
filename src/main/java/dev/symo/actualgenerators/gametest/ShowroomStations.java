@@ -102,7 +102,8 @@ import java.util.stream.Stream;
  *
  * <p>What a player would have to make or find is put down as a player would: the double chests
  * of supplies, the spawner, the glowstone, the water. Every multiblock wears a hatch of every
- * kind its controller takes, a redstone hatch on WORKING with a lamp behind it included; the
+ * kind its controller takes, a redstone hatch on WORKING with a lamp behind it included, but for the
+ * three small Resonance Crushers, which wear three; the
  * machines are bare, as they come off the crafting table.
  *
  * <p>The gate ({@link #prove}) builds both far from every test and watches them: each check
@@ -146,7 +147,7 @@ public final class ShowroomStations {
     private static final int STOP = ElectricBlastFurnaceBlockEntity.MIN_STOP;
 
     /** Breaks the cobblestone of the {@link ShowroomWorld world machines} to gravel. */
-    private static final BlockPos STONE_CRUSHER = new BlockPos(17, 2, 4);
+    private static final BlockPos STONE_CRUSHER = new BlockPos(17, 2, 2);
 
     private static final BlockPos TESLA_CENTRE = new BlockPos(27, 2, 6);
     private static final int TESLA_SIZE = TeslaShape.MIN_SIZE;
@@ -157,7 +158,7 @@ public final class ShowroomStations {
     private static final BlockPos BAUXITE_SUPPLY = new BlockPos(9, 2, SUPPLY_ROW);
     private static final BlockPos PRODUCT_CHEST = new BlockPos(20, 2, SUPPLY_ROW);
 
-    /** The single-block machines, each with a pad on top and its supply chest north of it. */
+    /** The Resonance Crushers and the single-block machines, a pad on top of each of those, a supply chest north of each. */
     private static final int MACHINE_ROW = 16;
     private static final int MACHINE_SUPPLY_ROW = 13;
     private static final BlockPos IRON_CRUSHER = new BlockPos(2, 2, MACHINE_ROW);
@@ -284,25 +285,11 @@ public final class ShowroomStations {
         }
 
         private void machines(GameTestHelper helper) {
-            machine(helper, IRON_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-            PadFace ironPad = onTop(helper, IRON_CRUSHER);
-            take(ironPad, POWER, TransferKind.ENERGY, 0);
-            take(ironPad, RAW_IRON, TransferKind.ITEM, 0);
-            send(ironPad, STEEL_CHARGE, TransferKind.ITEM);
+            crusher(helper, "Resonance Crusher for iron", IRON_CRUSHER, RAW_IRON, STEEL_CHARGE);
             supply(helper, IRON_CRUSHER, RAW_IRON, () -> new ItemStack(Items.RAW_IRON, 64));
-
-            machine(helper, COAL_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-            PadFace coalPad = onTop(helper, COAL_CRUSHER);
-            take(coalPad, POWER, TransferKind.ENERGY, 0);
-            take(coalPad, COAL, TransferKind.ITEM, 0);
-            send(coalPad, ALUMINIUM_CHARGE, TransferKind.ITEM);
+            crusher(helper, "Resonance Crusher for coal", COAL_CRUSHER, COAL, ALUMINIUM_CHARGE);
             supply(helper, COAL_CRUSHER, COAL, () -> new ItemStack(Items.COAL, 64));
-
-            machine(helper, STONE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-            PadFace stonePad = onTop(helper, STONE_CRUSHER);
-            take(stonePad, POWER, TransferKind.ENERGY, 0);
-            take(stonePad, COBBLE, TransferKind.ITEM, 0);
-            send(stonePad, PRODUCTS, TransferKind.ITEM);
+            crusher(helper, "Resonance Crusher for cobblestone", STONE_CRUSHER, COBBLE, PRODUCTS);
 
             machine(helper, CELL, ModBlocks.CORROSION_CELL.get(), CorrosionCellBlockEntity.class);
             PadFace cellPad = onTop(helper, CELL);
@@ -370,6 +357,19 @@ public final class ShowroomStations {
             take(onTop(helper, BANK), POWER, TransferKind.ENERGY, 0);
         }
 
+        /**
+         * A Resonance Crusher of the smallest size, a pad behind each end of its beam and one behind a prong for its power, a lamp on
+         * the other prong, and its supply in front.
+         */
+        private void crusher(GameTestHelper helper, String name, BlockPos at, int in, int out) {
+            MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(at);
+            fork.build(helper, MachineTier.NONE);
+            lamps.put(name, signal(helper, fork.tip(), fork.tip().above()));
+            take(pad(helper, fork.itemIn().south(), Direction.NORTH), in, TransferKind.ITEM, KEEP);
+            send(pad(helper, fork.itemOut().south(), Direction.NORTH), out, TransferKind.ITEM);
+            take(pad(helper, fork.power().south(), Direction.NORTH), POWER, TransferKind.ENERGY, 0);
+        }
+
         /** A pad on a machine's top face, which takes items both ways from it. Takes the machine's place in the room: {@code GameTestHelper.relativePos} mirrors x and z (gametest-traps). */
         private PadFace onTop(GameTestHelper helper, BlockPos at) {
             if (EnergyBalanceTests.at(helper, at, MachineBlockEntity.class).itemsForSide(null) != null) {
@@ -418,6 +418,9 @@ public final class ShowroomStations {
                     MultiblockRigs.controllerPos(ELECTRIC, ElectricBlastFurnaceBlockEntity.side(STOP)), ElectricBlastFurnaceBlockEntity.class);
             TeslaArrayBlockEntity tesla = EnergyBalanceTests.at(helper, MultiblockRigs.arrayPos(TESLA_CENTRE, TESLA_SIZE),
                     TeslaArrayBlockEntity.class);
+            watch.stands("Resonance Crusher for iron", EnergyBalanceTests.at(helper, IRON_CRUSHER, ResonanceCrusherBlockEntity.class), now);
+            watch.stands("Resonance Crusher for coal", EnergyBalanceTests.at(helper, COAL_CRUSHER, ResonanceCrusherBlockEntity.class), now);
+            watch.stands("Resonance Crusher for cobblestone", EnergyBalanceTests.at(helper, STONE_CRUSHER, ResonanceCrusherBlockEntity.class), now);
             watch.stands("Crude Blast Furnace", crude, now);
             watch.stands("Electric Blast Furnace", electric, now);
             watch.stands("Tesla Array", tesla, now);
@@ -903,10 +906,10 @@ public final class ShowroomStations {
                         true),
                 new Site("extreme_farm", "the extreme farm", new ExtremeFarm(), ExtremeFarm::originBeside, 90,
                         "the extreme farm stands west of the base; pull the lever at the top of its stairs", true),
-                new Site("extreme_crushers", "the extreme Crushers", new ExtremeCrushers(), ExtremeCrushers::originBeside, 0,
-                        "a wall of Resonance Crushers stands west of the extreme farm; pull the lever beside it", false),
+                new Site("extreme_crushers", "the extreme Crusher", new ExtremeCrushers(), ExtremeCrushers::originBeside, 0,
+                        "the largest Resonance Crusher with every upgrade stands west of the extreme farm; pull the lever beside it", false),
                 new Site("extreme_mob_farm", "the extreme mob farm", new ExtremeMobFarm(), ExtremeMobFarm::originBeside, 0,
-                        "the extreme mob farm stands west of the Crushers; pull its lever and the lamps in it go out", false),
+                        "the extreme mob farm stands west of the Crusher; pull its lever and the lamps in it go out", false),
                 new Site("extreme_lake", "the extreme lake", new ExtremeLake(), ExtremeLake::originBeside, 0,
                         "a lake of lava stands west of the mob farm; pull its lever and one Pump drains it", false)));
         factory.halls().forEach(hall -> sites.add(Site.hall(hall)));

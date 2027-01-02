@@ -245,9 +245,8 @@ public final class MachineLayout {
     /**
      * Where a window with item slots down its middle writes instead: under them.
      *
-     * <p>The standard column starts at the top left, which is where the crusher and the combustor
-     * keep their input. Drawing a line across a slot is what {@code assertNothingOverlaps} is for,
-     * and both of them did it.
+     * <p>The standard column starts at the top left, which is where the combustor
+     * keeps its input. Drawing a line across a slot is what {@code assertNothingOverlaps} is for.
      */
     public static Box belowSlots(int index) {
         return new Box("readout line " + (index + 1), TEXT_X, 51 + index * 11, 138, LINE_HEIGHT);

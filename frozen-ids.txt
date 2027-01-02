@@ -259,6 +259,7 @@ config server refinery.energyPerOperationTick int
 config server refinery.energyTier int
 config server resonance_crusher.calibrationMultiplier int
 config server resonance_crusher.capacity long
+config server resonance_crusher.capacityPerOperation long
 config server resonance_crusher.energyPerTick int
 config server resonance_crusher.energyTier int
 config server resonance_crusher.ticksPerOperation int
@@ -1308,6 +1309,8 @@ state actualgenerators:resonance_crusher facing=east
 state actualgenerators:resonance_crusher facing=north
 state actualgenerators:resonance_crusher facing=south
 state actualgenerators:resonance_crusher facing=west
+state actualgenerators:resonance_crusher formed=false
+state actualgenerators:resonance_crusher formed=true
 state actualgenerators:spawner_siphon facing=east
 state actualgenerators:spawner_siphon facing=north
 state actualgenerators:spawner_siphon facing=south

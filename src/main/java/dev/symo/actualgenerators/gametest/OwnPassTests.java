@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -58,9 +59,9 @@ import java.util.function.Supplier;
  *
  * <p>The energy half of this is the {@code push} / {@code pull} reading of every balance row
  * ({@code EnergyBalanceTests}); until 2026-12-12 nothing read the same for items and fluids, and
- * {@code MachineBlockEntity.hurryTransferIfSlotsAreTight} had no test at all. A fitted Resonance
- * Crusher eats 54 ore a tick out of slots that hold eight ticks of it: a pass every tenth tick
- * alone would leave it waiting two ticks in ten.
+ * {@code MachineBlockEntity.hurryTransferIfSlotsAreTight} had no test at all. A machine whose
+ * slots hold eight ticks of what it eats would wait two ticks in ten on a pass every tenth tick
+ * alone.
  *
  * <p>The stores are the stand-ins of {@link ForeignInventories}, deep enough that they never run
  * dry or fill. A source is ONE deep slot that hands out a stack a call, as a drawer or a
@@ -160,12 +161,6 @@ public final class OwnPassTests {
     }
 
     // ------------------------------------------------------------------ machines with faces
-
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
-    public static void resonanceCrusherRunsOnItsOwnPass(GameTestHelper helper) {
-        faceMachine(helper, "resonance_crusher", EnergyBalanceTests.resonanceCrusher(helper, MACHINE),
-                new ItemStack(Items.IRON_ORE));
-    }
 
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void corrosionCellRunsOnItsOwnPass(GameTestHelper helper) {
@@ -335,21 +330,15 @@ public final class OwnPassTests {
     // ------------------------------------------------------------------ between belts
 
     /*
-     * The same four machines between two stores that take or give a tick's worth a tick however
+     * The same three machines between two stores that take or give a tick's worth a tick however
      * often they are asked (ForeignInventories.Belt): a conveyor, a transporter network. Each belt
      * carries about twice what the drawer-fed reading above moved a tick, so a machine that waits
      * here waits for its own pass, not for the belt. Logged as [cable] rows beside the cable and
      * pipe readings of PerTickStoreTests; a pass every tenth tick alone carries a tenth of a belt.
      * What keeps a face up with a belt is the slot hurry, not PerTickDoors: with the hurry off the
-     * crusher and the charger worked 41 and 40 % of their ticks here (2026-12-13); the cell and
-     * the combustor eat too little for a tenth of a belt to stop them.
+     * charger worked 40 % of its ticks here; the cell and the combustor eat too little
+     * for a tenth of a belt to stop them.
      */
-
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
-    public static void resonanceCrusherRunsBetweenBelts(GameTestHelper helper) {
-        betweenBelts(helper, "resonance_crusher", EnergyBalanceTests.resonanceCrusher(helper, MACHINE),
-                new ItemStack(Items.IRON_ORE), 128, 256);
-    }
 
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void corrosionCellRunsBetweenBelts(GameTestHelper helper) {
@@ -458,6 +447,26 @@ public final class OwnPassTests {
     }
 
     // ------------------------------------------------------------------ multiblocks
+
+    /** The largest fork, fitted: iron ore from two stores into the two ends of its beam, the dust out of a hatch in its back. */
+    @GameTest(template = FIELD, timeoutTicks = 900)
+    public static void resonanceCrusherRunsOnItsOwnPass(GameTestHelper helper) {
+        MultiblockRigs.Fork fork = new MultiblockRigs.Fork(CORNER, ResonanceCrusherBlockEntity.MAX_STOP);
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.resonanceCrusher(helper, CORNER, fork.stop());
+        BlockPos east = fork.itemOut();
+        BlockPos back = fork.controller().south(2).west();
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> fork.crusher(helper);
+        multiblock(helper, "resonance_crusher", rig.machine(),
+                () -> {
+                    rig.place().run();
+                    helper.setBlock(east, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(back, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                },
+                List.of(new Door(fork.itemIn(), fork.itemIn().west(), source(new ItemStack(Items.IRON_ORE))),
+                        new Door(east, east.east(), source(new ItemStack(Items.IRON_ORE))),
+                        new Door(back, back.south(), sink())),
+                () -> crusher.get().lot(), () -> crusher.get().maxBatch(), WINDOW);
+    }
 
     /**
      * The largest box on constantan, fitted: iron dust from one store into its own input hatch

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
@@ -38,7 +39,6 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.network.InventoryNewsPayload;
 import dev.symo.actualgenerators.network.ModNetwork;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -269,7 +269,7 @@ public final class LogicPadTests {
 
     /**
      * A send is Amount FE, but a receiver rated below that takes it a tick's worth per capability
-     * call. One call per send moved a crusher's 1,000 FE/t into it once per Delay, a tenth of its
+     * call. One call per send moved a Harvester's 1,000 FE/t into it once per Delay, a tenth of its
      * rate; the two banks above never showed it, their faces taking 20,000 at a time.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 400)
@@ -279,7 +279,7 @@ public final class LogicPadTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     helper.setBlock(SOURCE, ModBlocks.SURGE_BANK.get());
-                    helper.setBlock(NEAR, ModBlocks.RESONANCE_CRUSHER.get());
+                    helper.setBlock(NEAR, ModBlocks.HARVESTER.get());
                     openEnergy(machine(helper, SOURCE));
                     openEnergy(machine(helper, NEAR));
                     machine(helper, SOURCE).energyStorage()
@@ -2079,7 +2079,7 @@ public final class LogicPadTests {
     public static void oneChannelCarriesItemsAndEnergyAtOnce(GameTestHelper helper) {
         helper.startSequence()
                 .thenExecute(() -> {
-                    helper.setBlock(SOURCE, ModBlocks.RESONANCE_CRUSHER.get());
+                    helper.setBlock(SOURCE, ModBlocks.CORROSION_CELL.get());
                     MachineBlockEntity source = machine(helper, SOURCE);
                     openEnergy(source);
                     for (RelativeSide side : RelativeSide.values()) {
@@ -2087,8 +2087,8 @@ public final class LogicPadTests {
                     }
                     source.invalidateCapabilitiesOnSideChange();
                     source.energyStorage().setEnergy(source.energyStorage().capacity());
-                    if (source instanceof ResonanceCrusherBlockEntity crusher) {
-                        crusher.outputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, LOT), false);
+                    if (source instanceof CorrosionCellBlockEntity cell) {
+                        cell.outputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, LOT), false);
                     }
                     barrel(helper, NEAR);
                     helper.setBlock(FAR, ModBlocks.SURGE_BANK.get());

@@ -64,11 +64,6 @@ public class TierUpgradeItem extends Item {
         return stack.getItem() instanceof TierUpgradeItem item ? item.tier : MachineTier.NONE;
     }
 
-    /** "2" rather than "2.0", "1.5" as it is. */
-    public static String multiplier(double value) {
-        return dev.symo.actualgenerators.Numbers.multiplier(value);
-    }
-
     /** Where a tier goes in a block: the handler and the slot in it, and the pad when it is one. */
     private record TierSlot(ItemStackHandler handler, int slot, @Nullable PadFace pad) {
     }
@@ -158,7 +153,6 @@ public class TierUpgradeItem extends Item {
             return;
         }
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip",
-                multiplier(tier.speedMultiplier()), Numbers.sent(tier.batchMultiplier()),
                 // Per tick, as the pad window says it and as is usual in the game.
                 PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0),
                 PadWindowText.compact(tier.linkRate(TransferKind.FLUID)),

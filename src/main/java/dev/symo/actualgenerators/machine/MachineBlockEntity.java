@@ -274,15 +274,6 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
-     * The tier the machine's speed and batch come from: the one in its slot. A machine that works
-     * an area answers {@link MachineTier#NONE}: its tier buys reach and a batch of its own count, and
-     * no speed.
-     */
-    protected MachineTier workTier() {
-        return tier();
-    }
-
-    /**
      * True for a generator whose ramp is a warm-up towards its rating rather than an overclock
      * past it. Such a generator burns no fuel, so it cannot trade efficiency for speed; instead
      * it starts below what it is worth and climbs to it while it keeps running.
@@ -480,7 +471,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * to what their inputs and output room actually allow.
      */
     public int maxBatch() {
-        return tuning().maxBatch(stackUpgrades()) * workTier().batchMultiplier();
+        return tuning().maxBatch(stackUpgrades());
     }
 
     /** Items one operation takes per batch item. A recipe that eats two for one result says two. */
@@ -520,15 +511,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return ServerConfig.valueOr(ServerConfig.SLOT_OPERATIONS, 8);
     }
 
-    /** Speed from the upgrade queue alone: speed upgrades and however far the overclock ramp has climbed. */
-    public double upgradeSpeedMultiplier() {
+    /** Everything that makes an operation shorter: speed upgrades and however far the overclock ramp has climbed. */
+    public double totalSpeedMultiplier() {
         MachineTuning tuning = tuning();
         return tuning.totalSpeedMultiplier(speedUpgrades(), overclockUpgrades(), overclock.progress(tuning));
-    }
-
-    /** Everything that makes an operation shorter: the upgrade queue times the block's own tier. */
-    public double totalSpeedMultiplier() {
-        return upgradeSpeedMultiplier() * workTier().speedMultiplier();
     }
 
     /** FE/t at the current multiplier for a batch of one. */
@@ -538,11 +524,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** FE/t at the current multiplier and batch size — superlinear in speed, linear in batch. */
     public int currentEnergyPerTick(int batchSize) {
-        // The tier stays outside the superlinear term on purpose: it makes operations shorter at
-        // the same FE each, so the bill per tick rises with it linearly, like batch, never like speed.
-        double perTick = tuning().energyPerTick(baseEnergyPerTick(), upgradeSpeedMultiplier(), batchSize)
-                * workTier().speedMultiplier();
-        return (int) Math.min(Integer.MAX_VALUE, Math.ceil(perTick));
+        return tuning().energyPerTick(baseEnergyPerTick(), totalSpeedMultiplier(), batchSize);
     }
 
     /**
@@ -1371,7 +1353,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      *
      * <p>Every {@code receiveEnergy} call is capped at the receiver's own per-tick rate, so a
      * single call carrying ten ticks' worth moves a tenth of it: a 1,000 FE/t generator fed a
-     * 1,000 FE/t crusher at 100 FE/t, and looked in the world like one transfer a second.
+     * 1,000 FE/t machine at 100 FE/t, and looked in the world like one transfer a second.
      * As many calls as ticks is what a cable ticking beside the machine would have made; the loop
      * ends at the first call that moves nothing, so a full neighbour costs one call. A neighbour
      * that took some and then nothing with more on offer takes a tick's worth a tick, and its face
@@ -1688,10 +1670,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * Runs on upgrade changes, on load, and whenever the tuning is rebuilt after a config reload —
      * which is what lets a reload reach machines already in the world.
      *
-     * <p>Energy upgrades scale both by their own factor. The batch and the tier scale them too:
-     * a machine batching twenty-seven at four times the speed draws that many times the FE, so
-     * the buffer holds the same seconds of work as a bare one and the faces can still feed it.
-     * Generators and the storage blocks batch one at no tier, so nothing changes for them.
+     * <p>Energy upgrades scale both by their own factor. The batch scales them too: a machine
+     * batching twenty-seven draws that many times the FE, so the buffer holds the same seconds of
+     * work as a bare one and the faces can still feed it. Generators and the storage blocks batch
+     * one, so nothing changes for them.
      */
     protected void applyUpgrades() {
         MachineTuning tuning = tuning();
@@ -1703,9 +1685,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         endRest();
     }
 
-    /** How many times a bare machine's FE this one draws at base speed: batch times tier speed. */
+    /** How many times a bare machine's FE this one draws at base speed: its batch. */
     public double workFactor() {
-        return maxBatch() * workTier().speedMultiplier();
+        return maxBatch();
     }
 
     private void onEnergyChanged() {

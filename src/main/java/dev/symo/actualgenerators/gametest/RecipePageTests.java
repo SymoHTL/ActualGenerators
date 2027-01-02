@@ -72,6 +72,7 @@ public final class RecipePageTests {
         int pages = 0;
         MultiblockPlan crude = MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
         MultiblockPlan electric = MultiblockPlan.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        MultiblockPlan crusher = MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get());
         for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
             String what = holder.id().toString();
             if (holder.value() instanceof ChemicalRecipe chemical) {
@@ -94,10 +95,10 @@ public final class RecipePageTests {
                     walk.recipe(what + " with no crude furnace", RecipePage.of(blast, null, size), RecipePage.TALL, MultiblockPlan.choice(blast));
                 }
             } else if (holder.value() instanceof CrushingRecipe crushing) {
-                pages++;
-                RecipePage page = RecipePage.of(crushing);
-                walk.page(what, page, RecipePage.SHORT);
-                walk.amounts(what, page, List.of(crushing.inputCount(), crushing.result().getCount()));
+                for (MultiblockPlan size : crusher.sizes()) {
+                    pages++;
+                    walk.recipe(what, RecipePage.of(crushing, size), RecipePage.TALL, MultiblockPlan.choice(crushing));
+                }
             }
         }
         Map<String, List<Worth>> eaten = new LinkedHashMap<>();
@@ -187,6 +188,7 @@ public final class RecipePageTests {
         Map<String, RecipePage> pages = new LinkedHashMap<>();
         MultiblockPlan crude = MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
         MultiblockPlan electric = MultiblockPlan.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        MultiblockPlan crusher = MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get());
         for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
             String what = holder.id().toString();
             if (holder.value() instanceof ChemicalRecipe chemical) {
@@ -194,7 +196,7 @@ public final class RecipePageTests {
             } else if (holder.value() instanceof BlastSmeltingRecipe blast) {
                 pages.put(what, RecipePage.of(blast, crude, electric));
             } else if (holder.value() instanceof CrushingRecipe crushing) {
-                pages.put(what, RecipePage.of(crushing));
+                pages.put(what, RecipePage.of(crushing, MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get())));
             }
         }
         List.of(Worth.photovore(), Worth.combustor(helper.getLevel().registryAccess()), Worth.blastFuel(), Worth.brine())

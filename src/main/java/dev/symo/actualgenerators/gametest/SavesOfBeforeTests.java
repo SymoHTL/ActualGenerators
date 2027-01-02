@@ -154,7 +154,8 @@ public final class SavesOfBeforeTests {
     }
 
     /**
-     * The one thing that is meant to be read as something else: the kinds of a channel are switched by nobody any
+     * What is meant to be read as something else. A Resonance Crusher of one block had its ore in its slot until the work was
+     * done, so the work it was in begins again in the fork, and its sides, which a multiblock has none of, are not read. And the kinds of a channel are switched by nobody any
      * more, and a card that stood still under a kind switched off is off itself. A pad on no network goes by its own
      * switches, a label by its network's. A pad on a network does it once it stands in the world, a Config Card when
      * it is used: until then both keep what they were saved with.
@@ -165,6 +166,9 @@ public final class SavesOfBeforeTests {
             return withoutSwitches(was, channel -> own[channel]);
         }
         CompoundTag expected = was.copy();
+        if (was.getString("id").equals("actualgenerators:resonance_crusher") && !was.contains("Charge")) {
+            List.of("Progress", "Lot", "Sides").forEach(expected::remove);
+        }
         if (at.endsWith("/" + SaveRecorder.NETWORKS)) {
             ListTag channels = was.getList("Channels", Tag.TAG_COMPOUND);
             CompoundTag labels = expected.getCompound("Labels");

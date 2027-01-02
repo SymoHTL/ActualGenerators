@@ -65,6 +65,8 @@ public class ModGuideStructureProvider implements DataProvider {
     /** One per stop each: {@code growth_chamber_1}, {@code drilling_rig_1}, {@code particle_collider_1} and on. */
     private static final List<ChemicalRecipe.Kind> SHAPED = List.of(ChemicalRecipe.Kind.GROWING,
             ChemicalRecipe.Kind.DRILLING, ChemicalRecipe.Kind.COLLIDING);
+    /** One per stop: {@code resonance_crusher_1} to {@code _3}. */
+    public static final String RESONANCE_CRUSHER = "resonance_crusher_";
     public static final String TESLA_ARRAY = "tesla_array";
     /** Five blocks along each edge: large enough to see a store's inside, small enough for a page. */
     private static final int STORE = 5;
@@ -87,8 +89,11 @@ public class ModGuideStructureProvider implements DataProvider {
                 write(output, REFINERY + stop, refinery(stop));
                 write(output, CHEMICAL_REACTOR + stop, reactor(stop));
                 for (ChemicalRecipe.Kind kind : SHAPED) {
-                    write(output, BuiltInRegistries.BLOCK.getKey(ModBlocks.plant(kind)).getPath() + "_" + stop, shaped(kind, stop));
+                    write(output, BuiltInRegistries.BLOCK.getKey(ModBlocks.plant(kind)).getPath() + "_" + stop,
+                            shaped(MultiblockRigs.plan(kind, stop), MultiblockRigs.PlantHatches.of(BlockPos.ZERO, kind, stop).doors()));
                 }
+                MultiblockRigs.Fork fork = new MultiblockRigs.Fork(BlockPos.ZERO, stop);
+                write(output, RESONANCE_CRUSHER + stop, shaped(fork.plan(), inFront(fork)));
             }
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
@@ -97,6 +102,16 @@ public class ModGuideStructureProvider implements DataProvider {
             write(output, "depot", store(ModBlocks.DEPOT.get(), HatchKind.ITEM, 0));
             write(output, "storage_rings", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID, 1));
         });
+    }
+
+    /** The hatches of a fork where its picture shows them: beside the controller, and the smallest's third one in a prong. */
+    private static List<MultiblockRigs.PlantDoor> inFront(MultiblockRigs.Fork fork) {
+        if (fork.stop() == ChemicalPlantBlockEntity.MIN_STOP) {
+            return fork.doors();
+        }
+        return List.of(new MultiblockRigs.PlantDoor(fork.controller().west(), Direction.NORTH, HatchKind.ITEM, HatchDirection.INPUT),
+                new MultiblockRigs.PlantDoor(fork.controller().east(), Direction.NORTH, HatchKind.ITEM, HatchDirection.OUTPUT),
+                new MultiblockRigs.PlantDoor(fork.controller().east(2), Direction.NORTH, HatchKind.ENERGY, HatchDirection.INPUT));
     }
 
     /** A 3×4×3 of refractory bricks, an item hatch in each side wall and a redstone hatch behind. */
@@ -217,16 +232,15 @@ public class ModGuideStructureProvider implements DataProvider {
     }
 
     /**
-     * A Growth Chamber, a Drilling Rig or a Particle Collider at a stop, block for block what its
+     * A Growth Chamber, a Drilling Rig, a Particle Collider or a Resonance Crusher at a stop, block for block what its
      * hologram lays ({@link MultiblockPlan#stateAt}), a hatch of every kind it takes where the
      * test rigs put them.
      */
-    private static Structure shaped(ChemicalRecipe.Kind kind, int stop) {
-        MultiblockPlan plan = MultiblockRigs.plan(kind, stop);
+    private static Structure shaped(MultiblockPlan plan, List<MultiblockRigs.PlantDoor> doors) {
         var box = plan.box();
         Structure structure = new Structure(box.sizeX(), box.sizeY(), box.sizeZ());
         Map<BlockPos, BlockState> hatches = new HashMap<>();
-        for (MultiblockRigs.PlantDoor door : MultiblockRigs.PlantHatches.of(BlockPos.ZERO, kind, stop).doors()) {
+        for (MultiblockRigs.PlantDoor door : doors) {
             hatches.put(door.at(), formed(ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get()));
         }
         for (int x = 0; x < box.sizeX(); x++) {

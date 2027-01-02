@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -316,18 +317,18 @@ public final class MoverTests {
     /** What a machine, a hatch of a machine and a hatch of a store pull past what they have room for lies on the floor beside them. */
     @GameTest(template = "field", timeoutTicks = 400)
     public static void whatABlockGivesTooMuchOfLiesOnTheFloor(GameTestHelper helper) {
-        BlockPos crusher = new BlockPos(3, 2, 3);
+        BlockPos cell = new BlockPos(3, 2, 3);
         BlockPos box = new BlockPos(8, 2, 2);
         BlockPos inlet = box.offset(0, 1, 1);
         StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(14, 2, 2), 5);
-        ItemStackHandler besideCrusher = generous(Items.RAW_IRON);
+        ItemStackHandler besideCell = generous(Items.COPPER_BLOCK);
         ItemStackHandler besideBox = generous(ModItems.IRON_DUST.get());
         ItemStackHandler besideDepot = generous(Items.FLINT);
         long[] depot = new long[1];
         helper.startSequence()
                 .thenExecute(() -> {
-                    helper.setBlock(crusher, ModBlocks.RESONANCE_CRUSHER.get());
-                    ForeignInventories.install(helper, crusher.above(), besideCrusher);
+                    helper.setBlock(cell, ModBlocks.CORROSION_CELL.get());
+                    ForeignInventories.install(helper, cell.above(), besideCell);
                     MultiblockRigs.buildBox(helper, box, ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.REFRACTORY_BRICKS.get(), 3, 4, 3, pos -> true);
                     helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
                     helper.setBlock(box.offset(2, 1, 1), ModBlocks.ITEM_OUTPUT_HATCH.get());
@@ -338,7 +339,9 @@ public final class MoverTests {
                     rig.lay(HatchKind.ITEM);
                 })
                 .thenExecuteAfter(10, () -> {
-                    MachineBlockEntity machine = EnergyBalanceTests.at(helper, crusher, MachineBlockEntity.class);
+                    MachineBlockEntity machine = EnergyBalanceTests.at(helper, cell, MachineBlockEntity.class);
+                    // What it works on is in no slot, and this counts the slots.
+                    machine.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
                     for (RelativeSide side : RelativeSide.all()) {
                         machine.sideConfig().set(TransferKind.ITEM, side, IoMode.INPUT);
                     }
@@ -351,9 +354,9 @@ public final class MoverTests {
                     rig.hatch(rig.crown()).setAuto(true);
                 })
                 .thenExecuteAfter(80, () -> {
-                    IItemHandler machine = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(crusher), Direction.UP);
+                    IItemHandler machine = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(cell), Direction.UP);
                     List<String> wrong = new ArrayList<>();
-                    allThere(helper, wrong, "the crusher", Items.RAW_IRON, besideCrusher, in(machine, Items.RAW_IRON));
+                    allThere(helper, wrong, "the Corrosion Cell", Items.COPPER_BLOCK, besideCell, in(machine, Items.COPPER_BLOCK));
                     IItemHandler hatch = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items();
                     allThere(helper, wrong, "the furnace's hatch", ModItems.IRON_DUST.get(), besideBox, in(hatch, ModItems.IRON_DUST.get()));
                     allThere(helper, wrong, "the Depot's hatch", Items.FLINT, besideDepot, flint(rig) - depot[0]);

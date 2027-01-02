@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import com.google.gson.JsonObject;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -205,33 +206,32 @@ public final class GlowTests {
 
     // ------------------------------------------------------------------ when
 
-    private static ResonanceCrusherBlockEntity crusher(GameTestHelper helper, BlockPos pos) {
-        return EnergyBalanceTests.at(helper, pos, ResonanceCrusherBlockEntity.class);
-    }
-
     /**
      * A machine's lights go on with its first tick of work and out two seconds after its last, not sooner and not later: what waits
      * a moment for power does not blink. One that does nothing is dark. That every other machine at work has its lights on too is
      * a line of {@code EnergyBalanceTests}, in each of its rows.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    @GameTest(template = "arena", timeoutTicks = 300)
     public static void aMachineShinesFromItsFirstTickOfWorkToTwoSecondsAfterItsLast(GameTestHelper helper) {
+        MultiblockRigs.Fork fork = new MultiblockRigs.Fork(new BlockPos(1, 1, 2), ResonanceCrusherBlockEntity.MIN_STOP);
+        MultiblockRigs.Fork idle = new MultiblockRigs.Fork(new BlockPos(6, 1, 2), ResonanceCrusherBlockEntity.MIN_STOP);
         long[] last = new long[1];
         List<String> wrong = new ArrayList<>();
         helper.startSequence()
                 .thenExecute(() -> {
-                    helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
-                    helper.setBlock(OTHER, ModBlocks.RESONANCE_CRUSHER.get());
-                    crusher(helper, OTHER).energyStorage().setEnergy(crusher(helper, OTHER).energyStorage().capacity());
+                    fork.build(helper, MachineTier.NONE);
+                    idle.build(helper, MachineTier.NONE);
+                    idle.power(helper);
                 })
                 .thenIdle(5)
                 .thenExecute(() -> {
-                    helper.assertFalse(crusher(helper, MACHINE).isLit(), "a crusher with nothing to do shines");
-                    crusher(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, 64), false);
+                    helper.assertTrue(fork.crusher(helper).isFormed() && idle.crusher(helper).isFormed(), "the rig: two forks stand");
+                    helper.assertFalse(fork.crusher(helper).isLit(), "a crusher with nothing to do shines");
+                    fork.give(helper, new ItemStack(Items.IRON_ORE, 64));
                 })
                 // Fed for a tick, starved for ten, over and over: it stops and starts, and its lights stay.
                 .thenExecuteFor(3 * WorkSound.BEAT_TICKS, () -> {
-                    ResonanceCrusherBlockEntity machine = crusher(helper, MACHINE);
+                    ResonanceCrusherBlockEntity machine = fork.crusher(helper);
                     long now = helper.getLevel().getGameTime();
                     if (machine.isWorking()) {
                         last[0] = now;
@@ -244,21 +244,20 @@ public final class GlowTests {
                 .thenExecute(() -> {
                     helper.assertTrue(last[0] != 0, "the rig: it never worked");
                     helper.assertTrue(wrong.isEmpty(), "a crusher that waits for power now and then blinks: " + wrong);
-                    helper.assertTrue(crusher(helper, MACHINE).isLit(), "a crusher at work is dark");
-                    EnergyBalanceTests.empty(crusher(helper, MACHINE).inputHandler());
-                    crusher(helper, MACHINE).energyStorage().setEnergy(0);
+                    helper.assertTrue(fork.crusher(helper).isLit(), "a crusher at work is dark");
+                    fork.crusher(helper).energyStorage().setEnergy(0);
                     last[0] = helper.getLevel().getGameTime();
                 })
                 .thenExecuteFor(2 * WorkSound.BEAT_TICKS, () -> {
                     long since = helper.getLevel().getGameTime() - last[0];
-                    boolean lit = crusher(helper, MACHINE).isLit();
+                    boolean lit = fork.crusher(helper).isLit();
                     if (since < WorkSound.BEAT_TICKS - 12 && !lit || since > WorkSound.BEAT_TICKS + 1 && lit) {
                         wrong.add((lit ? "lit " : "dark ") + since + " ticks after it was stopped");
                     }
                 })
                 .thenExecute(() -> {
                     helper.assertTrue(wrong.isEmpty(), "its lights go out at the wrong time: " + wrong);
-                    helper.assertFalse(crusher(helper, OTHER).isLit(), "a crusher with power and nothing to crush shines");
+                    helper.assertFalse(idle.crusher(helper).isLit(), "a crusher with power and nothing to crush shines");
                 })
                 .thenSucceed();
     }
@@ -366,7 +365,7 @@ public final class GlowTests {
     @GameTest(template = PLATFORM)
     public static void aLightIsToldWithTheBlockAndNeverSaved(GameTestHelper helper) {
         helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
-        ResonanceCrusherBlockEntity machine = crusher(helper, MACHINE);
+        ResonanceCrusherBlockEntity machine = EnergyBalanceTests.at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
         var registries = helper.getLevel().registryAccess();
         CompoundTag dark = machine.getUpdateTag(registries);
         machine.lightsTold(true);

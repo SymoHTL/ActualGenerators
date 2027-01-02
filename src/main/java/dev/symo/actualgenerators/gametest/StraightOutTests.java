@@ -24,7 +24,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -64,22 +63,15 @@ public final class StraightOutTests {
     // ------------------------------------------------------------------ a slot full of something else
 
     @GameTest(template = PLATFORM, timeoutTicks = 1200)
-    public static void aCrusherWithAFullSlotCrushesIntoTheStoreBesideIt(GameTestHelper helper) {
-        // Not taught: its first run shakes nothing extra out, and the ten are one run.
-        pastAFullSlot(helper, EnergyBalanceTests.resonanceCrusher(helper, MACHINE), new ItemStack(Items.COPPER_ORE),
-                crushed(helper, Items.COPPER_ORE), true);
-    }
-
-    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void aCorrosionCellWithAFullSlotCorrodesIntoTheStoreBesideIt(GameTestHelper helper) {
         pastAFullSlot(helper, EnergyBalanceTests.corrosionCell(helper, MACHINE), new ItemStack(Items.COPPER_BLOCK),
-                new ItemStack(Items.EXPOSED_COPPER), false);
+                new ItemStack(Items.EXPOSED_COPPER));
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 2400)
     public static void aCombustorWithAFullSlotStripsIntoTheStoreBesideIt(GameTestHelper helper) {
         pastAFullSlot(helper, EnergyBalanceTests.enchantmentCombustor(helper, MACHINE),
-                EnergyBalanceTests.book(helper, Enchantments.SHARPNESS, 1), new ItemStack(Items.BOOK), false);
+                EnergyBalanceTests.book(helper, Enchantments.SHARPNESS, 1), new ItemStack(Items.BOOK));
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 1200)
@@ -87,22 +79,15 @@ public final class StraightOutTests {
         ItemStack crystal = new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get());
         pastAFullSlot(helper, EnergyBalanceTests.crystalCharger(helper, MACHINE), crystal,
                 dev.symo.actualgenerators.item.FluxCrystalItem.withEnergy(crystal, 1,
-                        dev.symo.actualgenerators.item.FluxCrystalItem.capacity(crystal)), false);
-    }
-
-    private static ItemStack crushed(GameTestHelper helper, Item ore) {
-        return helper.getLevel().getRecipeManager()
-                .getRecipeFor(dev.symo.actualgenerators.registry.ModRecipes.CRUSHING.get(),
-                        new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(ore)), helper.getLevel())
-                .orElseThrow().value().result().copy();
+                        dev.symo.actualgenerators.item.FluxCrystalItem.capacity(crystal)));
     }
 
     /**
      * Its output slot is full of dirt and the store over it takes nothing but the product: it works all the same, and every one of
      * the ten arrives once. First the store takes back its word on the tick of the handing over, for as long as it takes to see
-     * that nothing is gone; a machine that holds what it owes waits, and one that holds nothing of the kind lays it on the floor.
+     * that nothing is gone: a machine holds what it owes and waits, and lays none of it on the floor.
      */
-    private static void pastAFullSlot(GameTestHelper helper, EnergyBalanceTests.Rig rig, ItemStack input, ItemStack product, boolean lays) {
+    private static void pastAFullSlot(GameTestHelper helper, EnergyBalanceTests.Rig rig, ItemStack input, ItemStack product) {
         ForeignInventories.DeepSlots store = new ForeignInventories.DeepSlots(1, 1_000_000, false).with(0, product, 1);
         Supplier<InOutMachineBlockEntity> machine = () -> (InOutMachineBlockEntity) rig.machine().get();
         long due = (long) GIVEN * product.getCount();
@@ -120,7 +105,7 @@ public final class StraightOutTests {
                 })
                 .thenWaitUntil(() -> {
                     hold.run();
-                    helper.assertTrue(store.asked > 0 && (lays ? lying(helper, product) > 0 : machine.get().halt() == Halt.NO_ROOM),
+                    helper.assertTrue(store.asked > 0 && machine.get().halt() == Halt.NO_ROOM,
                             "the store was asked, " + store.asked + " times, and broke its word; the machine says " + machine.get().halt());
                 })
                 .thenExecuteFor(40, hold)
@@ -138,9 +123,7 @@ public final class StraightOutTests {
                 .thenExecuteFor(60, hold)
                 .thenExecute(() -> {
                     helper.assertValueEqual(store.total() - 1 + lying(helper, product), due, "and it is no more a while later");
-                    if (!lays) {
-                        helper.assertValueEqual(lying(helper, product), 0, "on the floor, of a machine that holds what it owes");
-                    }
+                    helper.assertValueEqual(lying(helper, product), 0, "on the floor, of a machine that holds what it owes");
                     ItemStack dirt = machine.get().outputHandler().getStackInSlot(0);
                     helper.assertTrue(dirt.is(Items.DIRT) && dirt.getCount() == 64, "the slot is as full of dirt as it was: " + dirt);
                 })

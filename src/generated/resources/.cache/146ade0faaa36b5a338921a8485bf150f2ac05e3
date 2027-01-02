@@ -1,4 +1,4 @@
-// 1.21.1	2027-01-02T14:13:58.5674539	Actual Generators guide structures
+// 1.21.1	2027-01-02T14:28:38.8936734	Actual Generators guide structures
 4d0dfcdf55f7a5e3dcc480dade5092cc2c67c732 assets/actualgenerators/guides/actualgenerators/guide/structures/chemical_reactor_1.snbt
 d8e21efcf63f487bd82e2c2be73b80249d9a349c assets/actualgenerators/guides/actualgenerators/guide/structures/chemical_reactor_2.snbt
 f9c02588d877850c30b9b12a6003556de168364a assets/actualgenerators/guides/actualgenerators/guide/structures/chemical_reactor_3.snbt
@@ -21,6 +21,9 @@ b96486cfd50128cb8caf6481fed287aa8b7f40d9 assets/actualgenerators/guides/actualge
 e53170b94a28002f24bbaf5cdbc39c45b5b247fe assets/actualgenerators/guides/actualgenerators/guide/structures/refinery_1.snbt
 af833cd6a3aea4f93b835e25a888997dd615a824 assets/actualgenerators/guides/actualgenerators/guide/structures/refinery_2.snbt
 d343dc3677ba9b548fadefa5200c6a4581b65921 assets/actualgenerators/guides/actualgenerators/guide/structures/refinery_3.snbt
+ad4d40fcbc0b40a5e67cf19c384624c423490e6c assets/actualgenerators/guides/actualgenerators/guide/structures/resonance_crusher_1.snbt
+ad8079e8a9ab87bd63501cd92c1e32de0f66977c assets/actualgenerators/guides/actualgenerators/guide/structures/resonance_crusher_2.snbt
+176e027f2c42e80f95a9633b1711683ee639e64d assets/actualgenerators/guides/actualgenerators/guide/structures/resonance_crusher_3.snbt
 26cca563e6bb7e816c4f1f0530af1d7c9514c687 assets/actualgenerators/guides/actualgenerators/guide/structures/storage_rings.snbt
 a0bf77e1f87970d83e5b3d55ed876c5887cf03f4 assets/actualgenerators/guides/actualgenerators/guide/structures/stratum_tank.snbt
 d98022fe685bb1e9df23035f82dc086228daaaf6 assets/actualgenerators/guides/actualgenerators/guide/structures/tesla_array.snbt

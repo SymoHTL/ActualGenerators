@@ -5,11 +5,11 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -62,8 +62,8 @@ public final class BesideOneThatThrowsTests {
         }
     }
 
-    private static final class Crusher extends ResonanceCrusherBlockEntity {
-        private Crusher(BlockPos pos, BlockState state) {
+    private static final class Shifter extends BlockShifterBlockEntity {
+        private Shifter(BlockPos pos, BlockState state) {
             super(pos, state);
         }
 
@@ -144,11 +144,11 @@ public final class BesideOneThatThrowsTests {
             }
             return inside;
         };
-        click(helper, wrong, "speed upgrades into a machine", lay(helper, ModBlocks.RESONANCE_CRUSHER.get(), Crusher::new),
-                new ItemStack(ModItems.SPEED_UPGRADE.get(), 3), true, crusher -> { }, fitted::apply);
-        click(helper, wrong, "a tier into a machine that has one", lay(helper, ModBlocks.RESONANCE_CRUSHER.get(), Crusher::new),
+        click(helper, wrong, "speed upgrades into a machine", lay(helper, ModBlocks.BLOCK_SHIFTER.get(), Shifter::new),
+                new ItemStack(ModItems.SPEED_UPGRADE.get(), 3), true, shifter -> { }, fitted::apply);
+        click(helper, wrong, "a tier into a machine that has one", lay(helper, ModBlocks.BLOCK_SHIFTER.get(), Shifter::new),
                 new ItemStack(ModItems.GOLD_TIER_UPGRADE.get(), 3), true,
-                crusher -> crusher.tierSlot().setStackInSlot(0, ModItems.IRON_TIER_UPGRADE.toStack()), fitted::apply);
+                shifter -> shifter.tierSlot().setStackInSlot(0, ModItems.IRON_TIER_UPGRADE.toStack()), fitted::apply);
         Function<Injector, List<ItemStack>> reach = injector -> List.of(injector.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_RANGE),
                 injector.linkUpgrades().getStackInSlot(EnergyInjectorBlockEntity.SLOT_CARD));
         for (Item upgrade : List.of(ModItems.LINK_RANGE_UPGRADE.get(), ModItems.UNBOUND_LINK_CARD.get())) {

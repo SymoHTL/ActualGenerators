@@ -23,7 +23,7 @@ accepts every upgrade. See [What Fits Where](compatibility.md).
 | Speed Upgrade | Speed +<Number of="machines.speedPerUpgrade * 100" unit="%" /> | Higher | <Number of="machines.maxSpeedUpgrades" /> |
 | Overclock Upgrade | More speed after a warm-up | Higher | <Number of="machines.maxOverclockUpgrades" /> |
 | Energy Upgrade | Energy buffer +<Number of="machines.capacityPerEnergyUpgrade * 100" unit="%" />, transfer +<Number of="machines.transferPerEnergyUpgrade * 100" unit="%" /> | Same | <Number of="machines.maxEnergyUpgrades" /> |
-| [Tier Upgrade](tiers.md) | More speed and a larger batch size | Same | 1 |
+| [Tier Upgrade](tiers.md) | Larger work area and batch size, faster Logic Pads | Same | 1 |
 
 - **Use Stack Upgrades first** if the machine always has enough items. They do not increase the energy per item.
 - **Use Speed Upgrades** if the machine only gets a few items at a time. Add Overclock Upgrades if you need more speed.

@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
@@ -433,11 +434,11 @@ public final class ElectricBlastFurnaceTests {
                 throw new GameTestAssertException(entry.getId() + " has no controller block entity");
             }
             boolean electric = controller instanceof ElectricBlastFurnaceBlockEntity
-                    || controller instanceof ChemicalPlantBlockEntity;
+                    || controller instanceof ChemicalPlantBlockEntity || controller instanceof ResonanceCrusherBlockEntity;
             for (UpgradeType type : UpgradeType.all()) {
                 helper.assertTrue(controller.acceptsUpgrade(type) == electric, entry.getId() + (electric
-                        ? " takes every upgrade" : " refuses upgrades, only the Electric Blast Furnace and the "
-                        + "chemical plants take them") + ": " + type);
+                        ? " takes every upgrade" : " refuses upgrades, only the Electric Blast Furnace, the "
+                        + "chemical plants and the Resonance Crusher take them") + ": " + type);
             }
             helper.assertTrue(!controller.acceptsTier(), entry.getId() + " takes no tier");
             controllers++;

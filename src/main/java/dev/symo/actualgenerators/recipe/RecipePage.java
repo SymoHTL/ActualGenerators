@@ -1,9 +1,7 @@
 package dev.symo.actualgenerators.recipe;
 
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.BeamSpeed;
-import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.Icons;
@@ -215,10 +213,12 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
                 || electric != null && recipe.runsAt(MultiblockPlan.coils().getLast().heat());
     }
 
-    public static RecipePage of(CrushingRecipe recipe) {
-        int ticks = recipe.ticks() > 0 ? recipe.ticks() : ServerConfig.valueOr(ServerConfig.CRUSHER_TICKS, 100);
-        return lay(List.of(new Amount(false, recipe.inputCount())), List.of(new Amount(false, recipe.result().getCount())),
-                new Setting(ticks, EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1), true, null, null, List.of(), null, null), SHORT);
+    public static RecipePage of(CrushingRecipe recipe, MultiblockPlan at) {
+        MultiblockPlan plan = at.bare();
+        MultiblockPlan.Choice choice = MultiblockPlan.choice(recipe);
+        MultiblockPlan.Figures figures = plan.figures(choice);
+        return lay(amounts(choice, false), amounts(choice, true),
+                new Setting(figures.ticks(), figures.fe() / figures.lot(), true, null, null, List.of(), plan, choice), TALL);
     }
 
     /**

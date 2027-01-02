@@ -374,11 +374,11 @@ public final class NothingIsLostTests {
      */
     @GameTest(template = PLATFORM)
     public static void aRefusalThatThrewCostsNoOtherMachineWhatItHolds(GameTestHelper helper) {
-        helper.setBlock(AT, ModBlocks.RESONANCE_CRUSHER.get());
+        helper.setBlock(AT, ModBlocks.HARVESTER.get());
         MachineBlockEntity machine = helper.getBlockEntity(AT);
         machine.tierSlot().setStackInSlot(0, ModItems.IRON_TIER_UPGRADE.toStack());
         helper.startSequence().thenExecuteAfter(2, () -> {
-            helper.assertTrue(machine.tierSlot().getStackInSlot(0).is(ModItems.IRON_TIER_UPGRADE.get()), "the rig: the crusher holds an upgrade");
+            helper.assertTrue(machine.tierSlot().getStackInSlot(0).is(ModItems.IRON_TIER_UPGRADE.get()), "the rig: the Harvester holds an upgrade");
             boolean before = helper.getLevel().restoringBlockSnapshots;
             helper.getLevel().restoringBlockSnapshots = true;
             try {

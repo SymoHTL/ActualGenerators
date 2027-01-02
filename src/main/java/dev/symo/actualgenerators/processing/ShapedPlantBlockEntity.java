@@ -2,14 +2,11 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.LongSupplier;
 
@@ -52,17 +49,8 @@ public abstract class ShapedPlantBlockEntity extends ChemicalPlantBlockEntity {
 
     /** What the shape has at a position of a box of its size, or null for nothing. */
     public final @Nullable Part partAt(BlockPos min, BlockPos max, BlockPos pos) {
-        int across = Math.min(max.getX() - min.getX(), max.getZ() - min.getZ()) + 1;
-        int stop = stopAcross(across);
-        if (stop == 0) {
-            return null;
-        }
-        Direction back = facing(getBlockState()).getOpposite();
-        Direction right = facing(getBlockState()).getClockWise();
-        int dx = pos.getX() - worldPosition.getX();
-        int dz = pos.getZ() - worldPosition.getZ();
-        return shape(stop).partAt(dx * right.getStepX() + dz * right.getStepZ() + across / 2, pos.getY() - min.getY(),
-                dx * back.getStepX() + dz * back.getStepZ());
+        int stop = stopAcross(Math.min(max.getX() - min.getX(), max.getZ() - min.getZ()) + 1);
+        return stop == 0 ? null : shape(stop).partAt(worldPosition, facing(getBlockState()), pos);
     }
 
     @Override
@@ -87,13 +75,6 @@ public abstract class ShapedPlantBlockEntity extends ChemicalPlantBlockEntity {
     /** The casing of the floor, the farthest from the controller first: no smaller stop reaches there. */
     @Override
     protected List<BlockPos> landmarks(BlockPos min, BlockPos max) {
-        List<BlockPos> spots = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(min, max.atY(min.getY()))) {
-            if (partAt(min, max, pos) == Part.CASING) {
-                spots.add(pos.immutable());
-            }
-        }
-        spots.sort(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(worldPosition)).reversed());
-        return spots;
+        return farthestFirst(min, max.atY(min.getY()), pos -> partAt(min, max, pos) == Part.CASING);
     }
 }

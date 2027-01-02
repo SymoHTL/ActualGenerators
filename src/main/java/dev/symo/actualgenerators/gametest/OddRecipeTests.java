@@ -180,7 +180,7 @@ public final class OddRecipeTests {
     }
 
     private static boolean runsRecipes(String station) {
-        return station.equals("machine_hall") || station.endsWith("blast_furnace")
+        return station.equals("resonance_crusher") || station.endsWith("blast_furnace")
                 || List.of(ChemicalRecipe.Kind.values()).stream().anyMatch(kind -> BuiltInRegistries.BLOCK.getKey(ModBlocks.plant(kind)).getPath().equals(station));
     }
 
@@ -285,6 +285,9 @@ public final class OddRecipeTests {
         if (recipe instanceof ChemicalRecipe chemical) {
             return List.of(MultiblockPlan.of(ModBlocks.plant(chemical.kind())));
         }
+        if (recipe instanceof CrushingRecipe) {
+            return List.of(MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get()));
+        }
         return recipe instanceof BlastSmeltingRecipe
                 ? List.of(MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get()), MultiblockPlan.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get()))
                 : List.of(MultiblockPlan.of(ModBlocks.GEOTHERMAL_TAP.get()));
@@ -301,7 +304,9 @@ public final class OddRecipeTests {
                 RecipePage.of(blast, null, size);
             }
         } else if (recipe instanceof CrushingRecipe crushing) {
-            RecipePage.of(crushing);
+            for (MultiblockPlan size : MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get()).sizes()) {
+                RecipePage.of(crushing, size);
+            }
         }
     }
 
@@ -309,7 +314,7 @@ public final class OddRecipeTests {
         List<BlockPos> machines = new ArrayList<>();
         for (ChunkPos chunk : chunks) {
             for (BlockEntity entity : level.getChunk(chunk.x, chunk.z).getBlockEntities().values()) {
-                if (entity instanceof LotMachineBlockEntity || entity instanceof CrudeBlastFurnaceBlockEntity || entity instanceof ResonanceCrusherBlockEntity) {
+                if (entity instanceof LotMachineBlockEntity || entity instanceof CrudeBlastFurnaceBlockEntity) {
                     machines.add(entity.getBlockPos());
                 }
             }
@@ -333,7 +338,7 @@ public final class OddRecipeTests {
                     int after = progress(machine).getInt(machine);
                     // The crusher at its fastest starts and ends a batch in one tick; the station empties it before the next.
                     if (after > 0 && (before == 0 || after < before)
-                            || machine instanceof ResonanceCrusherBlockEntity crusher && !crusher.outputHandler().getStackInSlot(0).isEmpty()) {
+                            || machine instanceof ResonanceCrusherBlockEntity crusher && crusher.outputItems().count() > 0) {
                         started++;
                     }
                 }

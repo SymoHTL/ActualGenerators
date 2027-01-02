@@ -8,11 +8,11 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.FluidLayer;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -97,11 +97,11 @@ public final class WrenchOnMachinesTests {
     @GameTest(template = ARENA)
     public static void aTurnTakesTheSidesRoundWithTheFront(GameTestHelper helper) {
         ServerPlayer player = wrenchInHand(helper);
-        helper.setBlock(SPOT, ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
-        MachineBlockEntity crusher = helper.getBlockEntity(SPOT);
-        crusher.sideConfig().setAll(TransferKind.ITEM, IoMode.DISABLED);
-        crusher.sideConfig().set(TransferKind.ITEM, RelativeSide.LEFT, IoMode.INPUT);
-        crusher.invalidateCapabilities();
+        helper.setBlock(SPOT, ModBlocks.CORROSION_CELL.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        MachineBlockEntity cell = helper.getBlockEntity(SPOT);
+        cell.sideConfig().setAll(TransferKind.ITEM, IoMode.DISABLED);
+        cell.sideConfig().set(TransferKind.ITEM, RelativeSide.LEFT, IoMode.INPUT);
+        cell.invalidateCapabilities();
         Map<Direction, BlockCapabilityCache<IItemHandler, Direction>> pipes = new EnumMap<>(Direction.class);
         for (Direction side : Direction.values()) {
             pipes.put(side, BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(),
@@ -122,7 +122,7 @@ public final class WrenchOnMachinesTests {
         pipes.forEach((side, pipe) -> {
             IItemHandler door = pipe.getCapability();
             for (int slot = 0; door != null && slot < door.getSlots(); slot++) {
-                if (door.insertItem(slot, new ItemStack(Items.IRON_ORE), true).isEmpty()) {
+                if (door.insertItem(slot, new ItemStack(Items.COPPER_BLOCK), true).isEmpty()) {
                     taking.add(side);
                     return;
                 }
@@ -178,14 +178,14 @@ public final class WrenchOnMachinesTests {
                 player.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
             }
             player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
-            MachineBlock block = (MachineBlock) ModBlocks.RESONANCE_CRUSHER.get();
+            MachineBlock block = (MachineBlock) ModBlocks.BLOCK_SHIFTER.get();
             List<ItemStack> held = stand(helper, block);
             if (!creative) {
                 held.add(new ItemStack(block));
             }
             LogicPadTests.rightClick(helper, player, SPOT, true);
             helper.assertBlockPresent(Blocks.AIR, SPOT);
-            assertSame("a crusher taken down by a " + (creative ? "creative" : "survival") + " player with no room", floor(helper), held);
+            assertSame("a Block Shifter taken down by a " + (creative ? "creative" : "survival") + " player with no room", floor(helper), held);
             helper.assertValueEqual(player.getInventory().countItem(Items.DIRT), 35 * 64, "the dirt the player carried");
         }
         player.setGameMode(GameType.SURVIVAL);
@@ -265,7 +265,7 @@ public final class WrenchOnMachinesTests {
                 event.setCanceled(true);
             }
         };
-        MachineBlock block = (MachineBlock) ModBlocks.RESONANCE_CRUSHER.get();
+        MachineBlock block = (MachineBlock) ModBlocks.BLOCK_SHIFTER.get();
         List<ItemStack> held = stand(helper, block);
         MachineBlockEntity machine = helper.getBlockEntity(SPOT);
         Direction front = helper.getBlockState(SPOT).getValue(MachineBlock.FACING);
@@ -287,7 +287,10 @@ public final class WrenchOnMachinesTests {
         }
         LogicPadTests.rightClick(helper, player, SPOT, true);
         held.add(new ItemStack(block));
-        assertSame("and once the claim is gone the same click hands over", carried(player), held);
+        List<ItemStack> handed = carried(player);
+        // More than the player has room for lies at the player's feet.
+        handed.addAll(floor(helper));
+        assertSame("and once the claim is gone the same click hands over", handed, held);
         helper.succeed();
     }
 
@@ -314,7 +317,7 @@ public final class WrenchOnMachinesTests {
                 told[0]++;
             }
         };
-        helper.setBlock(SPOT, ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        helper.setBlock(SPOT, ModBlocks.CORROSION_CELL.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
         helper.setBlock(observer, Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.WEST));
         helper.startSequence()
                 // An observer looks once as it is set down.
@@ -436,7 +439,7 @@ public final class WrenchOnMachinesTests {
         for (String slots : List.of("autoInputHandler", "autoOutputHandler")) {
             if (MachineFrameworkTests.slotsOf(machine, slots) instanceof IItemHandlerModifiable handler) {
                 for (int slot = 0; slot < handler.getSlots(); slot++) {
-                    handler.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 100));
+                    handler.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, Math.min(100, handler.getSlotLimit(slot))));
                 }
             }
         }
@@ -497,16 +500,16 @@ public final class WrenchOnMachinesTests {
     /** A neighbour of another mod throws as it hears that the machine is gone: what the machine held was in no hand then and in no world. */
     @GameTest(template = ARENA)
     public static void whatAMachineHeldIsThereWhenANeighbourThrows(GameTestHelper helper) {
-        List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        List<ItemStack> held = stand(helper, ModBlocks.BLOCK_SHIFTER.get());
         List<ItemStack> left = takenDownBesideOneThatThrows(helper);
-        List<ItemStack> itself = left.stream().filter(stack -> stack.is(ModBlocks.RESONANCE_CRUSHER.get().asItem())).toList();
-        helper.assertValueEqual(itself.stream().mapToInt(ItemStack::getCount).sum(), 1, "Resonance Crushers there after a neighbour threw");
+        List<ItemStack> itself = left.stream().filter(stack -> stack.is(ModBlocks.BLOCK_SHIFTER.get().asItem())).toList();
+        helper.assertValueEqual(itself.stream().mapToInt(ItemStack::getCount).sum(), 1, "Block Shifters there after a neighbour threw");
         left.removeAll(itself);
         assertSame("the floor and the player after a neighbour threw", left, held);
         helper.succeed();
     }
 
-    private static final class NoDrops extends ResonanceCrusherBlockEntity {
+    private static final class NoDrops extends BlockShifterBlockEntity {
         private NoDrops(BlockPos pos, BlockState state) {
             super(pos, state);
         }
@@ -520,7 +523,7 @@ public final class WrenchOnMachinesTests {
     /** Another mod has its say about what a block drops: where it throws there, the machine came off the world and was nowhere. */
     @GameTest(template = ARENA)
     public static void aMachineIsThereWhenSomebodyThrowsAtItsDrops(GameTestHelper helper) {
-        List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        List<ItemStack> held = stand(helper, ModBlocks.BLOCK_SHIFTER.get());
         BesideOneThatThrowsTests.swap(helper, SPOT, NoDrops::new);
         ServerPlayer player = wrenchInHand(helper);
         player.setGameMode(GameType.SURVIVAL);
@@ -528,13 +531,13 @@ public final class WrenchOnMachinesTests {
         helper.assertTrue(threw && helper.getBlockState(SPOT).isAir(), "the rig: somebody throws once the machine is off the world");
         List<ItemStack> left = floor(helper);
         left.addAll(carried(player));
-        held.add(ModBlocks.RESONANCE_CRUSHER.toStack());
+        held.add(ModBlocks.BLOCK_SHIFTER.toStack());
         assertSame("the floor and the player after somebody threw at the drops", left, held);
         helper.succeed();
     }
 
     /** As a Refinery with a batch in hand whose drops another mod throws at: that comes before the fluid is put on the item. */
-    private static final class NoDropsAtFirst extends ResonanceCrusherBlockEntity {
+    private static final class NoDropsAtFirst extends BlockShifterBlockEntity {
         private boolean threw;
 
         private NoDropsAtFirst(BlockPos pos, BlockState state) {
@@ -554,14 +557,14 @@ public final class WrenchOnMachinesTests {
     /** The fluid no hatch had room for goes with the item of the block, also where that item is made since somebody threw. */
     @GameTest(template = ARENA)
     public static void theFluidOfABatchIsOnTheItemWhenSomebodyThrowsAtTheDrops(GameTestHelper helper) {
-        List<ItemStack> held = stand(helper, ModBlocks.RESONANCE_CRUSHER.get());
+        List<ItemStack> held = stand(helper, ModBlocks.BLOCK_SHIFTER.get());
         BesideOneThatThrowsTests.swap(helper, SPOT, NoDropsAtFirst::new);
         ServerPlayer player = wrenchInHand(helper);
         player.setGameMode(GameType.SURVIVAL);
         helper.assertTrue(Thrown.by(helper, () -> LogicPadTests.rightClick(helper, player, SPOT, true)), "the rig: somebody throws at the drops");
         List<ItemStack> left = floor(helper);
         left.addAll(carried(player));
-        ItemStack itself = ModBlocks.RESONANCE_CRUSHER.toStack();
+        ItemStack itself = ModBlocks.BLOCK_SHIFTER.toStack();
         itself.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, 1_250))));
         held.add(itself);
         assertSame("the floor and the player after somebody threw at the drops of a block with 1,250 mB in hand", left, held);
@@ -572,11 +575,11 @@ public final class WrenchOnMachinesTests {
     @GameTest(template = ARENA)
     public static void aTurnTakesTheSidesRoundWhenANeighbourThrows(GameTestHelper helper) {
         ServerPlayer player = wrenchInHand(helper);
-        helper.setBlock(SPOT, ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
-        MachineBlockEntity crusher = helper.getBlockEntity(SPOT);
-        crusher.sideConfig().setAll(TransferKind.ITEM, IoMode.DISABLED);
-        crusher.sideConfig().set(TransferKind.ITEM, RelativeSide.LEFT, IoMode.INPUT);
-        crusher.invalidateCapabilities();
+        helper.setBlock(SPOT, ModBlocks.CORROSION_CELL.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        MachineBlockEntity cell = helper.getBlockEntity(SPOT);
+        cell.sideConfig().setAll(TransferKind.ITEM, IoMode.DISABLED);
+        cell.sideConfig().set(TransferKind.ITEM, RelativeSide.LEFT, IoMode.INPUT);
+        cell.invalidateCapabilities();
         BlockPos at = helper.absolutePos(SPOT);
         Map<Direction, BlockCapabilityCache<IItemHandler, Direction>> pipes = new EnumMap<>(Direction.class);
         for (Direction side : Direction.values()) {

@@ -1,22 +1,26 @@
 package dev.symo.actualgenerators.processing;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Where every block of a Growth Chamber, a Drilling Rig and a Particle Collider goes, at each of
- * their three stops: an upright vessel, a tapered derrick, and arches over a tube.
+ * Where every block of a Growth Chamber, a Drilling Rig, a Particle Collider and a Resonance
+ * Crusher goes, at each of their three stops: an upright vessel, a tapered derrick, arches over a
+ * tube, and a tuning fork.
  * {@code NewMachineTests.everyShapeHasTheBlocksOfItsSheet} holds this to its counts.
  *
  * <p>Coordinates are local to the box: {@code x} from the left of somebody looking at the
  * controller, {@code y} up from the floor, {@code z} from the controller's wall to the back; the
  * controller is in the middle of the front of the floor, like every multiblock's.
- * {@link ShapedPlantBlockEntity} turns them into the world for a controller facing any way. A
- * spot that is not in {@link #partAt} belongs to nobody: anything may stand there.
+ * {@link #partAt(BlockPos, Direction, BlockPos)} turns them into the world for a controller facing
+ * any way. A spot that is not in {@link #partAt} belongs to nobody: anything may stand there.
  *
- * <p>Nine shapes, the largest of some six hundred blocks, each worked out once and kept.
+ * <p>Twelve shapes, the largest of some six hundred blocks, each worked out once and kept.
  */
 public final class PlantShape {
     /** What a spot of a shape holds. */
@@ -35,9 +39,26 @@ public final class PlantShape {
         TUBE,
         /** The strip round the box the beams meet in. */
         DETECTOR,
+        /** The course of coil at the foot of each prong of the fork. */
+        COIL,
         /** Has to be empty. */
         INSIDE
     }
+
+    /**
+     * One size of the fork.
+     *
+     * @param across from one prong's outside to the other's
+     * @param deep   from front to back
+     * @param beam   how high the beam is that the prongs stand on
+     * @param prong  how wide a prong is
+     * @param prongs how high the prongs are over the beam
+     */
+    private record Fork(int across, int deep, int beam, int prong, int prongs, int operations) {
+    }
+
+    private static final Fork[] FORK_SIZES = {null,
+            new Fork(3, 1, 1, 1, 3, 9), new Fork(5, 1, 1, 1, 6, 45), new Fork(7, 3, 2, 2, 9, 175)};
 
     /** Blocks from the middle of the ring to the middle of the tube, by stop. */
     private static final int[] RADIUS = {0, 6, 10, 14};
@@ -47,6 +68,7 @@ public final class PlantShape {
     private static final PlantShape[] CHAMBERS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
     private static final PlantShape[] RIGS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
     private static final PlantShape[] RINGS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
+    private static final PlantShape[] FORKS = new PlantShape[FORK_SIZES.length];
 
     private final int across;
     private final int tall;
@@ -82,6 +104,16 @@ public final class PlantShape {
     /** What stands at a spot, or null where the shape has nothing. */
     public Part partAt(int x, int y, int z) {
         return x < 0 || y < 0 || z < 0 || x >= across || y >= tall || z >= deep ? null : parts.get(key(x, y, z));
+    }
+
+    /** What stands at a place of the world, round a controller that looks this way, or null where the shape has nothing. */
+    public Part partAt(BlockPos controller, Direction facing, BlockPos pos) {
+        Direction back = facing.getOpposite();
+        Direction right = facing.getClockWise();
+        int dx = pos.getX() - controller.getX();
+        int dz = pos.getZ() - controller.getZ();
+        return partAt(dx * right.getStepX() + dz * right.getStepZ() + across / 2, pos.getY() - controller.getY(),
+                dx * back.getStepX() + dz * back.getStepZ());
     }
 
     private static int key(int x, int y, int z) {
@@ -127,6 +159,43 @@ public final class PlantShape {
             }
         }
         return new PlantShape(side, tall, side, room, parts);
+    }
+
+    // ------------------------------------------------------------------ the fork
+
+    /**
+     * A tuning fork on the ground: a beam of casing from side to side, and a prong on each end of it that begins with a
+     * course of coil and is casing above. What is crushed hangs between the prongs, so that gap is empty.
+     */
+    public static PlantShape fork(int stop) {
+        if (FORKS[stop] == null) {
+            FORKS[stop] = tuningFork(FORK_SIZES[stop]);
+        }
+        return FORKS[stop];
+    }
+
+    private static PlantShape tuningFork(Fork size) {
+        int tall = size.beam() + size.prongs();
+        Map<Integer, Part> parts = new HashMap<>();
+        for (int x = 0; x < size.across(); x++) {
+            boolean prong = x < size.prong() || x >= size.across() - size.prong();
+            for (int z = 0; z < size.deep(); z++) {
+                for (int y = 0; y < tall; y++) {
+                    parts.put(key(x, y, z), y < size.beam() ? Part.CASING : !prong ? Part.INSIDE : y == size.beam() ? Part.COIL : Part.CASING);
+                }
+            }
+        }
+        return new PlantShape(size.across(), tall, size.deep(), size.operations(), parts);
+    }
+
+    /** The lowest course of the gap between a fork's prongs: where the coils are. */
+    public static int overTheBeam(int stop) {
+        return FORK_SIZES[stop].beam();
+    }
+
+    /** Blocks between a fork's prongs. */
+    public static int betweenTheProngs(int stop) {
+        return FORK_SIZES[stop].across() - 2 * FORK_SIZES[stop].prong();
     }
 
     // ------------------------------------------------------------------ the rig

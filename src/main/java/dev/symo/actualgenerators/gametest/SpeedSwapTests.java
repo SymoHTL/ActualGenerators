@@ -119,11 +119,11 @@ public final class SpeedSwapTests {
                 machine -> machine.ticksForOperation(((CorrosionCellBlockEntity) machine).baseTicksPerStage()));
     }
 
-    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    @GameTest(template = ARENA, timeoutTicks = 600)
     public static void resonanceCrusherKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
-        EnergyBalanceTests.Rig rig = EnergyBalanceTests.resonanceCrusher(helper, MACHINE);
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.resonanceCrusher(helper, CORNER, ResonanceCrusherBlockEntity.MIN_STOP);
         swap(helper, "resonance_crusher", rig, MachineBlockEntity::progressFraction,
-                machine -> machine.ticksForOperation(((ResonanceCrusherBlockEntity) machine).baseTicksPerOperation()));
+                machine -> ((ResonanceCrusherBlockEntity) machine).duration());
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 600)

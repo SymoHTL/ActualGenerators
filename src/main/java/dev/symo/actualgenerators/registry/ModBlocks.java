@@ -220,15 +220,11 @@ public final class ModBlocks {
                 .sound(SoundType.METAL);
     }
 
-    /** Shakes ore apart at the frequency it rings at, once it has worked out what that is. */
+    /** Shakes ore apart at the frequency it rings at, once it has worked out what that is: the controller of a tuning fork. */
     public static final DeferredBlock<ResonanceCrusherBlock> RESONANCE_CRUSHER = BLOCKS.registerBlock(
             "resonance_crusher",
             ResonanceCrusherBlock::new,
-            BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_BROWN)
-                    .strength(3.5F)
-                    .requiresCorrectToolForDrops()
-                    .sound(SoundType.METAL));
+            shell());
 
     /** One end of a wireless network, stuck flat to the face of whatever it moves things for. */
     public static final DeferredBlock<LogicPadBlock> LOGIC_PAD = BLOCKS.registerBlock(

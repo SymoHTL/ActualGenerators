@@ -74,7 +74,7 @@ public final class MachineMemoryTests {
             Map.entry("photovore", 1_570L), Map.entry("geothermal_tap", 1_900L),
             Map.entry("tesla_array", 1_900L), Map.entry("crude_blast_furnace", 1_960L), Map.entry("electric_blast_furnace", 2_000L),
             Map.entry("chemical_reactor", 2_160L), Map.entry("refinery", 2_160L), Map.entry("growth_chamber", 2_160L),
-            Map.entry("particle_collider", 2_200L), Map.entry("drilling_rig", 2_370L), Map.entry("arc_pylon", 2_640L),
+            Map.entry("resonance_crusher", 2_320L), Map.entry("particle_collider", 2_200L), Map.entry("drilling_rig", 2_370L), Map.entry("arc_pylon", 2_640L),
             Map.entry("block_shifter", 4_800L), Map.entry("pump", 5_100L), Map.entry("harvester", 5_300L),
             Map.entry("flux_vault", 14_900L), Map.entry("stratum_tank", 15_000L), Map.entry("depot", 15_100L));
     /** Past a transfer pass, in which a machine looks at what stands beside it. */

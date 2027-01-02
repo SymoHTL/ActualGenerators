@@ -33,6 +33,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -125,6 +126,7 @@ public final class BenchStations {
                 new PadsFluidEnergy(),
                 new BlastFurnace(),
                 new ElectricFurnace(),
+                new Crusher(),
                 new ChemicalPlant(ChemicalRecipe.Kind.REFINING),
                 new ChemicalPlant(ChemicalRecipe.Kind.REACTING),
                 new ChemicalPlant(ChemicalRecipe.Kind.GROWING),
@@ -1111,6 +1113,66 @@ public final class BenchStations {
         }
     }
 
+    /** The Resonance Crusher at its largest with every upgrade in, iron ore kept in its hatch and the dust taken out every tick. */
+    private static final class Crusher extends Station {
+        private final MultiblockRigs.Fork fork = new MultiblockRigs.Fork(CORNER, ResonanceCrusherBlockEntity.MAX_STOP);
+        private final EnergyBalanceTests.Meter meter = new EnergyBalanceTests.Meter();
+        private @Nullable EnergyBalanceTests.Rig rig;
+
+        Crusher() {
+            super("resonance_crusher", "crushing");
+        }
+
+        @Override
+        public Vec3i claim() {
+            BlockPos size = fork.far().subtract(CORNER);
+            return new Vec3i(size.getX() + 5, size.getY() + 3, size.getZ() + 5);
+        }
+
+        @Override
+        void raise(GameTestHelper helper) {
+            rig = EnergyBalanceTests.resonanceCrusher(helper, CORNER, fork.stop());
+            rig.surround().run();
+            EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+        }
+
+        private ResonanceCrusherBlockEntity crusher() {
+            return (ResonanceCrusherBlockEntity) java.util.Objects.requireNonNull(rig).machine().get();
+        }
+
+        @Override
+        void opened() {
+            meter.reset();
+        }
+
+        @Override
+        void tick() {
+            EnergyBalanceTests.run(crusher(), java.util.Objects.requireNonNull(rig).upkeep(), meter);
+        }
+
+        @Override
+        String report() {
+            return String.format(Locale.ROOT, "%,.0f FE/t, a batch of %d, busy %d %%",
+                    -meter.perTick(), crusher().maxBatch(), meter.dutyPercent());
+        }
+
+        @Override
+        @Nullable String fault() {
+            ResonanceCrusherBlockEntity crusher = crusher();
+            if (!crusher.isFormed()) {
+                return "the crusher is not formed";
+            }
+            if (crusher.stop() != ResonanceCrusherBlockEntity.MAX_STOP) {
+                return "its stop is " + crusher.stop() + ", the largest is " + ResonanceCrusherBlockEntity.MAX_STOP;
+            }
+            String clipped = meter.clipped();
+            if (clipped != null) {
+                return clipped;
+            }
+            return meter.perTick() < 0 ? null : "it spent no power";
+        }
+    }
+
     /**
      * A chemical plant at its largest stop with every upgrade in, its inputs kept full and its
      * outputs emptied every tick, its buffer held at half: the Refinery making ethanol in lots of
@@ -1656,7 +1718,6 @@ public final class BenchStations {
             add("photovore", EnergyBalanceTests.photovore(helper, plot(2)));
             add("spawner_siphon", EnergyBalanceTests.spawnerSiphon(helper, plot(3), false));
             add("enchantment_combustor", EnergyBalanceTests.enchantmentCombustor(helper, plot(4)));
-            add("resonance_crusher", EnergyBalanceTests.resonanceCrusher(helper, plot(5)));
             add("crystal_charger", EnergyBalanceTests.crystalCharger(helper, plot(6)));
             add("block_shifter", WorldMachineRigs.blockShifter(helper, plot(9)));
             add("harvester", WorldMachineRigs.harvester(helper, plot(10), true));

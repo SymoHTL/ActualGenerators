@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
@@ -574,6 +575,10 @@ public final class BoxHardeningTests {
                         String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
                         level.setBlock(at, block.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST), UNHEARD);
                         MultiblockControllerBlockEntity controller = box(helper, chunk.of(14, 100, 8));
+                        for (Extent slider : controller.previewBounds()[1].getX() < chunk.at(16, 0, 0).getX() ? controller.sliders() : new Extent[0]) {
+                            // The smallest fork is one block deep and ends in this chunk.
+                            controller.setPreviewSize(slider, controller.sliderMax(slider));
+                        }
                         helper.assertTrue(controller.previewBounds()[1].getX() >= chunk.at(16, 0, 0).getX(), "the rig: the box of " + name + " reaches the next chunk");
                         asked[0]++;
                         controller.startBuild(player);

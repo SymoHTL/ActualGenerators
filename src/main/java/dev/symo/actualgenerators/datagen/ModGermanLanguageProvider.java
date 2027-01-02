@@ -169,7 +169,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.coupler.left", "%s FE übrig");
         add("gui.actualgenerators.coupler.progress", "Aktiver Kristall: %s%% verbraucht");
         add("gui.actualgenerators.coupler.toggle", "Klick: umschalten");
-        add("gui.actualgenerators.crusher.batch", "Mahlt %s auf einmal");
         add("gui.actualgenerators.area", "Zone: %s");
         add("gui.actualgenerators.area.name", "Zone:");
         add("gui.actualgenerators.area.lies", "Zone: %1$s, %2$s");
@@ -219,9 +218,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.pump.fill", "Blöcke, die die Löcher füllen; leer bleibt dort Luft");
         add("gui.actualgenerators.arc_pylon.drink", "Leere Hand: %s Erfahrungspunkte trinken");
         add("gui.actualgenerators.arc_pylon.drink.one", "Leere Hand: %s Erfahrungspunkt trinken");
-        add("gui.actualgenerators.crusher.calibrating", "Kalibrierung läuft");
-        add("gui.actualgenerators.crusher.calibrating.hint", "Der erste Lauf mit einem Material dauert länger und gibt keinen Bonus");
-        add("gui.actualgenerators.crusher.tuned", "Material: Abgestimmt");
+        add("gui.actualgenerators.crusher.calibrating", "Kalibrierung: %s Hz");
+        add("gui.actualgenerators.crusher.calibrating.hint", "Der erste Lauf mit einem neuen Material mahlt ein Erz, dauert länger und gibt keinen Bonus");
+        add("gui.actualgenerators.crusher.tuned", "Abgestimmt: %s Hz");
+        add("gui.actualgenerators.crusher.preview.label", "Größe %s · %s · %s auf einmal");
+        add("message.actualgenerators.crusher.handed_back", "Du hast die Items des alten Resonanzbrechers zurück");
         add("gui.actualgenerators.cycle.hint", "Klick: weiter · Rechtsklick: zurück");
         add("gui.actualgenerators.depth", "Tiefe: %s / %s");
         add("gui.actualgenerators.depth.hint", "Wasserquellen über dem Generator");
@@ -414,8 +415,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.tag", "Alles in %s");
         add("gui.actualgenerators.food", "Lichter: %s");
         add("gui.actualgenerators.food.hint", "Er frisst das nächste zuerst");
-        add("gui.actualgenerators.frequency", "Frequenz: %s Hz");
-        add("gui.actualgenerators.frequency.none", "Frequenz: -");
         add("gui.actualgenerators.halt.buffer_full", "Energiepuffer voll");
         add("gui.actualgenerators.halt.no_crystal", "Kein Kristall");
         add("gui.actualgenerators.halt.no_ore", "Hier ist kein Erz");
@@ -1239,7 +1238,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.netherite", "Netherit");
         add("gui.actualgenerators.tier.none", "Keine Stufe");
         add("gui.actualgenerators.tier.slot", "Stufe: %s");
-        add("gui.actualgenerators.tier.speed", "Geschwindigkeit: x%s");
         add("gui.actualgenerators.tier.ultimate", "Ultimativ");
         add("gui.actualgenerators.upgrade.batch", "Charge: %s %s");
         add("gui.actualgenerators.upgrade.buffer", "Puffer: %s FE %s");
@@ -1330,6 +1328,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.machine_card.not_here", "Du darfst diese Maschine nicht einrichten");
         add("gui.actualgenerators.machine_card.copied", "Kopie: %s");
         add("gui.actualgenerators.machine_card.copied.nothing", "Hier gibt es nichts zu kopieren");
+        add("gui.actualgenerators.machine_card.copied.settings", "alle Einstellungen");
         add("gui.actualgenerators.machine_card.copied.sides", "Seiten");
         add("gui.actualgenerators.machine_card.copied.redstone", "Redstone");
         add("gui.actualgenerators.machine_card.copied.work", "Optionen");
@@ -1775,7 +1774,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.blocks_left", "Reicht im Blockversetzer noch für %s Blöcke");
         add("item.actualgenerators.blocks_left.one", "Reicht im Blockversetzer noch für %s Block");
         add("item.actualgenerators.tier_upgrade.tooltip.area", "Maschine mit Zone: bis zu %s Blöcke pro Seite, Charge x%s");
-        add("item.actualgenerators.tier_upgrade.tooltip", "Maschine: Geschwindigkeit x%s, Charge x%s · Pad: %s Items/t, %s mB/t, %s FE/t");
+        add("item.actualgenerators.tier_upgrade.tooltip", "Logik-Pad: %s Items/t, %s mB/t, %s FE/t");
         add("item.actualgenerators.tungsten_dust", "Wolframstaub");
         add("item.actualgenerators.tungsten_ingot", "Wolframbarren");
         add("item.actualgenerators.ultimate_tier_upgrade", "Ultimatives Stufen-Upgrade");
@@ -1891,6 +1890,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.share.1", "Bis zu %s%%");
         add("jei.actualgenerators.calculator.note.share.2", "des Erzes");
         add("jei.actualgenerators.calculator.note.share.3", "ohne Karte");
+        add("jei.actualgenerators.calculator.note.bonus.1", "%s%% Bonus");
+        add("jei.actualgenerators.calculator.note.bonus.2", "dabei, nach");
+        add("jei.actualgenerators.calculator.note.bonus.3", "dem ersten");
         add("jei.actualgenerators.calculator.a_minute", "%s pro Minute");
         add("jei.actualgenerators.calculator.set.hint", "Rate eingeben und kleinste Größe finden");
         add("jei.actualgenerators.calculator.tab.blocks.hint", "Woraus sie gebaut ist");

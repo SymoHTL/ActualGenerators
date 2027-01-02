@@ -20,9 +20,9 @@ You need:
 <GameScene zoom="4" interactive={true}>
   <Block id="actualgenerators:surge_bank" x="4" p:facing="north" />
   <Pad x="4" z="-1" side="south" sends="1" />
-  <Block id="actualgenerators:resonance_crusher" x="0" z="1" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="1" z="1" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="2" z="1" p:facing="north" />
+  <Block id="actualgenerators:crystal_charger" x="0" z="1" p:facing="north" />
+  <Block id="actualgenerators:crystal_charger" x="1" z="1" p:facing="north" />
+  <Block id="actualgenerators:crystal_charger" x="2" z="1" p:facing="north" />
   <Pad x="0" y="1" z="1" side="down" receives="1" />
   <Pad x="1" y="1" z="1" side="down" receives="1" />
   <Pad x="2" y="1" z="1" side="down" receives="1" />
@@ -38,7 +38,7 @@ You need:
 ## Setup
 
 1. Place a pad on your generator or energy storage. Choose a side that outputs energy.
-2. Place a pad on each machine.
+2. Place a pad on each machine. On a multiblock, place it on the Energy Input Hatch.
 3. Create a [network](../logic-pads/networks.md) with the Linking Tool and use the tool on each pad.
 4. Open the pad on the energy source. In the **Energy** tab, turn on **Out** and set its redstone mode to **Always**.
 5. Open the pad on one machine. In the **Energy** tab, turn on **In**.

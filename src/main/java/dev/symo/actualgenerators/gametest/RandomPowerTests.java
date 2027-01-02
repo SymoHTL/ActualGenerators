@@ -452,7 +452,7 @@ public final class RandomPowerTests {
                 case 0, 1, 2 -> ModBlocks.SURGE_BANK.get();
                 case 3, 4, 5 -> ModBlocks.CRYSTAL_CHARGER.get();
                 case 6 -> ModBlocks.ENERGY_INJECTOR.get();
-                default -> ModBlocks.RESONANCE_CRUSHER.get();
+                default -> ModBlocks.CORROSION_CELL.get();
             };
             level.setBlock(at, block.defaultBlockState().setValue(MachineBlock.FACING, Direction.Plane.HORIZONTAL.getRandomDirection(random)), Block.UPDATE_ALL);
             if (random.nextInt(3) == 0 && level.getBlockEntity(at) instanceof MachineBlockEntity machine) {

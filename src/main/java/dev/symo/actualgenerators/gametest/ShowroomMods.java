@@ -6,9 +6,9 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -147,11 +147,13 @@ public final class ShowroomMods extends BenchStations.Station {
     private static final BlockPos SFM_CELL = new BlockPos(3, 3, 6);
     private static final BlockPos SFM_MANAGER = new BlockPos(1, 3, 7);
     private static final BlockPos SFM_ORE = new BlockPos(2, 3, 8);
-    private static final BlockPos SFM_CRUSHER = SFM_ORE.east();
-    private static final BlockPos SFM_DUST = SFM_CRUSHER.east();
-    private static final BlockPos LEVER = new BlockPos(7, 5, 8);
+    /** On the two barrels, its hatches at a second row of cables and one that goes up beside the prong. */
+    private static final MultiblockRigs.Fork SFM_CRUSHER = MultiblockRigs.Fork.at(SFM_ORE.east().above());
+    private static final BlockPos SFM_DUST = SFM_ORE.east(2);
+    private static final BlockPos LEVER = new BlockPos(8, 5, 9);
     private static final BlockPos FUNNEL = new BlockPos(8, 5, 8);
-    private static final BlockPos CREATE_CRUSHER = FUNNEL.above();
+    /** Its output hatch on the funnel. */
+    private static final MultiblockRigs.Fork CREATE_CRUSHER = MultiblockRigs.Fork.at(FUNNEL.west().above());
     private static final BlockPos HOPPER = new BlockPos(8, 2, 8);
     private static final BlockPos FUNNEL_CHEST = HOPPER.east();
     private static final BlockPos ORE_CHEST = new BlockPos(12, 3, 7);
@@ -169,7 +171,7 @@ public final class ShowroomMods extends BenchStations.Station {
     private static final BlockPos TERMINAL_CABLE = INTERFACE.south();
     private static final BlockPos CPU_SMALL = DRIVE.north();
     private static final BlockPos CPU_LARGE = new BlockPos(8, 3, 12);
-    private static final BlockPos AE_CRUSHER = new BlockPos(6, 3, 16);
+    private static final MultiblockRigs.Fork AE_CRUSHER = MultiblockRigs.Fork.at(new BlockPos(6, 3, 16));
     private static final List<BlockPos> INFUSERS = List.of(new BlockPos(9, 3, 18), new BlockPos(12, 3, 18),
             new BlockPos(15, 3, 18), new BlockPos(18, 3, 18));
     private static final BlockPos BRIDGE_BANK = new BlockPos(13, 3, 13);
@@ -351,10 +353,16 @@ public final class ShowroomMods extends BenchStations.Station {
         for (int x = 2; x <= 4; x++) {
             CompatTests.click(helper, player, new ItemStack(sfmCable), new BlockPos(x, 2, 7), Direction.UP, true);
             CompatTests.assertStands(helper, new BlockPos(x, 3, 7), sfmCable);
+            CompatTests.click(helper, player, new ItemStack(sfmCable), new BlockPos(x, 3, 7), Direction.UP, true);
+            CompatTests.assertStands(helper, new BlockPos(x, 4, 7), sfmCable);
+        }
+        for (BlockPos up = SFM_CRUSHER.itemOut().north(); up.getY() < SFM_CRUSHER.power().getY(); up = up.above()) {
+            CompatTests.click(helper, player, new ItemStack(sfmCable), up, Direction.UP, true);
+            CompatTests.assertStands(helper, up.above(), sfmCable);
         }
         CompatTests.assertStands(helper, SFM_MANAGER, managerBlock);
         helper.setBlock(SFM_ORE, Blocks.BARREL);
-        helper.setBlock(SFM_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get());
+        SFM_CRUSHER.build(helper, MachineTier.NONE);
         helper.setBlock(SFM_DUST, Blocks.BARREL);
         take(ShowroomStations.pad(helper, SFM_ORE.south(), Direction.NORTH, showroom), ORE, TransferKind.ITEM,
                 ShowroomStations.KEEP);
@@ -362,19 +370,20 @@ public final class ShowroomMods extends BenchStations.Station {
                 "NAME \"showroom\"",
                 "EVERY 20 TICKS DO",
                 "    INPUT FROM ore",
-                "    OUTPUT TO crusher",
+                "    OUTPUT TO ore_hatch",
                 "END",
                 "EVERY 20 TICKS DO",
-                "    INPUT FROM crusher",
+                "    INPUT FROM dust_hatch",
                 "    OUTPUT TO dust",
                 "END",
                 "EVERY TICK DO",
                 "    INPUT fe:: FROM cell",
-                "    OUTPUT fe:: TO crusher",
+                "    OUTPUT fe:: TO power_hatch",
                 "END");
         ItemStack disk = new ItemStack(item("sfm:disk"));
         Object labels = call(CompatTests.SFM_LABELS, null, "empty");
-        for (var label : List.of(java.util.Map.entry("ore", SFM_ORE), java.util.Map.entry("crusher", SFM_CRUSHER),
+        for (var label : List.of(java.util.Map.entry("ore", SFM_ORE), java.util.Map.entry("ore_hatch", SFM_CRUSHER.itemIn()),
+                java.util.Map.entry("dust_hatch", SFM_CRUSHER.itemOut()), java.util.Map.entry("power_hatch", SFM_CRUSHER.power()),
                 java.util.Map.entry("dust", SFM_DUST), java.util.Map.entry("cell", SFM_CELL))) {
             call(CompatTests.SFM_LABELS, labels, "add", label.getKey(), helper.absolutePos(label.getValue()));
         }
@@ -382,18 +391,17 @@ public final class ShowroomMods extends BenchStations.Station {
         call("ca.teamdman.sfm.common.item.DiskItem", null, "setProgram", disk, program);
         call(CompatTests.SFM_MANAGER, helper.getBlockEntity(SFM_MANAGER), "setItem", 0, disk);
 
-        helper.setBlock(LEVER.below(2), Blocks.STONE);
         helper.setBlock(LEVER.below(), Blocks.STONE);
         helper.setBlock(LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
                 .setValue(LeverBlock.FACING, Direction.EAST).setValue(LeverBlock.POWERED, true));
-        ShowroomStations.machine(helper, CREATE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-        ShowroomStations.upgrade(helper, CREATE_CRUSHER, UpgradeType.STACK, 64);
-        ShowroomStations.upgrade(helper, CREATE_CRUSHER, UpgradeType.SPEED, 64);
-        PadFace onTop = ShowroomStations.pad(helper, CREATE_CRUSHER.above(), Direction.DOWN, showroom);
-        take(onTop, ORE, TransferKind.ITEM, 2 * ShowroomStations.KEEP);
-        take(onTop, POWER, TransferKind.ENERGY, 0);
+        CREATE_CRUSHER.build(helper, MachineTier.NONE);
+        ShowroomStations.upgrade(helper, CREATE_CRUSHER.controller(), UpgradeType.STACK, 64);
+        ShowroomStations.upgrade(helper, CREATE_CRUSHER.controller(), UpgradeType.SPEED, 64);
+        take(ShowroomStations.pad(helper, CREATE_CRUSHER.itemIn().below(), Direction.UP, showroom), ORE, TransferKind.ITEM,
+                2 * ShowroomStations.KEEP);
+        take(ShowroomStations.pad(helper, CREATE_CRUSHER.power().south(), Direction.NORTH, showroom), POWER, TransferKind.ENERGY, 0);
         // Set by its state: which way a click turns a funnel is Create's business, and the rig
-        // needs this one. Facing down off the crusher's bottom, pulling, held by the lever.
+        // needs this one. Facing down off the output hatch, pulling, held by the lever.
         BlockState funnel = block("create:andesite_funnel").defaultBlockState();
         funnel = with(funnel, "facing", "down");
         funnel = with(funnel, "extracting", "true");
@@ -460,11 +468,10 @@ public final class ShowroomMods extends BenchStations.Station {
         take(alloyDoor, RESULTS, TransferKind.ITEM, 0);
         door(ShowroomStations.pad(helper, PROVIDER_ALLOY.above(), Direction.DOWN, network), INFUSING, TransferKind.ITEM);
 
-        helper.setBlock(AE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get());
-        PadFace crusherTop = ShowroomStations.pad(helper, AE_CRUSHER.above(), Direction.DOWN, showroom);
-        take(crusherTop, CRUSH_JOB, TransferKind.ITEM, 0);
-        take(crusherTop, POWER, TransferKind.ENERGY, 0);
-        send(ShowroomStations.pad(helper, AE_CRUSHER.below(), Direction.UP, showroom), RESULTS, TransferKind.ITEM);
+        AE_CRUSHER.build(helper, MachineTier.NONE);
+        take(ShowroomStations.pad(helper, AE_CRUSHER.itemIn().south(), Direction.NORTH, showroom), CRUSH_JOB, TransferKind.ITEM, 0);
+        take(ShowroomStations.pad(helper, AE_CRUSHER.power().south(), Direction.NORTH, showroom), POWER, TransferKind.ENERGY, 0);
+        send(ShowroomStations.pad(helper, AE_CRUSHER.itemOut().south(), Direction.NORTH, showroom), RESULTS, TransferKind.ITEM);
 
         for (BlockPos infuser : INFUSERS) {
             CompatTests.place(helper, infuser, "mekanism:metallurgic_infuser", Direction.SOUTH);
@@ -733,7 +740,7 @@ public final class ShowroomMods extends BenchStations.Station {
         Object state = call(CompatTests.SFM_MANAGER, helper.getBlockEntity(SFM_MANAGER), "getState");
         watch.see("Super Factory Manager runs its program", "RUNNING".equals(String.valueOf(state)), now, String.valueOf(state));
         watch.see("iron dust in the manager's barrel", heldBy(helper, SFM_DUST, dust) > 0, now);
-        watch.see("the funnel's crusher holds more than a stack of dust", heldBy(helper, CREATE_CRUSHER, dust) > 64, now);
+        watch.see("the funnel's crusher holds more than a stack of dust", heldBy(helper, CREATE_CRUSHER.itemOut(), dust) > 64, now);
 
         Object grid = call(AE2_PROVIDER_LOGIC, providerAt(helper, PROVIDER_DUST), "getGrid");
         boolean powered = grid != null && Boolean.TRUE.equals(call("appeng.api.networking.energy.IEnergyService",
@@ -827,7 +834,7 @@ public final class ShowroomMods extends BenchStations.Station {
         Item dust = ModItems.IRON_DUST.get();
         if (heldBy(helper(), FUNNEL_CHEST, dust) <= 0) {
             throw new GameTestAssertException("the funnel drops the crusher's dust into the hopper and on into the chest: "
-                    + heldBy(helper(), CREATE_CRUSHER, dust) + " dust in the crusher, the funnel "
+                    + heldBy(helper(), CREATE_CRUSHER.itemOut(), dust) + " dust in the crusher, the funnel "
                     + helper().getBlockState(FUNNEL));
         }
     }

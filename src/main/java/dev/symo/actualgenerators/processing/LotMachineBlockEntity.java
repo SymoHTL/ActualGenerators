@@ -16,15 +16,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * A multiblock that works in lots on FE and comes in three sizes: the Electric Blast Furnace and
- * the chemical plants.
+ * A multiblock that works in lots on FE and comes in three sizes: the Electric Blast Furnace, the
+ * Resonance Crusher and the chemical plants.
  *
  * <p><b>The shape</b> is one slider with three stops: stop N is {@link #sideAt} across,
  * {@link #deepAt} deep and {@link #tallAt} tall, with the controller in the middle of the bottom
@@ -196,6 +198,18 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
             }
         }
         return corners;
+    }
+
+    /** The places between two corners that pass, the farthest from the controller in front. */
+    protected final List<BlockPos> farthestFirst(BlockPos min, BlockPos max, Predicate<BlockPos> wanted) {
+        List<BlockPos> spots = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+            if (wanted.test(pos)) {
+                spots.add(pos.immutable());
+            }
+        }
+        spots.sort(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(worldPosition)).reversed());
+        return spots;
     }
 
     // ------------------------------------------------------------------ the lot

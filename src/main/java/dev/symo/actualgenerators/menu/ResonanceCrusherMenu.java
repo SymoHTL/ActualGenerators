@@ -1,31 +1,38 @@
 package dev.symo.actualgenerators.menu;
 
-import net.minecraft.network.chat.Component;
-import java.util.List;
-
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
 
-public class ResonanceCrusherMenu extends InOutMachineMenu<ResonanceCrusherBlockEntity> {
-    /** The frequency of whatever is loaded, or zero when it is nothing the crusher can crush. */
-    public static final int DATA_FREQUENCY = IN_OUT_DATA_SIZE;
+import java.util.List;
+
+/**
+ * The crusher's window: the Electric Blast Furnace's, with the frequency of what it is at in the place of the heat, and
+ * whether it has worked that frequency out yet. No item slots: the hatches are the doors.
+ */
+public class ResonanceCrusherMenu extends MultiblockControllerMenu<ResonanceCrusherBlockEntity> {
+    public static final int DATA_PROGRESS_PERMILLE = MULTIBLOCK_DATA_SIZE;
+    /** The frequency of what is in work, or zero between lots. */
+    public static final int DATA_FREQUENCY = MULTIBLOCK_DATA_SIZE + 1;
     /** 1 once the crusher knows that frequency, 0 while it is still working it out. */
-    public static final int DATA_TUNED = IN_OUT_DATA_SIZE + 1;
-    /** How many items the current operation is taking on. */
-    public static final int DATA_BATCH = IN_OUT_DATA_SIZE + 2;
-    public static final int DATA_SIZE = IN_OUT_DATA_SIZE + 3;
+    public static final int DATA_TUNED = MULTIBLOCK_DATA_SIZE + 2;
+    public static final int DATA_LOT = MULTIBLOCK_DATA_SIZE + 3;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 4;
+
+    /** Amber while it is learning a material, green once it knows it. */
+    private static final int CALIBRATING_COLOUR = WindowColours.rgb(WindowColours.WAITS);
+    private static final int TUNED_COLOUR = WindowColours.rgb(WindowColours.GOOD);
 
     /** Server side: reads live values straight off the machine. */
-    public ResonanceCrusherMenu(int containerId,
-                                Inventory playerInventory,
-                                ResonanceCrusherBlockEntity machine) {
+    public ResonanceCrusherMenu(int containerId, Inventory playerInventory, ResonanceCrusherBlockEntity machine) {
         this(containerId, playerInventory, machine, new MachineData(machine));
     }
 
@@ -48,8 +55,13 @@ public class ResonanceCrusherMenu extends InOutMachineMenu<ResonanceCrusherBlock
     }
 
     @Override
-    public boolean arrowOpensRecipes() {
+    protected boolean showsProgress() {
         return true;
+    }
+
+    @Override
+    public double progress() {
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     public int frequency() {
@@ -60,67 +72,48 @@ public class ResonanceCrusherMenu extends InOutMachineMenu<ResonanceCrusherBlock
         return data.get(DATA_TUNED) != 0;
     }
 
-    public int currentBatch() {
-        return data.get(DATA_BATCH);
+    /** Ores in the running lot. */
+    public int lot() {
+        return data.get(DATA_LOT);
     }
 
-    /** FE/t the crusher is drawing, as a positive number — the readout says what it costs. */
-    public int energyPerTick() {
-        return Math.abs(energyRate());
+    /** Ores at a time: the box's, times the stack upgrades. */
+    public int batch() {
+        return machine.maxBatch();
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<ResonanceCrusherBlockEntity> {
+    private static class MachineData extends MultiblockData<ResonanceCrusherBlockEntity> {
         MachineData(ResonanceCrusherBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
+        protected int own(int index) {
             return switch (index) {
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_FREQUENCY -> machine.frequency();
                 case DATA_TUNED -> machine.isTuned() ? 1 : 0;
-                case DATA_BATCH -> machine.currentBatch();
+                case DATA_LOT -> machine.lot();
                 default -> 0;
             };
         }
     }
 
-    /** Amber while it is learning a material, green once it knows it. */
-    private static final int CALIBRATING_COLOUR = WindowColours.rgb(WindowColours.WAITS);
-    private static final int TUNED_COLOUR = WindowColours.rgb(WindowColours.GOOD);
-
-    /**
-     * The crusher's lines sit under the slots rather than beside them: its middle is full of
-     * items, so the standard readout column would be drawn over the input.
-     */
-    @Override
-    public MachineLayout.Box readoutBox(int line) {
-        return MachineLayout.belowSlots(line);
-    }
-
-    @Override
-    public int readoutLineCount() {
-        return 2;
-    }
-
     @Override
     public List<Component> readoutLines() {
-        int frequency = frequency();
-        Component first = frequency > 0
-                ? Component.translatable("gui.actualgenerators.frequency", Numbers.grouped(frequency))
-                : Component.translatable("gui.actualgenerators.frequency.none");
-        Component second;
-        if (frequency <= 0) {
-            second = Component.translatable("gui.actualgenerators.draw", TextWidth.number(energyPerTick()));
-        } else if (isTuned()) {
-            second = Component.translatable("gui.actualgenerators.crusher.tuned")
-                    .withStyle(style -> style.withColor(TUNED_COLOUR));
-        } else {
-            second = Component.translatable("gui.actualgenerators.crusher.calibrating")
-                    .withStyle(style -> style.withColor(CALIBRATING_COLOUR));
+        MultiblockControllerBlockEntity.Structure structure = structure();
+        if (structure == null) {
+            return unformedLines();
         }
-        return List.of(first, second);
+        int frequency = frequency();
+        if (frequency <= 0) {
+            return List.of(sizeLine(structure), batchLine(batch()));
+        }
+        boolean knows = isTuned();
+        return List.of(sizeLine(structure), batchLine(batch()),
+                Component.translatable(knows ? "gui.actualgenerators.crusher.tuned" : "gui.actualgenerators.crusher.calibrating",
+                                Numbers.grouped(frequency))
+                        .withStyle(style -> style.withColor(knows ? TUNED_COLOUR : CALIBRATING_COLOUR)));
     }
 }

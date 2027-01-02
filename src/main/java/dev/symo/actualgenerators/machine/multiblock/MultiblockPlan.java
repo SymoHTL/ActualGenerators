@@ -16,9 +16,12 @@ import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
+import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -80,8 +83,9 @@ public final class MultiblockPlan {
      * @param ticks  one operation's own ticks, before heat, height and upgrades
      * @param heat   the heat the recipe asks for, or for the collider the beam in TeV; nought where neither is a thing
      * @param factor what a generator's rating is multiplied by, or the FE one item is worth
-     * @param share  the part of its operations that give what it makes: under one for an ore a
-     *               Drilling Rig brings up beside the others of its chunk
+     * @param share  how much of what it makes an operation gives on the average: under one for an ore a
+     *               Drilling Rig brings up beside the others of its chunk, over one for the bonus of a crusher that
+     *               knows its material
      */
     public record Choice(String key, List<Stream> streams, int ticks, int heat, double factor, double share) {
         public Choice(String key, List<Stream> streams, int ticks, int heat, double factor) {
@@ -105,7 +109,7 @@ public final class MultiblockPlan {
      * @param lot   operations at a time
      * @param ticks how long a lot takes; neither is a thing to show for a {@link #continuous} machine
      * @param fe    FE a tick, spent by a consumer and made by a generator
-     * @param share the choice's own: every operation takes, that part of them makes
+     * @param share the choice's own: every operation takes all it needs, and makes that much of what it says
      */
     public record Figures(int lot, int ticks, long fe, double share) {
         public Figures(int lot, int ticks, long fe) {
@@ -302,7 +306,7 @@ public final class MultiblockPlan {
             return ModBlocks.STORAGE_RINGS.get(round).get();
         }
         Block wanted = controller.wantedAt(box.min(), box.max(), pos);
-        return wanted instanceof HeatingCoilBlock ? coil() : wanted;
+        return hasCoils() && wanted instanceof HeatingCoilBlock ? coil() : wanted;
     }
 
     /** Whether a block is one the player fills the inside with, which the shape itself does not ask for. */
@@ -393,6 +397,10 @@ public final class MultiblockPlan {
                     choices.add(choice(holder.value()));
                 }
             }
+        } else if (controller instanceof ResonanceCrusherBlockEntity) {
+            for (RecipeHolder<CrushingRecipe> holder : recipes.getAllRecipesFor(ModRecipes.CRUSHING.get())) {
+                choices.add(choice(holder.value()));
+            }
         } else if (controller instanceof GeothermalTapBlockEntity) {
             choices.add(brine());
         } else if (controller instanceof TeslaArrayBlockEntity) {
@@ -417,6 +425,13 @@ public final class MultiblockPlan {
     public static Choice choice(BlastSmeltingRecipe recipe) {
         return new Choice("", streams(recipe.ingredients(), recipe.fluidIngredients(), recipe.results(), recipe.fluidResults()),
                 recipe.ticks(), recipe.heat(), 0);
+    }
+
+    /** As a crusher that knows the material does it, with the bonus it shakes loose on the average. */
+    public static Choice choice(CrushingRecipe recipe) {
+        double bonus = ResonanceCrusherBlockEntity.bonusChance() / Math.max(1, recipe.result().getCount());
+        return new Choice("", streams(recipe.ingredients(), List.of(), List.of(recipe.result()), List.of()),
+                ResonanceCrusherBlockEntity.knownTicks(recipe), 0, 0, 1 + bonus);
     }
 
     private static List<Stream> streams(List<SizedIngredient> items, List<SizedFluidIngredient> fluids,
@@ -469,7 +484,7 @@ public final class MultiblockPlan {
             return new Figures((int) Math.min(Integer.MAX_VALUE, GeothermalTapBlockEntity.brineWorth(rated, plates)),
                     (int) Math.min(Integer.MAX_VALUE, GeothermalTapBlockEntity.energyPerBrineMillibucket()), rated);
         }
-        int lot = (controller instanceof ChemicalPlantBlockEntity plant ? plant.operationsIn(box)
+        int lot = (controller instanceof LotMachineBlockEntity machine ? machine.operationsIn(box)
                 : CrudeBlastFurnaceBlockEntity.batchFor(box.interior())) * tuning.maxBatch(upgrades(UpgradeType.STACK));
         double speed = tuning.totalSpeedMultiplier(upgrades(UpgradeType.SPEED), upgrades(UpgradeType.OVERCLOCK), 1);
         if (burnsFuel()) {
@@ -480,6 +495,9 @@ public final class MultiblockPlan {
         if (controller instanceof ElectricBlastFurnaceBlockEntity) {
             base = ElectricBlastFurnaceBlockEntity.energyPerItemTickAt(coil().heat());
             ticks = ElectricBlastFurnaceBlockEntity.ticksAtHeat(choice.ticks(), choice.heat(), coil().heat());
+        } else if (controller instanceof ResonanceCrusherBlockEntity) {
+            base = ResonanceCrusherBlockEntity.energyPerOreTick();
+            ticks = choice.ticks();
         } else {
             ChemicalPlantBlockEntity plant = (ChemicalPlantBlockEntity) controller;
             int[] rate = plant.rateFor(choice.heat());

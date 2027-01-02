@@ -538,8 +538,13 @@ public final class CraftingTests {
             Recipe<?> recipe = holder.value();
             RecipeType<?> type = recipe.getType();
             if (type == ModRecipes.CRUSHING.get()) {
-                if (!has(ModItems.RESONANCE_CRUSHER.get())) {
-                    return "needs the Resonance Crusher, which cannot be had";
+                // Every block of the smallest, and the three hatches without which it does nothing.
+                List<ItemLike> parts = new ArrayList<>(List.of(ModItems.ITEM_INPUT_HATCH, ModItems.ITEM_OUTPUT_HATCH, ModItems.ENERGY_INPUT_HATCH));
+                parts.addAll(MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get()).blocks().keySet());
+                for (ItemLike part : parts) {
+                    if (!has(part.asItem())) {
+                        return "needs the Resonance Crusher, and " + BuiltInRegistries.ITEM.getKey(part.asItem()) + " cannot be had";
+                    }
                 }
             } else if (type == ModRecipes.BLAST_SMELTING.get()) {
                 int heat = recipe instanceof BlastSmeltingRecipe blast ? blast.heat() : 1;

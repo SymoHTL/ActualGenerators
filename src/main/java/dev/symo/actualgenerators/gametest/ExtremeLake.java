@@ -50,7 +50,7 @@ public final class ExtremeLake extends ExtremeBuild {
     private static final BlockPos LEVER = LEVER_PAD_ON.offset(1, 0, -1);
     /** What a Pump with everything in it drains in a tick, once its Overclock Upgrades are warm. */
     static final int BUCKETS = 63;
-    /** Past the extreme farm, the Crushers and the mob farm. */
+    /** Past the extreme farm, the Crusher and the mob farm. */
     private static final int FROM_THE_BASE = 210;
 
     public ExtremeLake() {

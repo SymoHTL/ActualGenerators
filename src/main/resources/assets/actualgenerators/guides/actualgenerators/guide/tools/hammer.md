@@ -31,7 +31,7 @@ Put the Hammer and one of these items into a crafting grid. Each craft makes 1 d
 
 The Hammer breaks after 64 crafts. You cannot repair it.
 
-The [Resonance Crusher](../machines/resonance-crusher.md) makes 2 dusts from each raw ore, so build it early.
+The [Resonance Crusher](../multiblocks/resonance-crusher.md) makes 2 dusts from each raw ore, so build it early.
 
 <RecipeFor id="hammer" />
 
@@ -44,5 +44,5 @@ Generator, the Tuning Drill, several modules and more.
 
 ## See also
 
-- [Resonance Crusher](../machines/resonance-crusher.md)
+- [Resonance Crusher](../multiblocks/resonance-crusher.md)
 - [Metals and Dusts](../materials/metals.md)

@@ -16,9 +16,9 @@ import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.processing.BlastMode;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -246,16 +246,16 @@ public final class AutoIoTests {
         ServerLevel level = helper.getLevel();
         BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
-        BlockPos crusher = hatch.east();
+        BlockPos charger = hatch.east();
         helper.startSequence()
                 .thenExecute(() -> {
                     MultiblockRigs.buildTap(helper, CORNER, 5, 5, pos -> !pos.equals(hatch));
                     helper.setBlock(hatch, ModBlocks.ENERGY_OUTPUT_HATCH.get());
-                    helper.setBlock(crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    helper.setBlock(charger, ModBlocks.CRYSTAL_CHARGER.get());
                 })
                 .thenExecuteAfter(5, () -> {
                     GeothermalTapBlockEntity entity = helper.getBlockEntity(tap);
-                    helper.assertTrue(entity.isFormed(), "the tap formed with the crusher standing past the cap");
+                    helper.assertTrue(entity.isFormed(), "the tap formed with the charger standing past the cap");
                     for (ChunkPos under : entity.tappedChunks()) {
                         HeatPockets.get(level).set(under, POCKET, POCKET, level.getGameTime());
                     }
@@ -263,13 +263,13 @@ public final class AutoIoTests {
                 .thenExecuteAfter(60, () -> {
                     GeothermalTapBlockEntity entity = helper.getBlockEntity(tap);
                     helper.assertTrue(entity.energyStorage().stored() > 0, "the tap made something");
-                    ResonanceCrusherBlockEntity target = helper.getBlockEntity(crusher);
+                    CrystalChargerBlockEntity target = helper.getBlockEntity(charger);
                     helper.assertValueEqual(target.energyStorage().stored(), 0L, "a hatch nobody set up gave none of it away");
                     hatch(helper, hatch).setAuto(true);
                 })
                 .thenExecuteAfter(30, () -> {
-                    ResonanceCrusherBlockEntity target = helper.getBlockEntity(crusher);
-                    helper.assertTrue(target.energyStorage().stored() > 0, "a pushing hatch charged the crusher");
+                    CrystalChargerBlockEntity target = helper.getBlockEntity(charger);
+                    helper.assertTrue(target.energyStorage().stored() > 0, "a pushing hatch charged the charger");
                 })
                 .thenSucceed();
     }
@@ -404,18 +404,18 @@ public final class AutoIoTests {
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void aBankChargesItsNeighbourWithNobodyTouchingItAndOffersOnlyEnergyFaces(GameTestHelper helper) {
         BlockPos bankPos = new BlockPos(2, 1, 2);
-        BlockPos crusherPos = bankPos.north();
+        BlockPos chargerPos = bankPos.north();
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.setBlock(bankPos, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
-        helper.setBlock(crusherPos, ModBlocks.RESONANCE_CRUSHER.get());
+        helper.setBlock(chargerPos, ModBlocks.CRYSTAL_CHARGER.get());
         SurgeBankBlockEntity bank = helper.getBlockEntity(bankPos);
         bank.energyStorage().generate(100_000);
         helper.assertTrue(bank.sideConfig().autoPush(TransferKind.ENERGY) && bank.sideConfig().autoPull(TransferKind.ENERGY),
                 "a placed bank pulls and pushes on its own");
 
         helper.runAfterDelay(30, () -> {
-            ResonanceCrusherBlockEntity crusher = helper.getBlockEntity(crusherPos);
-            helper.assertTrue(crusher.energyStorage().stored() > 0, "the crusher at the bank's front got charged");
+            CrystalChargerBlockEntity charger = helper.getBlockEntity(chargerPos);
+            helper.assertTrue(charger.energyStorage().stored() > 0, "the charger at the bank's front got charged");
 
             LogicPadTests.rightClick(helper, player, bankPos, false);
             helper.assertTrue(player.containerMenu instanceof MachineMenu, "the bank's window opened");
@@ -426,10 +426,10 @@ public final class AutoIoTests {
             helper.assertValueEqual(window.sideKinds(), List.of(TransferKind.ENERGY), "one tab");
             helper.assertTrue(!window.clickMenuButton(player, MachineMenu.BUTTON_SIDES_START), "and an item face button is refused");
 
-            LogicPadTests.rightClick(helper, player, crusherPos, false);
-            MachineMenu crusherWindow = (MachineMenu) player.containerMenu;
-            helper.assertTrue(crusherWindow.supportsKind(TransferKind.ITEM), "a crusher offers item faces");
-            helper.assertTrue(!crusherWindow.supportsKind(TransferKind.FLUID), "but has no tank");
+            LogicPadTests.rightClick(helper, player, chargerPos, false);
+            MachineMenu chargerWindow = (MachineMenu) player.containerMenu;
+            helper.assertTrue(chargerWindow.supportsKind(TransferKind.ITEM), "a charger offers item faces");
+            helper.assertTrue(!chargerWindow.supportsKind(TransferKind.FLUID), "but has no tank");
             player.closeContainer();
             helper.succeed();
         });

@@ -302,11 +302,15 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             streams(choice.streams(), figures::perMinute, true, 44, slots, lines);
         } else {
             streams(choice.streams(), figures::perMinute, true, 125, slots, lines);
-            if (choice.share() < 1) {
-                // Right of the one ore: how much of what a rig brings up it is, at the most, before a map adds to it.
+            if (choice.share() != 1) {
+                // Right of the one ore: how much of what a rig brings up it is, at the most, before a map adds to it; or right of
+                // the one dust, how much more of it the figure reckons with than the crusher gives before it knows the material.
+                boolean bonus = choice.share() > 1;
+                String said = "jei.actualgenerators.calculator.note." + (bonus ? "bonus." : "share.");
+                long percent = Math.round((bonus ? choice.share() - 1 : choice.share()) * 100);
                 for (int line = 1; line <= 3; line++) {
                     lines.add(PadWindowText.line(new Box("share " + line, RIGHT + 30, 117 + line * 9, RIGHT_WIDTH - 30, 9), Tone.MUTED,
-                            Component.translatable("jei.actualgenerators.calculator.note.share." + line, Numbers.grouped(Math.round(choice.share() * 100)))));
+                            Component.translatable(said + line, Numbers.grouped(percent))));
                 }
             }
         }

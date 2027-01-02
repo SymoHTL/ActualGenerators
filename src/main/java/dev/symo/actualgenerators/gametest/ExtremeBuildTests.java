@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.gametest;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -120,50 +119,49 @@ public final class ExtremeBuildTests {
         helper.assertTrue(lying.size() <= most, lying.size() + " things lie about on " + build.name() + ", the first is " + (lying.isEmpty() ? "" : lying.getFirst()));
     }
 
-    /** Warm, no Crusher of the wall ever waits: each takes its 54 ore in every tick, and all of the dust arrives. */
+    /** Warm, the largest Crusher never waits: one batch follows the other, and all of the dust arrives. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = "empty", batch = "extremeCrushers", timeoutTicks = 6000)
-    public static void aWallOfCrushersNeverWaits(GameTestHelper helper) {
-        ExtremeCrushers wall = new ExtremeCrushers();
+    public static void theLargestCrusherNeverWaits(GameTestHelper helper) {
+        ExtremeCrushers build = new ExtremeCrushers();
         long[] ore = new long[1];
         long[] dust = new long[1];
         int[] waits = new int[1];
         PowerBook[] power = new PowerBook[1];
-        int everyTick = ExtremeCrushers.COLUMNS * ExtremeCrushers.ROWS * ExtremeCrushers.ORE_EACH;
-        standing(helper, wall, CRUSHERS_AT)
+        int ticks = 50 * ExtremeCrushers.TICKS;
+        int batches = 50 * ExtremeCrushers.BATCH;
+        standing(helper, build, CRUSHERS_AT)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(wall.dust().depot().held(), 0L, "the dust before anybody pulled the lever");
-                    pull(wall);
+                    helper.assertValueEqual(build.crusher().maxBatch(), ExtremeCrushers.BATCH, "ores the largest takes at once with every upgrade");
+                    helper.assertValueEqual(build.dust().depot().held(), 0L, "the dust before anybody pulled the lever");
+                    pull(build);
                 })
                 .thenIdle(WARMUP)
                 .thenExecute(() -> {
-                    ore[0] = wall.ore().depot().held();
-                    dust[0] = wall.dust().depot().held();
-                    power[0] = book(wall);
+                    ore[0] = build.ore().depot().held();
+                    dust[0] = build.dust().depot().held();
+                    power[0] = book(build);
                 })
-                .thenExecuteFor(WATCHED, () -> {
+                .thenExecuteFor(ticks, () -> {
                     power[0].count();
-                    for (ResonanceCrusherBlockEntity crusher : wall.crushers()) {
-                        waits[0] += crusher.isWorking() ? 0 : 1;
-                    }
+                    waits[0] += build.crusher().isWorking() ? 0 : 1;
                 })
                 .thenExecute(() -> {
-                    long took = ore[0] - wall.ore().depot().held();
-                    long made = wall.dust().depot().held() - dust[0];
-                    LOGGER.info("[showroom] the extreme Crushers: {} ore and {} dust in {} ticks", took, made, WATCHED);
+                    long took = ore[0] - build.ore().depot().held();
+                    long made = build.dust().depot().held() - dust[0];
+                    LOGGER.info("[showroom] the extreme Crusher: {} ore and {} dust in {} ticks", took, made, ticks);
                     power[0].row();
                     power[0].assertTheVaultsAreKeptFull();
-                    helper.assertValueEqual(waits[0], 0, "ticks of " + WATCHED + " in which a Crusher waited, all Crushers together");
-                    // A pad sends every few ticks, so the window may begin or end between two sends.
-                    helper.assertTrue(Math.abs(took - (long) everyTick * WATCHED) <= everyTick * 10L, took + " ore in " + WATCHED + " ticks and not "
-                            + everyTick + " a tick");
-                    helper.assertTrue(made >= 2L * everyTick * WATCHED, made + " dust in " + WATCHED + " ticks, less than two for an ore");
-                    assertNothingLiesAbout(helper, wall);
-                    pull(wall);
+                    helper.assertValueEqual(waits[0], 0, "ticks of " + ticks + " in which the Crusher waited");
+                    // A batch or two may lie on one side of the window or the other, and as much of what a pad sends at once.
+                    helper.assertTrue(Math.abs(took - batches) <= batches / 10, took + " ore in " + ticks + " ticks and not " + batches);
+                    helper.assertTrue(made >= 2L * batches * 9 / 10, made + " dust in " + ticks + " ticks, less than two for an ore");
+                    assertNothingLiesAbout(helper, build);
+                    pull(build);
                 })
                 .thenIdle(UNDERWAY)
-                .thenExecute(() -> dust[0] = wall.dust().depot().held())
+                .thenExecute(() -> dust[0] = build.dust().depot().held())
                 .thenIdle(UNDERWAY)
-                .thenExecute(() -> helper.assertValueEqual(wall.dust().depot().held(), dust[0], "the dust a while after the lever was pushed back"))
+                .thenExecute(() -> helper.assertValueEqual(build.dust().depot().held(), dust[0], "the dust a while after the lever was pushed back"))
                 .thenSucceed();
     }
 

@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -980,22 +981,21 @@ public final class CompatTests {
     // ------------------------------------------------------------------ other mods' pipes on our faces
 
     /**
-     * Another mod's pipes on our machine, laid as a player lays them: a barrel, a Pipez item pipe,
-     * a Resonance Crusher, a pipe and a barrel of raw iron, stacked, and beside the crusher an
-     * energy pipe to a creative Powah cell. Each pipe pulls out of the block above it (the wrench's
-     * setting); the crusher keeps its faces as it ships (items in on top, out at the bottom, power
-     * on every side) and nothing of ours moves on its own. The dust arrives in the bottom barrel,
-     * no ore is carried past the machine and nothing lands on the floor.
+     * Another mod's pipes on a multiblock of ours, laid as a player lays them: a Resonance Crusher of the
+     * smallest size, a Pipez item pipe and a barrel of raw iron at its input hatch, a pipe and a barrel at its
+     * output hatch, and an energy pipe to a creative Powah cell at its energy hatch. Each pipe pulls out of its
+     * barrel, its hatch or its cell (the wrench's setting); nothing of ours moves on its own. The dust arrives in
+     * its barrel, no ore is carried past the machine and nothing lands on the floor.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 900)
-    public static void aCrusherIsFedPoweredAndEmptiedByPipezPipesOnItsFaces(GameTestHelper helper) {
-        BlockPos out = new BlockPos(2, 1, 2);
-        BlockPos below = out.above();
-        BlockPos crusher = below.above();
-        BlockPos above = crusher.above();
-        BlockPos in = above.above();
-        BlockPos power = crusher.east();
-        BlockPos cell = power.east();
+    public static void aCrusherIsFedPoweredAndEmptiedByPipezPipesOnItsHatches(GameTestHelper helper) {
+        MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
+        BlockPos into = fork.itemIn().west();
+        BlockPos in = into.above();
+        BlockPos from = fork.itemOut().east();
+        BlockPos out = from.below();
+        BlockPos power = fork.power().south();
+        BlockPos cell = power.south();
         helper.startSequence()
                 .thenExecute(() -> {
                     aProfileCacheAsOnARealServer(helper.getLevel().getServer());
@@ -1004,37 +1004,36 @@ public final class CompatTests {
                     Block energyPipe = block("pipez:energy_pipe");
                     Block creative = block("powah:energy_cell_creative");
                     helper.setBlock(out, Blocks.BARREL);
-                    click(helper, player, new ItemStack(itemPipe), out, Direction.UP, true);
-                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
-                    click(helper, player, new ItemStack(itemPipe), crusher, Direction.UP, true);
-                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
-                    click(helper, player, new ItemStack(energyPipe), crusher, Direction.EAST, true);
-                    click(helper, player, new ItemStack(creative), power, Direction.EAST, true);
-                    assertStands(helper, below, itemPipe);
-                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
-                    assertStands(helper, above, itemPipe);
+                    fork.build(helper, MachineTier.NONE);
+                    click(helper, player, new ItemStack(itemPipe), fork.itemOut(), Direction.EAST, true);
+                    click(helper, player, new ItemStack(itemPipe), fork.itemIn(), Direction.WEST, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), into, Direction.UP, true);
+                    click(helper, player, new ItemStack(energyPipe), fork.power(), Direction.SOUTH, true);
+                    click(helper, player, new ItemStack(creative), power, Direction.SOUTH, true);
+                    assertStands(helper, from, itemPipe);
+                    assertStands(helper, into, itemPipe);
                     assertStands(helper, in, Blocks.BARREL);
                     assertStands(helper, power, energyPipe);
                     assertStands(helper, cell, creative);
-                    pipezPullsFrom(helper, below, Direction.UP, Direction.DOWN);
-                    pipezPullsFrom(helper, above, Direction.UP, Direction.DOWN);
-                    pipezPullsFrom(helper, power, Direction.EAST, Direction.WEST);
+                    pipezPullsFrom(helper, from, Direction.WEST, Direction.DOWN);
+                    pipezPullsFrom(helper, into, Direction.UP, Direction.EAST);
+                    pipezPullsFrom(helper, power, Direction.SOUTH, Direction.NORTH);
                     if (!(helper.getBlockEntity(in) instanceof Container ore)) {
                         throw new GameTestAssertException("the rig: no barrel at " + in);
                     }
                     ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
-                        "iron dust arrives in the barrel under the crusher"))
+                        "iron dust arrives in the barrel behind the output hatch"))
                 .thenExecute(() -> {
                     int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
                     int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
-                    LOGGER.info("[compat] pipez on the crusher: {} ore left above, {} dust below", oreLeft, dust);
-                    helper.assertTrue(oreLeft < 64, "the top pipe took ore out of its barrel");
+                    LOGGER.info("[compat] pipez on the crusher: {} ore left, {} dust made", oreLeft, dust);
+                    helper.assertTrue(oreLeft < 64, "the pipe took ore out of its barrel");
                     helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
-                            "no ore is pulled out of the crusher's bottom");
+                            "no ore is pulled out of the output hatch");
                     helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
-                            "and no dust goes up");
+                            "and no dust goes back to the ore");
                     helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
                             "none of it on the floor");
                 })
@@ -1043,28 +1042,28 @@ public final class CompatTests {
 
     /**
      * The Pipez rig again through an XNet network, set up by the commands its controller's window
-     * sends: a barrel, a connector, a Resonance Crusher, a connector and a barrel of raw iron,
-     * stacked; two connectors and a cable up the side, the controller beside them, and a creative
-     * Powah cell on the controller and beside the top connector. Three channels, each made, given
-     * its two connectors and switched on: ore out of the top barrel into the crusher's top, the
-     * cell's power into the crusher's side, dust out of the crusher's bottom into the barrel
-     * below. The crusher keeps its faces as it ships and nothing of ours moves on its own. The
-     * dust arrives in the bottom barrel, no ore is carried past the machine and nothing lands on
-     * the floor. A pad stands on the side's top connector, and the row says whether the
+     * sends: a connector at each hatch of a Resonance Crusher, a barrel of raw iron on the first
+     * and one for the dust under the second, cables from both to the connector at the power
+     * hatch, the controller beside that one, and a creative Powah cell on the controller and
+     * beside a connector of its own. Three channels, each made, given
+     * its two connectors and switched on: ore out of its barrel into the input hatch, the
+     * cell's power into the energy hatch, dust out of the output hatch into the barrel
+     * below. Nothing of ours moves on its own. The
+     * dust arrives in its barrel, no ore is carried past the machine and nothing lands on
+     * the floor. A pad stands on the cell's connector, and the row says whether the
      * controller lists it among the blocks it can serve (2026-12-18: it does). Nothing is
      * moved through that pad here.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
     public static void aCrusherIsFedPoweredAndEmptiedByAnXNetControllersChannels(GameTestHelper helper) {
-        BlockPos out = new BlockPos(2, 1, 2);
-        BlockPos below = out.above();
-        BlockPos crusher = below.above();
-        BlockPos above = crusher.above();
-        BlockPos in = above.above();
-        BlockPos power = crusher.east();
-        BlockPos feed = above.east();
-        BlockPos link = below.east();
-        BlockPos controller = power.east();
+        MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
+        BlockPos into = fork.itemIn().west();
+        BlockPos in = into.above();
+        BlockPos from = fork.itemOut().east();
+        BlockPos out = from.below();
+        BlockPos power = fork.power().south();
+        BlockPos feed = power.above();
+        BlockPos controller = power.south();
         BlockPos cell = controller.above();
         BlockPos pad = feed.above();
         boolean[] padOffered = new boolean[1];
@@ -1081,22 +1080,28 @@ public final class CompatTests {
                     Item blueCable = item("xnet:netcable_blue");
                     Block creative = block("powah:energy_cell_creative");
                     helper.setBlock(out, Blocks.BARREL);
-                    click(helper, player, new ItemStack(blueConnector), out, Direction.UP, true);
-                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
-                    click(helper, player, new ItemStack(blueConnector), crusher, Direction.UP, true);
-                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
-                    click(helper, player, new ItemStack(blueConnector), crusher, Direction.EAST, true);
-                    click(helper, player, new ItemStack(blueConnector), above, Direction.EAST, true);
-                    click(helper, player, new ItemStack(blueCable), below, Direction.EAST, true);
-                    click(helper, player, new ItemStack(brain), power, Direction.EAST, true);
+                    fork.build(helper, MachineTier.NONE);
+                    click(helper, player, new ItemStack(blueConnector), fork.itemOut(), Direction.EAST, true);
+                    click(helper, player, new ItemStack(blueConnector), fork.itemIn(), Direction.WEST, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), into, Direction.UP, true);
+                    click(helper, player, new ItemStack(blueConnector), fork.power(), Direction.SOUTH, true);
+                    click(helper, player, new ItemStack(blueConnector), power, Direction.UP, true);
+                    for (BlockPos end : List.of(into, from)) {
+                        click(helper, player, new ItemStack(blueCable), end, Direction.SOUTH, true);
+                        click(helper, player, new ItemStack(blueCable), end.south(), end == into ? Direction.EAST : Direction.WEST, true);
+                        assertStands(helper, end, connector);
+                        assertStands(helper, end.south(), cable);
+                        assertStands(helper, end.south().relative(end == into ? Direction.EAST : Direction.WEST), cable);
+                    }
+                    click(helper, player, new ItemStack(blueCable), from.south().west(), Direction.WEST, true);
+                    assertStands(helper, from.south().west(2), cable);
+                    click(helper, player, new ItemStack(blueCable), power.below(2), Direction.UP, true);
+                    assertStands(helper, power.below(), cable);
+                    click(helper, player, new ItemStack(brain), power, Direction.SOUTH, true);
                     click(helper, player, new ItemStack(creative), controller, Direction.UP, true);
-                    assertStands(helper, below, connector);
-                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
-                    assertStands(helper, above, connector);
                     assertStands(helper, in, Blocks.BARREL);
                     assertStands(helper, power, connector);
                     assertStands(helper, feed, connector);
-                    assertStands(helper, link, cable);
                     assertStands(helper, controller, brain);
                     assertStands(helper, cell, creative);
                     LogicPadTests.pad(helper, pad, Direction.DOWN);
@@ -1113,40 +1118,40 @@ public final class CompatTests {
                     int aStack = 1;
                     xnet(helper, player, controller, "controller.createChannel", index, 0, type, "xnet.item");
                     xnetConnector(helper, player, controller, 0, in, Direction.DOWN, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
-                    xnetConnector(helper, player, controller, 0, crusher, Direction.UP, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
+                    xnetConnector(helper, player, controller, 0, fork.itemIn(), Direction.WEST, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
                     xnet(helper, player, controller, "controller.updateChannel", channel, 0, "enabled", true, "name", "ore");
                     xnet(helper, player, controller, "controller.createChannel", index, 1, type, "xnet.energy");
-                    xnetConnector(helper, player, controller, 1, cell, Direction.WEST, "mode", extract);
-                    xnetConnector(helper, player, controller, 1, crusher, Direction.EAST, "mode", insert);
+                    xnetConnector(helper, player, controller, 1, cell, Direction.NORTH, "mode", extract);
+                    xnetConnector(helper, player, controller, 1, fork.power(), Direction.SOUTH, "mode", insert);
                     xnet(helper, player, controller, "controller.updateChannel", channel, 1, "enabled", true, "name", "power");
                     xnet(helper, player, controller, "controller.createChannel", index, 2, type, "xnet.item");
-                    xnetConnector(helper, player, controller, 2, crusher, Direction.DOWN, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
+                    xnetConnector(helper, player, controller, 2, fork.itemOut(), Direction.EAST, xnetItems("mode", extract, "stack", aStack, "speed", "20"));
                     xnetConnector(helper, player, controller, 2, out, Direction.UP, xnetItems("mode", insert, "stack", aStack, "speed", "20"));
                     xnet(helper, player, controller, "controller.updateChannel", channel, 2, "enabled", true, "name", "dust");
 
                     List<?> listed = (List<?>) call(XNET_CONTROLLER, helper.getBlockEntity(controller), "getConnectedBlockPositions");
-                    helper.assertTrue(listed != null && listed.contains(make(XNET_SIDED_POS, helper.absolutePos(crusher), Direction.UP)),
-                            "the rig: the XNet controller offers the crusher's top, as its window would: " + listed);
+                    helper.assertTrue(listed != null && listed.contains(make(XNET_SIDED_POS, helper.absolutePos(fork.itemIn()), Direction.WEST)),
+                            "the rig: the XNet controller offers the input hatch, as its window would: " + listed);
                     offered[0] = listed.size();
                     padOffered[0] = listed.contains(make(XNET_SIDED_POS, helper.absolutePos(pad), Direction.DOWN));
                 })
                 .thenWaitUntil(() -> {
                     helper.assertTrue(energyHeld(helper, controller) > 0, "the rig: the creative cell charges the XNet controller");
-                    helper.assertTrue(energyHeld(helper, crusher) > 0, "the XNet energy channel charges the crusher through its side");
+                    helper.assertTrue(energyHeld(helper, fork.power()) > 0, "the XNet energy channel charges the crusher through its hatch");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
-                        "iron dust arrives in the barrel under the crusher"))
+                        "iron dust arrives in the barrel behind the output hatch"))
                 .thenExecute(() -> {
                     int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
                     int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
-                    LOGGER.info("[compat] xnet on the crusher: {} ore left above, {} dust below, {} FE in the crusher;"
+                    LOGGER.info("[compat] xnet on the crusher: {} ore left, {} dust made, {} FE in the crusher;"
                                     + " the controller offers {} faces, the pad on a connector among them: {}",
-                            oreLeft, dust, energyHeld(helper, crusher), offered[0], padOffered[0]);
+                            oreLeft, dust, energyHeld(helper, fork.power()), offered[0], padOffered[0]);
                     helper.assertTrue(oreLeft < 64, "the ore channel took ore out of its barrel");
                     helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
-                            "no ore is pulled out of the crusher's bottom");
+                            "no ore is pulled out of the output hatch");
                     helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
-                            "and no dust goes up");
+                            "and no dust goes back to the ore");
                     helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
                             "none of it on the floor");
                 })
@@ -1195,18 +1200,18 @@ public final class CompatTests {
      * a Resonance Crusher, a transporter and a barrel of raw iron, stacked, and beside the crusher
      * a basic universal cable to a creative Powah cell. Each transmitter pulls out of the block
      * above it or beside it (the configurator's crouch-click on that side); the crusher keeps its
-     * faces as it ships and nothing of ours moves on its own. The dust arrives in the bottom
+     * hatches as they ship and nothing of ours moves on its own. The dust arrives in its
      * barrel, no ore is carried past the machine and nothing lands on the floor.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
-    public static void aCrusherIsFedPoweredAndEmptiedByMekanismTransmittersOnItsFaces(GameTestHelper helper) {
-        BlockPos out = new BlockPos(2, 1, 2);
-        BlockPos below = out.above();
-        BlockPos crusher = below.above();
-        BlockPos above = crusher.above();
-        BlockPos in = above.above();
-        BlockPos power = crusher.east();
-        BlockPos cell = power.east();
+    public static void aCrusherIsFedPoweredAndEmptiedByMekanismTransmittersOnItsHatches(GameTestHelper helper) {
+        MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
+        BlockPos into = fork.itemIn().west();
+        BlockPos in = into.above();
+        BlockPos from = fork.itemOut().east();
+        BlockPos out = from.below();
+        BlockPos power = fork.power().south();
+        BlockPos cell = power.south();
         helper.startSequence()
                 .thenExecute(() -> {
                     aProfileCacheAsOnARealServer(helper.getLevel().getServer());
@@ -1215,37 +1220,36 @@ public final class CompatTests {
                     Block cable = block("mekanism:basic_universal_cable");
                     Block creative = block("powah:energy_cell_creative");
                     helper.setBlock(out, Blocks.BARREL);
-                    click(helper, player, new ItemStack(transporter), out, Direction.UP, true);
-                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), below, Direction.UP, true);
-                    click(helper, player, new ItemStack(transporter), crusher, Direction.UP, true);
-                    click(helper, player, new ItemStack(Blocks.BARREL), above, Direction.UP, true);
-                    click(helper, player, new ItemStack(cable), crusher, Direction.EAST, true);
-                    click(helper, player, new ItemStack(creative), power, Direction.EAST, true);
-                    assertStands(helper, below, transporter);
-                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
-                    assertStands(helper, above, transporter);
+                    fork.build(helper, MachineTier.NONE);
+                    click(helper, player, new ItemStack(transporter), fork.itemOut(), Direction.EAST, true);
+                    click(helper, player, new ItemStack(transporter), fork.itemIn(), Direction.WEST, true);
+                    click(helper, player, new ItemStack(Blocks.BARREL), into, Direction.UP, true);
+                    click(helper, player, new ItemStack(cable), fork.power(), Direction.SOUTH, true);
+                    click(helper, player, new ItemStack(creative), power, Direction.SOUTH, true);
+                    assertStands(helper, from, transporter);
+                    assertStands(helper, into, transporter);
                     assertStands(helper, in, Blocks.BARREL);
                     assertStands(helper, power, cable);
                     assertStands(helper, cell, creative);
-                    mekanismPullsFrom(helper, below, Direction.UP, Direction.DOWN);
-                    mekanismPullsFrom(helper, above, Direction.UP, Direction.DOWN);
-                    mekanismPullsFrom(helper, power, Direction.EAST, Direction.WEST);
+                    mekanismPullsFrom(helper, from, Direction.WEST, Direction.DOWN);
+                    mekanismPullsFrom(helper, into, Direction.UP, Direction.EAST);
+                    mekanismPullsFrom(helper, power, Direction.SOUTH, Direction.NORTH);
                     if (!(helper.getBlockEntity(in) instanceof Container ore)) {
                         throw new GameTestAssertException("the rig: no barrel at " + in);
                     }
                     ore.setItem(0, new ItemStack(Items.RAW_IRON, 64));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(LogicPadTests.count(helper, out, ModItems.IRON_DUST.get()) >= 2,
-                        "iron dust arrives in the barrel under the crusher"))
+                        "iron dust arrives in the barrel behind the output hatch"))
                 .thenExecute(() -> {
                     int oreLeft = LogicPadTests.count(helper, in, Items.RAW_IRON);
                     int dust = LogicPadTests.count(helper, out, ModItems.IRON_DUST.get());
-                    LOGGER.info("[compat] mekanism on the crusher: {} ore left above, {} dust below", oreLeft, dust);
-                    helper.assertTrue(oreLeft < 64, "the top transporter took ore out of its barrel");
+                    LOGGER.info("[compat] mekanism on the crusher: {} ore left, {} dust made", oreLeft, dust);
+                    helper.assertTrue(oreLeft < 64, "the transporter took ore out of its barrel");
                     helper.assertValueEqual(LogicPadTests.count(helper, out, Items.RAW_IRON), 0,
-                            "no ore is pulled out of the crusher's bottom");
+                            "no ore is pulled out of the output hatch");
                     helper.assertValueEqual(LogicPadTests.count(helper, in, ModItems.IRON_DUST.get()), 0,
-                            "and no dust goes up");
+                            "and no dust goes back to the ore");
                     helper.assertValueEqual(onTheFloor(helper, Items.RAW_IRON) + onTheFloor(helper, ModItems.IRON_DUST.get()), 0,
                             "none of it on the floor");
                 })
@@ -1543,22 +1547,21 @@ public final class CompatTests {
 
     /**
      * Super Factory Manager, the pack's programmable logistics, as a player first writes it: a
-     * manager with a line of its cables, and beside the cables a barrel of raw iron, a Resonance
-     * Crusher, a barrel for the dust, a creative Powah cell, a fluid output hatch placed carrying
-     * four buckets of water and a fluid input hatch. The program names no side, so SFM asks every
-     * block with none: ore into the crusher and its results out every 20 ticks, the water across
-     * every 20 ticks, power into the crusher every tick (the pack's SFM runs a trigger that fast
-     * only when it moves energy alone). A machine asked with no side takes into its inputs and
-     * gives from its outputs only, so the dust arrives, no ore is carried past the crusher, every
+     * manager with a line of its cables, and beside the cables a barrel of raw iron, the three
+     * hatches of a Resonance Crusher, a barrel for the dust, a creative Powah cell, a fluid output
+     * hatch placed carrying four buckets of water and a fluid input hatch. The program names no side,
+     * so SFM asks every block with none: ore into one hatch and the results out of another every 20
+     * ticks, the water across every 20 ticks, power into the third every tick (the pack's SFM runs a
+     * trigger that fast only when it moves energy alone). So the dust arrives, no ore is carried past the crusher, every
      * millibucket arrives and nothing lands on the floor. The labels and the program go onto the
      * disk as the label gun and the disk's editor put them there; nothing of ours is set.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 1200)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
     public static void aSuperFactoryManagerFeedsPowersAndEmptiesACrusherAndAHatch(GameTestHelper helper) {
         BlockPos manager = new BlockPos(0, 2, 1);
-        BlockPos ore = new BlockPos(1, 2, 2);
-        BlockPos crusher = ore.east();
-        BlockPos dust = crusher.east();
+        MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
+        BlockPos ore = new BlockPos(2, 2, 0);
+        BlockPos dust = new BlockPos(4, 2, 0);
         BlockPos cell = new BlockPos(1, 2, 0);
         BlockPos giving = new BlockPos(3, 2, 0);
         BlockPos taking = new BlockPos(4, 2, 2);
@@ -1567,10 +1570,10 @@ public final class CompatTests {
                 "NAME \"actual generators\"",
                 "EVERY 20 TICKS DO",
                 "    INPUT FROM ore",
-                "    OUTPUT TO crusher",
+                "    OUTPUT TO ore_hatch",
                 "END",
                 "EVERY 20 TICKS DO",
-                "    INPUT FROM crusher",
+                "    INPUT FROM dust_hatch",
                 "    OUTPUT TO dust",
                 "END",
                 "EVERY 20 TICKS DO",
@@ -1579,7 +1582,7 @@ public final class CompatTests {
                 "END",
                 "EVERY TICK DO",
                 "    INPUT fe:: FROM cell",
-                "    OUTPUT fe:: TO crusher",
+                "    OUTPUT fe:: TO power_hatch",
                 "END");
         helper.startSequence()
                 .thenExecute(() -> {
@@ -1592,8 +1595,12 @@ public final class CompatTests {
                     for (int x = 1; x <= 4; x++) {
                         click(helper, player, new ItemStack(cable), new BlockPos(x, 1, 1), Direction.UP, true);
                     }
+                    for (BlockPos up = fork.itemOut().north(); up.getY() < fork.power().getY(); up = up.above()) {
+                        click(helper, player, new ItemStack(cable), up, Direction.UP, true);
+                        assertStands(helper, up.above(), cable);
+                    }
                     click(helper, player, new ItemStack(Blocks.BARREL), ore.below(), Direction.UP, true);
-                    click(helper, player, new ItemStack(ModBlocks.RESONANCE_CRUSHER.get()), crusher.below(), Direction.UP, true);
+                    fork.build(helper, MachineTier.NONE);
                     click(helper, player, new ItemStack(Blocks.BARREL), dust.below(), Direction.UP, true);
                     click(helper, player, new ItemStack(creative), cell.below(), Direction.UP, true);
                     ItemStack full = new ItemStack(ModBlocks.FLUID_OUTPUT_HATCH.get());
@@ -1606,7 +1613,6 @@ public final class CompatTests {
                         assertStands(helper, new BlockPos(x, 2, 1), cable);
                     }
                     assertStands(helper, ore, Blocks.BARREL);
-                    assertStands(helper, crusher, ModBlocks.RESONANCE_CRUSHER.get());
                     assertStands(helper, dust, Blocks.BARREL);
                     assertStands(helper, cell, creative);
                     assertStands(helper, giving, ModBlocks.FLUID_OUTPUT_HATCH.get());
@@ -1619,8 +1625,8 @@ public final class CompatTests {
                     barrel.setItem(0, new ItemStack(Items.RAW_IRON, 64));
                     ItemStack disk = new ItemStack(item("sfm:disk"));
                     Object labels = call(SFM_LABELS, null, "empty");
-                    for (Map.Entry<String, BlockPos> label : Map.of("ore", ore, "crusher", crusher, "dust", dust,
-                            "cell", cell, "giving", giving, "taking", taking).entrySet()) {
+                    for (Map.Entry<String, BlockPos> label : Map.of("ore", ore, "ore_hatch", fork.itemIn(), "dust_hatch", fork.itemOut(),
+                            "power_hatch", fork.power(), "dust", dust, "cell", cell, "giving", giving, "taking", taking).entrySet()) {
                         call(SFM_LABELS, labels, "add", label.getKey(), helper.absolutePos(label.getValue()));
                     }
                     call(SFM_LABELS, labels, "save", disk);
@@ -1649,7 +1655,7 @@ public final class CompatTests {
                     int oreLeft = LogicPadTests.count(helper, ore, Items.RAW_IRON);
                     int made = LogicPadTests.count(helper, dust, ModItems.IRON_DUST.get());
                     LOGGER.info("[compat] super factory manager on the crusher: {} ore left in its barrel, {} dust out, "
-                            + "{} FE in the crusher", oreLeft, made, energyHeld(helper, crusher));
+                            + "{} FE in the crusher", oreLeft, made, energyHeld(helper, fork.power()));
                     helper.assertTrue(oreLeft < 64, "the manager took ore out of its barrel");
                     helper.assertValueEqual(LogicPadTests.count(helper, ore, ModItems.IRON_DUST.get()), 0,
                             "and no dust goes back to the ore");
@@ -2098,17 +2104,17 @@ public final class CompatTests {
      * A whole AE2 crafting job through the pads, set up as a player sets up a first one: a
      * pattern provider on an ad-hoc network (a creative energy cell, a drive with a 1k cell, one
      * 1k crafting storage as the CPU) holding a processing pattern of one raw iron for two iron
-     * dust, a pad on the provider's face, and a Resonance Crusher with a pad on its top and one
-     * under it, a creative Powah cell beside it. The provider's pad is a door on one channel to
-     * the crusher's top and takes in on a second, on which the pad under the crusher sends its
+     * dust, a pad on the provider's face, and a Resonance Crusher with a pad under its input hatch and one
+     * under its output hatch, a creative Powah cell behind it. The provider's pad is a door on one channel to
+     * the input hatch and takes in on a second, on which the pad under the output hatch sends its
      * dust. Eight raw iron go into the network and four dust are asked for as a terminal asks
      * ({@code beginCraftingCalculation}, then {@code submitJob} with no requester and no CPU
      * named). The job finishes when its dust is back in the network: two ore spent, nothing left
      * in the provider, no ore in the crusher, nothing on the floor.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 2400)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 2400)
     public static void anAe2CraftingJobCrushesItsOreThroughThePadsAndGetsItsDustBack(GameTestHelper helper) {
-        BlockPos crusher = new BlockPos(3, 3, 3);
+        MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(3, 3, 3));
         Item ore = Items.RAW_IRON;
         Item dust = ModItems.IRON_DUST.get();
         Object[] job = new Object[1];
@@ -2116,23 +2122,23 @@ public final class CompatTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     aCraftingNetworkAroundAProvider(helper);
-                    helper.setBlock(crusher, ModBlocks.RESONANCE_CRUSHER.get());
+                    fork.build(helper, MachineTier.NONE);
                     Block creative = block("powah:energy_cell_creative");
-                    click(helper, aPlayerWhoCanBeToldThings(helper), new ItemStack(creative), crusher, Direction.EAST, true);
-                    assertStands(helper, crusher.east(), creative);
+                    click(helper, aPlayerWhoCanBeToldThings(helper), new ItemStack(creative), fork.power(), Direction.SOUTH, true);
+                    assertStands(helper, fork.power().south(), creative);
                     LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
-                    LogicPadTests.pad(helper, crusher.above(), Direction.DOWN);
-                    LogicPadTests.pad(helper, crusher.below(), Direction.UP);
+                    LogicPadTests.pad(helper, fork.itemIn().below(), Direction.UP);
+                    LogicPadTests.pad(helper, fork.itemOut().below(), Direction.UP);
                     PadFace atTheProvider = face(helper, SOURCE_PAD);
-                    PadFace onTop = LogicPadTests.face(helper, crusher.above(), Direction.DOWN);
-                    PadFace underneath = LogicPadTests.face(helper, crusher.below(), Direction.UP);
-                    LogicPadTests.linkAll(helper, atTheProvider, onTop, underneath);
+                    PadFace underTheOre = LogicPadTests.face(helper, fork.itemIn().below(), Direction.UP);
+                    PadFace underTheDust = LogicPadTests.face(helper, fork.itemOut().below(), Direction.UP);
+                    LogicPadTests.linkAll(helper, atTheProvider, underTheOre, underTheDust);
                     PadChannel door = atTheProvider.link(ITEMS, TransferKind.ITEM);
                     door.setRole(false, false);
                     door.setPush(true);
-                    onTop.link(ITEMS, TransferKind.ITEM).setRole(true, false);
-                    underneath.link(BACK, TransferKind.ITEM).setRole(false, true);
-                    underneath.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    underTheOre.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                    underTheDust.link(BACK, TransferKind.ITEM).setRole(false, true);
+                    underTheDust.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     atTheProvider.link(BACK, TransferKind.ITEM).setRole(true, false);
                     putAPattern(helper, providerAt(helper, SOURCE), List.of(new ItemStack(ore)), List.of(new ItemStack(dust, 2)));
                 })
@@ -2163,7 +2169,7 @@ public final class CompatTests {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(!aCpuIsBusy(helper),
                         "the crafting job finishes: " + inTheNetwork(gridAt(helper), dust) + " dust in the network, "
-                                + itemsIn(helper, crusher, ore) + " ore and " + itemsIn(helper, crusher, dust)
+                                + itemsIn(helper, fork.itemIn(), ore) + " ore and " + itemsIn(helper, fork.itemOut(), dust)
                                 + " dust in the crusher, the provider " + stateOf(providerAt(helper, SOURCE))))
                 .thenExecute(() -> {
                     Object grid = gridAt(helper);
@@ -2176,7 +2182,7 @@ public final class CompatTests {
                     Object provider = providerAt(helper, SOURCE);
                     helper.assertValueEqual(stillInTheProvider(provider, ore) + stillInTheProvider(provider, dust), 0,
                             "nothing is left in the provider");
-                    helper.assertValueEqual(itemsIn(helper, crusher, ore), 0, "no ore is left in the crusher");
+                    helper.assertValueEqual(itemsIn(helper, fork.itemIn(), ore), 0, "no ore is left in the crusher");
                     helper.assertValueEqual(onTheFloor(helper, ore) + onTheFloor(helper, dust), 0, "none of it on the floor");
                 })
                 .thenSucceed();

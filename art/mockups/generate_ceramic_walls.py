@@ -648,6 +648,8 @@ SHELLS = {
 }
 # The Tesla Array stands in a deck, and is white like any machine while it is no part of one.
 ALONE_IN = {"tesla_array": "machine_casing"}
+# A tuning fork on its handle was a machine of one block before it was a controller: loose it is generate_ceramic_machines.py's.
+FORMED_ONLY = ("resonance_crusher",)
 
 # Its wall, its lights, and the twelve by twelve pixels inside the edge.
 CONTROLLERS = {
@@ -816,6 +818,21 @@ CONTROLLERS = {
         "bk54444442kb",
         "abbbbbbbbbba",
     ]),
+    # A tuning fork, and the ore that shakes apart between its prongs.
+    "resonance_crusher": ("machine_casing", "orange", None, [
+        "abbbbbbbbbba",
+        "bkUtkkkkUtkb",
+        "bwUtkCDkUtwb",
+        "bxUtCxDDUtxb",
+        "bxUtDDxEUtxb",
+        "bwUtkDEkUtwb",
+        "bkUukkkkutkb",
+        "bkkUuuuttkkb",
+        "bkkkkUtkkkkb",
+        "bkkkkUtkkkkb",
+        "bkkkkUtkkkkb",
+        "abbbbbbbbbba",
+    ]),
     # A mountain cut open: the chamber, the throat, the cap on top.
     "geothermal_tap": ("machine_casing", "magma", None, [
         "abbbbbbbbbba",
@@ -839,6 +856,8 @@ def controllers(textures):
         # A brick arch is of the wall's own brick; on every other face C D E and V W X are copper.
         stuff = BRICK if casing == "refractory_bricks" else COPPER
         for suffix, (shell, shell_stuff) in (("", SHELLS[ALONE_IN.get(name, casing)][::2]), ("_formed", SHELLS[casing][1:])):
+            if name in FORMED_ONLY and not suffix:
+                continue
             add(textures, f"{name}_front{suffix}", *both(lay(NOTHING, rows, 2, 2), stuff, first, second, on=paint(shell, shell_stuff)))
 
     # The Geothermal Fissure Tap has sides, a top and an underside of its own.
@@ -1015,11 +1034,13 @@ def check_controllers(textures):
         alone, stuff = SHELLS[ALONE_IN.get(name, casing)][::2]
         for front, around, whose in ((f"{name}_front", paint(alone, stuff), "a controller's alone"),
                                      (f"{name}_front_formed", textures[f"{casing}_formed"], f"{casing}_formed's")):
+            if name in FORMED_ONLY and not front.endswith("_formed"):
+                continue
             assert f"{front}_glow" in textures, f"nothing on {front} shows that it works"
             off = [spot for spot in AROUND if textures[front].getpixel(spot) != around.getpixel(spot)]
             assert not off, f"{front}: its edge is not {whose} at {off[0]}"
         for other in CONTROLLERS:
-            same = apart(textures[f"{name}_front"], textures[f"{other}_front"])
+            same = apart(textures[f"{name}_front_formed"], textures[f"{other}_front_formed"])
             assert name == other or same >= 48, f"{name} and {other} have the same front but for {same} pixels"
 
 
@@ -1093,7 +1114,7 @@ CASES = [
     ("a pane that hides everything", "hides what is behind it", swap("flux_glass", lambda textures: textures["machine_casing"].copy())),
     ("a controller that does not show it works", "shows that it works", lambda textures: textures.pop("refinery_front_formed_glow") and None),
     ("a front over the wall's edge", "its edge is not extreme_temperature_casing_formed's", dot("drilling_rig_front_formed", 1, 1, "5")),
-    ("two controllers with one front", "have the same front", same_as("refinery_front", "chemical_reactor_front")),
+    ("two controllers with one front", "have the same front", same_as("refinery_front_formed", "chemical_reactor_front_formed")),
 ]
 
 

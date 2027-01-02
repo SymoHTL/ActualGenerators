@@ -133,7 +133,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.upgrade.installed", "Installed %s: %s / %s");
         add("item.actualgenerators.upgrade.full", "This machine has the maximum number of these upgrades");
         add("item.actualgenerators.upgrade.refused", "This upgrade does not work in this machine");
-        add("item.actualgenerators.tier_upgrade.tooltip", "Machine: speed x%s, batch x%s \u00b7 Pad: %s items/t, %s mB/t, %s FE/t");
+        add("item.actualgenerators.tier_upgrade.tooltip", "Logic Pad: %s items/t, %s mB/t, %s FE/t");
         add("item.actualgenerators.tier_upgrade.tooltip.area", "Machine with a work area: up to %s blocks per side, batch x%s");
         add("item.actualgenerators.tier_upgrade.hint", "Sneak and right-click a machine or pad to install it. It replaces a lower tier");
         add("item.actualgenerators.tier_upgrade.installed", "Upgraded to %s");
@@ -620,12 +620,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.draw", "Draws: %s FE/t");
         add("gui.actualgenerators.draw.name", "Draws:");
         add("gui.actualgenerators.draw.number", "%s FE/t");
-        add("gui.actualgenerators.frequency", "Frequency: %s Hz");
-        add("gui.actualgenerators.frequency.none", "Frequency: -");
-        add("gui.actualgenerators.crusher.tuned", "Material: Tuned");
-        add("gui.actualgenerators.crusher.calibrating", "Material: Calibrating");
-        add("gui.actualgenerators.crusher.calibrating.hint", "First run on a material takes longer and pays no bonus");
-        add("gui.actualgenerators.crusher.batch", "Crushing %s at a time");
+        add("gui.actualgenerators.crusher.tuned", "Tuned: %s Hz");
+        add("gui.actualgenerators.crusher.calibrating", "Calibrating: %s Hz");
+        add("gui.actualgenerators.crusher.calibrating.hint", "The first run with a new material crushes one ore, takes longer and gives no bonus");
+        add("gui.actualgenerators.crusher.preview.label", "Size %s · %s · %s at a time");
+        add("message.actualgenerators.crusher.handed_back", "You got back the items of the old Resonance Crusher");
         // The machines that work in a box of the world: the box, what each does, their slots.
         add("gui.actualgenerators.area", "Area: %s");
         add("gui.actualgenerators.area.name", "Area:");
@@ -923,6 +922,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.share.1", "Up to %s%%");
         add("jei.actualgenerators.calculator.note.share.2", "of the ore");
         add("jei.actualgenerators.calculator.note.share.3", "without map");
+        add("jei.actualgenerators.calculator.note.bonus.1", "%s%% bonus");
+        add("jei.actualgenerators.calculator.note.bonus.2", "in it, after");
+        add("jei.actualgenerators.calculator.note.bonus.3", "the first");
         add("jei.actualgenerators.calculator.a_minute", "%s a minute");
         add("jei.actualgenerators.calculator.set.hint", "Type a rate and get the smallest box that reaches it");
         add("jei.actualgenerators.calculator.tab.blocks.hint", "What it is built from");
@@ -1052,7 +1054,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tier.netherite", "Netherite");
         add("gui.actualgenerators.tier.ultimate", "Ultimate");
         add("gui.actualgenerators.tier.slot", "Tier: %s");
-        add("gui.actualgenerators.tier.speed", "Speed: x%s");
         add("gui.actualgenerators.tier.batch", "Batch: x%s");
         add("gui.actualgenerators.tier.area", "Area: edges up to %s blocks");
         add("gui.actualgenerators.tier.hint", "Insert a tier upgrade here, or sneak and right-click the block with one");
@@ -1195,6 +1196,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.machine_card.not_here", "You may not set up this machine");
         add("gui.actualgenerators.machine_card.copied", "Copied: %s");
         add("gui.actualgenerators.machine_card.copied.nothing", "Nothing to copy here");
+        add("gui.actualgenerators.machine_card.copied.settings", "all settings");
         add("gui.actualgenerators.machine_card.copied.sides", "sides");
         add("gui.actualgenerators.machine_card.copied.redstone", "redstone");
         add("gui.actualgenerators.machine_card.copied.work", "settings");

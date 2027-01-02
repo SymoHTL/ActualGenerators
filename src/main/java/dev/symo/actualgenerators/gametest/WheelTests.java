@@ -577,7 +577,7 @@ public final class WheelTests {
             walk(open, found);
             return found.presses;
         });
-        report(helper, "every block's window", found, ofBlocks(), Map.of("ResonanceCrusherMenu cycle", 13, "ResonanceCrusherMenu switch", 4,
+        report(helper, "every block's window", found, ofBlocks(), Map.of("CorrosionCellMenu cycle", 13, "CorrosionCellMenu switch", 4,
                 "HatchMenu cycle", 12, "TeslaArrayMenu cycle", 1, "HarvesterMenu cycle", 7, "BlockShifterMenu cycle", 8, "LogicPadMenu cycle", 20,
                 "LogicPadMenu switch", 14, "LogicPadMenu number", 12, "BlockShifterMenu number", WorkArea.NUMBERS));
         helper.assertTrue(windows.size() > 20, "the walk opened the windows: " + windows.size());

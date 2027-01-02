@@ -13,22 +13,25 @@ ingots. This setup needs no pipes and no Logic Pads.
 
 You need:
 
-- a <ItemLink id="resonance_crusher" />
+- a <ItemLink id="resonance_crusher" /> and the blocks for its [smallest size](../multiblocks/resonance-crusher.md)
+- an Item Input Hatch, an Item Output Hatch and an Energy Input Hatch
 - a furnace with fuel
 - a <ItemLink id="corrosion_cell" /> or another generator
-- 2 hoppers and a chest
+- a hopper and a chest
 
 <GameScene zoom="4" interactive={true}>
   <Block id="minecraft:chest" x="0" y="0" z="0" p:facing="north" />
   <Block id="minecraft:hopper" x="1" y="0" z="0" p:facing="west" />
   <Block id="minecraft:furnace" x="1" y="1" z="0" p:facing="north" p:lit="true" />
-  <Block id="actualgenerators:resonance_crusher" x="1" y="2" z="0" p:facing="north" />
-  <Block id="minecraft:hopper" x="1" y="3" z="0" p:facing="down" />
-  <Block id="actualgenerators:corrosion_cell" x="2" y="2" z="0" p:facing="north" />
-  <BoxAnnotation min="1 3 0" max="2 4 1" color="#dddddd">
-    Put the ores into this hopper.
-  </BoxAnnotation>
-  <BlockAnnotationTemplate id="actualgenerators:resonance_crusher">
+  <ImportStructure src="../structures/resonance_crusher_1.snbt" pos="1 2 0" />
+  <Block id="actualgenerators:item_output_hatch" x="1" y="2" z="0" p:facing="north" p:formed="true" />
+  <Block id="actualgenerators:energy_input_hatch" x="3" y="2" z="0" p:facing="north" p:formed="true" />
+  <Block id="actualgenerators:item_input_hatch" x="3" y="4" z="0" p:facing="north" p:formed="true" />
+  <Block id="actualgenerators:corrosion_cell" x="4" y="2" z="0" p:facing="north" />
+  <BlockAnnotationTemplate id="actualgenerators:item_input_hatch">
+    Put the ores into this hatch.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:item_output_hatch">
     Pushes the dust into the furnace below.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="minecraft:chest">
@@ -40,18 +43,22 @@ You need:
 ## Setup
 
 1. Place a chest. Place a hopper beside it that points into the chest, and a furnace on top of this hopper.
-2. Place the Resonance Crusher on top of the furnace and the second hopper on top of the crusher.
-3. Open the crusher and click the **Side configuration** button. In the **Items** tab, turn on **Auto-output**.
-4. Place the generator beside the crusher. In the **Energy** tab of its side configuration, turn on **Auto-output**.
-5. Put fuel into the furnace and ores into the top hopper.
+2. Build the smallest Resonance Crusher so that one end of it is on top of the furnace.
+3. Replace the block on top of the furnace with the Item Output Hatch. Right-click the hatch and turn on
+   **Auto-output**.
+4. Replace the block at the other end with the Energy Input Hatch. Place the generator beside this hatch.
+5. Click the **Side configuration** button in the generator. In the **Energy** tab, turn on **Auto-output**.
+6. Replace one of the upper blocks with the Item Input Hatch.
+7. Put fuel into the furnace and ores into the Item Input Hatch.
 
-The first ore of each material takes longer, and the crusher shows "Material: Calibrating". After that, each ore has a
+The crusher calibrates the first ore of each material, which takes longer. After that, each ore has a
 <Number of="resonance_crusher.tunedBonusPermille / 10" />% chance to give an extra dust.
 
 ## Faster Smelting
 
-One crusher makes enough dust for about <Number of="floor(2 * 200 / resonance_crusher.ticksPerOperation)" /> furnaces.
-Use Logic Pads to [supply several furnaces](supplying-furnaces.md).
+The smallest crusher makes enough dust for about
+<Number of="floor(9 * 2 * 200 / resonance_crusher.ticksPerOperation)" /> furnaces. Use Logic Pads to
+[supply several furnaces](supplying-furnaces.md).
 
 Tungsten and Aluminum Dust do not smelt in a normal furnace. Use an
 [Electric Blast Furnace](../multiblocks/electric-blast-furnace.md) for them.
@@ -60,10 +67,10 @@ Tungsten and Aluminum Dust do not smelt in a normal furnace. Use an
 
 | You see | Solution |
 |---|---|
-| "Output is full" | Check that **Auto-output** is on and that the furnace has fuel. |
+| "Output is full" | Check that **Auto-output** is on in the Item Output Hatch and that the furnace has fuel. |
 | "Not enough energy" | Check **Auto-output** in the generator. |
 
 ## See also
 
-- [Resonance Crusher](../machines/resonance-crusher.md)
+- [Resonance Crusher](../multiblocks/resonance-crusher.md)
 - [Ores](../materials/ores.md)

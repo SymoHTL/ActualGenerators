@@ -89,7 +89,7 @@ public final class RandomPadTests {
             Blocks.FURNACE::defaultBlockState, Blocks.BREWING_STAND::defaultBlockState, Blocks.CAULDRON::defaultBlockState,
             () -> ModBlocks.ITEM_INPUT_HATCH.get().defaultBlockState(), () -> ModBlocks.ITEM_OUTPUT_HATCH.get().defaultBlockState(),
             () -> ModBlocks.FLUID_INPUT_HATCH.get().defaultBlockState(), () -> ModBlocks.FLUID_OUTPUT_HATCH.get().defaultBlockState(),
-            () -> ModBlocks.SURGE_BANK.get().defaultBlockState(), () -> ModBlocks.RESONANCE_CRUSHER.get().defaultBlockState());
+            () -> ModBlocks.SURGE_BANK.get().defaultBlockState(), () -> ModBlocks.CRYSTAL_CHARGER.get().defaultBlockState());
     private static final List<TransferKind> KINDS = List.of(TransferKind.ITEM, TransferKind.ITEM, TransferKind.ITEM, TransferKind.FLUID,
             TransferKind.ENERGY, TransferKind.REDSTONE);
     private static final int CHANNELS = 2;

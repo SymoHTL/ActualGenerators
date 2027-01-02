@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
@@ -30,7 +31,6 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
@@ -398,14 +398,6 @@ public final class HardeningTests {
         helper.assertValueEqual(pockets.remaining(level, chunk, now + 100), Long.MAX_VALUE, "FE in it a hundred ticks later");
         helper.assertValueEqual(ThermalProbeItem.share(Long.MAX_VALUE, Long.MAX_VALUE), 100, "percent of it a Thermal Probe says is left");
         pockets.set(chunk, 0, 0, now);
-        helper.succeed();
-    }
-
-    /** What a config says of a grade is brought to what a machine runs with: none at all would stand still for good, and less would pay. */
-    @GameTest(template = PLATFORM)
-    public static void noGradeStandsStillOrPays(GameTestHelper helper) {
-        helper.assertValueEqual(List.of(MachineTier.within(0, 0.01, 1_000), MachineTier.within(-3, 1, 1_000), MachineTier.within(Double.NaN, 1, 1_000),
-                MachineTier.within(1.0E12, 1, 1_000), MachineTier.within(12, 1, 1_000)), List.of(0.01, 1.0, 1.0, 1_000.0, 12.0), "what is made of a config's numbers");
         helper.succeed();
     }
 
@@ -852,28 +844,34 @@ public final class HardeningTests {
      * was never payable, and the machine stood with a full bar and "No power" for good. Every consumer with a price a tick
      * pays in one place, so the one with the smallest buffer stands for them.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "crusher_at_the_highest_tier")
+    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "shifter_at_the_highest_tier")
     public static void aStepDearerThanTheBufferIsPayable(GameTestHelper helper) {
         BlockPos at = new BlockPos(2, 1, 2);
-        int before = ServerConfig.CRUSHER_ENERGY_TIER.get();
-        ServerConfig.CRUSHER_ENERGY_TIER.set(5);
+        int before = ServerConfig.SHIFTER_ENERGY_TIER.get();
+        ServerConfig.SHIFTER_ENERGY_TIER.set(5);
         ServerConfig.invalidate();
-        helper.setBlock(at, ModBlocks.RESONANCE_CRUSHER.get());
-        ResonanceCrusherBlockEntity crusher = helper.getBlockEntity(at);
+        EnergyBalanceTests.Rig rig = WorldMachineRigs.blockShifter(helper, at);
+        rig.surround().run();
+        rig.place().run();
+        MachineBlockEntity shifter = rig.machine().get();
+        int[] worked = new int[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     // Fast and nothing else: a Stack or a Tier Upgrade would bring a bigger buffer with it.
-                    ShowroomStations.upgrade(helper, at, UpgradeType.SPEED, crusher.maxUpgrades(UpgradeType.SPEED));
-                    crusher.inputHandler().insertItem(0, new ItemStack(Items.RAW_IRON, 16), false);
-                    helper.assertTrue(crusher.currentEnergyPerTick() > crusher.energyStorage().capacity(),
-                            "the rig: a tick costs " + crusher.currentEnergyPerTick() + " FE and the buffer holds " + crusher.energyStorage().capacity());
+                    ShowroomStations.upgrade(helper, at, UpgradeType.SPEED, shifter.maxUpgrades(UpgradeType.SPEED));
+                    helper.assertTrue(shifter.currentEnergyPerTick() > shifter.energyStorage().capacity(),
+                            "the rig: a tick costs " + shifter.currentEnergyPerTick() + " FE and the buffer holds " + shifter.energyStorage().capacity());
                 })
-                .thenExecuteFor(100, () -> crusher.energyStorage().setEnergy(crusher.energyStorage().capacity()))
+                .thenExecuteFor(100, () -> {
+                    worked[0] += shifter.isWorking() ? 1 : 0;
+                    rig.upkeep().run();
+                    shifter.energyStorage().setEnergy(shifter.energyStorage().capacity());
+                })
                 .thenExecute(() -> {
-                    ServerConfig.CRUSHER_ENERGY_TIER.set(before);
+                    ServerConfig.SHIFTER_ENERGY_TIER.set(before);
                     ServerConfig.invalidate();
-                    helper.assertTrue(crusher.progressFraction() > 0 || crusher.inputHandler().getStackInSlot(0).getCount() < 16,
-                            "a crusher at the fifth energy tier with Speed Upgrades, its buffer filled on every tick, did no work in 100: " + crusher.halt());
+                    helper.assertTrue(worked[0] > 0, "a Block Shifter at the fifth energy tier with Speed Upgrades, its buffer filled on every"
+                            + " tick, did no work in 100: " + shifter.halt());
                 })
                 .thenSucceed();
     }

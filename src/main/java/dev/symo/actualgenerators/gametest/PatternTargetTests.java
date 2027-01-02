@@ -127,7 +127,7 @@ public final class PatternTargetTests {
     /** One of the game's and one of ours; what somebody named in an anvil is a machine of its own in the list. */
     @GameTest(template = ARENA)
     public static void aMachineSomebodyNamedGoesByThatName(GameTestHelper helper) {
-        for (Block block : List.of(Blocks.FURNACE, ModBlocks.RESONANCE_CRUSHER.get())) {
+        for (Block block : List.of(Blocks.FURNACE, ModBlocks.CORROSION_CELL.get())) {
             for (int index = 0; index < 2; index++) {
                 helper.setBlock(THREE.get(index).south(), Blocks.AIR);
                 helper.setBlock(THREE.get(index), Blocks.AIR);

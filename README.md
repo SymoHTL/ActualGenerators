@@ -9,8 +9,8 @@ Pads, which move items, fluids and energy without pipes.
 
 - **Generators.** Eight generators that use the world around them. The Impact Dynamo catches falling blocks, the
   Hydrostatic Generator uses the pressure of a water column, and the Tesla Array collects energy from the sky.
-- **Multiblocks.** Furnaces, chemical plants, a Growth Chamber, a Drilling Rig and a Particle Collider. Most of them come
-  in several sizes, and the controller can place the blocks for you.
+- **Multiblocks.** Furnaces, a Resonance Crusher, chemical plants, a Growth Chamber, a Drilling Rig and a Particle
+  Collider. Most of them come in several sizes, and the controller can place the blocks for you.
 - **Logic Pads.** Small pads on your machines that send items, fluids, energy and redstone signals to each other. They
   have channels, filters and labels, and they work with Applied Energistics 2 and Refined Storage.
 - **World machines.** Single blocks that mine, pump, harvest crops and kill mobs in an area you choose.

@@ -27,6 +27,8 @@ import java.util.Set;
  */
 public final class MachineCardWindowText {
     private static final String KEY = "gui.actualgenerators.machine_card.";
+    /** The parts of a card that are set in the machine's window, and not put into it or found out. */
+    private static final Set<CardPart> SETTINGS = Set.of(CardPart.SIDES, CardPart.REDSTONE, CardPart.WORK);
 
     private MachineCardWindowText() {
     }
@@ -171,7 +173,15 @@ public final class MachineCardWindowText {
     /** What a copy took along, by name: what it did not find there it does not say. */
     public static Component copied(MachineConfigSnapshot card, Set<CardPart> parts) {
         List<Component> things = new ArrayList<>();
+        // All that a machine can be set to, said at once: with each by its name the line leaves a narrow screen.
+        boolean allSettings = parts.containsAll(SETTINGS);
+        if (allSettings) {
+            things.add(tr("copied.settings"));
+        }
         for (CardPart part : parts) {
+            if (allSettings && SETTINGS.contains(part)) {
+                continue;
+            }
             things.add(switch (part) {
                 case LEARNED -> counted(card.knowsBlocks() ? Counted.key("gui.actualgenerators.machine_card.copied.blocks", card.findings())
                         : Counted.key("gui.actualgenerators.machine_card.copied.recipes", card.findings()), card.findings());

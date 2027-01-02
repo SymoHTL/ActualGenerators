@@ -4,7 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.storage.CrateBlock;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
@@ -137,22 +137,21 @@ public final class WhoListensTests {
     /** What lies in the slots of a machine is told as the game does it. How far its work is, every tick of it, only to who listens. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aMachineAtWorkTellsOfItsSlotsAndNotOfItsProgress(GameTestHelper helper) {
-        helper.setBlock(READ, ModBlocks.RESONANCE_CRUSHER.get());
-        ResonanceCrusherBlockEntity crusher = EnergyBalanceTests.at(helper, READ, ResonanceCrusherBlockEntity.class);
-        crusher.energyStorage().setEnergy(crusher.energyStorage().capacity());
-        crusher.inputHandler().setStackInSlot(0, new ItemStack(Items.IRON_ORE));
+        helper.setBlock(READ, ModBlocks.CORROSION_CELL.get());
+        CorrosionCellBlockEntity cell = EnergyBalanceTests.at(helper, READ, CorrosionCellBlockEntity.class);
+        cell.inputHandler().setStackInSlot(0, new ItemStack(Items.COPPER_BLOCK));
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(crusher.isWorking(), "the rig: the crusher does not work"))
+                .thenWaitUntil(() -> helper.assertTrue(cell.isWorking(), "the rig: the cell does not work"))
                 .thenExecute(() -> {
                     comparator(helper, QUIETLY);
                     lever(helper);
                 })
                 .thenIdle(10)
                 .thenExecute(() -> {
-                    helper.assertTrue(crusher.isWorking() && crusher.outputHandler().getStackInSlot(0).isEmpty(), "the rig: the crusher was done too soon");
+                    helper.assertTrue(cell.isWorking() && cell.outputHandler().getStackInSlot(0).isEmpty(), "the rig: the cell was done too soon");
                     assertPutsOut(helper, 0, "a machine at work with nobody beside it who listens had its six neighbours looked up:"
                             + " the comparator laid there without a word");
-                    crusher.inputHandler().setStackInSlot(0, new ItemStack(Items.IRON_ORE, 2));
+                    cell.inputHandler().setStackInSlot(0, new ItemStack(Items.COPPER_BLOCK, 2));
                 })
                 .thenIdle(5)
                 .thenExecute(() -> assertPutsOut(helper, 15, "something went into a machine, and a comparator beside it was not told: it"))

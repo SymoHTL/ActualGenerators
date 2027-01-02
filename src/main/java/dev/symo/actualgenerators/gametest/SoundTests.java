@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.HeardMachines;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.SoundPlace;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
@@ -278,36 +279,41 @@ public final class SoundTests {
      * A machine at work is said every two seconds and no more often, whatever it does in between;
      * one that stands still is not said at all, and one that stops is not said again.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aMachineAtWorkIsHeardEveryTwoSecondsAndAnIdleOneNever(GameTestHelper helper) {
+        MultiblockRigs.Fork fork = new MultiblockRigs.Fork(new BlockPos(1, 1, 2), ResonanceCrusherBlockEntity.MIN_STOP);
+        MultiblockRigs.Fork idle = new MultiblockRigs.Fork(new BlockPos(6, 1, 2), ResonanceCrusherBlockEntity.MIN_STOP);
+        ResourceLocation hum = ModSounds.CRUSHER_WORK.getId();
         Ear ear = new Ear(helper);
         helper.startSequence()
                 .thenExecute(() -> {
-                    helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
-                    helper.setBlock(OTHER, ModBlocks.RESONANCE_CRUSHER.get());
-                    crusher(helper, MACHINE).inputHandler().insertItem(0, new ItemStack(Items.IRON_ORE, 64), false);
-                    power(helper, OTHER);
+                    fork.build(helper, MachineTier.NONE);
+                    idle.build(helper, MachineTier.NONE);
                 })
-                .thenExecuteFor(3 * WorkSound.BEAT_TICKS, () -> power(helper, MACHINE))
+                .thenWaitUntil(() -> helper.assertTrue(fork.crusher(helper).isFormed() && idle.crusher(helper).isFormed(), "the rig: two forks stand"))
                 .thenExecute(() -> {
-                    List<Heard> beats = ear.at(MACHINE);
+                    fork.give(helper, new ItemStack(Items.IRON_ORE, 64));
+                    idle.power(helper);
+                })
+                .thenExecuteFor(3 * WorkSound.BEAT_TICKS, () -> fork.power(helper))
+                .thenExecute(() -> {
+                    List<Heard> beats = ear.of(fork.controller(), hum);
                     helper.assertValueEqual(beats.size(), 3, "beats in " + 3 * WorkSound.BEAT_TICKS + " ticks of work");
                     for (int beat = 1; beat < beats.size(); beat++) {
                         helper.assertValueEqual(beats.get(beat).at() - beats.get(beat - 1).at(), (long) WorkSound.BEAT_TICKS,
                                 "ticks from one beat to the next");
                     }
-                    WorkSound sound = crusher(helper, MACHINE).workSound();
-                    helper.assertValueEqual(beats.getLast().sound(), ModSounds.CRUSHER_WORK.getId(), "what is heard");
+                    WorkSound sound = fork.crusher(helper).workSound();
                     helper.assertTrue(beats.getLast().pitch() == sound.pitch() && sound.pitch() != 1.0F,
                             "at the pitch of the iron ore's frequency, " + sound.pitch() + ": " + beats.getLast().pitch());
-                    helper.assertValueEqual(ear.at(OTHER).size(), 0, "sounds of the crusher with nothing to crush");
-                    EnergyBalanceTests.empty(crusher(helper, MACHINE).inputHandler());
+                    helper.assertValueEqual(ear.count(idle.controller(), hum), 0, "sounds of the crusher with nothing to crush");
+                    fork.crusher(helper).energyStorage().setEnergy(0);
                     ear.heard.clear();
                 })
                 .thenIdle(2 * WorkSound.BEAT_TICKS)
                 .thenExecute(() -> {
                     ear.close();
-                    helper.assertValueEqual(ear.at(MACHINE).size(), 0, "sounds of the crusher once its ore is gone");
+                    helper.assertValueEqual(ear.count(fork.controller(), hum), 0, "sounds of the crusher once its power is gone");
                 })
                 .thenSucceed();
     }
@@ -835,14 +841,6 @@ public final class SoundTests {
     }
 
     // ------------------------------------------------------------------ the rig
-
-    private static ResonanceCrusherBlockEntity crusher(GameTestHelper helper, BlockPos pos) {
-        return EnergyBalanceTests.at(helper, pos, ResonanceCrusherBlockEntity.class);
-    }
-
-    private static void power(GameTestHelper helper, BlockPos pos) {
-        crusher(helper, pos).energyStorage().setEnergy(crusher(helper, pos).energyStorage().capacity());
-    }
 
     private record Heard(Vec3 from, double sentOver, ResourceLocation sound, float volume, float pitch, long at) {
     }

@@ -130,13 +130,14 @@ public final class BillTests {
      * the plants' products open, 4 the Drilling Rig, 5 the Tesla Array.
      */
     private static final Map<String, Integer> COST_TIER = Map.ofEntries(
-            Map.entry("crude_blast_furnace", 1), Map.entry("resonance_crusher", 1),
+            Map.entry("crude_blast_furnace", 1),
             Map.entry("corrosion_cell", 1), Map.entry("hydrostatic_generator", 1),
             Map.entry("impact_dynamo", 1), Map.entry("spawner_siphon", 1),
             Map.entry("enchantment_combustor", 1), Map.entry("crystal_charger", 1),
             Map.entry("energy_injector", 1),
             Map.entry("block_shifter", 1), Map.entry("harvester", 1), Map.entry("pump", 1),
             Map.entry("arc_pylon", 3),
+            Map.entry("resonance_crusher", 2),
             Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
             // The chamber grows in the tap's brine, the rig stands on Extreme Temperature Casing, and
             // the ring takes what both of them bring.
@@ -478,11 +479,11 @@ public final class BillTests {
     // ------------------------------------------------------------------ the machines that make it
 
     /** One column's machines: the smallest bare ones, or the largest fully fitted. */
-    private record Makers(boolean maxed, MachineBlockEntity crusher, ElectricBlastFurnaceBlockEntity furnace,
+    private record Makers(boolean maxed, ResonanceCrusherBlockEntity crusher, ElectricBlastFurnaceBlockEntity furnace,
                           int furnaceInterior, Map<Kind, ChemicalPlantBlockEntity> plants, int crudeInterior, int crudeHeight) {
 
         static Makers place(GameTestHelper helper, boolean maxed) {
-            MachineBlockEntity crusher = machine(helper, maxed ? CRUSHER_MAXED : CRUSHER_BARE,
+            ResonanceCrusherBlockEntity crusher = (ResonanceCrusherBlockEntity) machine(helper, maxed ? CRUSHER_MAXED : CRUSHER_BARE,
                     ModBlocks.RESONANCE_CRUSHER.get(), maxed);
             ElectricBlastFurnaceBlockEntity furnace = (ElectricBlastFurnaceBlockEntity) machine(helper,
                     maxed ? EBF_MAXED : EBF_BARE, ModBlocks.ELECTRIC_BLAST_FURNACE.get(), maxed);
@@ -525,7 +526,8 @@ public final class BillTests {
         long[] rate(Way way) {
             Recipe<?> recipe = way.holder().value();
             return switch (way.kind()) {
-                case CRUSH -> new long[]{crusher.maxBatch(),
+                case CRUSH -> new long[]{crusher.batchFor(crusher.operationsAt(
+                        maxed ? ResonanceCrusherBlockEntity.MAX_STOP : ResonanceCrusherBlockEntity.MIN_STOP)),
                         crusher.ticksForOperation(ResonanceCrusherBlockEntity.knownTicks((CrushingRecipe) recipe))};
                 case BLAST -> blast((BlastSmeltingRecipe) recipe);
                 case REFINE, REACT, GROW, COLLIDE -> plant(plants.get(way.kind()), (ChemicalRecipe) recipe);

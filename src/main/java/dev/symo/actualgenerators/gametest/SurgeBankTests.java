@@ -417,7 +417,7 @@ public final class SurgeBankTests {
                 .thenExecute(() -> {
                     helper.setBlock(LogicPadTests.SOURCE, ModBlocks.SURGE_BANK.get());
                     helper.setBlock(LogicPadTests.NEAR, ModBlocks.SURGE_BANK.get());
-                    helper.setBlock(LogicPadTests.FAR, ModBlocks.RESONANCE_CRUSHER.get());
+                    helper.setBlock(LogicPadTests.FAR, ModBlocks.CRYSTAL_CHARGER.get());
                     blocks.forEach(at -> LogicPadTests.openEnergy(LogicPadTests.machine(helper, at)));
                     bankAt(helper, LogicPadTests.SOURCE).energyStorage().setEnergy(1_000_000);
                     pads.forEach(at -> LogicPadTests.pad(helper, at, Direction.NORTH));

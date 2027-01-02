@@ -363,19 +363,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return boxed;
     }
 
-    /** The tier row's lines: the tier, and the two things it multiplies; a tier only ever buys. */
+    /** The tier row's lines: the tier and what it buys this machine; none for one that takes no tier. */
     public List<Component> tierLines(MachineTier tier) {
-        if (tier == MachineTier.NONE) {
-            return List.of(Component.translatable("gui.actualgenerators.upgrades.tier"), nothingFitted());
-        }
-        return List.of(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()),
-                buys("speed", tier.speedMultiplier()), buys("batch", tier.batchMultiplier()));
+        return List.of();
     }
 
     /** What the tier slot's tooltip says a tier buys this machine. */
     public List<Component> tierEffects(MachineTier tier) {
-        return List.of(Component.translatable("gui.actualgenerators.tier.speed", Numbers.multiplier(tier.speedMultiplier())),
-                Component.translatable("gui.actualgenerators.tier.batch", Numbers.grouped(tier.batchMultiplier())));
+        return List.of();
     }
 
     /** An upgrade row's lines with {@code installed} of its type fitted. */
@@ -1307,8 +1302,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             }
         } else {
             // Player inventory -> the first machine slot that will take it. An upgrade or a tier
-            // the machine has a slot for goes into that slot and nowhere else: the crusher's
-            // input takes anything, and a shift-clicked upgrade went in there to be crushed.
+            // the machine has a slot for goes into that slot and nowhere else: a
+            // machine whose input takes anything would take a shift-clicked upgrade in there and use it up.
             int own = machineSlotCount();
             boolean hasItsOwnSlot = false;
             for (int panel = own; panel < machineSlots; panel++) {

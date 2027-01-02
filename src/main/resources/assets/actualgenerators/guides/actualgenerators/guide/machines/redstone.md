@@ -15,7 +15,7 @@ change the mode. Left-click switches to the next mode, right-click goes back.
   <Block id="minecraft:stone" x="0" y="0" z="0" />
   <Block id="minecraft:stone" x="1" y="0" z="0" />
   <Block id="minecraft:lever" x="0" y="1" z="0" p:face="floor" p:facing="north" p:powered="true" />
-  <Block id="actualgenerators:resonance_crusher" x="1" y="1" z="0" p:facing="north" />
+  <Block id="actualgenerators:block_shifter" x="1" y="1" z="0" p:facing="north" />
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 

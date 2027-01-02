@@ -29,7 +29,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IRecipesGui;
@@ -76,7 +75,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         IGuiHelper helper = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(new CrushingCategory(helper), new BlastSmeltingCategory(helper, calculators));
+        registration.addRecipeCategories(new CrushingCategory(helper, calculators), new BlastSmeltingCategory(helper, calculators));
         for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
             registration.addRecipeCategories(new ChemicalCategory(helper, kind, calculators));
         }
@@ -202,12 +201,6 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         }
     }
 
-    /** The "+" on a crushing page puts the ingredients into the open crusher. */
-    @Override
-    public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        registration.addRecipeTransferHandler(new CrusherTransfer());
-    }
-
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -215,9 +208,11 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
             return;
         }
         calculators.read(level.getRecipeManager(), level.registryAccess());
-        registration.addRecipes(CrushingCategory.TYPE,
-                level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()));
         // A controller whose recipe a pack took out has no calculator, and what only it runs no page.
+        if (calculators.of(ModBlocks.RESONANCE_CRUSHER.get()) != null) {
+            registration.addRecipes(CrushingCategory.TYPE,
+                    level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get()));
+        }
         Calculator crude = calculators.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
         Calculator electric = calculators.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
         registration.addRecipes(BlastSmeltingCategory.TYPE,
@@ -272,13 +267,13 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(ModBlocks.RESONANCE_CRUSHER.get(), CrushingCategory.TYPE);
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return;
         }
         // The viewer asks for the catalysts before it asks for the recipes.
         calculators.read(level.getRecipeManager(), level.registryAccess());
+        controllerRuns(registration, ModBlocks.RESONANCE_CRUSHER.get(), CrushingCategory.TYPE);
         controllerRuns(registration, ModBlocks.CRUDE_BLAST_FURNACE.get(), BlastSmeltingCategory.TYPE);
         controllerRuns(registration, ModBlocks.CRUDE_BLAST_FURNACE.get(), WorthCategory.FUEL);
         // The page's heat line says which furnace a recipe needs: 1 the crude one, 2 and 3 this one's coils.

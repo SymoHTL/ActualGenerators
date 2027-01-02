@@ -132,7 +132,6 @@ public class ModBlockStateProvider extends BlockStateProvider {
         machine(ModBlocks.SURGE_BANK.get(), "surge_bank");
         machine(ModBlocks.ENERGY_INJECTOR.get(), "energy_injector");
         machine(ModBlocks.CRYSTAL_CHARGER.get(), "crystal_charger");
-        machine(ModBlocks.RESONANCE_CRUSHER.get(), "resonance_crusher");
         machine(ModBlocks.BLOCK_SHIFTER.get(), "block_shifter");
         machine(ModBlocks.HARVESTER.get(), "harvester");
         machine(ModBlocks.PUMP.get(), "pump");
@@ -220,6 +219,15 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/geothermal_tap_top"));
         // It stands in a side of the cap, so formed it is rimmed with the Machine Casing round it.
         controller(ModBlocks.GEOTHERMAL_TAP.get(), "geothermal_tap", tapIdle, "geothermal_tap_front_formed", "machine_casing", NO_DETAILS);
+
+        // Loose it has the faces of a machine of its own; in the beam of its fork it is casing with its front on.
+        ModelFile crusherIdle = models().orientableWithBottom(
+                "resonance_crusher",
+                modLoc("block/resonance_crusher_side"),
+                modLoc("block/resonance_crusher_front"),
+                modLoc("block/resonance_crusher_bottom"),
+                modLoc("block/resonance_crusher_top"));
+        controller(ModBlocks.RESONANCE_CRUSHER.get(), "resonance_crusher", crusherIdle, "resonance_crusher_front_formed", "machine_casing", NO_DETAILS);
 
         ModelFile crudeIdle = models().orientableWithBottom(
                 "crude_blast_furnace",

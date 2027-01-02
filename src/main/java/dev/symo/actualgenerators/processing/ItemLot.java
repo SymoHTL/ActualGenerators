@@ -37,6 +37,18 @@ final class ItemLot {
         }
     }
 
+    /** What the running lot brings out beside what its recipe makes. */
+    void owe(ItemStack extra) {
+        if (!extra.isEmpty()) {
+            pending.add(extra);
+        }
+    }
+
+    /** What the lot took while its work is not done; for the looks of it. */
+    List<ItemStack> charge() {
+        return charge;
+    }
+
     /** The work is done: from here the lot owes its products, and what is left of the items it used up. */
     void workDone() {
         charge.stream().map(Remainders::of).filter(left -> !left.isEmpty()).forEach(pending::add);

@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.compat.jei;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
+import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import mezz.jei.api.helpers.IGuiHelper;
@@ -20,14 +21,22 @@ public class CrushingCategory extends PageCategory<RecipeHolder<CrushingRecipe>>
     public static final RecipeType<RecipeHolder<CrushingRecipe>> TYPE = RecipeType.createRecipeHolderType(
             ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "crushing"));
 
-    public CrushingCategory(IGuiHelper helper) {
+    private final Calculators calculators;
+
+    public CrushingCategory(IGuiHelper helper, Calculators calculators) {
         super(helper, TYPE, Component.translatable("block.actualgenerators.resonance_crusher"), ModBlocks.RESONANCE_CRUSHER.get(),
-                RecipePage.SHORT);
+                RecipePage.TALL);
+        this.calculators = calculators;
+    }
+
+    @Override
+    protected Calculator calculator(RecipeHolder<CrushingRecipe> holder) {
+        return calculators.of(ModBlocks.RESONANCE_CRUSHER.get());
     }
 
     @Override
     protected RecipePage lay(RecipeHolder<CrushingRecipe> holder) {
-        return RecipePage.of(holder.value());
+        return RecipePage.of(holder.value(), calculators.of(ModBlocks.RESONANCE_CRUSHER.get()).plan());
     }
 
     @Override

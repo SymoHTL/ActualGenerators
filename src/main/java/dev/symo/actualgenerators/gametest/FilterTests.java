@@ -709,15 +709,15 @@ public final class FilterTests {
         helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).size(), FilterContents.MAX_ENTRIES,
                 "a list one short of full takes one more and stops");
 
-        BlockPos crusherPos = new BlockPos(3, 1, 1);
-        helper.setBlock(crusherPos, ModBlocks.RESONANCE_CRUSHER.get());
-        IItemHandler machine = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(crusherPos), null);
-        helper.assertTrue(machine != null && ItemHandlerHelper.insertItem(machine, new ItemStack(Items.CALCITE, 5), false).isEmpty(),
-                "the rig: calcite goes into the crusher");
+        BlockPos cellPos = new BlockPos(3, 1, 1);
+        helper.setBlock(cellPos, ModBlocks.CORROSION_CELL.get());
+        IItemHandler machine = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(cellPos), null);
+        helper.assertTrue(machine != null && ItemHandlerHelper.insertItem(machine, new ItemStack(Items.COPPER_BLOCK, 5), false).isEmpty(),
+                "the rig: copper goes into the cell");
         FilterItem.setContents(player.getMainHandItem(), FilterContents.EMPTY);
-        LogicPadTests.rightClick(helper, player, crusherPos, true);
+        LogicPadTests.rightClick(helper, player, cellPos, true);
         helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).entries().stream()
-                .map(entry -> entry.item().getItem()).toList(), List.of(Items.CALCITE), "a machine's items go on the same way");
+                .map(entry -> entry.item().getItem()).toList(), List.of(Items.COPPER_BLOCK), "a machine's items go on the same way");
 
         // A furnace shows its top face only the input slot; the filter reads the whole of it.
         BlockPos furnacePos = new BlockPos(1, 1, 3);

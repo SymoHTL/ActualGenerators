@@ -614,7 +614,7 @@ public final class SideSettingTests {
                 wrong.add(name + ": it is open after a load of a world where a card had opened it");
             }
             MachineConfigSnapshot itsCard = MachineConfigSnapshot.copyOf(controller);
-            MachineBlockEntity machine = set(helper, ModBlocks.RESONANCE_CRUSHER.get(), TransferKind.ITEM, IoMode.BOTH);
+            MachineBlockEntity machine = set(helper, ModBlocks.CORROSION_CELL.get(), TransferKind.ITEM, IoMode.BOTH);
             itsCard.applyTo(machine);
             if (!isOpen(machine)) {
                 wrong.add(name + ": its card shut a machine");
@@ -851,7 +851,7 @@ public final class SideSettingTests {
             helper.assertTrue(marks.add(List.of(rows(Icons.way(mode, false)), rows(Icons.way(mode, true)))),
                     "a side set to " + mode + " wears the marks of another setting");
         }
-        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+        helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         LogicPadTests.rightClick(helper, player, MACHINE, false);
         helper.assertTrue(player.containerMenu instanceof MachineMenu<?>, "the rig: the machine's window is open");

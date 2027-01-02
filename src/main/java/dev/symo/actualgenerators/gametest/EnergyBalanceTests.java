@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -293,17 +294,34 @@ public final class EnergyBalanceTests {
 
     // ------------------------------------------------------------------ consumers
 
-    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    /** The Resonance Crusher at its smallest, iron ore it knows: bare, then with every upgrade, then fed by its hatch. */
+    @GameTest(template = ARENA, timeoutTicks = 1200)
     public static void resonanceCrusherRate(GameTestHelper helper) {
-        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
-        Rig rig = resonanceCrusher(helper, MACHINE);
+        resonanceCrusherRow(helper, "resonance_crusher", ResonanceCrusherBlockEntity.MIN_STOP);
+    }
 
+    /** The same at its largest, a batch of 175. */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void resonanceCrusherLargestRate(GameTestHelper helper) {
+        resonanceCrusherRow(helper, "crusher_largest", ResonanceCrusherBlockEntity.MAX_STOP);
+    }
+
+    private static void resonanceCrusherRow(GameTestHelper helper, String name, int stop) {
+        Rig rig = resonanceCrusher(helper, CORNER, stop);
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> (ResonanceCrusherBlockEntity) rig.machine().get();
+        Outlet outlet = pastHatch(helper, new MultiblockRigs.Fork(CORNER, stop).power(), Direction.SOUTH);
         measure(helper, helper.startSequence().thenExecute(rig.surround()),
-                "resonance_crusher", WINDOW, crusher::get, rig.place(), rig.upkeep(),
-                rate -> "iron ore, a known frequency, " + perItem(rate, crusher.get().maxBatch(),
-                        crusher.get().ticksForOperation(crusher.get().baseTicksPerOperation())),
-                Expect.SPENDS, below(helper, MACHINE, Expect.SPENDS))
+                name, WINDOW, crusher, rig.place(), rig.upkeep(),
+                rate -> "stop " + crusher.get().stop() + ", iron ore, a known frequency, " + perItem(rate, crusher.get().maxBatch(),
+                        crusher.get().ticksForOperation(ResonanceCrusherBlockEntity.knownTicks(ironOre(helper)))),
+                Expect.SPENDS, outlet)
                 .thenSucceed();
+    }
+
+    private static CrushingRecipe ironOre(GameTestHelper helper) {
+        return helper.getLevel().getRecipeManager().byKey(ResourceLocation.parse(IRON_RECIPE))
+                .map(holder -> (CrushingRecipe) holder.value())
+                .orElseThrow(() -> new GameTestAssertException("no recipe " + IRON_RECIPE));
     }
 
     /**
@@ -314,13 +332,17 @@ public final class EnergyBalanceTests {
      * rows; what is asserted is that the rig did start and stop on every tick and that none of
      * it asked the chunk to send the block.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aMachineThatStartsAndStopsEveryTickTellsNoClient(GameTestHelper helper) {
-        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
-        Rig rig = resonanceCrusher(helper, MACHINE);
+        Rig rig = resonanceCrusher(helper, CORNER, ResonanceCrusherBlockEntity.MIN_STOP);
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> (ResonanceCrusherBlockEntity) rig.machine().get();
         helper.startSequence()
-                .thenExecute(() -> start(crusher, rig.place(), true))
-                // What fitting it told its clients is sent and forgotten before the reading.
+                .thenExecute(() -> {
+                    start(crusher, rig.place(), true);
+                    rig.upkeep().run();
+                    crusher.get().energyStorage().setEnergy(crusher.get().energyStorage().capacity());
+                })
+                // What fitting it told its clients, and which material it is at, is sent and forgotten before the reading.
                 .thenIdle(3)
                 .thenExecute(() -> {
                     ResonanceCrusherBlockEntity machine = crusher.get();
@@ -403,17 +425,19 @@ public final class EnergyBalanceTests {
      * two; and stopped for longer than the hold it says nothing on the tick it works again, so
      * what a player puts right shows at once.
      */
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = ARENA, timeoutTicks = 600)
     public static void aReasonThatCutWorkShortStaysSaidForASecondAndNoLonger(GameTestHelper helper) {
-        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, MACHINE, ResonanceCrusherBlockEntity.class);
-        Rig rig = resonanceCrusher(helper, MACHINE);
+        MultiblockRigs.Fork fork = new MultiblockRigs.Fork(CORNER, ResonanceCrusherBlockEntity.MIN_STOP);
+        Rig rig = resonanceCrusher(helper, CORNER, fork.stop());
+        Supplier<ResonanceCrusherBlockEntity> crusher = () -> fork.crusher(helper);
         int hold = MachineBlockEntity.HALT_HOLD_TICKS;
         // Longer than the hold, and long enough that the stopped crusher has looked for work again once.
         int longStop = Math.max(hold, ServerConfig.idleRecheckTicks()) + 3;
         Held held = new Held(hold, longStop);
         helper.startSequence()
                 .thenExecute(() -> start(crusher, rig.place(), true))
-                .thenExecuteFor(2 * hold + longStop + 40, () -> held.tick(helper, crusher.get(), rig))
+                // With the time for the batch in hand to end once its ore is taken away.
+                .thenExecuteFor(2 * hold + longStop + 140, () -> held.tick(helper, fork, rig))
                 .thenExecute(() -> helper.assertTrue(held.phase == Held.DONE, "the reading of a reason held for "
                         + hold + " ticks stopped at step " + held.phase + " of " + Held.DONE + ", where "
                         + held.waitsFor))
@@ -451,7 +475,8 @@ public final class EnergyBalanceTests {
             this.longStop = longStop;
         }
 
-        void tick(GameTestHelper helper, ResonanceCrusherBlockEntity machine, Rig rig) {
+        void tick(GameTestHelper helper, MultiblockRigs.Fork fork, Rig rig) {
+            ResonanceCrusherBlockEntity machine = fork.crusher(helper);
             long now = helper.getLevel().getGameTime();
             boolean power = true;
             boolean ore = true;
@@ -556,8 +581,8 @@ public final class EnergyBalanceTests {
             if (ore) {
                 rig.upkeep().run();
             } else {
-                empty(machine.inputHandler());
-                empty(machine.outputHandler());
+                empty(fork.inlet(helper).items());
+                empty(fork.outlet(helper).items());
             }
             if (power && ore) {
                 // What the buffer and the slot do themselves when what the crusher waits for arrives.
@@ -1949,6 +1974,11 @@ public final class EnergyBalanceTests {
                 helper.assertValueEqual(plan.figures(choice).ticks(), furnace.ticksForOperation(furnace.lotTicksFor(choice.ticks(), choice.heat())),
                         name + ": the ticks the calculator says a lot takes");
             }
+            case ResonanceCrusherBlockEntity crusher -> {
+                choice = MultiblockPlan.choice(ironOre(helper));
+                helper.assertValueEqual(plan.figures(choice).ticks(), crusher.ticksForOperation(choice.ticks()),
+                        name + ": the ticks the calculator says a lot takes");
+            }
             case ChemicalPlantBlockEntity plant -> {
                 choice = MultiblockPlan.choice(plantRecipe(helper, plant.recipeKind(), plant.stop()));
                 helper.assertValueEqual(plan.figures(choice).ticks(), plant.ticksForOperation(choice.ticks()),
@@ -2196,18 +2226,23 @@ public final class EnergyBalanceTests {
                 });
     }
 
-    static Rig resonanceCrusher(GameTestHelper helper, BlockPos at) {
-        Supplier<ResonanceCrusherBlockEntity> crusher = () -> at(helper, at, ResonanceCrusherBlockEntity.class);
-        return new Rig(crusher, NOTHING,
+    /**
+     * The Resonance Crusher at a stop from {@code corner}: a netherite item input hatch in one end of its beam kept full of
+     * iron ore, a netherite output hatch in the other emptied, an energy input hatch in its back.
+     */
+    static Rig resonanceCrusher(GameTestHelper helper, BlockPos corner, int stop) {
+        MultiblockRigs.Fork fork = new MultiblockRigs.Fork(corner, stop);
+        return new Rig(() -> fork.crusher(helper), NOTHING,
                 () -> {
-                    place(helper, at, ModBlocks.RESONANCE_CRUSHER.get());
-                    // Taught, not calibrating: a calibration run is four times as long and would
-                    // read as a quarter of the crusher's real appetite.
-                    crusher.get().applyLearned(List.of(IRON_RECIPE));
+                    fork.clear(helper);
+                    fork.build(helper, MachineTier.NETHERITE);
+                    // Taught, not calibrating: a calibration run is four times as long, of a single ore, and would
+                    // read as a fraction of the crusher's real appetite.
+                    fork.crusher(helper).applyLearned(List.of(IRON_RECIPE));
                 },
                 () -> {
-                    fill(crusher.get().inputHandler(), Items.IRON_ORE);
-                    empty(crusher.get().outputHandler());
+                    fill(fork.inlet(helper).items(), Items.IRON_ORE);
+                    empty(fork.outlet(helper).items());
                 });
     }
 

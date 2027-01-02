@@ -54,7 +54,6 @@ import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineCardMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
-import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -70,6 +69,8 @@ import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -705,50 +706,43 @@ public final class MachineFrameworkTests {
     }
 
     /**
-     * A tier upgrades the machine itself: operations get shorter and batches bigger, and the FE per
-     * operation stays exactly what it was. That flat price is what separates a tier from an overclock.
+     * A tier upgrades the machine itself: an operation takes more at once, in the same time and at the same
+     * FE for each thing it takes. That flat price is what separates a tier from an overclock.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 100)
-    public static void aTierSpeedsAMachineUpAtAFlatPricePerOperation(GameTestHelper helper) {
-        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
-        if (!(helper.getBlockEntity(MACHINE) instanceof ResonanceCrusherBlockEntity crusher)) {
-            throw new GameTestAssertException("no crusher at " + MACHINE);
+    public static void aTierHasAMachineTakeMoreAtOnceAtTheSamePrice(GameTestHelper helper) {
+        helper.setBlock(MACHINE, ModBlocks.BLOCK_SHIFTER.get());
+        if (!(helper.getBlockEntity(MACHINE) instanceof BlockShifterBlockEntity shifter)) {
+            throw new GameTestAssertException("no Block Shifter at " + MACHINE);
         }
         int baseTicks = 100;
-        int ticksBefore = crusher.ticksForOperation(baseTicks);
-        int batchBefore = crusher.maxBatch();
-        long pricePerOperation = (long) crusher.currentEnergyPerTick(1) * ticksBefore;
+        int ticksBefore = shifter.ticksForOperation(baseTicks);
+        int batchBefore = shifter.maxBatch();
+        int priceBefore = shifter.currentEnergyPerTick(1);
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setShiftKeyDown(true);
         player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack());
         useOnMachine(helper, player, InteractionHand.MAIN_HAND);
-        helper.assertValueEqual(crusher.tier(), MachineTier.IRON, "a crouch-use installs the tier");
+        helper.assertValueEqual(shifter.tier(), MachineTier.IRON, "a sneaking click installs the tier");
         helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(), "and spends the item");
 
         // A higher tier swaps in and hands the lower one back; a lower one is refused.
         player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.NETHERITE_TIER_UPGRADE.toStack());
         useOnMachine(helper, player, InteractionHand.MAIN_HAND);
-        helper.assertValueEqual(crusher.tier(), MachineTier.NETHERITE, "netherite over iron goes in");
+        helper.assertValueEqual(shifter.tier(), MachineTier.NETHERITE, "netherite over iron goes in");
         helper.assertValueEqual(player.getInventory().countItem(ModItems.IRON_TIER_UPGRADE.get()), 1,
                 "and the iron tier comes back to the player");
         player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.GOLD_TIER_UPGRADE.toStack());
         useOnMachine(helper, player, InteractionHand.MAIN_HAND);
-        helper.assertValueEqual(crusher.tier(), MachineTier.NETHERITE, "gold under netherite changes nothing");
+        helper.assertValueEqual(shifter.tier(), MachineTier.NETHERITE, "gold under netherite changes nothing");
         helper.assertValueEqual(player.getItemInHand(InteractionHand.MAIN_HAND).getCount(), 1, "and stays in the hand");
 
-        double speed = MachineTier.NETHERITE.speedMultiplier();
-        helper.assertValueEqual(crusher.ticksForOperation(baseTicks), (int) Math.ceil(ticksBefore / speed),
-                "an operation takes the tier's share of the time");
-        helper.assertValueEqual(crusher.maxBatch(), batchBefore * MachineTier.NETHERITE.batchMultiplier(),
-                "and carries the tier's multiple of items");
-        // Ticks are whole, so a tier that does not divide the recipe's length evenly rounds the
-        // last one up: a hundred ticks at twelve times the speed is nine, not eight and a third.
-        // The price is flat to within that one tick, and never below what it was.
-        long priced = (long) crusher.currentEnergyPerTick(1) * crusher.ticksForOperation(baseTicks);
-        helper.assertTrue(priced >= pricePerOperation && priced <= pricePerOperation + crusher.currentEnergyPerTick(1),
-                "at the same FE per operation, give or take the rounded tick: was " + pricePerOperation
-                        + ", now " + priced);
+        int more = AreaMachineBlockEntity.atOnce(MachineTier.NETHERITE);
+        helper.assertTrue(more > 1, "the rig: a netherite tier takes more at once, not " + more);
+        helper.assertValueEqual(shifter.maxBatch(), batchBefore * more, "an operation takes the tier's multiple of blocks");
+        helper.assertValueEqual(shifter.ticksForOperation(baseTicks), ticksBefore, "in the same time");
+        helper.assertValueEqual(shifter.currentEnergyPerTick(1), priceBefore, "and at the same FE a tick for each of them");
         helper.succeed();
     }
 
@@ -1722,7 +1716,7 @@ public final class MachineFrameworkTests {
     /**
      * The receiver's rate is per tick too, and the capability enforces it per call. A pass that
      * offered ten ticks' worth in one call moved a tenth of it into any machine whose rate was
-     * below the lump: a 1,000 FE/t cell fed a 1,000 FE/t crusher at 100 FE/t, which looked
+     * below the lump: a 1,000 FE/t cell fed a 1,000 FE/t machine at 100 FE/t, which looked
      * in the world like one transfer a second. The bank above hid it with a 20,000 FE/t face.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
@@ -1733,7 +1727,7 @@ public final class MachineFrameworkTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
-                    helper.setBlock(receiver, ModBlocks.RESONANCE_CRUSHER.get());
+                    helper.setBlock(receiver, ModBlocks.HARVESTER.get());
                     machine(helper, MACHINE).sideConfig().setAuto(TransferKind.ENERGY, true, true);
                     machine(helper, MACHINE).energyStorage()
                             .setEnergy(machine(helper, MACHINE).energyStorage().capacity());
@@ -1761,11 +1755,11 @@ public final class MachineFrameworkTests {
     /**
      * A tiered, batching machine draws many times a bare one's FE, so its buffer and faces grow by
      * the same factor: it holds the same seconds of work, and can still be fed. Without that a
-     * netherite crusher ran its hundred-thousand FE dry in a few seconds.
+     * machine with a netherite tier ran its hundred-thousand FE dry in a few seconds.
      */
     @GameTest(template = PLATFORM)
     public static void theBufferAndTheFacesFollowTheBatchAndTheTier(GameTestHelper helper) {
-        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+        helper.setBlock(MACHINE, ModBlocks.BLOCK_SHIFTER.get());
         MachineBlockEntity machine = machine(helper, MACHINE);
         long bareCapacity = machine.energyStorage().capacity();
         int bareRate = machine.energyStorage().getMaxReceive();
@@ -1869,6 +1863,57 @@ public final class MachineFrameworkTests {
         helper.succeed();
     }
 
+    /** One with a netherite tier and every Stack Upgrade: that is when a slot grows past a stack in the first place. */
+    private static BlockShifterBlockEntity fittedShifter(GameTestHelper helper) {
+        helper.setBlock(MACHINE, ModBlocks.BLOCK_SHIFTER.get());
+        BlockShifterBlockEntity shifter = (BlockShifterBlockEntity) machine(helper, MACHINE);
+        shifter.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
+        shifter.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(), new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
+        return shifter;
+    }
+
+    /**
+     * A slot holds a configured number of operations' worth, rounded up to whole stacks, so the
+     * batch is the only cap on what a machine can be fed: a pattern provider pushes until the slot
+     * says no, and a fitted machine visibly holds more than a bare one. Vanilla's stack codec stops
+     * at ninety-nine, so the count is saved beside the item, and the old shape still loads.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void slotsGrowWithTheBatchAndACountPastAStackSurvivesASave(GameTestHelper helper) {
+        helper.setBlock(MACHINE, ModBlocks.BLOCK_SHIFTER.get());
+        helper.assertValueEqual(((BlockShifterBlockEntity) machine(helper, MACHINE)).inputHandler().getSlotLimit(0), 64,
+                "a slot of a machine with no upgrades is a plain stack");
+        BlockShifterBlockEntity shifter = fittedShifter(helper);
+        int batch = shifter.maxBatch();
+        helper.assertTrue(batch > 1, "a stack row and a netherite tier make a real batch, got " + batch);
+        int wanted = Math.ceilDiv(MachineBlockEntity.slotOperations() * batch, 64) * 64;
+        helper.assertTrue(wanted > 64, "the rig: that many operations are more than a stack, " + wanted);
+        helper.assertValueEqual(shifter.inputHandler().getSlotLimit(0), wanted,
+                "the input slot holds the configured operations' worth, in whole stacks");
+        helper.assertTrue(shifter.outputHandler().getSlotLimit(0) >= MachineBlockEntity.slotOperations() * batch,
+                "and the output slot as many operations");
+
+        // The handler on its own, whatever the balance makes of a slot.
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        MachineItemHandler big = new MachineItemHandler(1, () -> 300, () -> { });
+        ItemStack refused = big.insertItem(0, new ItemStack(Items.IRON_ORE, 305), false);
+        helper.assertValueEqual(refused.getCount(), 5, "a slot takes exactly its limit, past a vanilla stack");
+        helper.assertValueEqual(big.extractItem(0, 200, false).getCount(), 200,
+                "and hands a whole operation out at once, past the vanilla cap on extraction");
+        big.insertItem(0, new ItemStack(Items.IRON_ORE, 200), false);
+        MachineItemHandler loaded = new MachineItemHandler(1, () -> 300, () -> { });
+        loaded.deserializeNBT(registries, big.serializeNBT(registries));
+        helper.assertValueEqual(loaded.getStackInSlot(0).getCount(), 300,
+                "a count past ninety-nine survives a save, which vanilla's stack codec would refuse");
+
+        ItemStackHandler old = new ItemStackHandler(1);
+        old.setStackInSlot(0, new ItemStack(Items.IRON_ORE, 7));
+        MachineItemHandler reader = new MachineItemHandler(1, () -> 64, () -> { });
+        reader.deserializeNBT(registries, old.serializeNBT(registries));
+        helper.assertValueEqual(reader.getStackInSlot(0).getCount(), 7, "and the shape a plain handler wrote still loads");
+        helper.succeed();
+    }
+
     /**
      * A slot holding more than a stack spills as several item entities, never as one pile.
      *
@@ -1878,14 +1923,9 @@ public final class MachineFrameworkTests {
      */
     @GameTest(template = PLATFORM)
     public static void aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks(GameTestHelper helper) {
-        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
-        ResonanceCrusherBlockEntity crusher = (ResonanceCrusherBlockEntity) machine(helper, MACHINE);
-        // Fitted, because that is when a slot grows past a stack in the first place.
-        crusher.tierSlot().insertItem(0, ModItems.NETHERITE_TIER_UPGRADE.toStack(), false);
-        crusher.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(),
-                new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
-        crusher.inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 512), false);
-        int held = crusher.inputHandler().getStackInSlot(0).getCount();
+        BlockShifterBlockEntity shifter = fittedShifter(helper);
+        shifter.inputHandler().insertItem(0, new ItemStack(Items.COBBLESTONE, 512), false);
+        int held = shifter.inputHandler().getStackInSlot(0).getCount();
         helper.assertTrue(held > 64, "a fitted machine holds more than a stack, got " + held);
         helper.destroyBlock(MACHINE);
 
@@ -2060,7 +2100,6 @@ public final class MachineFrameworkTests {
         Map<Block, Halt> fresh = new HashMap<>();
         fresh.put(ModBlocks.CORROSION_CELL.get(), Halt.NO_INPUT);
         fresh.put(ModBlocks.ENCHANTMENT_COMBUSTOR.get(), Halt.NO_INPUT);
-        fresh.put(ModBlocks.RESONANCE_CRUSHER.get(), Halt.NO_INPUT);
         fresh.put(ModBlocks.CRYSTAL_CHARGER.get(), Halt.NO_CRYSTAL);
         fresh.put(ModBlocks.HYDROSTATIC_GENERATOR.get(), Halt.NO_WATER);
         fresh.put(ModBlocks.IMPACT_DYNAMO.get(), Halt.NO_IMPACT);
@@ -2071,7 +2110,7 @@ public final class MachineFrameworkTests {
         fresh.put(ModBlocks.PUMP.get(), Halt.NO_SOURCE);
         fresh.put(ModBlocks.ARC_PYLON.get(), Halt.NO_TARGET);
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
-                ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(),
+                ModBlocks.RESONANCE_CRUSHER.get(), ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(),
                 ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
                 ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get(), ModBlocks.STRATUM_TANK.get(),
                 ModBlocks.FLUX_VAULT.get(), ModBlocks.DEPOT.get())) {
@@ -2223,6 +2262,8 @@ public final class MachineFrameworkTests {
                 "CrudeBlastFurnaceTests.aFurnaceBrokenWhileItWorksGivesTheChargeBackAndNoSteel",
                 dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity.class,
                 "ElectricBlastFurnaceTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
+                ResonanceCrusherBlockEntity.class,
+                "ResonanceCrusherTests.aCrusherBrokenWhileItWorksGivesTheOreBackAndNoDust",
                 // The Refinery and the Chemical Reactor are one block entity with two shapes.
                 dev.symo.actualgenerators.processing.RefineryBlockEntity.class,
                 "ChemicalPlantTests.aLotWaitsWithoutPowerAndABreakGivesTheChargeBack",
@@ -2501,19 +2542,19 @@ public final class MachineFrameworkTests {
     @GameTest(template = EMPTY)
     public static void aShiftClickThatMovesNothingSaysSo(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        helper.setBlock(WINDOW_SPOT, ModBlocks.RESONANCE_CRUSHER.get());
-        ResonanceCrusherBlockEntity crusher = new ResonanceCrusherBlockEntity(helper.absolutePos(WINDOW_SPOT),
+        helper.setBlock(WINDOW_SPOT, ModBlocks.CORROSION_CELL.get());
+        CorrosionCellBlockEntity cell = new CorrosionCellBlockEntity(helper.absolutePos(WINDOW_SPOT),
                 helper.getBlockState(WINDOW_SPOT)) {
             @Override
             public int maxUpgrades(UpgradeType type) {
                 return 0;
             }
         };
-        helper.getLevel().setBlockEntity(crusher);
+        helper.getLevel().setBlockEntity(cell);
         for (var upgrade : List.of(ModItems.ENERGY_UPGRADE, ModItems.SPEED_UPGRADE, ModItems.OVERCLOCK_UPGRADE, ModItems.STACK_UPGRADE)) {
             player.getInventory().clearContent();
             player.getInventory().setItem(0, upgrade.toStack(3));
-            AbstractContainerMenu window = new ResonanceCrusherMenu(1, player.getInventory(), crusher);
+            AbstractContainerMenu window = new CorrosionCellMenu(1, player.getInventory(), cell);
             int inTheBag = window.slots.stream().filter(slot -> slot.container == player.getInventory() && slot.hasItem()).findFirst().orElseThrow().index;
             helper.assertTrue(window.quickMoveStack(player, inTheBag).isEmpty(),
                     "a shift-click that moved none of 3 " + upgrade.getId().getPath() + " says it moved some, and is made again for good");
@@ -3788,7 +3829,7 @@ public final class MachineFrameworkTests {
 
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " slots gave to a double click what nobody saw: "
                 + String.join("; ", wrong.subList(0, Math.min(6, wrong.size()))));
-        helper.assertTrue(kept > 100, "the walk found " + kept + " slots to double-click for in " + windows.size() + " windows");
+        helper.assertTrue(kept >= 90, "the walk found " + kept + " slots to double-click for in " + windows.size() + " windows");
         helper.succeed();
     }
 
@@ -3871,7 +3912,7 @@ public final class MachineFrameworkTests {
         for (String line : wrong) {
             ActualGenerators.LOGGER.info("[hand] {}", line);
         }
-        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("resonance_crusher "))
+        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("corrosion_cell "))
                         && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_input_hatch "))
                         && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_output_hatch ")),
                 "the walk found a fitted machine's slot and a graded hatch's, each way, past a stack: " + deep);
@@ -4022,7 +4063,7 @@ public final class MachineFrameworkTests {
             return dragged;
         });
         clearFloor(helper);
-        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("resonance_crusher "))
+        helper.assertTrue(deep.stream().anyMatch(slot -> slot.startsWith("iron_item_input_hatch "))
                 && deep.stream().anyMatch(slot -> slot.startsWith("netherite_item_input_hatch ")), "the rig: slots past a stack that were dragged over: " + deep);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " drags over one slot of " + deep.size() + " went wrong: " + wrong.subList(0, Math.min(3, wrong.size())));
         helper.succeed();

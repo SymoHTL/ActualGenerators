@@ -2,12 +2,14 @@ package dev.symo.actualgenerators.processing;
 
 import com.mojang.serialization.MapCodec;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class ResonanceCrusherBlock extends MachineBlock {
+/** The controller in the front of a tuning fork of casing and heating coils: opens the window. Hatches are the doors. */
+public class ResonanceCrusherBlock extends MultiblockControllerBlock {
     public static final MapCodec<ResonanceCrusherBlock> CODEC = simpleCodec(ResonanceCrusherBlock::new);
 
     public ResonanceCrusherBlock(Properties properties) {

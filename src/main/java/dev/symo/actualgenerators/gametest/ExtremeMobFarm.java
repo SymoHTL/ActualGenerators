@@ -84,7 +84,7 @@ public final class ExtremeMobFarm extends ExtremeBuild {
     /** The lever's pad is on the outside of the north wall, where one looks in. */
     private static final BlockPos LEVER_PAD_ON = ROOM.offset(MIDDLE, 0, 0);
     private static final BlockPos LEVER = LEVER_PAD_ON.offset(1, 0, -1);
-    /** Past the extreme farm and the Crushers. */
+    /** Past the extreme farm and the Crusher. */
     private static final int FROM_THE_BASE = 150;
 
     private final List<BlockPos> lamps = new ArrayList<>();

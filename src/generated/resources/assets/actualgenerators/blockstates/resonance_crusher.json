@@ -1,19 +1,31 @@
 {
   "variants": {
-    "facing=east": {
+    "facing=east,formed=false": {
       "model": "actualgenerators:block/resonance_crusher",
       "y": 90
     },
-    "facing=north": {
+    "facing=east,formed=true": {
+      "model": "actualgenerators:block/resonance_crusher_formed_east"
+    },
+    "facing=north,formed=false": {
       "model": "actualgenerators:block/resonance_crusher"
     },
-    "facing=south": {
+    "facing=north,formed=true": {
+      "model": "actualgenerators:block/resonance_crusher_formed_north"
+    },
+    "facing=south,formed=false": {
       "model": "actualgenerators:block/resonance_crusher",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,formed=true": {
+      "model": "actualgenerators:block/resonance_crusher_formed_south"
+    },
+    "facing=west,formed=false": {
       "model": "actualgenerators:block/resonance_crusher",
       "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "actualgenerators:block/resonance_crusher_formed_west"
     }
   }
 }

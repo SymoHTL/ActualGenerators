@@ -106,7 +106,7 @@ public final class DamagedItemTests {
         LogicPadTests.barrel(helper, LogicPadTests.SOURCE);
         LogicPadTests.pad(helper, LogicPadTests.SOURCE_PAD, Direction.NORTH);
         PadFace pad = LogicPadTests.face(helper, LogicPadTests.SOURCE_PAD);
-        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+        helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Map<DataComponentType<?>, Object> filled = filled(helper, pad);
@@ -178,7 +178,7 @@ public final class DamagedItemTests {
     public static void whatAnItemCarriesOutlastsTheCreativeInventory(GameTestHelper helper) {
         LogicPadTests.barrel(helper, LogicPadTests.SOURCE);
         LogicPadTests.pad(helper, LogicPadTests.SOURCE_PAD, Direction.NORTH);
-        helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+        helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
         List<String> wrong = new ArrayList<>();
         Map<DataComponentType<?>, Object> filled = filled(helper, LogicPadTests.face(helper, LogicPadTests.SOURCE_PAD));
         for (var entry : filled.entrySet()) {
@@ -294,8 +294,8 @@ public final class DamagedItemTests {
                 player.setItemSlot(slot, ItemStack.EMPTY);
             }
             // A Wrench used crouched took them away.
-            if (!helper.getBlockState(MACHINE).is(ModBlocks.RESONANCE_CRUSHER.get())) {
-                helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+            if (!helper.getBlockState(MACHINE).is(ModBlocks.CORROSION_CELL.get())) {
+                helper.setBlock(MACHINE, ModBlocks.CORROSION_CELL.get());
             }
             if (!(helper.getLevel().getBlockEntity(helper.absolutePos(LogicPadTests.SOURCE_PAD)) instanceof LogicPadBlockEntity)) {
                 LogicPadTests.pad(helper, LogicPadTests.SOURCE_PAD, Direction.NORTH);

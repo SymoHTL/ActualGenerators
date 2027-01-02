@@ -17,16 +17,18 @@ You need:
 
 - a <ItemLink id="corrosion_cell" />
 - copper blocks that are not waxed
-- a machine to power, such as the <ItemLink id="resonance_crusher" />
+- a machine to power, such as the <ItemLink id="resonance_crusher" /> with an Energy Input Hatch
 
 <GameScene zoom="4" interactive={true}>
-  <Block id="actualgenerators:corrosion_cell" x="1" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="0" z="0" p:facing="north" />
+  <ImportStructure src="../structures/resonance_crusher_1.snbt" />
+  <Block id="actualgenerators:energy_input_hatch" x="2" y="0" z="0" p:facing="north" p:formed="true" />
+  <Block id="actualgenerators:item_output_hatch" x="2" y="2" z="0" p:facing="north" p:formed="true" />
+  <Block id="actualgenerators:corrosion_cell" x="3" y="0" z="0" p:facing="north" />
   <BlockAnnotationTemplate id="actualgenerators:corrosion_cell">
-    Generates energy and sends it to the machine beside it.
+    Generates energy and sends it to the hatch beside it.
   </BlockAnnotationTemplate>
-  <BlockAnnotationTemplate id="actualgenerators:resonance_crusher">
-    Receives energy on every side.
+  <BlockAnnotationTemplate id="actualgenerators:energy_input_hatch">
+    Receives energy on every outer side.
   </BlockAnnotationTemplate>
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -38,7 +40,8 @@ stone between Y 0 and Y 192 and is most common around Y 96.
 
 ## Setup
 
-1. Place the Corrosion Cell directly beside the machine.
+1. Place the Corrosion Cell directly beside the machine. If the machine is a multiblock, place it beside the Energy Input
+   Hatch.
 2. Insert copper blocks into the Corrosion Cell.
 3. Click the **Side configuration** button in its window and choose the **Energy** tab.
 4. Turn on **Auto-output**. This is the button labeled **Out**.

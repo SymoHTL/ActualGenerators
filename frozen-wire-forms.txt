@@ -65,7 +65,7 @@ enum processing.BeamNews$What NOTHING, INSERTION, COLLISION
 enum processing.BlastMode ALLOYS, SMELTING
 enum processing.ChemicalPlantBlockEntity$Note NONE, SHAKEN, DRILLING_DOWN, SHARED, BEAM_TOO_SLOW
 enum processing.DrillingRigBlockEntity$MapState NONE, FOUND, NOT_BELOW, OFF
-enum processing.PlantShape$Part CASING, GLASS, FRAME, PIPE, MAGNET, TUBE, DETECTOR, INSIDE
+enum processing.PlantShape$Part CASING, GLASS, FRAME, PIPE, MAGNET, TUBE, DETECTOR, COIL, INSIDE
 enum recipe.Calculator$Act TAB, SIZE, COIL, UPGRADE, CHOICE, RATE, RING
 enum recipe.Calculator$Tab BLOCKS, OUTPUT
 enum recipe.ChemicalRecipe$Kind REFINING, REACTING, GROWING, DRILLING, COLLIDING

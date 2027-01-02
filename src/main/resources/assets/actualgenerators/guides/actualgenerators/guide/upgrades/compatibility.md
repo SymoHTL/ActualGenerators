@@ -13,13 +13,13 @@ the full list there.
 
 | Block | Energy | Speed | Overclock | Stack | Tier |
 |---|---|---|---|---|---|
-| [Resonance Crusher](../machines/resonance-crusher.md) | Yes | Yes | Yes | Yes | Yes |
 | [Block Shifter](../world/block-shifter.md) | Yes | Yes | Yes | Yes | Yes |
 | [Pump](../world/pump.md) | Yes | Yes | Yes | Yes | Yes |
 | [Harvester](../world/harvester.md) | Yes | Yes | Yes | Yes | Yes |
 | [Arc Pylon](../world/arc-pylon.md) | Yes | Yes | Yes | Yes | Yes |
 | [Corrosion Cell](../generators/corrosion-cell.md) | Yes | Yes | Yes | Yes | - |
 | [Photovore](../generators/photovore.md) | Yes | Yes | Yes | Yes | - |
+| [Resonance Crusher](../multiblocks/resonance-crusher.md) | Yes | Yes | Yes | Yes | - |
 | [Electric Blast Furnace](../multiblocks/electric-blast-furnace.md) | Yes | Yes | Yes | Yes | - |
 | [Refinery](../multiblocks/refinery.md) | Yes | Yes | Yes | Yes | - |
 | [Chemical Reactor](../multiblocks/chemical-reactor.md) | Yes | Yes | Yes | Yes | - |

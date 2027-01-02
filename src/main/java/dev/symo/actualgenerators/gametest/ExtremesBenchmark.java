@@ -250,9 +250,9 @@ public final class ExtremesBenchmark {
         private static final Phase CRUSHING = new Phase("crushing", true, WARMUP);
         private final List<ResonanceCrusherBlockEntity> crushers;
 
-        Crushers(GameTestHelper helper, ExtremeCrushers wall) {
-            super(helper, wall);
-            crushers = wall.crushers();
+        Crushers(GameTestHelper helper, ExtremeCrushers build) {
+            super(helper, build);
+            crushers = List.of(build.crusher());
         }
 
         @Override
@@ -275,7 +275,7 @@ public final class ExtremesBenchmark {
         @Nullable String wrong(Phase phase, Map<String, Double> aTick) {
             double dust = aTick.get("items_per_tick");
             // Two of an ore at the least; a pad sends every few ticks, so a round may begin or end between two sends.
-            int due = 2 * ExtremeCrushers.COLUMNS * ExtremeCrushers.ROWS * ExtremeCrushers.ORE_EACH;
+            int due = 2 * ExtremeCrushers.BATCH / ExtremeCrushers.TICKS;
             return phase.pulled() ? dust < due * NEARLY_ALL ? dust + " dust a tick and not " + due : null : dust > 0 ? dust + " dust a tick" : null;
         }
     }

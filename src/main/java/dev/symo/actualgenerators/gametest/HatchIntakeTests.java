@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.processing.BlastFurnace;
 import dev.symo.actualgenerators.processing.BlastMode;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -406,6 +407,21 @@ public final class HatchIntakeTests {
         }
         sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong with a Filter for dirt and lava in the way out: " + wrong))
                 .thenSucceed();
+    }
+
+    /** Iron ore and raw copper beside dirt and iron ingots: the two it crushes come in, and nothing else. */
+    @GameTest(template = ARENA, timeoutTicks = 900)
+    public static void resonanceCrusherPullsOnlyWhatItUses(GameTestHelper helper) {
+        int stop = ResonanceCrusherBlockEntity.MIN_STOP;
+        MultiblockRigs.Fork fork = new MultiblockRigs.Fork(CORNER, stop);
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.resonanceCrusher(helper, CORNER, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(Items.IRON_INGOT),
+                new ItemStack(Items.IRON_ORE), new ItemStack(Items.RAW_COPPER));
+        pulls(helper, "resonance_crusher", rig.machine(), rig.place(),
+                fork.itemIn(), fork.itemIn().west(), drawer,
+                List.of(new Door(fork.itemOut(), fork.itemOut().east(), sink())),
+                held -> only(held, "resonance_crusher", Items.IRON_ORE, Items.RAW_COPPER),
+                600);
     }
 
     /** Sugar beside a copper ingot (the Reactor's), a glass pane and dirt: only the sugar comes in. */

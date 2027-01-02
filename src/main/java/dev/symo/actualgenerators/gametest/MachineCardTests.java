@@ -126,8 +126,9 @@ public final class MachineCardTests {
         return machine(helper, pos);
     }
 
-    private static Block crusher() {
-        return ModBlocks.RESONANCE_CRUSHER.get();
+    /** The kind most of these copy: it has sides, a redstone button, an area, a tier, every upgrade, a Filter, and learns blocks. */
+    private static Block shifter() {
+        return ModBlocks.BLOCK_SHIFTER.get();
     }
 
     private static CardContents.Slot slot(MachineBlockEntity machine, String key) {
@@ -174,9 +175,9 @@ public final class MachineCardTests {
         return player.getMainHandItem().get(ModDataComponents.MACHINE_CONFIG.get());
     }
 
-    /** A crusher with this in it, copied on the card of a player. */
-    private static ServerPlayer withACrusher(GameTestHelper helper, Object... keyItemCount) {
-        MachineBlockEntity model = placed(helper, MODEL, crusher());
+    /** A Block Shifter with this in it, copied on the card of a player. */
+    private static ServerPlayer withAShifter(GameTestHelper helper, Object... keyItemCount) {
+        MachineBlockEntity model = placed(helper, MODEL, shifter());
         for (int index = 0; index < keyItemCount.length; index += 3) {
             fit(model, (String) keyItemCount[index], (Item) keyItemCount[index + 1], (Integer) keyItemCount[index + 2]);
         }
@@ -187,10 +188,10 @@ public final class MachineCardTests {
         WALL.forEach(pos -> placed(helper, pos, block));
     }
 
-    /** A player with the window of a card open on a wall of crushers: three things come along, and there is a choice how many get them. */
+    /** A player with the window of a card open on a wall of Block Shifters: many things come along, and there is a choice how many get them. */
     static ServerPlayer withACardOnAWall(GameTestHelper helper) {
-        WALL.subList(3, 6).forEach(pos -> placed(helper, pos, crusher()));
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+        WALL.subList(3, 6).forEach(pos -> placed(helper, pos, shifter()));
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
         open(helper, player, WALL.get(3));
         return player;
     }
@@ -388,12 +389,19 @@ public final class MachineCardTests {
     /** What a card takes along is said over the hotbar by name, with how many recipes and upgrades; what the machine has none of is not. */
     @GameTest(template = ARENA)
     public static void aCopySaysWhatItTookAlong(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 3, "tier", ModItems.GOLD_TIER_UPGRADE.get(), 1);
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 3, "tier", ModItems.GOLD_TIER_UPGRADE.get(), 1);
         List<String> said = saidLast(player);
         helper.assertValueEqual(said.getFirst(), SAYS + "copied", "the line of a copy");
         Component line = MachineCardWindowText.copied(onTheCard(player), onTheCard(player).partsFor(machine(helper, MODEL)));
         String english = inEnglish(line);
-        helper.assertValueEqual(english, "Copied: sides, redstone, 4 upgrades", "what it says of a crusher with four upgrades that learned nothing");
+        helper.assertValueEqual(english, "Copied: all settings, 4 upgrades", "what it says of a Block Shifter with four upgrades that learned nothing");
+
+        // One with nothing to choose but its sides and its redstone has each by its name.
+        MachineBlockEntity cell = placed(helper, WALL.getFirst(), ModBlocks.CORROSION_CELL.get());
+        fit(cell, "energy", ModItems.ENERGY_UPGRADE.get(), 2);
+        ServerPlayer other = withACardOf(helper, WALL.getFirst());
+        helper.assertValueEqual(inEnglish(MachineCardWindowText.copied(onTheCard(other), onTheCard(other).partsFor(cell))), "Copied: sides, redstone, 2 upgrades",
+                "what it says of a Corrosion Cell with two upgrades");
         helper.succeed();
     }
 
@@ -507,7 +515,7 @@ public final class MachineCardTests {
     @GameTest(template = ARENA)
     public static void onAnotherKindItSetsWhatBothHave(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
-        MachineBlockEntity model = placed(helper, MODEL, crusher());
+        MachineBlockEntity model = placed(helper, MODEL, shifter());
         model.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
         fit(model, "speed", ModItems.SPEED_UPGRADE.get(), 2);
         fit(model, "stack", ModItems.STACK_UPGRADE.get(), 1);
@@ -515,7 +523,7 @@ public final class MachineCardTests {
         int[] kinds = new int[1];
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             Block block = entry.get();
-            if (block == crusher() || !(block instanceof EntityBlock) || block.defaultBlockState().hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            if (block == shifter() || !(block instanceof EntityBlock) || block.defaultBlockState().hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF)) {
                 continue;
             }
             helper.setBlock(WALL.getFirst(), block);
@@ -530,8 +538,8 @@ public final class MachineCardTests {
             player.setPos(first.position());
             player.setItemInHand(InteractionHand.MAIN_HAND, first.getMainHandItem().copy());
             MachineCardMenu window = open(helper, player, WALL.getFirst());
-            if (window.head().from().orElse(null) != crusher()) {
-                wrong.add(name + ": it does not say that the card is a crusher's");
+            if (window.head().from().orElse(null) != shifter()) {
+                wrong.add(name + ": it does not say that the card is a Block Shifter's");
             }
             // An empty slot is as much on the card as a full one.
             boolean upgrades = keys.stream().anyMatch(onTheCard(player).fitted()::containsKey);
@@ -564,7 +572,7 @@ public final class MachineCardTests {
     public static void aPartThatIsPutOutStaysAsItWas(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         for (CardPart out : List.of(CardPart.SIDES, CardPart.REDSTONE, CardPart.UPGRADES, CardPart.WORK, CardPart.LEARNED)) {
-            Block block = out == CardPart.WORK ? ModBlocks.HARVESTER.get() : crusher();
+            Block block = out == CardPart.WORK ? ModBlocks.HARVESTER.get() : shifter();
             MachineBlockEntity model = placed(helper, MODEL, block);
             model.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
             List<Integer> sides = new ArrayList<>(model.sideConfig().toOrdinals());
@@ -576,7 +584,7 @@ public final class MachineCardTests {
                         .write().accept("1,2,1,2,1,2", null);
             }
             if (out == CardPart.LEARNED) {
-                model.applyLearned(List.of("minecraft:stone"));
+                model.applyLearned(List.of("kind=minecraft:stone"));
             }
             MachineBlockEntity next = placed(helper, WALL.getFirst(), block);
             MachineConfigSnapshot fresh = MachineConfigSnapshot.copyOf(next);
@@ -631,12 +639,12 @@ public final class MachineCardTests {
      */
     @GameTest(template = ARENA)
     public static void touchingIsSideToSide(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
-        wall(helper, crusher());
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+        wall(helper, shifter());
         BlockPos corner = WALL.getLast().offset(1, 1, 0);
         BlockPos apart = WALL.getFirst().west(2);
-        placed(helper, corner, crusher());
-        placed(helper, apart, crusher());
+        placed(helper, corner, shifter());
+        placed(helper, apart, shifter());
         placed(helper, WALL.getFirst().west(), ModBlocks.HARVESTER.get());
         MachineCardMenu window = open(helper, player, WALL.getFirst());
         helper.assertTrue(!window.state().all() && window.state().found().machines() == 1, "one machine is what it opens with: " + window.state());
@@ -663,8 +671,8 @@ public final class MachineCardTests {
     /** One press goes over so many and says that there are more; those of the walk that are somebody else's count into it. */
     @GameTest(template = ARENA, batch = "theCardsLimit")
     public static void onePressSetsUpSoManyAndSaysThereAreMore(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
-        wall(helper, crusher());
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+        wall(helper, shifter());
         int most = ServerConfig.CARD_MACHINES.get();
         try {
             for (int limit : new int[]{4, WALL.size()}) {
@@ -691,8 +699,8 @@ public final class MachineCardTests {
      */
     @GameTest(template = ARENA)
     public static void everyMachineIsAskedFor(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 2);
-        wall(helper, crusher());
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 2);
+        wall(helper, shifter());
         machine(helper, MODEL).setRedstoneMode(RedstoneMode.WITH_SIGNAL);
         rightClick(helper, player, MODEL, true);
         player.setShiftKeyDown(false);
@@ -780,12 +788,12 @@ public final class MachineCardTests {
     /** Settings go on all of them, and upgrades on the nearest first until they run out; one that gets none keeps what it had. */
     @GameTest(template = ARENA)
     public static void theNearestAreFittedFirstAndAllAreSet(GameTestHelper helper) {
-        MachineBlockEntity model = placed(helper, MODEL, crusher());
+        MachineBlockEntity model = placed(helper, MODEL, shifter());
         fit(model, "tier", ModItems.DIAMOND_TIER_UPGRADE.get(), 1);
         fit(model, "speed", ModItems.SPEED_UPGRADE.get(), 2);
         model.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
         ServerPlayer player = withACardOf(helper, MODEL);
-        wall(helper, crusher());
+        wall(helper, shifter());
         WALL.forEach(pos -> fit(machine(helper, pos), "tier", ModItems.IRON_TIER_UPGRADE.get(), 1));
         give(player, ModItems.DIAMOND_TIER_UPGRADE.get(), 3);
         give(player, ModItems.SPEED_UPGRADE.get(), 5);
@@ -901,7 +909,7 @@ public final class MachineCardTests {
     @GameTest(template = ARENA, timeoutTicks = 1200)
     public static void nothingARunTouchesIsLostOrMade(GameTestHelper helper) {
         RandomSource random = RandomSource.create(SEED);
-        List<Block> kinds = List.of(crusher(), ModBlocks.HARVESTER.get(), ModBlocks.CRYSTAL_CHARGER.get(), ModBlocks.ENERGY_INJECTOR.get(),
+        List<Block> kinds = List.of(shifter(), ModBlocks.HARVESTER.get(), ModBlocks.CRYSTAL_CHARGER.get(), ModBlocks.ENERGY_INJECTOR.get(),
                 ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, dev.symo.actualgenerators.machine.MachineTier.DIAMOND).get());
         BlockPos post = new BlockPos(8, 1, 1);
         List<String> wrong = new ArrayList<>();
@@ -1004,10 +1012,10 @@ public final class MachineCardTests {
         for (boolean full : new boolean[]{false, true}) {
             three.forEach(pos -> {
                 helper.setBlock(pos, Blocks.AIR);
-                placed(helper, pos, crusher());
+                placed(helper, pos, shifter());
             });
             fit(machine(helper, three.getFirst()), "speed", ModItems.SPEED_UPGRADE.get(), 3);
-            ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+            ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
             while (full && player.getInventory().getFreeSlot() >= 0) {
                 player.getInventory().setItem(player.getInventory().getFreeSlot(), new ItemStack(Items.DIRT, 64));
             }
@@ -1026,9 +1034,9 @@ public final class MachineCardTests {
     /** What the inventory has no room for goes into the system, and what neither takes lies at the player's feet. */
     @GameTest(template = ARENA)
     public static void whatComesOutGoesToTheInventoryTheSystemAndTheFeet(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "tier", ModItems.DIAMOND_TIER_UPGRADE.get(), 1);
+        ServerPlayer player = withAShifter(helper, "tier", ModItems.DIAMOND_TIER_UPGRADE.get(), 1);
         List<BlockPos> three = WALL.subList(0, 3);
-        three.forEach(pos -> placed(helper, pos, crusher()));
+        three.forEach(pos -> placed(helper, pos, shifter()));
         fit(machine(helper, three.get(0)), "tier", ModItems.IRON_TIER_UPGRADE.get(), 1);
         fit(machine(helper, three.get(1)), "tier", ModItems.GOLD_TIER_UPGRADE.get(), 1);
         fit(machine(helper, three.get(2)), "tier", ModItems.NETHERITE_TIER_UPGRADE.get(), 1);
@@ -1056,9 +1064,9 @@ public final class MachineCardTests {
     /** Whoever builds in creative is asked for nothing, and a press on "All" says so. */
     @GameTest(template = ARENA)
     public static void inCreativeNothingIsPaid(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 4);
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 4);
         player.getAbilities().instabuild = true;
-        wall(helper, crusher());
+        wall(helper, shifter());
         MachineCardMenu window = openOnAll(helper, player, WALL.getFirst());
         helper.assertTrue(window.state().found().endless() && window.state().found().wanting() == 0, "nobody goes without: " + window.state().found());
         press(helper, player, MachineCardMenu.BUTTON_SET_UP);
@@ -1083,7 +1091,7 @@ public final class MachineCardTests {
      */
     @GameTest(template = ARENA)
     public static void aMachinePlacedWithItsCardInTheOffHandIsSetUp(GameTestHelper helper) {
-        MachineBlockEntity model = placed(helper, MODEL, crusher());
+        MachineBlockEntity model = placed(helper, MODEL, shifter());
         model.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
         fit(model, "speed", ModItems.SPEED_UPGRADE.get(), 2);
         ServerPlayer player = withACardOf(helper, MODEL);
@@ -1098,8 +1106,8 @@ public final class MachineCardTests {
         };
         NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, claim);
         try {
-            place(helper, player, crusher(), WALL.getFirst());
-            place(helper, player, crusher(), claimed);
+            place(helper, player, shifter(), WALL.getFirst());
+            place(helper, player, shifter(), claimed);
             place(helper, player, ModBlocks.HARVESTER.get(), other);
         } finally {
             NeoForge.EVENT_BUS.unregister(claim);
@@ -1123,8 +1131,8 @@ public final class MachineCardTests {
     /** It is open while the card with this machine on it is in the hand, the machine stands and the player is by it. */
     @GameTest(template = ARENA)
     public static void theWindowShutsWithoutItsCardOrItsMachine(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
-        placed(helper, WALL.getFirst(), crusher());
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+        placed(helper, WALL.getFirst(), shifter());
         MachineCardMenu window = open(helper, player, WALL.getFirst());
         ItemStack card = player.getMainHandItem();
         helper.assertTrue(window.stillValid(player), "with the card in the hand it is open");
@@ -1247,7 +1255,7 @@ public final class MachineCardTests {
 
     private static MachineCardMenu.Head head(List<CardPart> parts, MachineCardMenu.CardNetwork network, Optional<LinkedSystems.Trouble> trouble, List<String> left,
                                              List<BlockPos> others, int foreign, boolean more) {
-        return new MachineCardMenu.Head(crusher(), Optional.empty(), parts, network, trouble, left, List.of(BlockPos.ZERO), others, foreign, more);
+        return new MachineCardMenu.Head(shifter(), Optional.empty(), parts, network, trouble, left, List.of(BlockPos.ZERO), others, foreign, more);
     }
 
     private static List<PadAreaWindowText.Fact> facts(MachineCardMenu.Head head, MachineCardMenu.State state) {
@@ -1302,7 +1310,7 @@ public final class MachineCardTests {
      */
     @GameTest(template = ARENA)
     public static void aCardIsLinkedAndTheLinkIsItsOwn(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
         BlockPos post = new BlockPos(6, 2, 8);
         StandInLink system = new StandInLink(helper, post, new StandInSystem(100));
         MachineConfigSnapshot before = onTheCard(player);
@@ -1346,7 +1354,7 @@ public final class MachineCardTests {
      */
     @GameTest(template = ARENA)
     public static void theSystemOnTheCardPaysBeforeThatOfThePadsNetwork(GameTestHelper helper) {
-        MachineBlockEntity model = placed(helper, MODEL, crusher());
+        MachineBlockEntity model = placed(helper, MODEL, shifter());
         fit(model, "speed", ModItems.SPEED_UPGRADE.get(), 2);
         ServerPlayer owner = testPlayer(helper, "ag-card");
         // A pad on the copied machine, on a network whose other pad stands on a system.
@@ -1357,7 +1365,7 @@ public final class MachineCardTests {
         var network = manager(helper).create("Base", helper.getLevel().dimension(), owner);
         manager(helper).join(LogicPadTests.face(helper, MODEL.north(), Direction.SOUTH), network, owner);
         manager(helper).join(LogicPadTests.face(helper, store.south(), Direction.NORTH), network, owner);
-        wall(helper, crusher());
+        wall(helper, shifter());
         owner.setPos(helper.absoluteVec(new Vec3(4.5, 2.0, 6.5)));
         owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.CONFIG_CARD.toStack());
         StandInLink link = new StandInLink(helper, new BlockPos(8, 2, 8), new StandInSystem(1_000).with(ModItems.SPEED_UPGRADE.toStack(), 40));
@@ -1397,12 +1405,12 @@ public final class MachineCardTests {
     /** A linked system is asked again in every tick of a run: whoever walks out of its range is not paid for any more. */
     @GameTest(template = ARENA)
     public static void aSystemOutOfReachPaysNoMoreInTheMiddleOfARun(GameTestHelper helper) {
-        ServerPlayer player = withACrusher(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
+        ServerPlayer player = withAShifter(helper, "speed", ModItems.SPEED_UPGRADE.get(), 1);
         List<BlockPos> many = new ArrayList<>();
         for (int x = 2; x <= 7; x++) {
             for (int y = 2; y <= 7; y++) {
                 many.add(new BlockPos(x, y, 4));
-                placed(helper, many.getLast(), crusher());
+                placed(helper, many.getLast(), shifter());
             }
         }
         StandInLink link = new StandInLink(helper, new BlockPos(8, 2, 8), new StandInSystem(1_000).with(ModItems.SPEED_UPGRADE.toStack(), 100));
@@ -1500,13 +1508,13 @@ public final class MachineCardTests {
     @GameTest(template = FIELD, timeoutTicks = 400, batch = "aWallOf256")
     public static void aWallOf256IsOpenedAndSetUpCheaply(GameTestHelper helper) {
         BlockPos model = new BlockPos(1, 2, 20);
-        MachineBlockEntity source = placed(helper, model, crusher());
+        MachineBlockEntity source = placed(helper, model, shifter());
         fit(source, "speed", ModItems.SPEED_UPGRADE.get(), 4);
         fit(source, "energy", ModItems.ENERGY_UPGRADE.get(), 4);
         fit(source, "tier", ModItems.ULTIMATE_TIER_UPGRADE.get(), 1);
         for (int x = 2; x < 18; x++) {
             for (int y = 2; y < 18; y++) {
-                helper.setBlock(new BlockPos(x, y, 10), crusher());
+                helper.setBlock(new BlockPos(x, y, 10), shifter());
             }
         }
         ServerPlayer player = testPlayer(helper, "ag-card");

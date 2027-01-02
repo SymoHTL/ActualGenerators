@@ -63,9 +63,9 @@ public final class MachineSummaryTests {
     @GameTest(template = FIELD)
     public static void aConfigCardCarriesNoRedstoneModeOfABlockWithoutWork(GameTestHelper helper) {
         BlockPos beside = CORNER.offset(3, 0, 0);
-        helper.setBlock(beside, ModBlocks.RESONANCE_CRUSHER.get());
-        if (!(helper.getBlockEntity(beside) instanceof MachineBlockEntity crusher)) {
-            throw new GameTestAssertException("the rig: no crusher stands");
+        helper.setBlock(beside, ModBlocks.HARVESTER.get());
+        if (!(helper.getBlockEntity(beside) instanceof MachineBlockEntity harvester)) {
+            throw new GameTestAssertException("the rig: no Harvester stands");
         }
         List<String> wrong = new ArrayList<>();
         int[] asked = new int[2];
@@ -79,19 +79,19 @@ public final class MachineSummaryTests {
                 asked[machine.hasWork() ? 1 : 0]++;
                 String name = entry.getId().getPath();
                 RedstoneMode fresh = machine.redstoneMode();
-                crusher.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
-                MachineConfigSnapshot.copyOf(crusher).applyTo(machine);
+                harvester.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                MachineConfigSnapshot.copyOf(harvester).applyTo(machine);
                 RedstoneMode pasted = machine.hasWork() ? RedstoneMode.WITH_SIGNAL : fresh;
                 if (machine.redstoneMode() != pasted) {
-                    wrong.add(name + " holds " + machine.redstoneMode() + " after a crusher's card, not " + pasted);
+                    wrong.add(name + " holds " + machine.redstoneMode() + " after a Harvester's card, not " + pasted);
                 }
                 // As a world from before may hold it.
                 machine.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
-                crusher.setRedstoneMode(RedstoneMode.WITHOUT_SIGNAL);
-                MachineConfigSnapshot.copyOf(machine).applyTo(crusher);
+                harvester.setRedstoneMode(RedstoneMode.WITHOUT_SIGNAL);
+                MachineConfigSnapshot.copyOf(machine).applyTo(harvester);
                 RedstoneMode carried = machine.hasWork() ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
-                if (crusher.redstoneMode() != carried) {
-                    wrong.add("the crusher holds " + crusher.redstoneMode() + " after the card of " + name + ", not " + carried);
+                if (harvester.redstoneMode() != carried) {
+                    wrong.add("the Harvester holds " + harvester.redstoneMode() + " after the card of " + name + ", not " + carried);
                 }
             }
             helper.setBlock(CORNER, Blocks.AIR);

@@ -290,9 +290,12 @@ key PhotovoreBlockEntity Placer
 key PhotovoreBlockEntity Progress
 key PlainSmelting BlastMode
 key PumpBlockEntity Fill
+key ResonanceCrusherBlockEntity Charge
 key ResonanceCrusherBlockEntity Input
 key ResonanceCrusherBlockEntity Lot
+key ResonanceCrusherBlockEntity LotTicks
 key ResonanceCrusherBlockEntity Output
+key ResonanceCrusherBlockEntity Pending
 key ResonanceCrusherBlockEntity Progress
 key ResonanceCrusherBlockEntity Tuned
 key ResonanceCrusherBlockEntity WorkingOn

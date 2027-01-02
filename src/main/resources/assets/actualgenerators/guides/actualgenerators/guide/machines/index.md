@@ -1,7 +1,7 @@
 ---
 navigation:
   title: Machines
-  icon: actualgenerators:resonance_crusher
+  icon: actualgenerators:crystal_charger
   position: 50
 ---
 
@@ -32,7 +32,6 @@ If you break a machine, it drops its contents and its upgrades. The energy in it
 
 | Machine | What it does |
 |---|---|
-| [Resonance Crusher](resonance-crusher.md) | Doubles your ores |
 | [Crystal Charger](crystal-charger.md) | Charges and discharges Flux Crystals |
 | [World Machines](../world/index.md) | Break and place blocks, pump fluids, harvest crops and fight mobs |
 | [Multiblocks](../multiblocks/index.md) | Larger machines that you build out of many blocks |

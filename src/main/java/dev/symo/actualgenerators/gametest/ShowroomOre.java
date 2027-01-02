@@ -1,8 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.processing.ChunkOres;
@@ -51,14 +50,14 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
     /** What the chest holds of raw gold: few enough to follow through the whole chain. */
     static final int RAW_GOLD = 16;
 
-    private static final BlockPos TO_GRAVEL = new BlockPos(21, 2, 7);
-    private static final BlockPos TO_SAND = new BlockPos(23, 2, 7);
-    private static final BlockPos COPPER_CRUSHER = new BlockPos(25, 2, 7);
-    private static final BlockPos IRON_CRUSHER = new BlockPos(27, 2, 7);
-    private static final BlockPos OTHER_CRUSHER = new BlockPos(29, 2, 7);
-    private static final List<BlockPos> CRUSHERS = List.of(TO_GRAVEL, TO_SAND, COPPER_CRUSHER, IRON_CRUSHER, OTHER_CRUSHER);
+    private static final BlockPos TO_GRAVEL = new BlockPos(22, 2, 7);
+    private static final BlockPos TO_SAND = new BlockPos(26, 2, 7);
+    private static final BlockPos RAW_CRUSHER = new BlockPos(29, 2, 7);
+    private static final List<BlockPos> CRUSHERS = List.of(TO_GRAVEL, TO_SAND, RAW_CRUSHER);
     /** Stack upgrades: what a crusher needs to keep up with the chest. */
     private static final int CRUSHER_STACKS = 1;
+    /** Speed upgrades in the one for raw ore: it learns every metal of the chest and of the rig, one after the other, before it takes batches. */
+    private static final int CRUSHER_SPEED = 4;
     private static final int PUMP_SPEED = 4;
 
     /** The vanilla blast furnaces stand one block up, with a pad below each. */
@@ -105,7 +104,7 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
         sign(2, 4, "Stone field:", "lava on water,", "a Block Shifter", "> Warehouse");
         sign(19, 4, "Dug before:", "ore, coal, clay", "calcite blend", "> Warehouse");
         sign(22, 4, "Crushers:", "cobblestone", "> gravel", "> sand");
-        sign(27, 4, "Crushers:", "1 raw ore", "> 2 dust, one", "for each metal");
+        sign(27, 4, "Crusher:", "every raw ore", "> 2 dust", "");
         sign(24, 10, "Blast furnaces:", "dust > ingot", "coal comes by", "a pad behind");
         sign(33, 4, "Steel:", "iron dust and", "calcite blend", "> Warehouse");
         sign(33, 11, "Pump: water", "> Stratum Tank", "", "");
@@ -127,34 +126,24 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
     }
 
     private void crushers(GameTestHelper helper) {
-        PadFace gravel = crusher(helper, "Gravel crusher", TO_GRAVEL);
-        take(gravel, ShowroomFactory.STONE, TransferKind.ITEM, ShowroomStations.KEEP);
-        gravel.link(ShowroomFactory.STONE, TransferKind.ITEM).setPriority(2);
-        send(gravel, ShowroomFactory.GRAVEL, TransferKind.ITEM);
-        PadFace sand = crusher(helper, "Sand crusher", TO_SAND);
-        take(sand, ShowroomFactory.GRAVEL, TransferKind.ITEM, ShowroomStations.KEEP);
-        send(sand, ShowroomFactory.STORE, TransferKind.ITEM);
-
-        raw(helper, "Copper crusher", COPPER_CRUSHER, ShowroomFactory.only(Items.RAW_COPPER));
-        raw(helper, "Iron crusher", IRON_CRUSHER, ShowroomFactory.only(Items.RAW_IRON));
-        raw(helper, "Crusher for the rest", OTHER_CRUSHER, StoreRigs.filter(
-                FilterContents.Entry.ofItem(new ItemStack(Items.RAW_COPPER)).withBlacklist(true),
-                FilterContents.Entry.ofItem(new ItemStack(Items.RAW_IRON)).withBlacklist(true)));
+        crusher(helper, "Gravel crusher", TO_GRAVEL, ShowroomFactory.STONE, ShowroomFactory.GRAVEL)
+                .link(ShowroomFactory.STONE, TransferKind.ITEM).setPriority(2);
+        crusher(helper, "Sand crusher", TO_SAND, ShowroomFactory.GRAVEL, ShowroomFactory.STORE);
+        crusher(helper, "Raw ore crusher", RAW_CRUSHER, ShowroomFactory.RAW_ORE, ShowroomFactory.STORE);
+        ShowroomStations.upgrade(helper, RAW_CRUSHER, UpgradeType.STACK, CRUSHER_STACKS);
+        ShowroomStations.upgrade(helper, RAW_CRUSHER, UpgradeType.SPEED, CRUSHER_SPEED);
     }
 
-    /** A crusher has one slot to feed: a metal of its own each, or the first one would hold up the rest. */
-    private void raw(GameTestHelper helper, String label, BlockPos at, ItemStack which) {
-        PadFace pad = crusher(helper, label, at);
-        ShowroomStations.upgrade(helper, at, UpgradeType.STACK, CRUSHER_STACKS);
-        take(pad, ShowroomFactory.RAW_ORE, TransferKind.ITEM, ShowroomStations.KEEP);
-        filter(pad, ShowroomFactory.RAW_ORE, TransferKind.ITEM, which);
-        send(pad, ShowroomFactory.STORE, TransferKind.ITEM);
-    }
-
-    private PadFace crusher(GameTestHelper helper, String label, BlockPos at) {
-        helper.setBlock(at, ModBlocks.RESONANCE_CRUSHER.get());
-        ShowroomStations.openTop(helper, at, IoMode.BOTH);
-        return powered(label, at, Direction.UP);
+    /** One of the smallest size: three pads behind it, for what it crushes, what it makes of it and its power, and a lamp on a prong. */
+    private PadFace crusher(GameTestHelper helper, String label, BlockPos at, int in, int out) {
+        MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(at);
+        fork.build(helper, MachineTier.NONE);
+        PadFace ore = pad(label + ", in", fork.itemIn(), Direction.SOUTH);
+        take(ore, in, TransferKind.ITEM, ShowroomStations.KEEP);
+        send(pad(label + ", out", fork.itemOut(), Direction.SOUTH), out, TransferKind.ITEM);
+        powered(label, fork.power(), Direction.SOUTH);
+        stands(label, at, ShowroomStations.signal(helper, fork.tip(), fork.tip().above()));
+        return ore;
     }
 
     /** Vanilla's own furnace with a pad on three sides: dust in on top, coal behind, the ingot out below. */

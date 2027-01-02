@@ -23,15 +23,16 @@ guide is in English.
 
 ### Machines
 
-- **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
+- **Resonance Crusher** (ores to dust between the prongs of a tuning fork, in three sizes, 9, 45 or 175 ores at a time; each
+  material has its own frequency, and the first ore of a new one calibrates it),
+  **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), both with a button that has them smelt what a furnace smelts, a batch at once, **Refinery** and
   **Chemical Reactor** (items and fluids through hatches),
   **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
   **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four; up to three
   **Ore Maps** in it make it bring up more of the ore you want),
   **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
-  Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
-  calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
+  Echo Shard or Nether Star), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   five **Flux Crystals** (Lead, Nickel, Silver, Lithium and Darmstadtium, each made out of two of
   the one before and four times its size and rate) and the **Flux Coupler**, which charges what you carry and wear from the
   crystals in it, or with an Uplink Module from your networks' Energy Injectors; with Curios it has its own slot there.
@@ -87,7 +88,8 @@ guide is in English.
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.
 - One chassis for every machine: input and output per side (or None, which leaves the side to pipes
-  and other machines), redstone modes, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
+  and other machines), redstone modes, four upgrades (energy, speed, overclock, stack), and five tiers for pads and the machines
+  that work in the world. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
 - The **Config Card** copies a machine whole: sides, redstone mode, area, size, network, Filters, upgrades and tier. Sneak

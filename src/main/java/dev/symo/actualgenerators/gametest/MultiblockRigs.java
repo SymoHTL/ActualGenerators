@@ -1,6 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
@@ -8,14 +11,19 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.LotMachineBlockEntity;
+import dev.symo.actualgenerators.processing.PlantShape;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -306,6 +314,105 @@ public final class MultiblockRigs {
             if (at != null) {
                 doors.add(new PlantDoor(at, away, kind, direction));
             }
+        }
+    }
+
+    /**
+     * A Resonance Crusher at a stop as its hologram lays it, the near corner of its box at {@code corner} and the controller
+     * facing north: items in at the beam's west end, items out at its east end, power in the back of the east prong, over its
+     * coil, each with its face to the open.
+     */
+    public record Fork(BlockPos corner, int stop) {
+        /** The smallest, its controller at {@code controller}: three wide, four high, one deep. */
+        static Fork at(BlockPos controller) {
+            return new Fork(controller.west(), LotMachineBlockEntity.MIN_STOP);
+        }
+
+        public MultiblockPlan plan() {
+            MultiblockPlan plan = MultiblockPlan.of(ModBlocks.RESONANCE_CRUSHER.get());
+            plan.step(Extent.WIDTH, stop - plan.size(Extent.WIDTH));
+            return plan;
+        }
+
+        private PlantShape shape() {
+            return PlantShape.fork(stop);
+        }
+
+        public BlockPos controller() {
+            return corner.offset(shape().across() / 2, 0, 0);
+        }
+
+        public BlockPos itemIn() {
+            return corner.offset(0, 0, shape().deep() / 2);
+        }
+
+        public BlockPos itemOut() {
+            return corner.offset(shape().across() - 1, 0, shape().deep() / 2);
+        }
+
+        public BlockPos power() {
+            return corner.offset(shape().across() - 1, PlantShape.overTheBeam(stop) + 1, shape().deep() - 1);
+        }
+
+        /** The top of the west prong: a hatch that reports has a place there, and its lamp room on it. */
+        BlockPos tip() {
+            return corner.above(shape().tall() - 1);
+        }
+
+        /** The three doors, power last, as {@link PlantHatches#doors} has them. */
+        public List<PlantDoor> doors() {
+            return List.of(new PlantDoor(itemIn(), Direction.WEST, HatchKind.ITEM, HatchDirection.INPUT),
+                    new PlantDoor(itemOut(), Direction.EAST, HatchKind.ITEM, HatchDirection.OUTPUT),
+                    new PlantDoor(power(), Direction.SOUTH, HatchKind.ENERGY, HatchDirection.INPUT));
+        }
+
+        /** The last block of its box. */
+        BlockPos far() {
+            return corner.offset(shape().across() - 1, shape().tall() - 1, shape().deep() - 1);
+        }
+
+        /** Every block of it in casing and coil, and no hatch. */
+        void buildBare(GameTestHelper helper) {
+            buildShape(helper, corner, plan(), pos -> true);
+        }
+
+        /** With its three hatches, the item ones of this tier. */
+        void build(GameTestHelper helper, MachineTier tier) {
+            buildBare(helper);
+            for (PlantDoor door : doors()) {
+                helper.setBlock(door.at(), ModBlocks.hatch(door.kind(), door.direction(),
+                        door.kind() == HatchKind.ITEM ? tier : MachineTier.NONE).get());
+            }
+        }
+
+        void clear(GameTestHelper helper) {
+            for (BlockPos pos : BlockPos.betweenClosed(corner, far())) {
+                helper.setBlock(pos, Blocks.AIR);
+            }
+        }
+
+        ResonanceCrusherBlockEntity crusher(GameTestHelper helper) {
+            return EnergyBalanceTests.at(helper, controller(), ResonanceCrusherBlockEntity.class);
+        }
+
+        HatchBlockEntity inlet(GameTestHelper helper) {
+            return EnergyBalanceTests.at(helper, itemIn(), HatchBlockEntity.class);
+        }
+
+        HatchBlockEntity outlet(GameTestHelper helper) {
+            return EnergyBalanceTests.at(helper, itemOut(), HatchBlockEntity.class);
+        }
+
+        /** The stack goes into the input hatch whole, over as many of its slots as it takes, or the test fails. */
+        void give(GameTestHelper helper, ItemStack stack) {
+            ItemStack left = ItemHandlerHelper.insertItem(inlet(helper).items(), stack, false);
+            helper.assertTrue(left.isEmpty(), "the rig: the input hatch had no room for " + left + " of " + stack);
+        }
+
+        /** As a grid beside it would: a full buffer. */
+        void power(GameTestHelper helper) {
+            MachineEnergyStorage buffer = crusher(helper).energyStorage();
+            buffer.setEnergy(Math.max(buffer.stored(), buffer.capacity()));
         }
     }
 
