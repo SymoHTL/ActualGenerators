@@ -533,9 +533,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.plant.drilling_down", "Tiefe: %s von %s");
         add("gui.actualgenerators.plant.shared", "Geteilt: %s Anlagen");
         add("gui.actualgenerators.collider.of_light", "%s c");
+        add("gui.actualgenerators.collider.of_light_and_tev", "%s (%s)");
         add("gui.actualgenerators.collider.speed", "Geschwindigkeit: %s");
         add("gui.actualgenerators.collider.insertion", "Einschuss %s");
-        add("gui.actualgenerators.collider.collides_in", "Kollision in %s s");
         add("gui.actualgenerators.collider.top", "Dieser Ring schafft %s");
         add("gui.actualgenerators.collider.unit", "c ist die Lichtgeschwindigkeit");
         add("gui.actualgenerators.collider.tev", "%s TeV");
@@ -1971,6 +1971,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("death.attack.actualgenerators.black_hole", "%1$s wurde von einem Schwarzen Loch verschlungen");
         add("death.attack.actualgenerators.black_hole.player", "%1$s wurde im Kampf mit %2$s von einem Schwarzen Loch verschlungen");
         add("message.actualgenerators.black_hole.another", "Das Schwarze Loch bei %s ist zu nah.");
+        add("message.actualgenerators.black_hole.being_made", "Der Ring bei %s macht schon eines.");
         add("message.actualgenerators.black_hole.protected", "Der geschützte Ort bei %s ist zu nah.");
         add("message.actualgenerators.black_hole.fell_in", "Zu viel auf einmal: Das Schwarze Loch ist zusammengebrochen.");
         add("message.actualgenerators.black_hole.faded", "Das Schwarze Loch wurde zu klein und ist verblasst.");
@@ -2039,7 +2040,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("guide.actualgenerators.ticks", "%s Ticks");
         add("guide.actualgenerators.ticks.one", "%s Tick");
         add("guide.actualgenerators.fluid", "%s mB %s");
-        add("guide.actualgenerators.highest_speed", "Volles Tempo");
         add("guide.actualgenerators.recipes.none", "Es gibt keine Rezepte.");
         add("guide.actualgenerators.recipes.no_world", "Öffne eine Welt, um die Rezepte zu sehen.");
         add("jei.actualgenerators.burns_coal", "Kohle");

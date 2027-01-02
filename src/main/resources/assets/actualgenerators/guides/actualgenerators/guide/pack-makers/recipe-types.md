@@ -66,7 +66,7 @@ Some types have an extra field:
 | Field | Type | Meaning |
 |---|---|---|
 | `heat` | `blast_smelting` | Required heat level, 1 by default. The Crude Blast Furnace reaches <Number of="crude_blast_furnace.heat" unit="">1</Number>, copper coils <Number of="electric_blast_furnace.copperCoilHeat" unit="">2</Number> and constantan coils <Number of="electric_blast_furnace.constantanCoilHeat" unit="">3</Number>. |
-| `beam` | `colliding` | The speed the particles collide at, in TeV. Every speed a recipe uses becomes a step of the slider. The default is 0, which works at any speed. The small ring reaches <Number of="particle_collider.topBeam[0]" unit="TeV">2 TeV</Number>, the middle one <Number of="particle_collider.topBeam[1]" unit="TeV">7 TeV</Number> and the large one <Number of="particle_collider.fullSpeed" unit="TeV">12,200,000,000,000,000 TeV</Number>. |
+| `beam` | `colliding` | The energy the particles collide at, in TeV. It sets their speed: 1 is 0.066 c, 2 is 0.103 c, 7 is 0.132 c and 14 is 0.198 c. The particle reaches it at the end of `ticks`. Every value a recipe uses becomes a step of the slider. The default is 0, which works at any speed. The small ring reaches <Number of="particle_collider.topBeam[0]" unit="TeV">2 TeV</Number>, the middle one <Number of="particle_collider.topBeam[1]" unit="TeV">7 TeV</Number> and the large one <Number of="particle_collider.fullSpeed" unit="TeV">12,200,000,000,000,000 TeV</Number>. |
 | `outcome` | `colliding` | `items` by default. The other two are explained under Collisions below. |
 | `vein` | `drilling` | How common the ore is and in which dimensions. Required. |
 
@@ -85,9 +85,9 @@ hole opens in the ring when it is done.
   "beam": 12200000000000000,
   "outcome": "break_up",
   "results": [
-    { "id": "actualgenerators:quark_glue", "count": 1 }
+    { "id": "actualgenerators:quark_glue", "count": 64 }
   ],
-  "ticks": 20
+  "ticks": 6000
 }
 ```
 

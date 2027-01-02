@@ -22,7 +22,10 @@ final class Paint {
     private Paint() {
     }
 
-    /** Everything the drawing puts down goes out in one draw. Never inside another one: the inner would end the outer. */
+    /**
+     * Everything the drawing puts down goes out in one draw. Never inside another one: the inner would end the outer. Nor a texture
+     * ({@code GuiGraphics.blit}) outside of a scissor: that is drawn at once, and the rest then lies over it.
+     */
     static void together(GuiGraphics graphics, Runnable drawing) {
         graphics.drawManaged(drawing);
     }

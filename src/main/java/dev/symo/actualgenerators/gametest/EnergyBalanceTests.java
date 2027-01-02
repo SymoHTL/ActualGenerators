@@ -2147,9 +2147,8 @@ public final class EnergyBalanceTests {
     }
 
     /**
-     * A Drilling Rig at the bottom, a collider's beam at the top and a chamber no other test's
-     * piston or rig sets back: what is read of them is the work, and the way to it has its own
-     * tests ({@code NewMachineTests}).
+     * A Drilling Rig at the bottom and a chamber no other test's piston or rig sets back: what is read of them is the work, and the
+     * way to it has its own tests ({@code NewMachineTests}). Every other plant works from its first tick on.
      */
     static void underWay(GameTestHelper helper, ChemicalPlantBlockEntity plant) {
         var registries = helper.getLevel().registryAccess();
@@ -2158,11 +2157,6 @@ public final class EnergyBalanceTests {
         switch (plant.recipeKind()) {
             case GROWING -> tag.putLong("QuietUntil", now + 1_000_000);
             case DRILLING -> tag.putInt("Depth", 1_000_000);
-            case COLLIDING -> {
-                tag.putInt("Beam", 1_000_000);
-                // It coasts down from now on until it is driven: called again where the work begins, a tick or two later.
-                tag.putLong("DrivenAt", now);
-            }
             default -> {
                 return;
             }

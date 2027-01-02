@@ -39,7 +39,7 @@ import java.util.Map;
  * <p>No block entity's own renderer, which would be gone with the controller behind one's back while half the ring is still in sight.
  *
  * <p>Cost: a map lookup a tick and a frame for each ring that runs, nothing while none does. A frame of a ring in sight writes 100 to
- * 1,300 quads, and up to 1,600 right after a collision ({@code knowledge/drawn-in-the-world.md}).
+ * 740 quads, and up to 1,050 right after a collision ({@code knowledge/drawn-in-the-world.md}).
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class ColliderLights {
@@ -87,7 +87,7 @@ public final class ColliderLights {
 
     /**
      * What is heard of the ring whose hum comes from there, at the last tick: null for a ring nothing is seen of, whose hum is as the server says it.
-     * A look over the rings in sight, and two dozen places of the one.
+     * A look over the rings in sight, and two dozen places of the one while its light comes by less than once a second.
      */
     static @Nullable Heard heard(SoundPlace place, Vec3 ear) {
         ClientLevel level = seenIn;
@@ -102,16 +102,15 @@ public final class ColliderLights {
                 continue;
             }
             Shown shown = ring.getValue();
-            BeamHum hum = BeamHum.of(shown.ring(), shown.show().at(0), RingLight.inShape(within(ear, controller), collider.facing(), shown.across()));
+            BeamHum hum = BeamHum.of(shown.ring(), shown.show().at(1), RingLight.inShape(within(ear, controller), collider.facing(), shown.across()));
             Vector3f from = RingLight.inWorld(hum.from(), collider.facing(), shown.across());
-            Vec3 light = new Vec3(controller.getX() + from.x, controller.getY() + from.y, controller.getZ() + from.z);
-            return new Heard(hum.pitch(), hum.swell(), place.at().lerp(light, hum.told()));
+            return new Heard(hum.pitch(), hum.swell(), from.sub(within(place.at(), controller)));
         }
         return null;
     }
 
-    /** @param swell what is left of the hum's loudness, {@code from} where it comes from */
-    record Heard(float pitch, float swell, Vec3 from) {
+    /** @param swell what is left of the hum's loudness, {@code off} where it comes from, counted from its place */
+    record Heard(float pitch, float swell, Vector3f off) {
     }
 
     /** A place counted from the corner of a block. */
@@ -131,12 +130,13 @@ public final class ColliderLights {
             return;
         }
         ticks++;
+        boolean calm = Minecraft.getInstance().options.hideLightningFlash().get();
         RINGS.entrySet().removeIf(entry -> {
             ParticleColliderBlockEntity collider = standing(level, entry.getKey());
             if (collider == null || across(collider.structure()) != entry.getValue().across()) {
                 return true;
             }
-            entry.getValue().show().tick();
+            entry.getValue().show().tick(calm);
             return entry.getValue().show().over();
         });
     }

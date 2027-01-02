@@ -169,7 +169,7 @@ public final class MachineSummaryTests {
         helper.startSequence()
                 .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, 1, true))
                 .thenExecuteAfter(3, () -> {
-                    assertTellsTheSpeed(helper, NewMachineTests.ring(helper, controller), 0, "a ring at rest");
+                    assertTellsTheSpeed(helper, NewMachineTests.ring(helper, controller), 0, 0, "a ring at rest");
                     NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("lead_ingot"), 1);
                     NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("nickel_ingot"), 1);
                 })
@@ -177,19 +177,19 @@ public final class MachineSummaryTests {
                 .thenExecute(() -> {
                     ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
                     int now = ring.particle().now();
-                    helper.assertTrue(now > 100 && now < 667 && ring.progressFraction() > 0, "the rig: under way at " + now);
-                    assertTellsTheSpeed(helper, ring, now, "a ring under way");
+                    helper.assertTrue(now > 10 && now < 103 && ring.progressFraction() > 0, "the rig: under way at " + now);
+                    assertTellsTheSpeed(helper, ring, now, (int) Math.round(100 * ring.progressFraction()), "a ring under way");
                 })
                 .thenSucceed();
     }
 
-    private static void assertTellsTheSpeed(GameTestHelper helper, ParticleColliderBlockEntity ring, int speed, String what) {
+    private static void assertTellsTheSpeed(GameTestHelper helper, ParticleColliderBlockEntity ring, int speed, int done, String what) {
         CompoundTag told = new CompoundTag();
         MachineSummary.tell(told, ring);
         List<MachineSummary.Line> lines = MachineSummary.lines(told);
         List<MachineSummary.Line> speeds = lines.stream().filter(line -> line.bar() == MachineSummary.Bar.SPEED).toList();
-        helper.assertTrue(speeds.size() == 1 && speeds.getFirst().percent() == Math.round(speed / 10.0)
-                && speeds.getFirst().text().equals(new BeamSpeed(speed, 0, false).speedLine()), what + " at " + speed + " tells of its speed " + speeds);
+        helper.assertTrue(speeds.size() == 1 && speeds.getFirst().percent() == done && speeds.getFirst().text().equals(BeamSpeed.speedLine(speed)),
+                what + " at " + speed + " with " + done + " % of its batch done tells of its speed " + speeds);
         helper.assertTrue(lines.stream().noneMatch(line -> line.bar() == MachineSummary.Bar.PROGRESS), what + " tells of a progress beside it: " + lines);
     }
 

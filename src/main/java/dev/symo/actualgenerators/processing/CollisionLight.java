@@ -24,7 +24,7 @@ public final class CollisionLight {
     private static final float WAVE_FROM = 0.6F;
     private static final float WAVE_STRENGTH = 0.68F;
     /** Blocks from the middle of a wave's line to its edge, and at least so many for each block to the eye, or it would be a row of dots from far off. */
-    private static final float WAVE_WIDTH = 0.13F;
+    public static final float WAVE_WIDTH = 0.13F;
     private static final float WAVE_WIDTH_A_BLOCK = 0.003F;
     /** Blocks over the ground the level wave runs at, and from where on the upright one has all its light. */
     private static final float LEVEL = 0.3F;
@@ -48,7 +48,7 @@ public final class CollisionLight {
         }
         Vector3f middle = middle(across);
         if (ticks < FLASH_TICKS) {
-            float bright = (1 - BeamLight.smooth(0.5, FLASH_TICKS, ticks)) * moment.flash();
+            float bright = bright(ticks) * moment.flash();
             ring.detector(to, lift, 0.72F, 0.92F, 1, 0.50F * bright);
             Vector3f before = RingLight.forward(middle, eye, OUT_OF_THE_BOX);
             // As large to the eye as it would be in the middle of the box: never as wide as the detector.
@@ -56,8 +56,7 @@ public final class CollisionLight {
             disc(to, before, eye, wide, 0.42F, 0.82F, 1, 0.55F * bright);
             disc(to, before, eye, 0.45F * wide, 1, 1, 1, 0.95F * bright);
         }
-        float gone = (float) ticks / TICKS;
-        float strength = WAVE_STRENGTH * (1 - gone * gone) * (0.4F + 0.6F * moment.flash());
+        float strength = strength(ticks) * moment.waves();
         wave(to, eye, new Vector3f(middle.x, LEVEL, middle.z), BACK, RingLight.UP, 0, wave(ticks), strength);
         // Drawn as far before its place as the flash is: the box and the magnets stand in its plane and would hide all of it but the top.
         wave(to, eye, middle, RingLight.UP, BACK, OUT_OF_THE_BOX, wave(ticks), strength);
@@ -67,6 +66,17 @@ public final class CollisionLight {
     public static float wave(double ticks) {
         float left = 1 - (float) ticks / TICKS;
         return Mth.lerp(1 - left * left, WAVE_FROM, REACH);
+    }
+
+    /** How strong the lines of the two waves are so many ticks after the collision: how much of what is behind them they hide. */
+    public static float strength(double ticks) {
+        float gone = (float) ticks / TICKS;
+        return WAVE_STRENGTH * (1 - gone * gone);
+    }
+
+    /** What is left of the flash so many ticks after the collision. */
+    public static float bright(double ticks) {
+        return 1 - BeamLight.smooth(0.5, FLASH_TICKS, ticks);
     }
 
     /** Blocks from the middle of the flash to its edge, so many ticks after the collision. */

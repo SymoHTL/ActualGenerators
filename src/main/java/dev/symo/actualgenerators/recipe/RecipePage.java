@@ -173,9 +173,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         List<Component> needs = List.of();
         if (recipe.beam() > 0) {
             tool = ModBlocks.BEAM_MAGNET.get();
-            Component speed = BeamSpeed.tev(recipe.beam());
-            needs = List.of(Component.translatable(recipe.outcome() == ChemicalRecipe.Outcome.BREAK_UP
-                    ? "jei.actualgenerators.break_up.at" : "gui.actualgenerators.collider.at", speed), speed);
+            needs = List.of(BeamSpeed.collision(recipe.beam()), BeamSpeed.textAt(recipe.beam()));
         } else if (recipe.vein() != null) {
             tool = ModBlocks.DRILL_PIPE.get();
             Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);
@@ -186,6 +184,11 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         List<Amount> made = recipe.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE ? List.of(new Amount(false, 1)) : amounts(choice, true);
         return lay(amounts(choice, false), made, new Setting(figures.ticks(), figures.fe() / figures.lot(), true, tool, caption, needs, plan,
                 choice, recipe.beam() > 0 ? recipe.outcome() : null), TALL);
+    }
+
+    /** "They collide at 0.132 c (7 TeV)", and for the speed at which everything breaks up that. */
+    private static Component collideAt(ChemicalRecipe.@Nullable Outcome outcome, Component speed) {
+        return Component.translatable(outcome == ChemicalRecipe.Outcome.BREAK_UP ? "jei.actualgenerators.break_up.at" : "gui.actualgenerators.collider.at", speed);
     }
 
     /** A dimension's name where we have one, else its id made readable: "the_bumblezone" as "The Bumblezone". */
@@ -333,7 +336,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
         if (setting.outcome() != null && setting.tool() != null) {
             tool = new Tool(new MachineLayout.Box("the coil it needs", middle - ARROW_WIDTH / 2, AMOUNT_Y - 4, 16, 16), setting.tool(),
-                    setting.needs().getFirst());
+                    collideAt(setting.outcome(), BeamSpeed.collisionInFull(setting.choice().beam())));
             collides(setting, cells, tool, lines);
         } else if (setting.tool() != null) {
             int under = middle - ARROW_WIDTH / 2;
@@ -363,9 +366,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     }
 
     /**
-     * The speed over everything, where there is room for the longest there is, what one collision takes in all beside the magnets, and
-     * over that, for the pairs that break up, whose page this is. A pack's recipe with three things on a side reaches up to the first line and down
-     * to the last: then the speed stands over the amount, as short as it has to be, and the magnets' tooltip says it in full.
+     * The speed over everything, what one collision takes in all beside the magnets, and over that, for the pairs that break up, whose page
+     * this is. A pack's recipe with three things on a side reaches up to the first line and down to the last: then the speed stands beside the
+     * magnets. Their tooltip says it with all its digits.
      */
     private static void collides(Setting setting, List<Cell> cells, Tool tool, List<Line> lines) {
         int x = tool.icon().x() + 18;
@@ -383,8 +386,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
             lines.add(flat ? PadWindowText.line(beside, Tone.TEXT,
                     Component.translatable("jei.actualgenerators.total", Numbers.grouped(setting.total())),
                     Component.translatable("jei.actualgenerators.total", PadWindowText.compact(setting.total())))
-                    : PadWindowText.line(beside, Tone.TEXT, setting.needs().getLast(),
-                            Component.translatable("gui.actualgenerators.collider.tev", Numbers.scaled(setting.choice().beam()))));
+                    : PadWindowText.line(beside, Tone.TEXT, setting.needs().getLast()));
         }
     }
 

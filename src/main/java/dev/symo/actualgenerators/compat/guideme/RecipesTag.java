@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.compat.guideme;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.BeamSpeed;
-import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.BreakUp;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
@@ -115,9 +114,7 @@ final class RecipesTag extends BlockTagCompiler {
             } else if (recipe instanceof ChemicalRecipe chemical) {
                 lines.add(I18n.get(Counted.key("guide.actualgenerators.ticks", chemical.ticks()), Numbers.grouped(chemical.ticks())));
                 if (chemical.beam() > 0) {
-                    // The far right of the slider has more digits than the column is wide, and no blank to go on after.
-                    lines.add(chemical.beam() > ParticleColliderBlockEntity.topAt(ParticleColliderBlockEntity.MAX_STOP)
-                            ? I18n.get("guide.actualgenerators.highest_speed") : BeamSpeed.tev(chemical.beam()).getString());
+                    lines.add(BeamSpeed.textAt(chemical.beam()).getString());
                 }
                 if (chemical.vein() != null) {
                     chemical.vein().dimensions().forEach(dimension -> lines.add(RecipePage.dimension(dimension).getString()));

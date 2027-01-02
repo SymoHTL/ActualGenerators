@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.Calculator.Tab;
 import dev.symo.actualgenerators.recipe.CalculatorPage;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.RawBill;
@@ -36,9 +38,15 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -124,22 +132,22 @@ public final class RecipePageTests {
     }
 
     /**
-     * The page of everything that collides says how fast, what the ring draws a tick and what one collision takes in all, whatever
-     * ring it is shown on: a larger one is done sooner for more a tick, and the sum stays.
+     * The page of everything that collides says how fast, what the ring draws a tick and what one collision takes in all, the same on
+     * every ring it is shown for.
      */
     @GameTest(template = EMPTY)
     public static void everyColliderPageSaysItsSpeedAndWhatItTakesInAll(GameTestHelper helper) {
         Map<String, List<String>> wanted = new TreeMap<>(Map.of(
-                "darmstadtium_ingot", List.of("2 TeV", "20,000,000 FE"),
-                "gold_ingot", List.of("2 TeV", "20,000,000 FE"),
-                "echo_shard", List.of("7 TeV", "140,000,000 FE"),
-                "nether_star", List.of("14 TeV", "420,000,000 FE"),
-                "heart_of_the_sea", List.of("7 TeV", "140,000,000 FE"),
-                "enchanted_golden_apple", List.of("14 TeV", "420,000,000 FE"),
-                "heavy_core", List.of("14 TeV", "420,000,000 FE"),
-                "elytra", List.of("14 TeV", "420,000,000 FE"),
-                "quark_glue", List.of("12,200,000,000,000,000 TeV", "400,000,000 FE"),
-                "black_hole", List.of("12,200,000,000,000,000 TeV", "120,000,000,000 FE")));
+                "darmstadtium_ingot", List.of("0.103 c (2 TeV)", "31,250,000 FE"),
+                "gold_block", List.of("0.066 c (1 TeV)", "20,000,000 FE"),
+                "echo_shard", List.of("0.132 c (7 TeV)", "140,000,000 FE"),
+                "nether_star", List.of("0.198 c (14 TeV)", "420,000,000 FE"),
+                "heart_of_the_sea", List.of("0.132 c (7 TeV)", "140,000,000 FE"),
+                "enchanted_golden_apple", List.of("0.198 c (14 TeV)", "420,000,000 FE"),
+                "heavy_core", List.of("0.198 c (14 TeV)", "420,000,000 FE"),
+                "elytra", List.of("0.198 c (14 TeV)", "420,000,000 FE"),
+                "quark_glue", List.of("0.990 c (12.2P TeV)", "120,000,000,000 FE"),
+                "black_hole", List.of("0.990 c (12.2P TeV)", "120,000,000,000 FE")));
         Set<String> seen = new TreeSet<>();
         List<String> wrong = new ArrayList<>();
         for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
@@ -157,13 +165,131 @@ public final class RecipePageTests {
                 String draws = Component.translatable("jei.actualgenerators.per_tick", PadWindowText.compact(figures.fe() / figures.lot())).getString();
                 if (lines.stream().noneMatch(line -> line.endsWith(asked.getFirst())) || lines.stream().noneMatch(line -> line.startsWith(asked.getLast()))
                         || !lines.contains(draws) || page.total() == null || !page.total().getString().startsWith(asked.getLast())
-                        || page.tool() == null || !page.tool().need().getString().endsWith(asked.getFirst())) {
+                        || page.tool() == null || !page.tool().need().getString().endsWith(BeamSpeed.collisionInFull(recipe.beam()).getString())) {
                     wrong.add(name + " on " + size.sizeName().getString() + ": wanted " + asked + " and " + draws + ", said " + lines);
                 }
             }
         }
         helper.assertValueEqual(seen, wanted.keySet(), "the recipes that collide");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " pages say something else: " + String.join("; ", wrong.stream().limit(3).toList()));
+        helper.succeed();
+    }
+
+    /**
+     * What a black hole's pair makes is no item, so its page has a picture of it where a result stands, with a name and a word on what
+     * it does; no other page has one. The picture is a black ball in a bright ring, of sixteen pixels a side, in the jar.
+     */
+    @GameTest(template = EMPTY)
+    public static void thePageOfABlackHoleShowsOne(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int holes = 0;
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            if (!(holder.value() instanceof ChemicalRecipe recipe)) {
+                continue;
+            }
+            boolean opens = recipe.outcome() == ChemicalRecipe.Outcome.BLACK_HOLE;
+            holes += opens ? 1 : 0;
+            for (MultiblockPlan size : MultiblockPlan.of(ModBlocks.plant(recipe.kind())).sizes()) {
+                RecipePage page = RecipePage.of(recipe, size);
+                boolean shown = page.hole() != null && page.hole().x() > page.arrow().x() + page.arrow().width() && page.cells().stream().noneMatch(RecipePage.Cell::output);
+                if (shown != opens || page.hole() != null != opens) {
+                    wrong.add(holder.id() + " on " + size.sizeName().getString() + " has " + (page.hole() == null ? "no picture of a black hole" : "one at " + page.hole()));
+                }
+            }
+        }
+        helper.assertValueEqual(holes, 1, "recipes that make a black hole");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " pages: " + String.join("; ", wrong.stream().limit(3).toList()));
+        for (String language : List.of("en_us", "de_de")) {
+            NumberTests.readIn(language, () -> {
+                for (Component line : List.of(ChemicalRecipe.blackHole(), ChemicalRecipe.blackHoleHint())) {
+                    String key = ((TranslatableContents) line.getContents()).getKey();
+                    helper.assertTrue(!line.getString().isBlank() && !line.getString().equals(key), language + " has no words for " + key);
+                }
+                return null;
+            });
+        }
+        BufferedImage picture;
+        try (InputStream in = RecipePageTests.class.getResourceAsStream("/assets/actualgenerators/textures/gui/black_hole.png")) {
+            helper.assertTrue(in != null, "the jar has no picture of a black hole");
+            picture = ImageIO.read(in);
+        } catch (IOException thrown) {
+            throw new GameTestAssertException("the picture of a black hole cannot be read: " + thrown);
+        }
+        helper.assertTrue(picture.getWidth() == 16 && picture.getHeight() == 16, "the picture is " + picture.getWidth() + " by " + picture.getHeight());
+        int bright = 0;
+        for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < 16; y++) {
+                int pixel = picture.getRGB(x, y);
+                bright += pixel >>> 24 > 200 && (pixel >> 16 & 255) > 200 ? 1 : 0;
+            }
+        }
+        int ball = picture.getRGB(8, 5);
+        helper.assertTrue(ball >>> 24 == 255 && (ball >> 16 & 255) < 40 && bright >= 24,
+                "a black ball in a bright ring: the ball is " + Integer.toHexString(ball) + " and " + bright + " pixels are bright");
+        helper.succeed();
+    }
+
+    /** The guide tells how long a black hole takes to make and what that uses, in both languages: as the recipe and the largest ring have it. */
+    @GameTest(template = EMPTY)
+    public static void theGuideSaysWhatABlackHoleAndAPairThatBreaksUpTake(GameTestHelper helper) {
+        ChemicalRecipe recipe = ShowroomHole.recipe(helper);
+        List<MultiblockPlan> rings = MultiblockPlan.of(ModBlocks.plant(recipe.kind())).sizes();
+        MultiblockPlan.Figures figures = figures(recipe, rings.getLast());
+        helper.assertValueEqual(figures.ticks(), recipe.ticks(), "ticks the largest ring without an upgrade takes");
+        ChemicalRecipe glue = helper.getLevel().getRecipeManager().getAllRecipesFor(ChemicalRecipe.Kind.COLLIDING.type()).stream().map(RecipeHolder::value)
+                .filter(other -> other.outcome() == ChemicalRecipe.Outcome.BREAK_UP).findFirst().orElseThrow();
+        MultiblockPlan.Figures pair = figures(glue, rings.getLast());
+        for (String language : List.of("en_us", "de_de")) {
+            String page = "/assets/actualgenerators/guides/actualgenerators/guide/" + (language.equals("en_us") ? "" : "_" + language + "/") + "multiblocks/collision-speed.md";
+            String text;
+            try (InputStream in = RecipePageTests.class.getResourceAsStream(page)) {
+                helper.assertTrue(in != null, "the jar has no " + page);
+                text = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("\\s+", " ");
+            } catch (IOException thrown) {
+                throw new GameTestAssertException(page + " cannot be read: " + thrown);
+            }
+            Locale locale = language.equals("en_us") ? Locale.ENGLISH : Locale.GERMAN;
+            boolean english = language.equals("en_us");
+            for (String said : List.of(
+                    String.format(locale, "%,d", figures.ticks()) + (english ? " ticks" : " Ticks"),
+                    String.format(locale, "%,d FE", figures.fe() * figures.ticks()),
+                    String.format(locale, english ? "Each pair makes %d Quark Glue and uses %,d FE" : "Jedes Paar ergibt %d Quarkkleber und verbraucht %,d FE",
+                            glue.results().getFirst().getCount(), pair.fe() * pair.ticks() / pair.lot()))) {
+                helper.assertTrue(text.contains(said), page + " does not say " + said);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The speeds the guide names are the ones the window shows: the fastest of each ring, the slowest there is, and what a pack's maker reads of the TeV. */
+    @GameTest(template = EMPTY)
+    public static void theGuideNamesTheSpeedsTheWindowShows(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (String language : List.of("en_us", "de_de")) {
+            boolean english = language.equals("en_us");
+            Map<String, List<Long>> pages = Map.of("multiblocks/particle-collider.md", List.of(2L, 7L, ParticleColliderBlockEntity.sliderTop(3)),
+                    "multiblocks/collision-speed.md", List.of(1L, 2L, 7L, 14L, ParticleColliderBlockEntity.sliderTop(3)),
+                    "pack-makers/recipe-types.md", List.of(1L, 2L, 7L, 14L));
+            pages.forEach((name, speeds) -> {
+                String page = "/assets/actualgenerators/guides/actualgenerators/guide/" + (english ? "" : "_" + language + "/") + name;
+                try (InputStream in = RecipePageTests.class.getResourceAsStream(page)) {
+                    String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    Matcher said = Pattern.compile("\\d[.,]\\d{3} c\\b").matcher(text);
+                    Set<String> named = new TreeSet<>();
+                    while (said.find()) {
+                        named.add(said.group());
+                    }
+                    Set<String> shown = new TreeSet<>();
+                    speeds.forEach(tev -> shown.add(String.format(english ? Locale.ENGLISH : Locale.GERMAN, "%.3f c", BeamSpeed.reading(BeamSpeed.ofLight(tev)) / 1000.0)));
+                    if (!named.equals(shown)) {
+                        wrong.add(page + " names " + named + " and not " + shown);
+                    }
+                } catch (IOException thrown) {
+                    wrong.add(page + " cannot be read: " + thrown);
+                }
+            });
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         helper.succeed();
     }
 

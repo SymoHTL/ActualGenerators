@@ -136,26 +136,29 @@ def swept(seconds, seed, hertz):
     return high(low(low(air, hertz), hertz), lambda t: hertz(t) * 0.45)
 
 
+def gentle(samples, seconds):
+    """Begun softly: a rounded hill up to the whole of it and no edge, so that it is a push and never a knock."""
+    return shaped(samples, lambda t: 0.5 - 0.5 * math.cos(math.pi * min(1.0, t / seconds)))
+
+
 def collider_insert():
-    """No rush: a great switch is thrown, and the current through the magnets swells and dies away."""
+    """No rush and no knock: a great switch turns over somewhere behind a wall, and the current through the magnets swells and dies away."""
     out = silence(0.9)
-    for at, gain in ((0.0, 0.6), (0.055, 1.0)):
-        add(out, low(struck(0.3, 196, ((1, 0.8, 0.05), (1.47, 0.5, 0.035), (2.9, 0.25, 0.02)), at, 1.0), 2000), at, gain)
-    surge = warm(low(add(tone(0.8, 100, "saw"), tone(0.8, 50.3, "square"), 0, 0.6), 640), 2.0)
-    add(out, shaped(surge, lambda t: min(1.0, t / 0.07) * math.exp(-t / 0.22)), 0.05, 0.9)
-    return faded(room(warm(out, 1.5), 1.5, 0.24), 0.001, 0.3)
+    add(out, gentle(low(struck(0.3, 98, ((1, 0.8, 0.09), (1.47, 0.5, 0.06)), 1, 0.0), 900), 0.03), 0, 0.5)
+    surge = warm(low(low(add(tone(0.9, 100, "saw"), tone(0.9, 50.3, "triangle"), 0, 0.8), 420), 420), 1.8)
+    add(out, shaped(gentle(surge, 0.12), lambda t: math.exp(-t / 0.22)), 0, 0.9)
+    return faded(room(warm(out, 1.2), 1.5, 0.24), 0.001, 0.3)
 
 
 def collider_strike():
-    """The air is drawn in for a fifth of a second and comes back as one deep blow, with the hall's steel ringing under it."""
+    """The air is drawn in for a fifth of a second and comes back as one deep soft blow, with the hall's steel ringing under it."""
     out = silence(1.0)
-    drawn_in = swept(0.2, 311, lambda t: 300 + 1300 * (t / 0.2) ** 2)
-    add(out, shaped(drawn_in, lambda t: (t / 0.2) ** 3 * min(1.0, (0.2 - t) / 0.006)), 0, 3.2)
-    add(out, high(noise(0.03, 312, 0.005, 0.0002), 500), 0.2, 1.0)
-    add(out, warm(tone(0.78, lambda t: 34 + 95 * math.exp(-t * 14), decay=0.28, attack=0.003), 3.4), 0.2, 1.3)
-    add(out, low(struck(0.75, 92, ((1, 0.7, 0.3), (1.51, 0.4, 0.2), (2.23, 0.25, 0.12)), 313, 0.6), 900), 0.2, 0.6)
-    add(out, low(noise(0.6, 314, 0.14, 0.003), 420), 0.2, 1.4)
-    return faded(room(warm(out, 1.8), 2.0, 0.3), 0.01, 0.4)
+    drawn_in = swept(0.25, 311, lambda t: 300 + 1000 * (t / 0.25) ** 2)
+    add(out, shaped(drawn_in, lambda t: (t / 0.25) ** 3 * min(1.0, (0.25 - t) / 0.05)), 0, 2.4)
+    add(out, gentle(warm(tone(0.82, lambda t: 34 + 70 * math.exp(-t * 9), decay=0.28), 1.6), 0.07), 0.17, 1.3)
+    add(out, gentle(low(struck(0.8, 92, ((1, 0.7, 0.3), (1.51, 0.4, 0.2), (2.23, 0.25, 0.12)), 313, 0.0), 900), 0.07), 0.19, 0.6)
+    add(out, gentle(low(noise(0.7, 314, 0.14), 420), 0.07), 0.17, 1.2)
+    return faded(room(warm(out, 1.2), 2.0, 0.3), 0.01, 0.4)
 
 
 def arcs(seconds, many, seed, longest):
@@ -475,8 +478,15 @@ def swells(samples):
     return min(loud) / max(loud)
 
 
-def wrong_with(name, kind, path, drawn, even=False):
-    """What is wrong with a file, or None. drawn: the samples it was made from; even: it may have no beat of its own."""
+def onset(samples):
+    """By how much of its loudest a clip gets louder at most from one fiftieth of a second to the next."""
+    part = RATE // 50
+    loud = [0.0] + [math.sqrt(sum(v * v for v in samples[at:at + part]) / part) for at in range(0, len(samples) - part + 1, part)]
+    return max(after - before for before, after in zip(loud, loud[1:])) / max(loud)
+
+
+def wrong_with(name, kind, path, drawn, even=False, soft=False):
+    """What is wrong with a file, or None. drawn: the samples it was made from; even: it may have no beat of its own; soft: no knock either."""
     if not path.exists():
         return f"{name}: no file"
     channels, rate, samples = read(path)
@@ -496,6 +506,12 @@ def wrong_with(name, kind, path, drawn, even=False):
         last = max(abs(value) for value in samples[-200:]) / top
         if last > 0.02:
             return f"{name}: ends at {last:.0%} of its loudest, which clicks"
+        if soft:
+            sharpest = max(abs(a - b) for a, b in zip(samples, samples[1:])) / top
+            if sharpest > SHARPEST:
+                return f"{name}: jumps by {sharpest:.2f} of its loudest from one sample to the next, which is a knock"
+            if onset(samples) > ONSET:
+                return f"{name}: gets louder by {onset(samples):.2f} of its loudest in a fiftieth of a second, which is a thump"
     else:
         step = max(abs(a - b) for a, b in zip(samples, samples[1:]))
         seam = abs(samples[0] - samples[-1])
@@ -515,6 +531,11 @@ def wrong_with(name, kind, path, drawn, even=False):
 
 # Loops whose beat comes from what is seen in the game, so there may be none in the clip.
 EVEN = {"collider_beam", "hole_hum"}
+# Strikes that come on top of a hum somebody stands in all day: they swell and do not knock. By how much of its loudest a clip may jump from one
+# sample to the next, and get louder from one fiftieth of a second to the next.
+SOFT = {"collider_insert", "collider_strike"}
+SHARPEST = 0.15
+ONSET = 0.45
 # A strike has to be heard as one single sound, and one of 2.2 seconds was not.
 LONGEST_STRIKE = 1.0
 # What happens once and is over, and no machine ever strikes twice: as long as it takes.
@@ -522,7 +543,7 @@ TAKES_ITS_TIME = {"hole_born": 4.0, "hole_breaks_out": 2.4, "hole_ends": 2.8, "c
 
 
 def check(folder, drawn):
-    wrong = [wrong_with(name, kind, folder / f"{name}.ogg", drawn[name], name in EVEN) for name, (kind, _, _) in CLIPS.items()]
+    wrong = [wrong_with(name, kind, folder / f"{name}.ogg", drawn[name], name in EVEN, name in SOFT) for name, (kind, _, _) in CLIPS.items()]
     wrong += [f"{path.name}: no clip of this script" for path in sorted(folder.glob("*")) if path.stem not in CLIPS]
     return [line for line in wrong if line]
 
@@ -566,6 +587,16 @@ def selftest():
             write(path, samples)
             said = wrong_with("case", LOOP, path, samples, True)
             right = said is None if fine else said is not None and "by itself" in said
+            failed += not right
+            print(f"{'ok ' if right else 'BAD'} {name}: {said}")
+        swelling = level(gentle(struck(1.0, 110, ((1, 1, 0.1),), 1, 0.0), 0.08))
+        knocking = level(add(list(swelling), high(noise(0.03, 312, 0.005, 0.0002), 500), 0.2, 1.0))
+        for name, samples, expected in (("a strike that swells", swelling, None), ("one with a crack in it", knocking, "a knock"),
+                                        ("one that sets in at once", level(struck(1.0, 110, ((1, 1, 0.1),), 1, 0.0)), "a thump")):
+            path = Path(folder) / "soft.ogg"
+            write(path, samples)
+            said = wrong_with("case", STRIKE, path, samples, soft=True)
+            right = said is None if expected is None else said is not None and expected in said
             failed += not right
             print(f"{'ok ' if right else 'BAD'} {name}: {said}")
         missing = wrong_with("case", LOOP, Path(folder) / "none.ogg", good_loop)

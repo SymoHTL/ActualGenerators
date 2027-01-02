@@ -864,7 +864,7 @@ public final class RandomLotTests {
             fail(when + ": no recipe takes and makes this: " + held);
         }
 
-        /** What it holds, what is in its hatches, what it says, and how far a collider has driven its beam: one that climbs is at work. */
+        /** What it holds, what is in its hatches, what it says, and how fast a collider's particle is: one that is driven is at work. */
         private String looks() {
             MultiblockControllerBlockEntity machine = standing();
             if (machine == null) {

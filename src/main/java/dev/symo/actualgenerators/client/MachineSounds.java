@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.HeardMachines;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.SoundPlace;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.BeamHum;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -36,7 +37,7 @@ import java.util.Map;
  * HeardMachines}'s; this plays them. A multiblock is heard from the middle of what stands and is
  * as loud there as at its walls ({@link SoundPlace}), which the game's own fading cannot do: those
  * are faded out here, tick by tick. The hum of a Particle Collider whose light is seen goes with that light
- * ({@link dev.symo.actualgenerators.processing.BeamHum}).
+ * ({@link BeamHum}).
  *
  * <p>Cost: twice a second, the machines within earshot that work, sorted once, and for each
  * multiblock among them a look over the controllers the client has loaded. Nothing per frame and no
@@ -195,8 +196,6 @@ public final class MachineSounds {
 
     /** One machine's loop: it glides to what the machine last said, and to silence when told to fade. */
     private static final class Loop extends Placed {
-        /** The same for a ring whose light is seen: its pitch and its swells are that light's, and only the steps of a tick are smoothed. */
-        private static final float WITH_THE_LIGHT = 0.6F;
         /** From silent to full and back in a second. */
         private static final float VOLUME_A_TICK = 0.05F;
         /** The share of the way to the new pitch a tick covers: a beam that climbs is heard climbing, not stepping. */
@@ -204,13 +203,12 @@ public final class MachineSounds {
 
         private float wantedVolume;
         private float wantedPitch;
-        private final boolean goesWithALight;
-        /** What a ring's light leaves of the loudness just now. */
-        private float swell = 1;
+        /** What is played of a ring's hum, which goes with its light; of every other machine null. */
+        private final BeamHum.@Nullable Played ring;
 
         private Loop(HeardMachines.Heard machine) {
             super(machine.sound(), machine.place(), 0, machine.pitch());
-            goesWithALight = machine.sound().equals(ModSounds.COLLIDER_BEAM.getId());
+            ring = machine.sound().equals(ModSounds.COLLIDER_BEAM.getId()) ? new BeamHum.Played(machine.pitch()) : null;
             looping = true;
             delay = 0;
         }
@@ -231,26 +229,33 @@ public final class MachineSounds {
 
         @Override
         public float getVolume() {
-            return super.getVolume() * swell;
+            return ring == null ? super.getVolume() : super.getVolume() * ring.swell();
         }
 
         @Override
         public void tick() {
             volume += Math.clamp(wantedVolume - volume, -VOLUME_A_TICK, VOLUME_A_TICK);
-            ColliderLights.Heard ring = goesWithALight ? ColliderLights.heard(place(), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) : null;
             if (ring == null) {
                 pitch += (wantedPitch - pitch) * PITCH_A_TICK;
-                swell += (1 - swell) * PITCH_A_TICK;
             } else {
-                pitch += (ring.pitch() - pitch) * WITH_THE_LIGHT;
-                swell += (ring.swell() - swell) * WITH_THE_LIGHT;
-                x = ring.from().x;
-                y = ring.from().y;
-                z = ring.from().z;
+                follow(ring);
             }
             if (wantedVolume <= 0 && volume <= 0) {
                 stop();
             }
+        }
+
+        private void follow(BeamHum.Played ring) {
+            ColliderLights.Heard seen = ColliderLights.heard(place(), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+            if (seen == null) {
+                ring.follow(wantedPitch);
+            } else {
+                ring.follow(seen.pitch(), seen.swell(), seen.off());
+            }
+            pitch = ring.pitch();
+            x = place().at().x + ring.off().x;
+            y = place().at().y + ring.off().y;
+            z = place().at().z + ring.off().z;
         }
     }
 }

@@ -806,13 +806,15 @@ public final class ServerConfig {
         COLLIDER_CAPACITY = BUILDER.defineInRange("capacityPerOperation", 100_000_000L, 0L, Long.MAX_VALUE);
 
         BUILDER.comment(
-                "Its tier in energy_tiers: the tier's FE a tick for every collision at a time at the small",
-                "ring's top beam, and as many times that as the particles are faster, up to the large",
-                "ring's top beam. A larger ring than a recipe asks for draws more and is done sooner by",
-                "the same ratio, so a collision costs the same on any ring.");
+                "Its tier in energy_tiers: the tier's FE a tick for every collision at a time up to the small",
+                "ring's top beam, and as many times that as the beam has more TeV, up to the large ring's top",
+                "beam. Every ring takes as long for a recipe, so a collision costs the same on any ring.");
         COLLIDER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 5, 1, 5);
 
-        BUILDER.comment("The fastest beam of the small, the middle and the large ring, in TeV; the game shows n TeV as n/(n+1) of the speed of light:");
+        BUILDER.comment(
+                "The fastest beam of the small, the middle and the large ring, in TeV. The game shows how",
+                "fast that is, as a share of the speed of light: 1 TeV is 0.066, 2 are 0.103, 7 are 0.132,",
+                "14 are 0.198 and 12,200,000,000,000,000 are 0.99.");
         COLLIDER_BEAM_TOPS = BUILDER.<Number>defineList("topBeam",
                 dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.shippedTops(), entry -> entry instanceof Number number && number.intValue() > 0);
 
@@ -827,8 +829,9 @@ public final class ServerConfig {
         COLLIDER_FULL_SPEED_ENERGY = BUILDER.defineInRange("fullSpeedEnergy", 20_000_000, 1, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "Ticks at full power from a standing beam to the ring's top, and how many times as fast",
-                "the beam slows down in the ticks it is not driven.");
+                "How fast a particle slows down in the ticks it is not paid for: it stands still after",
+                "climbTicks / fallFactor ticks, and with a fallFactor of 0 it never slows down. How long it",
+                "takes to speed up is the recipe's own time.");
         COLLIDER_CLIMB_TICKS = BUILDER.defineInRange("climbTicks", 1200, 1, 72_000);
         COLLIDER_FALL_FACTOR = BUILDER.defineInRange("fallFactor", 5, 0, 1000);
 

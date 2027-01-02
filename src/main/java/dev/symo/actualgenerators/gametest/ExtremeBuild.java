@@ -259,17 +259,27 @@ abstract class ExtremeBuild extends BenchStations.Station {
         return watch.missing(now);
     }
 
-    /** A spot a monster could appear on, or null. */
+    /** A spot a monster could appear on, or null. The one block of air in the middle of a machine is none. */
     final @Nullable BlockPos darkSpot(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         for (BlockPos at : BlockPos.betweenClosed(0, 2, 0, claim().getX() - 1, claim().getY(), claim().getZ() - 1)) {
             BlockPos below = at.below();
             if (helper.getBlockState(at).isAir() && helper.getBlockState(below).isSolidRender(level, helper.absolutePos(below))
-                    && level.getBrightness(LightLayer.BLOCK, helper.absolutePos(at)) == 0) {
+                    && level.getBrightness(LightLayer.BLOCK, helper.absolutePos(at)) == 0 && !closedIn(level, helper.absolutePos(at))) {
                 return at.immutable();
             }
         }
         return null;
+    }
+
+    private static boolean closedIn(ServerLevel level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            BlockPos beside = pos.relative(side);
+            if (!level.getBlockState(beside).isCollisionShapeFullBlock(level, beside)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     final AABB room() {

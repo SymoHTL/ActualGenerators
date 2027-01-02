@@ -3,116 +3,135 @@ package dev.symo.actualgenerators.machine;
 import dev.symo.actualgenerators.Numbers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * How fast the particle in a Particle Collider goes and how fast it has to go before it is let in, as a share of the speed of
- * light: what the window's gauge, Jade and the third line say. The recipes, the config and the slider say TeV, the energy the
- * particles have when they collide, and {@link #ofLight} turns those into it.
+ * How fast the particle in a Particle Collider goes, how fast it has to go for the other one to be let in, and how far its batch is:
+ * what the window's gauge, Jade and the third line say. The recipes, the config and the slider's stops are in TeV, the energy the
+ * particles have when they collide, and {@link #ofLight} turns those into a share of the speed of light.
  *
- * <p>A speed is sent as a {@link #reading}: thousandths of the speed of light up to 0.999, and past that one more for every
- * further nine behind its comma, so that what is almost light does not read the same from there on.
+ * <p>There is one scale: every ring speeds its particle up by as much in a tick, and {@link #FASTEST} takes {@link #TICKS_TO_THE_FASTEST} ticks. So
+ * the speed of a recipe is the ticks it takes on that scale. Darmstadtium has the one it was first made at: nickel shot at lead at a tenth of
+ * the speed of light.
+ *
+ * <p>A speed is read in thousandths of the speed of light and never as the whole of it.
  *
  * <p>The words are made here, so that the window and Jade say the same and a gametest reads what both say.
  *
  * @param now       the particle's speed, a {@link #reading}
- * @param insertion the speed the batch in the ring lets it in at; nought with no batch in work
- * @param inserted  whether this batch has let it in: from then on it is on its way into the collision
+ * @param insertion the speed the batch in the ring lets the other one in at; nought with no batch in work
+ * @param way       how far the gauge is lit, in thousandths: as far as the batch is, and all of it when the particle has that speed
  */
-public record BeamSpeed(int now, int insertion, boolean inserted) {
-    /** The speed of light in thousandths, which no reading up to 0.999 reaches and no gauge ever shows. */
+public record BeamSpeed(int now, int insertion, int way) {
+    /** The speed of light in thousandths, which no reading reaches. */
     public static final int LIGHT = 1000;
+    /** All of a gauge. */
+    public static final int FULL = 1000;
     private static final int PLACES = 3;
-    /** As many nines as there is room for beside the gauge; all of them stand in its tooltip. */
-    private static final int NINES_IN_SHORT = 7;
-    /** More than any recipe can ask for: a number out of a broken save is not worth more. */
-    private static final double MOST = Long.MAX_VALUE;
+    /** The share of the speed of light the fastest particles have, and the ticks a ring without an upgrade takes to get one there. */
+    public static final double FASTEST = 0.99;
+    public static final int TICKS_TO_THE_FASTEST = 6000;
+    /** So many TeV are as fast as a ring gets a particle in so many ticks; between two of them every ten times as many TeV are as much faster. */
+    private static final double[] TEV = {1, 2, 7, 14, 12.2e15};
+    private static final int[] TICKS = {400, 625, 800, 1200, TICKS_TO_THE_FASTEST};
 
-    /** The share of the speed of light a particle has at this many TeV: 2 are 0.667, 7 are 0.875, 14 are 0.933, and none is the whole. */
+    /** @param way how far the batch is, from nought to one: no gauge is full a moment sooner */
+    public BeamSpeed(int now, int insertion, double way) {
+        this(now, insertion, way >= 1 ? FULL : (int) Math.clamp(Math.round(way * FULL), 0, FULL - 1));
+    }
+
+    /** The share of the speed of light a ring gets a particle to in so many ticks. */
+    public static double after(double ticks) {
+        return FASTEST * Math.clamp(ticks / TICKS_TO_THE_FASTEST, 0.0, 1.0);
+    }
+
+    /** The share of the speed of light a particle has at this many TeV: 1 is 0.066, 2 are 0.103, 7 are 0.132, 14 are 0.198 and the most there is 0.99. */
     public static double ofLight(double tev) {
-        return tev <= 0 ? 0 : tev / (tev + 1);
+        if (tev <= TEV[0]) {
+            return tev > 0 ? after(TICKS[0]) * tev / TEV[0] : 0;
+        }
+        for (int point = 1; point < TEV.length; point++) {
+            if (tev < TEV[point]) {
+                return after(Mth.lerp(Math.log(tev / TEV[point - 1]) / Math.log(TEV[point] / TEV[point - 1]), TICKS[point - 1], TICKS[point]));
+            }
+        }
+        return FASTEST;
     }
 
     /** The other way round: how many TeV a particle has at this share of the speed of light. */
     public static double tevAt(double share) {
-        double less = Math.min(share, Math.nextDown(1.0));
-        return less > 0 ? less / (1 - less) : 0;
+        double ticks = TICKS_TO_THE_FASTEST * share / FASTEST;
+        if (ticks <= TICKS[0]) {
+            return ticks > 0 ? TEV[0] * ticks / TICKS[0] : 0;
+        }
+        for (int point = 1; point < TEV.length; point++) {
+            if (ticks < TICKS[point]) {
+                return TEV[point - 1] * Math.pow(TEV[point] / TEV[point - 1], (ticks - TICKS[point - 1]) / (TICKS[point] - TICKS[point - 1]));
+            }
+        }
+        return TEV[TEV.length - 1];
     }
 
-    public static int thousandths(double share) {
+    /** What is read of a particle this fast, as a share of the speed of light: that in thousandths, and never the whole. */
+    public static int reading(double share) {
         return (int) Math.clamp(Math.round(share * LIGHT), 0, LIGHT - 1);
     }
 
-    /** What is read of a particle at this many TeV. It grows with the speed, so two readings compare as two speeds do. */
-    public static int reading(double tev) {
-        int thousandths = thousandths(ofLight(tev));
-        int nines = 0;
-        for (double ten = 10 * LIGHT; Math.min(tev, MOST) + 1 >= ten; ten *= 10) {
-            nines++;
-        }
-        return thousandths + nines;
-    }
-
-    /** "0.875 c", and "0.99999 c" with every nine it has. */
+    /** "0.875 c". */
     public static MutableComponent text(int reading) {
-        return text(reading, Integer.MAX_VALUE);
+        return Component.translatable("gui.actualgenerators.collider.of_light", Numbers.sent(Math.clamp(reading, 0, LIGHT - 1) / (double) LIGHT, PLACES));
     }
 
-    /** The same where there is little room: no more than seven nines, and a mark where there are more. */
-    public static MutableComponent shortText(int reading) {
-        return text(reading, NINES_IN_SHORT - PLACES);
+    /** How fast two particles are that collide at so many TeV. */
+    public static MutableComponent textAt(long tev) {
+        return text(reading(ofLight(tev)));
     }
 
-    private static MutableComponent text(int reading, int most) {
-        int nines = Math.max(0, reading - (LIGHT - 1));
-        MutableComponent share = Numbers.sent(Math.min(reading, LIGHT - 1) / (double) LIGHT, PLACES);
-        if (nines > 0) {
-            share.append("9".repeat(Math.min(nines, most)) + (nines > most ? "\u2026" : ""));
-        }
-        return Component.translatable("gui.actualgenerators.collider.of_light", share);
+    /** "0.132 c (7 TeV)": the same with the energy the slider has for it. */
+    public static MutableComponent collision(long tev) {
+        return Component.translatable("gui.actualgenerators.collider.of_light_and_tev", textAt(tev), tev(tev));
     }
 
-    /** "7 TeV", in full however many digits it has. */
+    /** With all the digits of that, for a tooltip. */
+    public static MutableComponent collisionInFull(long tev) {
+        return Component.translatable("gui.actualgenerators.collider.of_light_and_tev", textAt(tev), tevInFull(tev));
+    }
+
+    /** "7 TeV", "12.2P TeV": in the three figures other large amounts are written in, so that every window says the same of a speed. */
     public static MutableComponent tev(long tev) {
+        // As text, for it never gets longer than this: a plain number would be measured at the millions others can come to.
+        return Component.translatable("gui.actualgenerators.collider.tev", Component.literal(Numbers.scaled(tev)));
+    }
+
+    /** All its digits. */
+    public static MutableComponent tevInFull(long tev) {
         return Component.translatable("gui.actualgenerators.collider.tev", Numbers.sent(tev));
     }
 
-    /** Whether it is on its way into the collision: let in, and as fast as it has to stay. */
-    public boolean collides() {
-        return inserted && now >= insertion;
-    }
-
-    /** How much of a gauge is lit whose end is the speed of light. */
+    /** How much of the gauge is lit. */
     public double share() {
-        return shareOf(now);
+        return way / (double) FULL;
     }
 
-    /** Where a reading stands on that gauge. */
-    public static double shareOf(int reading) {
-        return Math.min(reading, LIGHT - 1) / (double) LIGHT;
-    }
-
-    public MutableComponent speedLine() {
-        return Component.translatable("gui.actualgenerators.collider.speed", text(now));
+    public static MutableComponent speedLine(int reading) {
+        return Component.translatable("gui.actualgenerators.collider.speed", text(reading));
     }
 
     public static MutableComponent insertionLine(int reading) {
         return Component.translatable("gui.actualgenerators.collider.insertion", text(reading));
     }
 
-    /** What the gauge says when it is pointed at, the plain facts first: {@code collidesIn} seconds, {@code top} the ring's fastest in TeV. */
-    public List<Component> explained(int collidesIn, long top) {
+    /** What the gauge says when it is pointed at; {@code top} the ring's fastest in TeV. */
+    public List<Component> explained(long top) {
         List<Component> lines = new ArrayList<>();
-        lines.add(speedLine());
+        lines.add(speedLine(now));
         if (insertion > 0) {
             lines.add(insertionLine(insertion));
         }
-        if (collides()) {
-            lines.add(Component.translatable("gui.actualgenerators.collider.collides_in", Numbers.sent(collidesIn)));
-        }
-        lines.add(Component.translatable("gui.actualgenerators.collider.top", tev(top)));
+        lines.add(Component.translatable("gui.actualgenerators.collider.top", collision(top)));
         return lines;
     }
 }

@@ -49,6 +49,8 @@ public final class MachineSummary {
     private static final String KEY_PROGRESS = "Progress";
     /** The particle in a collider, in thousandths of the speed of light. */
     private static final String KEY_SPEED = "Speed";
+    /** How far its batch is, in hundredths: what the bar behind its speed shows, as the window's gauge does. */
+    private static final String KEY_WAY = "Way";
     private static final String KEY_RAMP = "Ramp";
     /** What the ramp is currently worth: a speed multiplier, or a share of the rating. */
     private static final String KEY_RAMP_VALUE = "RampValue";
@@ -106,7 +108,9 @@ public final class MachineSummary {
         if (machine instanceof ParticleColliderBlockEntity ring) {
             // In the place of its progress, as in its window.
             if (ready) {
-                data.putInt(KEY_SPEED, ring.particle().now());
+                BeamSpeed particle = ring.particle();
+                data.putInt(KEY_SPEED, particle.now());
+                data.putInt(KEY_WAY, percent(particle.share()));
             }
         } else if (ready && fraction >= 0) {
             data.putInt(KEY_PROGRESS, percent(fraction));
@@ -197,8 +201,7 @@ public final class MachineSummary {
             lines.add(new Line(Component.translatable("jade.actualgenerators.progress", Numbers.grouped(progress)), Bar.PROGRESS, progress));
         }
         if (data.contains(KEY_SPEED)) {
-            BeamSpeed particle = new BeamSpeed(data.getInt(KEY_SPEED), 0, false);
-            lines.add(new Line(particle.speedLine(), Bar.SPEED, percent(particle.share())));
+            lines.add(new Line(BeamSpeed.speedLine(data.getInt(KEY_SPEED)), Bar.SPEED, data.getInt(KEY_WAY)));
         }
         if (data.contains(KEY_RAMP)) {
             // A generator warming up towards its rating is not overclocking past it.

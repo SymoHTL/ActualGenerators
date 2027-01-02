@@ -3,7 +3,7 @@ navigation:
   title: Rezeptarten
   parent: pack-makers/index.md
   position: 20
-translated_from: "476d17f0"
+translated_from: "52137a7a"
 ---
 
 # Rezeptarten
@@ -70,7 +70,7 @@ Einige Typen haben ein zusätzliches Feld:
 | Feld | Typ | Bedeutung |
 |---|---|---|
 | `heat` | `blast_smelting` | Benötigte Hitze, standardmäßig 1. Der Einfache Hochofen erreicht <Number of="crude_blast_furnace.heat" unit="">1</Number>, Kupfer-Heizspulen <Number of="electric_blast_furnace.copperCoilHeat" unit="">2</Number> und Konstantan-Heizspulen <Number of="electric_blast_furnace.constantanCoilHeat" unit="">3</Number>. |
-| `beam` | `colliding` | Die Geschwindigkeit in TeV, mit der die Teilchen zusammenstoßen. Jede Geschwindigkeit, die ein Rezept verwendet, wird zu einer Stufe des Reglers. Der Standardwert 0 funktioniert bei jeder Geschwindigkeit. Der kleine Ring erreicht <Number of="particle_collider.topBeam[0]" unit="TeV">2 TeV</Number>, der mittlere <Number of="particle_collider.topBeam[1]" unit="TeV">7 TeV</Number> und der große <Number of="particle_collider.fullSpeed" unit="TeV">12.200.000.000.000.000 TeV</Number>. |
+| `beam` | `colliding` | Die Energie in TeV, mit der die Teilchen zusammenstoßen. Sie bestimmt ihre Geschwindigkeit: 1 ist 0,066 c, 2 ist 0,103 c, 7 ist 0,132 c und 14 ist 0,198 c. Das Teilchen erreicht sie am Ende von `ticks`. Jeder Wert, den ein Rezept verwendet, wird zu einer Stufe des Reglers. Der Standardwert 0 funktioniert bei jeder Geschwindigkeit. Der kleine Ring erreicht <Number of="particle_collider.topBeam[0]" unit="TeV">2 TeV</Number>, der mittlere <Number of="particle_collider.topBeam[1]" unit="TeV">7 TeV</Number> und der große <Number of="particle_collider.fullSpeed" unit="TeV">12.200.000.000.000.000 TeV</Number>. |
 | `outcome` | `colliding` | Standardmäßig `items`. Die beiden anderen Werte stehen unten im Abschnitt Kollisionen. |
 | `vein` | `drilling` | Wie häufig das Erz ist und in welchen Dimensionen es vorkommt. Erforderlich. |
 
@@ -89,9 +89,9 @@ keine Ergebnisse. Wenn es fertig ist, entsteht im Ring ein Schwarzes Loch.
   "beam": 12200000000000000,
   "outcome": "break_up",
   "results": [
-    { "id": "actualgenerators:quark_glue", "count": 1 }
+    { "id": "actualgenerators:quark_glue", "count": 64 }
   ],
-  "ticks": 20
+  "ticks": 6000
 }
 ```
 

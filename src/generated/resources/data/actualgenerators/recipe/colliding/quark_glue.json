@@ -4,9 +4,9 @@
   "outcome": "break_up",
   "results": [
     {
-      "count": 1,
+      "count": 64,
       "id": "actualgenerators:quark_glue"
     }
   ],
-  "ticks": 20
+  "ticks": 6000
 }

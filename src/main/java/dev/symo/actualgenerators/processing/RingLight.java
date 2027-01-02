@@ -39,6 +39,7 @@ public final class RingLight {
     static final Vector3f UP = new Vector3f(0, 1, 0);
 
     private final double round;
+    private final Vector3f middle;
     /** Tube by tube along the way: {@link #FINE} cuts for each and one at the end, which is the first again. */
     private final Cut[] line;
     private final List<Stretch> tube = new ArrayList<>();
@@ -79,6 +80,7 @@ public final class RingLight {
     }
 
     private RingLight(PlantShape shape) {
+        middle = new Vector3f(shape.across(), shape.tall(), shape.deep()).mul(0.5F);
         BlockPos start = new BlockPos(shape.across() / 2, 1, 1);
         List<Bend> way = new ArrayList<>();
         BlockPos at = start;
@@ -153,6 +155,11 @@ public final class RingLight {
     /** Blocks once round, along the beam. */
     public double round() {
         return round;
+    }
+
+    /** The middle of the whole structure, where its sound has its place. */
+    Vector3f middle() {
+        return middle;
     }
 
     // ------------------------------------------------------------------ worked out once
@@ -256,12 +263,12 @@ public final class RingLight {
     // ------------------------------------------------------------------ written every frame
 
     /**
-     * Writes what is seen in this moment, but for the collision.
+     * Writes what is seen in the tube in this moment.
      *
      * @param lift how far before its face a light lies: more from far off, where the game knows depths less well
      */
     public void write(LightQuads to, Moment moment, float lift) {
-        if (moment.light() <= 0) {
+        if (moment.dark()) {
             return;
         }
         for (Stretch stretch : tube) {
@@ -297,23 +304,22 @@ public final class RingLight {
         }
     }
 
-    /** What the insertion's wave adds to what is there. */
-    private static float lit(float bright, double place, Moment moment) {
-        float held = (0.8F + 0.2F * moment.letIn()) * bright;
-        return 1 - (1 - held) * (1 - BeamLight.wave(Mth.positiveModulo(place, moment.round()), moment.round(), moment.sinceWave()));
+    /** How bright the wave is at a place that a collision sends round the ring. */
+    public static float wave(double place, Moment moment) {
+        return moment.waves() * BeamLight.wave(Mth.positiveModulo(place, moment.round()), moment.round(), moment.sinceHit());
     }
 
-    /** How bright the tube is at a place, all of it: the light, the band and the insertion's wave. */
+    /** How bright the tube is at a place, all of it: the light, what stays lit behind it and the wave, which runs through a dark ring as well. */
     public static float tube(double place, Moment moment) {
-        return moment.light() * lit(BeamLight.tube(place, moment), place, moment);
+        return 1 - (1 - moment.light() * BeamLight.tube(place, moment)) * (1 - wave(place, moment));
     }
 
     /** How many pieces a block is drawn in: as many as it has where the light is, one where it hardly changes along it. */
     private static int cut(double middle, Moment moment) {
-        if (moment.closed()) {
+        if (moment.even()) {
             return 1;
         }
-        double near = Math.min(BeamLight.tail(moment.pace()), 3) + 1;
+        double near = Math.min(BeamLight.tail(moment), 3) + 1;
         return Mth.positiveModulo(moment.phase() - middle + 1.5, moment.round()) < near + 1.5 ? FINE : 1;
     }
 
@@ -322,17 +328,20 @@ public final class RingLight {
         // A bend seen from above is round however evenly it is lit.
         int step = stretch.bend() ? 1 : FINE / cuts;
         float bright = tube(stretch.from(), moment);
+        float wave = wave(stretch.from(), moment);
         for (int cut = 0; cut < FINE; cut += step) {
-            float then = tube(stretch.from() + stretch.length() * (cut + step) / FINE, moment);
+            double place = stretch.from() + stretch.length() * (cut + step) / FINE;
+            float then = tube(place, moment);
+            float waveThen = wave(place, moment);
             if (bright > DARK || then > DARK) {
                 Vector3f[] here = stretch.rows()[cut];
                 Vector3f[] there = stretch.rows()[cut + step];
                 for (int edge = 0; edge <= 3; edge += 3) {
                     int inner = edge == 0 ? 1 : 2;
-                    glass(to, here[edge], stretch.face(), lift, bright, 0.22F);
-                    glass(to, there[edge], stretch.face(), lift, then, 0.22F);
-                    glass(to, there[inner], stretch.face(), lift, then, 0.72F);
-                    glass(to, here[inner], stretch.face(), lift, bright, 0.72F);
+                    glass(to, here[edge], stretch.face(), lift, bright, atTheEdge(wave));
+                    glass(to, there[edge], stretch.face(), lift, then, atTheEdge(waveThen));
+                    glass(to, there[inner], stretch.face(), lift, then, atTheBeam(waveThen));
+                    glass(to, here[inner], stretch.face(), lift, bright, atTheBeam(wave));
                 }
                 beam(to, here[1], stretch.face(), lift, bright);
                 beam(to, there[1], stretch.face(), lift, then);
@@ -340,14 +349,26 @@ public final class RingLight {
                 beam(to, here[2], stretch.face(), lift, bright);
             }
             bright = then;
+            wave = waveThen;
         }
     }
 
-    private static void glass(LightQuads to, Vector3f at, Direction face, float lift, float bright, float share) {
+    /** How much of the glass's own look is gone at its edge: a collision's wave fills it up to there, or it would not be seen in a ring that is lit all over. */
+    public static float atTheEdge(float wave) {
+        return 0.22F + 0.50F * wave;
+    }
+
+    /** The same beside the beam. */
+    public static float atTheBeam(float wave) {
+        return 0.72F + 0.28F * wave;
+    }
+
+    /** @param share {@link #atTheEdge} or {@link #atTheBeam} */
+    public static void glass(LightQuads to, Vector3f at, Direction face, float lift, float bright, float share) {
         corner(to, at, face, lift, 0.22F + 0.35F * bright, 0.66F + 0.20F * bright, 1, share * bright);
     }
 
-    private static void beam(LightQuads to, Vector3f at, Direction face, float lift, float bright) {
+    public static void beam(LightQuads to, Vector3f at, Direction face, float lift, float bright) {
         corner(to, at, face, lift, 0.50F + 0.50F * bright, 0.84F + 0.16F * bright, 1, Math.min(1, 1.15F * bright));
     }
 

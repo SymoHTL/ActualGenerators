@@ -45,6 +45,10 @@ public final class PageDrawing {
     /** Everything on the page but the ingredients themselves. */
     public static void draw(GuiGraphics graphics, RecipePage page, double mouseX, double mouseY) {
         Paint.together(graphics, () -> drawChrome(graphics, page, mouseX, mouseY));
+        // A texture is on the screen at once and what is painted together only when all of it is there, so the page's ground would lie over this.
+        if (page.hole() != null) {
+            graphics.blit(BLACK_HOLE, page.hole().x() + 1, page.hole().y() + 1, 0, 0, 16, 16, 16, 16);
+        }
         if (page.tool() != null) {
             graphics.renderItem(new ItemStack(page.tool().block()), page.tool().icon().x(), page.tool().icon().y());
         }
@@ -62,8 +66,7 @@ public final class PageDrawing {
             }
         }
         if (page.hole() != null) {
-            MachineLayout.Box frame = page.hole();
-            graphics.blit(BLACK_HOLE, frame.x() + 1, frame.y() + 1, 0, 0, 16, 16, 16, 16);
+            Chrome.slotFrame(graphics, page.hole().x() + 1, page.hole().y() + 1);
         }
         long lasts = Math.max(1, page.arrowTicks()) * 50L;
         Chrome.progress(graphics, 0, 0, page.arrow(), (double) (Util.getMillis() % lasts) / lasts, true);

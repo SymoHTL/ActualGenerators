@@ -83,6 +83,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import static dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.MAX_STOP;
 import static dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.MIN_STOP;
@@ -1058,153 +1059,218 @@ public final class NewMachineTests {
     // ------------------------------------------------------------------ the beam
 
     /**
-     * The beam climbs while it is paid for and nothing collides below the speed the lot asks for;
-     * a tick it is not paid for costs it five of driving, the lot waits and loses nothing, and
-     * goes on where it was once the beam is back.
+     * Without power the batch waits and loses nothing, while its particle slows down. Once there is power again the batch goes on where it was,
+     * and the particle is back where the batch is within two seconds, without the batch waiting for it: it takes the ticks of one that was never cut off, in the
+     * middle of the climb and near its end.
      */
-    @GameTest(template = FIELD, timeoutTicks = 1200)
-    public static void theBeamClimbsWhileItIsDrivenAndFallsFiveTimesAsFast(GameTestHelper helper) {
+    @GameTest(template = FIELD, timeoutTicks = 1400)
+    public static void aRingWithoutPowerLosesNothingAndItsParticleCatchesUp(GameTestHelper helper) {
         BlockPos controller = MultiblockRigs.plantController(CORNER, COLLIDING, MIN_STOP);
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, COLLIDING, MIN_STOP);
-        int climb = ServerConfig.COLLIDER_CLIMB_TICKS.get();
-        int fall = ServerConfig.COLLIDER_FALL_FACTOR.get();
-        int near = 40;
-        int cut = 10;
+        int[] paid = new int[1];
+        BeamSpeed[] before = new BeamSpeed[1];
         double[] done = new double[1];
-        int[] ticks = new int[1];
-        helper.startSequence()
+        Runnable driven = () -> {
+            power(helper, controller);
+            ring(helper, controller).wake();
+            paid[0] += ring(helper, controller).displayedEnergyRate() < 0 ? 1 : 0;
+        };
+        GameTestSequence sequence = helper.startSequence()
                 .thenExecute(() -> build(helper, CORNER, COLLIDING, MIN_STOP, false))
-                .thenExecuteAfter(2, () -> {
+                .thenExecuteAfter(40, () -> {
                     put(helper, hatches.itemIn(), item("lead_ingot"), 1);
                     put(helper, hatches.itemIn(), item("nickel_ingot"), 1);
-                })
-                .thenExecuteFor(climb / 4, () -> power(helper, controller))
-                .thenExecute(() -> {
-                    ParticleColliderBlockEntity ring = ring(helper, controller);
-                    helper.assertTrue(ring.isWorking() && ring.lot() == 1, "it drives its beam with the lot in it");
-                    helper.assertTrue(ring.progressFraction() == 0, "and nothing collides on the way up");
-                    helper.assertValueEqual(ring.note(), Note.BEAM_TOO_SLOW, "what the window says");
-                    helper.assertValueEqual(ring.noteFirst(), 667, "the speed it takes, in thousandths of light's");
-                    helper.assertTrue(-ring.displayedEnergyRate() == ring.energyPerOperationTick(), "at its usual FE a tick");
-                    MachineFrameworkTests.assertWindowFits(helper, controller, "a collider on its way up");
-                    int reached = beam(helper, controller);
-                    helper.assertTrue(reached >= climb / 4 - 30 && reached <= climb / 4, "a tick of driving is a tick of beam: " + reached
-                            + " after " + climb / 4);
-                    // The magnets and the particle in them, as far as they would be by then.
-                    load(helper, controller, tag -> {
-                        tag.putInt("Beam", climb - near);
-                        tag.putDouble("Tev", 2.0 * (climb - near) / climb);
+                });
+        for (double until : new double[]{0.4, 0.96}) {
+            sequence.thenWaitUntil(() -> {
+                        driven.run();
+                        helper.assertTrue(ring(helper, controller).progressFraction() >= until, "it gets as far as " + until);
+                    })
+                    .thenExecute(() -> {
+                        ParticleColliderBlockEntity ring = ring(helper, controller);
+                        before[0] = ring.particle();
+                        done[0] = ring.progressFraction();
+                        ring.energyStorage().setEnergy(0);
+                    })
+                    .thenExecuteAfter(1, () -> before[0] = ring(helper, controller).particle())
+                    .thenExecuteFor(60, () -> {
+                        BeamSpeed now = ring(helper, controller).particle();
+                        helper.assertTrue(now.now() <= before[0].now(), "without power it slows down: " + now + " after " + before[0]);
+                        before[0] = now;
+                    })
+                    .thenExecute(() -> {
+                        ParticleColliderBlockEntity ring = ring(helper, controller);
+                        helper.assertTrue(ring.progressFraction() == done[0], "a batch without power is " + ring.progressFraction() + " done, before it was " + done[0]);
+                        helper.assertTrue(before[0].now() < 0.8 * before[0].way() / 1000 * 103, "the rig: its particle has become slow, " + before[0]);
+                        helper.assertTrue(ring.note() == Note.BEAM_TOO_SLOW, "the window says what it has to come to");
+                        MachineFrameworkTests.assertWindowFits(helper, controller, "a ring cut off at " + until);
                     });
+            if (until < 0.9) {
+                // A save in between, twice: what is read is what was written.
+                sequence.thenExecute(() -> {
+                            BeamSpeed stood = ring(helper, controller).particle();
+                            load(helper, controller, tag -> {
+                            });
+                            helper.assertValueEqual(ring(helper, controller).particle(), stood, "the particle of a ring that was saved and loaded");
+                        })
+                        .thenExecuteFor(41, driven)
+                        .thenExecuteAfter(1, () -> {
+                            BeamSpeed now = ring(helper, controller).particle();
+                            double should = 103 * now.way() / 1000.0;
+                            helper.assertTrue(Math.abs(now.now() - should) <= 1, "two seconds of driving later it is " + now + " and should be at " + should);
+                            load(helper, controller, tag -> {
+                            });
+                            helper.assertValueEqual(ring(helper, controller).particle(), now, "the particle of a ring on its way that was saved and loaded");
+                        });
+            }
+        }
+        sequence.thenWaitUntil(() -> {
+                    driven.run();
+                    helper.assertValueEqual(ring(helper, controller).lot(), 0, "batches in the ring");
                 })
-                .thenWaitUntil(() -> {
-                    power(helper, controller);
-                    ticks[0]++;
-                    helper.assertTrue(ring(helper, controller).progressFraction() > 0, "at its top speed it collides");
-                })
-                .thenExecute(() -> helper.assertTrue(Math.abs(ticks[0] - near) <= 3, "it took " + ticks[0] + " ticks for the last " + near))
-                .thenExecuteFor(20, () -> power(helper, controller))
-                .thenExecute(() -> {
-                    helper.assertTrue(ring(helper, controller).note() == Note.NONE, "nothing to say while it collides");
-                    ring(helper, controller).energyStorage().setEnergy(0);
-                    done[0] = ring(helper, controller).progressFraction();
-                })
-                .thenIdle(cut)
-                .thenExecute(() -> {
-                    helper.assertTrue(ring(helper, controller).progressFraction() == done[0], "without power the lot waits");
-                    ticks[0] = 0;
-                    power(helper, controller);
-                    ring(helper, controller).wake();
-                })
-                .thenWaitUntil(() -> {
-                    power(helper, controller);
-                    ticks[0]++;
-                    helper.assertTrue(ring(helper, controller).progressFraction() > done[0], "and goes on once the beam is back");
-                })
-                .thenExecute(() -> {
-                    helper.assertTrue(ticks[0] >= (cut - 2) * fall && ticks[0] <= (cut + 3) * (fall + 1), cut + " ticks without power took "
-                            + ticks[0] + " of driving to make good, " + fall + " for one");
-                    helper.assertValueEqual(ring(helper, controller).lot(), 1, "and it is the same lot");
+                .thenExecuteAfter(1, () -> {
+                    int ticks = recipes(helper, COLLIDING).stream().filter(holder -> holder.id().getPath().endsWith("darmstadtium_ingot")).findFirst().orElseThrow().value().ticks();
+                    helper.assertTrue(Math.abs(paid[0] - ticks) <= 2, "it was paid for in " + paid[0] + " ticks, and takes " + ticks + " without a cut");
+                    helper.assertValueEqual(contents(helper, hatches.itemOut()), Map.of(ModItems.DARMSTADTIUM_INGOT.get(), 1), "what it makes");
                 })
                 .thenSucceed();
     }
 
     /**
-     * What the window says of the particle through everything a ring does, its speed and the speed it is let in at in
-     * the place of a progress: at rest with no recipe; on its way up with the magnets, with the speed it is let in
-     * at; slower again without power; let in, from the tick it has the speed; and slowing down to rest once the batch
-     * is through. The gauge, the figure beside it, the third line and the tooltip say the same.
+     * A batch out of an older save, which has a speed on another scale and may have let its other particle in long before the end: once as the last version wrote it, in TeV, once
+     * with a share of the speed of light alone. It goes on where it was with a particle as fast as its batch is far, ends after the ticks that
+     * were left of it, and what it makes is there once.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1400)
+    public static void aBatchOfAnOlderSaveGoesOnWhereItWas(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, COLLIDING, MIN_STOP);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, COLLIDING, MIN_STOP);
+        int[] paid = new int[1];
+        int[] speed = new int[1];
+        GameTestSequence sequence = helper.startSequence().thenExecute(() -> build(helper, CORNER, COLLIDING, MIN_STOP, false)).thenIdle(40);
+        for (boolean letIn : new boolean[]{false, true}) {
+            double done = letIn ? 0.75 : 0.25;
+            sequence.thenExecute(() -> {
+                        put(helper, hatches.itemIn(), item("lead_ingot"), 1);
+                        put(helper, hatches.itemIn(), item("nickel_ingot"), 1);
+                        power(helper, controller);
+                        ring(helper, controller).wake();
+                    })
+                    .thenExecuteAfter(3, () -> {
+                        helper.assertValueEqual(ring(helper, controller).lot(), 1, "the rig: batches in the ring");
+                        load(helper, controller, tag -> {
+                            tag.putInt("Progress", (int) (done * ParticleColliderBlockEntity.WHOLE_OPERATION));
+                            tag.putInt("Beam", 1200);
+                            if (letIn) {
+                                tag.remove("Tev");
+                                tag.putDouble("Speed", 2 / 3.0);
+                            } else {
+                                tag.putDouble("Tev", 1);
+                                tag.putDouble("Speed", 0.5);
+                            }
+                            tag.putBoolean("Inserted", letIn);
+                            tag.putLong("DrivenAt", helper.getLevel().getGameTime());
+                        });
+                        speed[0] = BeamSpeed.reading(done * 0.103125);
+                        helper.assertValueEqual(ring(helper, controller).particle().now(), speed[0], "how fast its particle is");
+                        paid[0] = 0;
+                    })
+                    .thenWaitUntil(() -> {
+                        power(helper, controller);
+                        paid[0] += ring(helper, controller).displayedEnergyRate() < 0 ? 1 : 0;
+                        int now = ring(helper, controller).particle().now();
+                        helper.assertTrue(ring(helper, controller).lot() == 0 || now >= speed[0], "it is slower than it was: " + now + " after " + speed[0]);
+                        speed[0] = ring(helper, controller).lot() == 0 ? speed[0] : now;
+                        helper.assertValueEqual(ring(helper, controller).lot(), 0, "batches in the ring");
+                    })
+                    .thenExecute(() -> {
+                        helper.assertTrue(Math.abs(paid[0] - (1 - done) * 625) <= 3, "what was left of the batch took " + paid[0] + " ticks, " + (1 - done) * 625 + " were left");
+                        helper.assertValueEqual(contents(helper, hatches.itemOut()), Map.of(ModItems.DARMSTADTIUM_INGOT.get(), 1), "what it makes");
+                        emptyHatches(helper, hatches);
+                    });
+        }
+        // A ring at rest whose particle still coasts has the speed those TeV have now, by whichever of the two it was saved.
+        sequence.thenExecuteAfter(1, () -> {
+                    for (boolean inTev : new boolean[]{true, false}) {
+                        for (int tev : new int[]{1, 2, 7, 14}) {
+                            load(helper, controller, tag -> {
+                                tag.remove("Tev");
+                                if (inTev) {
+                                    tag.putDouble("Tev", tev);
+                                }
+                                tag.putDouble("Speed", tev / (tev + 1.0));
+                                tag.putLong("DrivenAt", helper.getLevel().getGameTime());
+                            });
+                            helper.assertValueEqual(ring(helper, controller).particle().now(), BeamSpeed.reading(BeamSpeed.ofLight(tev)), "how fast a particle of " + tev
+                                    + " TeV is, saved " + (inTev ? "with its TeV" : "without them"));
+                        }
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What the window says of the particle through everything a ring does, its speed and the speed the other one is let in at in
+     * the place of a progress: at rest with nothing to do; on its way up, with the speed it has to come to, to the last tick before they collide; slower again without
+     * power; and slowing down to rest after the last one. The gauge, the figure beside it, the third line and the tooltip say the same.
      */
     @GameTest(template = FIELD, timeoutTicks = 2400)
     public static void theWindowSaysTheSpeedAndTheInsertionThroughEverythingARingDoes(GameTestHelper helper) {
         BlockPos controller = MultiblockRigs.plantController(CORNER, COLLIDING, MIN_STOP);
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, COLLIDING, MIN_STOP);
-        int climb = ServerConfig.COLLIDER_CLIMB_TICKS.get();
+        int rest = ServerConfig.COLLIDER_CLIMB_TICKS.get() / ServerConfig.COLLIDER_FALL_FACTOR.get();
         int[] speed = new int[1];
-        List<BeamSpeed> late = new ArrayList<>();
-        double[] done = new double[1];
         helper.startSequence()
                 .thenExecute(() -> build(helper, CORNER, COLLIDING, MIN_STOP, false))
                 .thenExecuteAfter(5, () -> {
-                    says(helper, controller, new BeamSpeed(0, 0, false), "a ring with nothing in it");
+                    says(helper, controller, new BeamSpeed(0, 0, 0.0), "a ring with nothing in it");
                     put(helper, hatches.itemIn(), item("lead_ingot"), 1);
                     put(helper, hatches.itemIn(), item("nickel_ingot"), 1);
                 })
-                .thenExecuteFor(climb / 4, () -> {
+                .thenExecuteFor(200, () -> {
                     power(helper, controller);
                     int now = ring(helper, controller).particle().now();
                     helper.assertTrue(now >= speed[0], "it only gets faster on its way up: " + now + " after " + speed[0]);
                     speed[0] = now;
                 })
                 .thenExecute(() -> {
-                    int held = BeamSpeed.thousandths(BeamSpeed.ofLight(2.0 * beam(helper, controller) / climb));
-                    helper.assertTrue(held > 250, "the rig: the magnets hold " + held);
-                    says(helper, controller, new BeamSpeed(held, 667, false), "a ring whose magnets warm up");
+                    speed[0] = ring(helper, controller).particle().now();
+                    helper.assertTrue(speed[0] > 30 && speed[0] < 36, "the rig: a third of the way up at " + speed[0]);
+                    saysOfItsBatch(helper, controller, speed[0], "a ring whose particle speeds up");
                     ring(helper, controller).energyStorage().setEnergy(0);
                 })
                 .thenExecuteAfter(20, () -> {
-                    int held = BeamSpeed.thousandths(BeamSpeed.ofLight(2.0 * (beam(helper, controller)
-                            - 5 * (helper.getLevel().getGameTime() - drivenAt(helper, controller) - 1)) / climb));
-                    helper.assertTrue(held < speed[0] - 50, "the rig: without power the magnets fall to " + held);
-                    says(helper, controller, new BeamSpeed(held, 667, false), "a ring without power");
-                    EnergyBalanceTests.underWay(helper, ring(helper, controller));
+                    int now = ring(helper, controller).particle().now();
+                    helper.assertTrue(now < speed[0] - 1, "the rig: without power it slows down, to " + now);
+                    saysOfItsBatch(helper, controller, now, "a ring without power");
                     power(helper, controller);
                     ring(helper, controller).wake();
                 })
                 .thenWaitUntil(() -> {
                     power(helper, controller);
                     BeamSpeed particle = ring(helper, controller).particle();
-                    if (particle.now() >= 667 && !particle.collides()) {
-                        late.add(particle);
+                    helper.assertTrue(particle.insertion() == 0 || particle.now() < 103 && particle.way() < BeamSpeed.FULL, "the gauge is full before they collide: " + particle);
+                    if (ring(helper, controller).progressFraction() > 0.99) {
+                        saysOfItsBatch(helper, controller, particle.now(), "a ring right before the collision");
+                        speed[0]++;
                     }
-                    helper.assertTrue(particle.collides(), "it is let in");
-                })
-                .thenExecute(() -> {
-                    helper.assertTrue(late.size() <= 1, "it is let in the moment it has the speed: " + late);
-                    says(helper, controller, new BeamSpeed(667, 667, true), "a ring that has let its particle in");
-                    done[0] = ring(helper, controller).progressFraction();
-                    helper.assertTrue(done[0] > 0 && done[0] < 0.51, "by the middle of the batch: " + done[0]);
-                    // As it is loaded: from a save of the version before, which knew no particle.
-                    load(helper, controller, tag -> {
-                        tag.remove("Tev");
-                        tag.remove("Speed");
-                        tag.remove("Inserted");
-                    });
-                })
-                .thenExecuteAfter(4, () -> helper.assertTrue(ring(helper, controller).particle().collides(), "an old save's batch goes on as it was"))
-                .thenWaitUntil(() -> {
-                    power(helper, controller);
                     helper.assertValueEqual(ring(helper, controller).lot(), 0, "batches in the ring");
                 })
                 // The tick after the last driven one is the first it coasts, and has all of its speed still.
-                .thenExecuteAfter(2, () -> speed[0] = 1_000)
-                .thenExecuteFor(climb / 5 - 7, () -> {
+                .thenExecuteAfter(2, () -> speed[0] = 103)
+                .thenExecuteFor(rest - 7, () -> {
                     int now = ring(helper, controller).particle().now();
-                    helper.assertTrue(now > 0 && now < speed[0], "slower every tick for as long as the magnets fall: " + now + " after " + speed[0]);
-                    says(helper, controller, new BeamSpeed(now, 0, false), "a ring that slows down");
+                    helper.assertTrue(now > 0 && now <= speed[0] && now >= speed[0] - 1, "a little slower in every tick: " + now + " after " + speed[0]);
+                    says(helper, controller, new BeamSpeed(now, 0, 0.0), "a ring that slows down");
                     speed[0] = now;
                 })
-                .thenExecuteAfter(8, () -> says(helper, controller, new BeamSpeed(0, 0, false), "a ring at rest again"))
+                .thenExecuteAfter(8, () -> says(helper, controller, new BeamSpeed(0, 0, 0.0), "a ring at rest again"))
                 .thenSucceed();
+    }
+
+    /** {@link #says} of a ring with a batch at 2 TeV in it. */
+    private static void saysOfItsBatch(GameTestHelper helper, BlockPos controller, int now, String what) {
+        says(helper, controller, new BeamSpeed(now, 103, ring(helper, controller).progressFraction()), what);
     }
 
     /** A ring's window, read by a player: the particle it shows, and that every place in it that says something of it agrees. */
@@ -1222,7 +1288,6 @@ public final class NewMachineTests {
         List<String> tooltip = menu.gaugeLines().stream().map(NewMachineTests::english).toList();
         helper.assertTrue(tooltip.getFirst().equals("Speed: " + ofLight(expected.now())), what + ": the tooltip " + tooltip);
         helper.assertTrue(tooltip.contains(insertion) == expected.insertion() > 0, what + ": the insertion in the tooltip " + tooltip);
-        helper.assertTrue(tooltip.stream().anyMatch(line -> line.startsWith("Collides in ")) == expected.collides(), what + ": when it collides in " + tooltip);
         MachineFrameworkTests.assertWindowFits(helper, controller, what);
     }
 
@@ -1234,25 +1299,49 @@ public final class NewMachineTests {
         return TextWidth.asWritten(line, MachineWindowText.languages().get("en_us"));
     }
 
-    private static long drivenAt(GameTestHelper helper, BlockPos controller) {
-        return plant(helper, controller).saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("DrivenAt");
-    }
-
     /**
-     * One unit for how fast a particle is, the share of the speed of light: 2, 7 and 14 TeV as the shipped rings give them, never the
-     * speed of light itself, and past 0.999 a nine more for every ten times as much. What the slider, the recipes and the help of a status
-     * say is the other number, how many TeV the two collide at, and one line of each language has that unit.
+     * One unit for how fast a particle is, the share of the speed of light, and three places behind the point whatever speed it is, up to 0.990 since
+     * none is as fast as light. The slider, the recipes and the help of a status say the same, and beside it how many TeV the two collide at, in the
+     * short form of every other amount; and one line of each language has that unit.
      */
     @GameTest(template = EMPTY)
-    public static void aParticlesSpeedIsAlwaysAShareOfLights(GameTestHelper helper) {
+    public static void aParticlesSpeedIsAShareOfLightsInThreePlaces(GameTestHelper helper) {
         List<String> read = new ArrayList<>();
-        for (long tev : new long[]{0, 2, 7, 14, 999, 9_998, 1_000_000, 12_200_000_000_000_000L}) {
-            read.add(english(BeamSpeed.text(BeamSpeed.reading(tev))));
+        for (long tev : new long[]{0, 1, 2, 7, 14, 100, 1_000_000, 12_200_000_000_000_000L}) {
+            read.add(english(BeamSpeed.text(BeamSpeed.reading(BeamSpeed.ofLight(tev)))));
         }
-        helper.assertValueEqual(read, List.of("0.000 c", "0.667 c", "0.875 c", "0.933 c", "0.999 c", "0.999 c", "0.999999 c", "0.9999999999999999 c"),
-                "0, 2, 7, 14, 999, 9,998, a million and as many TeV as there are");
-        helper.assertValueEqual(english(BeamSpeed.shortText(BeamSpeed.reading(12_200_000_000_000_000L))), "0.9999999\u2026 c", "the last of them beside the gauge");
+        helper.assertValueEqual(read, List.of("0.000 c", "0.066 c", "0.103 c", "0.132 c", "0.198 c", "0.243 c", "0.455 c", "0.990 c"),
+                "0, 1, 2, 7, 14, 100, a million and as many TeV as there are");
+        Pattern places = Pattern.compile("[.,]\\d{4}|[.,]\\d{3}[.,]\\d{3}[.,]\\d");
         List<String> wrong = new ArrayList<>();
+        int texts = 0;
+        long[] stops = ParticleColliderBlockEntity.stops(helper.getLevel().getRecipeManager(), 12_200_000_000_000_000L);
+        // Every thousandth of the way to light's speed, and what rounding and a broken save could make of it.
+        for (int part = -5; part <= 10_005; part++) {
+            int now = BeamSpeed.reading(part / 10_000.0);
+            BeamSpeed particle = new BeamSpeed(now, BeamSpeed.reading(1), part / 10_000.0);
+            List<Component> lines = new ArrayList<>(particle.explained(stops[Math.floorMod(part, stops.length)]));
+            lines.add(BeamSpeed.text(now));
+            lines.add(BeamSpeed.insertionLine(now));
+            for (Component line : lines) {
+                texts++;
+                if (places.matcher(english(line)).find() || english(line).contains("1.000 c")) {
+                    wrong.add(part + ": " + english(line));
+                }
+            }
+        }
+        helper.assertTrue(texts > 40_000 && wrong.isEmpty(), "of " + texts + " texts, those with more than three places or as fast as light: " + wrong.stream().limit(5).toList());
+        for (long tev : stops) {
+            String said = english(BeamSpeed.tev(tev));
+            helper.assertTrue(said.matches("\\d{1,3}(\\.\\d{1,2})?[kMGTPE]? TeV"), tev + " TeV are written as " + said);
+            helper.assertValueEqual(english(BeamSpeed.tevInFull(tev)), String.format(Locale.ROOT, "%,d TeV", tev), "all the digits of it");
+            String speed = english(BeamSpeed.text(BeamSpeed.reading(BeamSpeed.ofLight(tev))));
+            helper.assertValueEqual(english(BeamSpeed.collision(tev)), speed + " (" + said + ")", "a speed with its TeV");
+            MachineWindowText.languages().forEach((language, lines) -> {
+                int width = TextWidth.width(TextWidth.asWritten(BeamSpeed.tev(tev), lines));
+                helper.assertTrue(width <= ParticleColliderMenu.SPEED_TEV.width(), language + ": " + said + " is " + width + " pixels wide and its place " + ParticleColliderMenu.SPEED_TEV.width());
+            });
+        }
         MachineWindowText.languages().forEach((language, lines) -> lines.forEach((key, line) -> {
             if (line.contains("TeV") && !key.equals("gui.actualgenerators.collider.tev")) {
                 wrong.add(language + " " + key + " \"" + line + "\"");
@@ -1262,9 +1351,9 @@ public final class NewMachineTests {
         helper.succeed();
     }
 
-    /** What two rings spend and how long they take for one collision each at the same recipe. */
-    @GameTest(template = RING, timeoutTicks = 1600)
-    public static void aFasterRingIsSoonerDoneForTheSameEnergy(GameTestHelper helper) {
+    /** What two rings spend and how long they take for a full batch of the same recipe: every ring speeds its particles up alike. */
+    @GameTest(template = RING, timeoutTicks = 2000)
+    public static void everyRingTakesAsLongForTheSameEnergy(GameTestHelper helper) {
         int[] ticks = new int[3];
         double[] each = new double[3];
         GameTestSequence sequence = helper.startSequence();
@@ -1277,7 +1366,6 @@ public final class NewMachineTests {
                     .thenExecuteAfter(2, () -> {
                         put(helper, hatches.itemIn(), item("lead_ingot"), lot);
                         put(helper, hatches.itemIn(), item("nickel_ingot"), lot);
-                        EnergyBalanceTests.underWay(helper, ring(helper, controller));
                         ring(helper, controller).energyStorage().setEnergy(ring(helper, controller).energyStorage().capacity());
                         ring(helper, controller).wake();
                     })
@@ -1298,9 +1386,7 @@ public final class NewMachineTests {
                     });
         }
         sequence.thenExecute(() -> {
-                    double faster = ParticleColliderBlockEntity.topAt(2) / (double) ParticleColliderBlockEntity.topAt(1);
-                    helper.assertTrue(Math.abs(ticks[1] / (double) ticks[2] - faster) < 0.1, "the larger ring is " + faster
-                            + " times as fast: " + ticks[1] + " ticks and " + ticks[2]);
+                    helper.assertTrue(Math.abs(ticks[1] - 625) <= 2 && Math.abs(ticks[2] - 625) <= 2, "the two rings take " + ticks[1] + " ticks and " + ticks[2]);
                     helper.assertTrue(Math.abs(each[1] / each[2] - 1) < 0.02, String.format(Locale.ROOT,
                             "a collision costs the same in either: %,.0f FE and %,.0f", each[1], each[2]));
                 })
@@ -1353,7 +1439,6 @@ public final class NewMachineTests {
                     MachineFrameworkTests.assertWindowFits(helper, controller, "a ring made too small for its batch");
                     around(helper, smallCorner, MIN_STOP, controller, true);
                     around(helper, CORNER, large, controller, false);
-                    EnergyBalanceTests.underWay(helper, ring);
                 })
                 .thenExecuteAfter(3, () -> helper.assertTrue(ring(helper, controller).progressFraction() >= done[0], "nothing of the work is lost"))
                 .thenWaitUntil(() -> {
@@ -1591,10 +1676,6 @@ public final class NewMachineTests {
         CompoundTag tag = plant(helper, controller).saveWithoutMetadata(registries);
         change.accept(tag);
         plant(helper, controller).loadWithComponents(tag, registries);
-    }
-
-    private static int beam(GameTestHelper helper, BlockPos controller) {
-        return plant(helper, controller).saveWithoutMetadata(helper.getLevel().registryAccess()).getInt("Beam");
     }
 
     static void fill(GameTestHelper helper, BlockPos pos, FluidStack fluid) {

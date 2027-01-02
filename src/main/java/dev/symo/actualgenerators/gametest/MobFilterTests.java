@@ -24,6 +24,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
@@ -38,6 +39,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -200,7 +202,7 @@ public final class MobFilterTests {
      * Mutations: {@code entryOf} gives a mob without an egg the entry of its egg all the same; {@code onMob} takes only what has an egg;
      * {@code ofMob} has no name of its own.
      */
-    @GameTest(template = ARENA, timeoutTicks = 30_000)
+    @GameTest(template = ARENA, batch = "pylonAndEveryMob", timeoutTicks = 30_000)
     public static void aMobFromTheListIsThePylonsOnlyTarget(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         player.setPos(Vec3.atCenterOf(helper.absolutePos(MACHINE)));
@@ -273,8 +275,32 @@ public final class MobFilterTests {
         }).thenSucceed();
     }
 
-    /** A name as it is read and a tag of mobs reach those without an egg too. Mutation: {@code ofMob} has no tags. */
-    @GameTest(template = ARENA, timeoutTicks = 1_500)
+    /** The rig itself: what stands beside a test is not swept with it, however far it reaches over. Mutation: {@code Plot.all} asks for no place. */
+    @GameTest(template = ARENA)
+    public static void theDragonOfTheNextTestIsNotSweptWithThisOne(GameTestHelper helper) {
+        Mob dragon = Objects.requireNonNull(EntityType.ENDER_DRAGON.create(helper.getLevel()));
+        AABB own = Plot.of(helper);
+        dragon.setNoAi(true);
+        dragon.setPos(own.maxX + 2, own.minY + 4, own.getCenter().z);
+        helper.getLevel().addFreshEntity(dragon);
+        boolean reachesOver = own.intersects(dragon.getBoundingBox());
+        boolean swept = Plot.all(helper, Mob.class).contains(dragon);
+        dragon.setPos(own.getCenter().x, own.minY + 4, own.getCenter().z);
+        boolean found = Plot.all(helper, Mob.class).contains(dragon);
+        dragon.discard();
+        helper.assertTrue(reachesOver, "the rig: it reaches into this test");
+        helper.assertFalse(swept, "the dragon of the next test is taken for one of this test");
+        helper.assertTrue(found, "a dragon in this test is not found");
+        helper.succeed();
+    }
+
+    /**
+     * A name as it is read and a tag of mobs reach those without an egg too. Mutation: {@code ofMob} has no tags.
+     *
+     * <p>In a batch of its own, as is every test a dragon stands in for a while: it is 16 blocks wide, and the game takes away whatever reaches into
+     * a test that has just passed.
+     */
+    @GameTest(template = ARENA, batch = "pylonAndABoss", timeoutTicks = 1_500)
     public static void aNameAndATagReachABoss(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         Map<FilterContents.Entry, Set<String>> means = new LinkedHashMap<>();

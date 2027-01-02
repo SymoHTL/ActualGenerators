@@ -75,6 +75,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("death.attack.actualgenerators.black_hole", "%1$s was eaten by a black hole");
         add("death.attack.actualgenerators.black_hole.player", "%1$s was eaten by a black hole while fighting %2$s");
         add("message.actualgenerators.black_hole.another", "The black hole at %s is too near.");
+        add("message.actualgenerators.black_hole.being_made", "The ring at %s is already making one.");
         add("message.actualgenerators.black_hole.protected", "The protected place at %s is too near.");
         add("message.actualgenerators.black_hole.fell_in", "The black hole swallowed too much at once and collapsed.");
         add("message.actualgenerators.black_hole.faded", "The black hole got too small and faded away.");
@@ -1008,9 +1009,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.plant.drilling_down", "Depth: %s of %s");
         add("gui.actualgenerators.plant.shared", "Shared by %s rigs");
         add("gui.actualgenerators.collider.of_light", "%s c");
+        add("gui.actualgenerators.collider.of_light_and_tev", "%s (%s)");
         add("gui.actualgenerators.collider.speed", "Speed: %s");
         add("gui.actualgenerators.collider.insertion", "Insertion %s");
-        add("gui.actualgenerators.collider.collides_in", "Collides in %s s");
         add("gui.actualgenerators.collider.top", "This ring reaches %s");
         add("gui.actualgenerators.collider.unit", "c is the speed of light");
         add("gui.actualgenerators.collider.tev", "%s TeV");
@@ -1061,7 +1062,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("guide.actualgenerators.ticks", "%s ticks");
         add("guide.actualgenerators.ticks.one", "%s tick");
         add("guide.actualgenerators.fluid", "%s mB %s");
-        add("guide.actualgenerators.highest_speed", "Highest speed");
         add("guide.actualgenerators.recipes.none", "There are no recipes.");
         add("guide.actualgenerators.recipes.no_world", "Open a world to see the recipes.");
         add("jei.actualgenerators.burns_coal", "Coal");

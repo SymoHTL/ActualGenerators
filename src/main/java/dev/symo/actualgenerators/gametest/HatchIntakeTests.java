@@ -714,8 +714,8 @@ public final class HatchIntakeTests {
     }
 
     /**
-     * The smallest ring reaches the beam lead asks for, and not the one echo shards are made at: beside shards, amethyst and lead its
-     * hatch takes the lead, the one thing it can work on now. It filled with the other two, which nobody but a player got out again.
+     * The smallest ring reaches the speed lead and nickel ask for, and not the one echo shards are made at: beside shards, Darmstadtium and those two its
+     * hatch takes the two, all it can work on now. It filled with the others, which nobody but a player got out again.
      */
     @GameTest(template = FIELD, timeoutTicks = 600)
     public static void aSmallRingPullsNothingForALargerOne(GameTestHelper helper) {
@@ -723,12 +723,12 @@ public final class HatchIntakeTests {
         int stop = ChemicalPlantBlockEntity.MIN_STOP;
         EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
-        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Items.ECHO_SHARD), new ItemStack(Items.AMETHYST_SHARD),
-                new ItemStack(item("lead_ingot")));
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Items.ECHO_SHARD), new ItemStack(ModItems.DARMSTADTIUM_INGOT.get()),
+                new ItemStack(item("lead_ingot")), new ItemStack(item("nickel_ingot")));
         pulls(helper, "the smallest particle_collider", rig.machine(), rig.place(),
                 hatches.itemIn(), hatches.itemIn().north(), drawer,
                 List.of(new Door(hatches.itemOut(), hatches.itemOut().north(), sink())),
-                held -> only(held, "the smallest particle_collider", item("lead_ingot")),
+                held -> only(held, "the smallest particle_collider", item("lead_ingot"), item("nickel_ingot")),
                 300);
     }
 

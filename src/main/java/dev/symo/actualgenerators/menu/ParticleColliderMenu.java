@@ -22,12 +22,12 @@ import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Particle Collider's window: a plant's, with a gauge of the particle's speed where the others have their
- * progress. The gauge ends at the speed of light and has a mark where the batch lets its particle in; the speed
- * stands beside it, and the third line says the speed of the insertion until the particle has it.
+ * The Particle Collider's window: a plant's, with the particle's speed beside the gauge. The particle speeds up over the whole batch,
+ * so the gauge is both: when it is full the particle has the speed it is asked for, the other one is let in and they collide. The third
+ * line says that speed.
  *
- * <p>Under it, while the ring stands, is the slider the speed of the collisions is set with: what it is set to in TeV, in full, what the
- * ring draws there, and a line for what comes of it at the far right. With a Collision Timer in the wall the slider has no knob to take
+ * <p>Under it, while the ring stands, is the slider the speed of the collisions is set with: how fast they collide there, the same in TeV, what the
+ * ring draws, and a line for what comes of it at the far right. With a Collision Timer in the wall the slider has no knob to take
  * hold of and shows what the Timer has set.
  */
 public class ParticleColliderMenu extends ChemicalPlantMenu {
@@ -37,16 +37,15 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
     private static final int MOST_STEPS = 400;
     private static final int DATA_SPEED = ChemicalPlantMenu.DATA_SIZE;
     private static final int DATA_INSERTION = DATA_SPEED + 1;
-    private static final int DATA_INSERTED = DATA_SPEED + 2;
-    private static final int DATA_STEP = DATA_SPEED + 3;
-    private static final int DATA_STEPS = DATA_SPEED + 4;
-    private static final int DATA_COLLIDES_AT = DATA_SPEED + 5;
+    private static final int DATA_STEP = DATA_SPEED + 2;
+    private static final int DATA_STEPS = DATA_SPEED + 3;
+    private static final int DATA_COLLIDES_AT = DATA_SPEED + 4;
     private static final int DATA_DRAWS = DATA_COLLIDES_AT + 4;
     private static final int DATA_DRAWS_EACH = DATA_DRAWS + 4;
     private static final int DATA_FORETOLD = DATA_DRAWS_EACH + 2;
     private static final int DATA_INTO = DATA_FORETOLD + 1;
-    private static final int COLLIDER_DATA_SIZE = DATA_INTO + 2;
-    private static final int TICKS_A_SECOND = 20;
+    private static final int DATA_WAY = DATA_INTO + 2;
+    private static final int COLLIDER_DATA_SIZE = DATA_WAY + 1;
 
     /** The window is this much taller than another plant's: the slider and its lines stand over the bottom row. */
     private static final int TALLER = 46;
@@ -60,7 +59,9 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
     private static final MachineLayout.Box SPEED_NAME = new MachineLayout.Box("speed name", SPEED_X, SPEED_Y, NAME_WIDTH, MachineLayout.LINE_HEIGHT);
     private static final MachineLayout.Box SPEED_DRAWS = new MachineLayout.Box("what it draws there", SPEED_X + NAME_WIDTH + 3, SPEED_Y,
             SPEED_WIDTH - NAME_WIDTH - 3, MachineLayout.LINE_HEIGHT);
-    private static final MachineLayout.Box SPEED_NUMBER = new MachineLayout.Box("speed number", SPEED_X, SPEED_Y + 11, SPEED_WIDTH, MachineLayout.LINE_HEIGHT);
+    private static final MachineLayout.Box SPEED_NUMBER = new MachineLayout.Box("speed number", SPEED_X, SPEED_Y + 11, NAME_WIDTH, MachineLayout.LINE_HEIGHT);
+    public static final MachineLayout.Box SPEED_TEV = new MachineLayout.Box("the same in TeV", SPEED_X + NAME_WIDTH + 3, SPEED_Y + 11,
+            SPEED_WIDTH - NAME_WIDTH - 3, MachineLayout.LINE_HEIGHT);
     private static final MachineLayout.Box SPEED_WARNING = new MachineLayout.Box("what comes of it", SPEED_X, SPEED_Y + 36, SPEED_WIDTH, MachineLayout.LINE_HEIGHT);
 
     /** The step the hand holds the knob at, or -1: the number goes with the knob and not with the server's answer. */
@@ -83,7 +84,7 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
 
     /** What the gauge shows. */
     public BeamSpeed particle() {
-        return new BeamSpeed(data.get(DATA_SPEED), data.get(DATA_INSERTION), data.get(DATA_INSERTED) != 0);
+        return new BeamSpeed(data.get(DATA_SPEED), data.get(DATA_INSERTION), data.get(DATA_WAY));
     }
 
     private ParticleColliderBlockEntity ring() {
@@ -92,13 +93,12 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
 
     @Override
     protected Component besideTheBar() {
-        return BeamSpeed.shortText(particle().now());
+        return BeamSpeed.text(particle().now());
     }
 
     /** What the gauge says when it is pointed at. */
     public List<Component> gaugeLines() {
-        List<Component> lines = new ArrayList<>(particle().explained(Math.ceilDiv(ticksLeft(), TICKS_A_SECOND),
-                ParticleColliderBlockEntity.sliderTop(ring().stop())));
+        List<Component> lines = new ArrayList<>(particle().explained(ParticleColliderBlockEntity.sliderTop(ring().stop())));
         lines.add(Component.translatable("gui.actualgenerators.collider.unit").withStyle(ChatFormatting.GRAY));
         return lines;
     }
@@ -207,7 +207,8 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
         if (formed()) {
             lines.add(new TextLine(SPEED_NAME, muted(Component.translatable("gui.actualgenerators.collider.slider"))));
             lines.add(new TextLine(SPEED_DRAWS, muted(Component.translatable("gui.actualgenerators.collider.draws", new Numbers.Brief(huge(DATA_DRAWS)))), true));
-            lines.add(new TextLine(SPEED_NUMBER, BeamSpeed.tev(collidesAt())));
+            lines.add(new TextLine(SPEED_NUMBER, BeamSpeed.textAt(collidesAt())));
+            lines.add(new TextLine(SPEED_TEV, muted(BeamSpeed.tev(collidesAt())), true));
             Component warning = warning();
             if (warning != null) {
                 lines.add(new TextLine(SPEED_WARNING, warning));
@@ -232,7 +233,7 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
     /** What the slider says when it is pointed at. */
     public List<Component> sliderLines() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.actualgenerators.collider.at", BeamSpeed.tev(collidesAt())));
+        lines.add(Component.translatable("gui.actualgenerators.collider.at", BeamSpeed.collisionInFull(collidesAt())));
         switch (foretold()) {
             case BLACK_HOLE -> lines.add(ChemicalRecipe.blackHoleHint().withStyle(ChatFormatting.RED));
             case BREAKS_UP -> {
@@ -255,7 +256,7 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
     @Override
     public MutableComponent haltHelp(Halt why) {
         return switch (why) {
-            case TOO_SLOW, TOO_FAST, RING_TOO_SMALL -> Component.translatable(why.helpKey(), BeamSpeed.tev(haltNumber()));
+            case TOO_SLOW, TOO_FAST, RING_TOO_SMALL -> Component.translatable(why.helpKey(), BeamSpeed.collision(haltNumber()));
             case NO_BLACK_HOLE -> ring().refused() == null ? super.haltHelp(why) : ring().refused().copy();
             default -> super.haltHelp(why);
         };
@@ -268,6 +269,7 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
             if (!canSet() || step >= ring().stops().length) {
                 return false;
             }
+            ring().handledBy(player);
             ring().setStep(step);
             ring().turnedByHand();
             return true;
@@ -285,7 +287,6 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
             return switch (index) {
                 case DATA_SPEED -> machine.particle().now();
                 case DATA_INSERTION -> machine.particle().insertion();
-                case DATA_INSERTED -> machine.particle().inserted() ? 1 : 0;
                 case DATA_STEP -> machine.step();
                 case DATA_STEPS -> machine.stops().length;
                 case DATA_COLLIDES_AT, DATA_COLLIDES_AT + 1, DATA_COLLIDES_AT + 2, DATA_COLLIDES_AT + 3 ->
@@ -295,6 +296,7 @@ public class ParticleColliderMenu extends ChemicalPlantMenu {
                 case DATA_DRAWS_EACH + 1 -> high(machine.energyFor(machine.collidesAt()));
                 case DATA_FORETOLD -> machine.foretold().ordinal();
                 case DATA_INTO -> low(BuiltInRegistries.ITEM.getId(machine.brokenUpInto().getItem()));
+                case DATA_WAY -> machine.particle().way();
                 case DATA_INTO + 1 -> high(BuiltInRegistries.ITEM.getId(machine.brokenUpInto().getItem()));
                 default -> super.own(index);
             };

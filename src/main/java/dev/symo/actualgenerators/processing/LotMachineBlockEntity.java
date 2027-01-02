@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -285,11 +286,14 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
             if (!pay(currentEnergyPerTick(lot))) {
                 return stop(whyUnpaid());
             }
-            if (driven(level)) {
-                progress += tickOf(lotTicks);
-            }
+            workOn(level);
         }
         if (progress >= WHOLE_OPERATION) {
+            Halt notYet = whyNotYet(level);
+            if (notYet != null) {
+                setChanged();
+                return stop(notYet);
+            }
             // The work is paid for: from here what the lot owes is its products.
             workDone();
             if (!deliver()) {
@@ -331,9 +335,14 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
      */
     protected abstract boolean commit(ServerLevel level);
 
-    /** A tick of the running lot was paid: whether the work moves on by it. The collider's beam has to be fast enough first. */
-    protected boolean driven(ServerLevel level) {
-        return true;
+    /** A tick of the running lot was paid: that much of it is done. */
+    protected void workOn(ServerLevel level) {
+        progress += tickOf(lotTicks);
+    }
+
+    /** What keeps a lot whose work is paid for from coming out, its products aside, or null for nothing. What it took is its charge still. */
+    protected @Nullable Halt whyNotYet(ServerLevel level) {
+        return null;
     }
 
     /** The work is paid for: what the lot took is used up. */
@@ -356,7 +365,7 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
      * Whether the lot in hand has become its products: by its clock and not by its charge, which is empty too once the mod it came
      * from is gone, and a lot a tick old was as good as finished.
      */
-    protected final boolean workIsDone() {
+    protected boolean workIsDone() {
         return progress >= WHOLE_OPERATION;
     }
 

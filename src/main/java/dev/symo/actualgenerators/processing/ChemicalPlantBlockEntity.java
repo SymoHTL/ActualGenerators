@@ -194,7 +194,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         DRILLING_DOWN,
         /** More rigs over the same ore: how many, this one with them. */
         SHARED,
-        /** The collider's particle is still too slow to be let in: the speed it needs, as {@link BeamSpeed} reads it. */
+        /** The collider's particle is still too slow for the other one to be let in: the speed it needs, as {@link BeamSpeed} reads it. */
         BEAM_TOO_SLOW,
         /** The collider's lot makes no item but a black hole. */
         BLACK_HOLE;

@@ -36,6 +36,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -508,9 +509,9 @@ public final class SoundTests {
     }
 
     /**
-     * Two batches in a ring whose magnets are warm, and nothing after them: letting a particle in and a collision
-     * have a sound each, and the hum follows the speed in the machine. Each batch is heard to let its particle in
-     * once, on the tick the gauge has the speed, and to collide once, when it is through, half its time later. The
+     * Two batches in a ring that was cold, and nothing after them: letting a particle in and a collision
+     * have a sound each, and the hum follows the speed in the machine. Each batch is heard to let its particle in and
+     * to collide once, both in the tick it is through. The
      * hum drops when a new particle starts and rises with it, and once nothing is left it falls to its lowest and
      * stops: a handful of beats, not one a tick. One Speed Upgrade is in it, so that a batch is no whole number of
      * beats and a new particle would else be heard up to two seconds late.
@@ -523,8 +524,6 @@ public final class SoundTests {
         ResourceLocation collision = ModSounds.COLLIDER_STRIKE.getId();
         ResourceLocation hum = ModSounds.COLLIDER_BEAM.getId();
         int coast = ServerConfig.COLLIDER_CLIMB_TICKS.get() / ServerConfig.COLLIDER_FALL_FACTOR.get();
-        List<Long> reached = new ArrayList<>();
-        boolean[] collided = {false};
         int[] longest = {0};
         Ear ear = new Ear(helper);
         helper.startSequence()
@@ -538,42 +537,32 @@ public final class SoundTests {
                 .thenWaitUntil(() -> {
                     NewMachineTests.power(helper, controller);
                     longest[0] = Math.max(longest[0], NewMachineTests.ring(helper, controller).duration());
-                    boolean now = NewMachineTests.ring(helper, controller).particle().collides();
-                    if (now && !collided[0]) {
-                        reached.add(helper.getLevel().getGameTime());
-                    }
-                    collided[0] = now;
                     helper.assertValueEqual(ear.count(controller, collision), 2, "collisions heard of two batches");
                 })
                 .thenExecuteAfter(coast + 3 * WorkSound.BEAT_TICKS, () -> {
                     ear.close();
                     List<Heard> strikes = besideTheHum(ear, controller);
-                    helper.assertValueEqual(strikes.stream().map(Heard::sound).toList(), List.of(letIn, collision, letIn, collision),
+                    helper.assertValueEqual(strikes.stream().map(Heard::sound).toList(), List.of(collision, letIn, collision, letIn),
                             "what is heard beside the hum");
-                    helper.assertValueEqual(reached.size(), 2, "particles let in by the gauge");
                     for (int batch = 0; batch < 2; batch++) {
-                        Heard in = strikes.get(2 * batch);
-                        Heard out = strikes.get(2 * batch + 1);
-                        helper.assertTrue(Math.abs(in.at() - reached.get(batch)) <= 1, "it is heard at " + in.at()
-                                + " and the gauge has the speed at " + reached.get(batch));
-                        helper.assertTrue(out.at() - in.at() >= 5 * WorkSound.STRIKE_TICKS, "the collision comes "
-                                + (out.at() - in.at()) + " ticks after the insertion");
-                        helper.assertValueEqual(in.volume(), 0.6F, "volume of a particle let in");
-                        helper.assertValueEqual(out.volume(), 1F, "volume of a collision");
+                        Heard out = strikes.get(2 * batch);
+                        Heard in = strikes.get(2 * batch + 1);
+                        helper.assertValueEqual(out.at() - in.at(), 0L, "ticks from the insertion to the collision");
+                        helper.assertValueEqual(in.volume(), ParticleColliderBlockEntity.LET_IN, "volume of a particle let in");
+                        helper.assertValueEqual(out.volume(), ParticleColliderBlockEntity.STRIKE, "volume of a collision");
+                        helper.assertTrue(in.volume() + out.volume() < 1.25F && out.volume() > in.volume(), "both at once are heard at " + out.volume() + " and " + in.volume());
                     }
                     long between = strikes.get(2).at() - strikes.get(1).at();
-                    long after = strikes.get(3).at() - strikes.get(2).at();
-                    helper.assertTrue(Math.abs(between - after) <= after / 10, "half a batch speeds up and half collides: " + between
-                            + " ticks and " + after);
+                    helper.assertValueEqual(between, (long) longest[0], "ticks from a collision to the next one");
                     List<Heard> hums = ear.of(controller, hum);
                     helper.assertTrue(hums.stream().allMatch(one -> one.volume() <= 0.5F), "the hum leaves room for both");
                     List<Heard> ride = during(hums, strikes.get(1).at(), strikes.get(2).at());
-                    List<Heard> before = during(hums, strikes.get(0).at(), strikes.get(1).at());
+                    List<Heard> before = during(hums, 0, strikes.get(1).at());
                     helper.assertTrue(ride.size() >= 3 && !before.isEmpty(), "beats of the second ride: " + ride);
                     helper.assertTrue(longest[0] % WorkSound.BEAT_TICKS != 0, "the rig: a batch of " + longest[0] + " ticks");
                     long late = ride.getFirst().at() - strikes.get(1).at();
                     helper.assertTrue(late <= 1, "a new particle is heard at once, and not " + late + " ticks after the last collision");
-                    helper.assertTrue(ride.getFirst().pitch() < before.getLast().pitch() - 0.5F, "and it starts low: "
+                    helper.assertTrue(ride.getFirst().pitch() < before.getLast().pitch() - 0.25F, "and it starts low: "
                             + ride.getFirst() + " after " + before.getLast());
                     ordered(helper, ride, true);
                     List<Heard> end = during(hums, strikes.get(3).at(), Long.MAX_VALUE);
@@ -605,11 +594,10 @@ public final class SoundTests {
     }
 
     /**
-     * Batches too short for a ride of their own: the first particle is heard to be let in, and to collide as soon as its batch is
-     * through, though that is less than a second later; the ones after it come at full speed and only their collisions are heard,
-     * none less than a second after the last.
+     * Batches too short for a ride of their own, as a pack's config makes them: the first particle climbs, the ones after it come at full speed, and of their
+     * collisions no two are heard less than a second apart.
      */
-    @GameTest(template = RING, timeoutTicks = 1200)
+    @GameTest(template = RING, timeoutTicks = 1200, batch = SHORT_BATCHES)
     public static void aRingOfShortBatchesKeepsItsSpeedAndItsStrikesASecondApart(GameTestHelper helper) {
         int stop = 2;
         BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.COLLIDING, stop);
@@ -617,6 +605,8 @@ public final class SoundTests {
         int[] longest = {0};
         List<String> slower = new ArrayList<>();
         Ear ear = new Ear(helper);
+        ServerConfig.SPEED_PER_UPGRADE.set(4.0);
+        ServerConfig.invalidate();
         helper.startSequence()
                 .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, stop, true))
                 .thenExecuteAfter(2, () -> {
@@ -630,7 +620,7 @@ public final class SoundTests {
                     NewMachineTests.power(helper, controller);
                     ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
                     longest[0] = Math.max(longest[0], ring.duration());
-                    if (ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()) > 0 && ring.particle().now() < 660) {
+                    if (ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()) > 0 && ring.particle().now() < 100) {
                         slower.add(ring.particle().toString());
                     }
                     helper.assertTrue(ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()) >= 6, "it collides");
@@ -640,17 +630,22 @@ public final class SoundTests {
                     helper.assertTrue(longest[0] > 0 && longest[0] < ParticleColliderBlockEntity.RIDE_TICKS, "the rig: a batch of "
                             + longest[0] + " ticks");
                     helper.assertTrue(slower.isEmpty(), "at full speed from batch to batch, and not " + slower);
-                    helper.assertValueEqual(ear.count(controller, ModSounds.COLLIDER_INSERT.getId()), 1, "insertions heard");
-                    List<Heard> strikes = besideTheHum(ear, controller);
-                    long first = strikes.get(1).at() - strikes.get(0).at();
-                    helper.assertTrue(first < WorkSound.STRIKE_TICKS, "the first collision is heard " + first
-                            + " ticks after the insertion, which is what was left of its batch of " + longest[0]);
-                    for (int strike = 2; strike < strikes.size(); strike++) {
+                    List<Heard> strikes = ear.of(controller, ModSounds.COLLIDER_STRIKE.getId());
+                    helper.assertValueEqual(ear.count(controller, ModSounds.COLLIDER_INSERT.getId()), strikes.size(), "insertions heard, one with every collision");
+                    for (int strike = 1; strike < strikes.size(); strike++) {
                         helper.assertTrue(strikes.get(strike).at() - strikes.get(strike - 1).at() >= WorkSound.STRIKE_TICKS,
                                 "a second between two: " + strikes);
                     }
                 })
                 .thenSucceed();
+    }
+
+    private static final String SHORT_BATCHES = "speed_upgrades_worth_more";
+
+    @AfterBatch(batch = SHORT_BATCHES)
+    public static void afterTheShortBatches(ServerLevel level) {
+        ServerConfig.SPEED_PER_UPGRADE.set(ServerConfig.SPEED_PER_UPGRADE.getDefault());
+        ServerConfig.invalidate();
     }
 
     /** With a beam that never slows down (config {@code fallFactor} 0) a ring that rests is silent, and not heard for good. */
@@ -663,8 +658,7 @@ public final class SoundTests {
                     ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
                     long now = helper.getLevel().getGameTime();
                     NewMachineTests.load(helper, controller, tag -> {
-                        tag.putInt("Beam", 600);
-                        tag.putDouble("Speed", 0.5);
+                        tag.putDouble("Tev", 2);
                         tag.putLong("DrivenAt", now - 1);
                     });
                     helper.assertTrue(ring.isFormed() && ring.particle().now() > 0, "the rig: a particle is on its way in a ring at rest, " + ring.particle());
@@ -706,11 +700,7 @@ public final class SoundTests {
                         helper.assertTrue(beats.get(beat).pitch() > beats.get(beat - 1).pitch(), "each higher than the last: " + beats);
                     }
                     helper.assertValueEqual(ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()), 0, "strikes with nothing made yet");
-                    NewMachineTests.load(helper, controller, tag -> {
-                        tag.putInt("Beam", 1_000_000);
-                        tag.putInt("Progress", MachineBlockEntity.WHOLE_OPERATION - 1);
-                    });
-                    EnergyBalanceTests.underWay(helper, NewMachineTests.ring(helper, controller));
+                    NewMachineTests.load(helper, controller, tag -> tag.putInt("Progress", MachineBlockEntity.WHOLE_OPERATION - 1));
                 })
                 .thenWaitUntil(() -> {
                     NewMachineTests.power(helper, controller);

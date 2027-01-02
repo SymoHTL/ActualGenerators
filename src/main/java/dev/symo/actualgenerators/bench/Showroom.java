@@ -3,9 +3,11 @@ package dev.symo.actualgenerators.bench;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.BenchStations;
 import dev.symo.actualgenerators.gametest.ShowroomFactory;
+import dev.symo.actualgenerators.gametest.ShowroomHole;
 import dev.symo.actualgenerators.gametest.ShowroomMiner;
 import dev.symo.actualgenerators.gametest.ShowroomStations;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
@@ -19,6 +21,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -79,7 +82,8 @@ import java.util.concurrent.CompletableFuture;
  * ({@link ShowroomStations.Tap}). Round the base stand the other sites, each on a place of its own
  * ({@link ShowroomStations#sites}): the five plants, the machines that work an area, the three
  * stores and the other mods' rigs on the base's power, the chunk miner that a lever starts
- * ({@link ShowroomMiner}), and south of all of them the Factory
+ * ({@link ShowroomMiner}), the ring that makes a black hole of itself and is laid anew at the push of a button
+ * ({@link ShowroomHole}), and south of all of them the Factory
  * ({@link ShowroomFactory}), a second base in five halls that feed each other, with a path to it.
  * The gametest {@code theShowroomRunsOnItsOwn} builds the same sites and sees every machine work
  * with nothing of ours helping; {@code theShowroomsModsRunOnTheirOwn} ({@code -Pcompat}) builds
@@ -267,13 +271,51 @@ public final class Showroom {
         if (!ON) {
             return;
         }
-        event.getDispatcher().register(Commands.literal("showroom")
+        event.getDispatcher().register(command());
+    }
+
+    /** {@code /showroom}, all of it. */
+    public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        return Commands.literal("showroom")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("go").then(Commands.argument("place", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(places(), builder))
                         .executes(context -> go(context, StringArgumentType.getString(context, "place")))))
                 .then(Commands.literal("hole").executes(Showroom::hole))
-                .then(Commands.literal("frames").executes(Showroom::frames)));
+                .then(Commands.literal("rebuild").executes(Showroom::rebuild))
+                .then(Commands.literal("frames").executes(Showroom::frames));
+    }
+
+    /**
+     * The ring for a black hole once more, on its own ground. In the next tick: what asks for it may be the block with the button, which is laid
+     * anew with everything else.
+     */
+    private static int rebuild(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        MinecraftServer server = source.getServer();
+        Place place = ours && markerFile != null ? Place.read(read(markerFile).getProperty(ShowroomHole.PLACE)) : null;
+        if (place == null) {
+            source.sendFailure(Component.literal("showroom: no ring for a black hole stands in this world"));
+            return 0;
+        }
+        server.tell(new TickTask(server.getTickCount() + 1, () -> {
+            try {
+                again(server.overworld(), new ShowroomHole().originFrom(BlockPos.containing(place.x(), place.y(), place.z())));
+                server.getPlayerList().broadcastSystemMessage(Component.literal("showroom: the ring for a black hole stands again"), false);
+            } catch (RuntimeException thrown) {
+                LOGGER.error("[showroom] NOT_RUN the ring for a black hole could not be laid again", thrown);
+                server.getPlayerList().broadcastSystemMessage(Component.literal(
+                        "showroom: the ring for a black hole could not be laid again: " + thrown.getMessage()), false);
+            }
+        }));
+        return 1;
+    }
+
+    /** Lays the ring for a black hole at the corner where one stood: what is left of that, its hole and what that ate of the ground are gone first. */
+    public static ShowroomHole again(ServerLevel level, BlockPos origin) {
+        ShowroomHole ring = new ShowroomHole();
+        ring.build(level, origin);
+        return ring;
     }
 
     private static final double HOLE_AHEAD = 24;

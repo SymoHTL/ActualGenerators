@@ -1,16 +1,16 @@
 {
   "type": "actualgenerators:colliding",
-  "beam": 2,
+  "beam": 1,
   "ingredients": [
     {
       "count": 2,
-      "tag": "c:ingots/lead"
+      "tag": "c:storage_blocks/lead"
     }
   ],
   "results": [
     {
       "count": 1,
-      "id": "minecraft:gold_ingot"
+      "id": "minecraft:gold_block"
     }
   ],
   "ticks": 400

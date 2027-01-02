@@ -825,6 +825,64 @@ def checkNoWindowDrawsItsBackgroundTwice = tasks.register('checkNoWindowDrawsIts
 }
 tasks.named('check') { dependsOn checkNoWindowDrawsItsBackgroundTwice }
 
+// GuiGraphics.blit puts a texture on the screen at once, and what is painted inside Paint.together goes out only when all of it is there:
+// a texture drawn in there lies under the ground of its own window and is never seen, as the picture of the black hole on its recipe page
+// once was. Every call in there is followed through the client's own methods. A scissor sends what is there so far, so a method that
+// opens one and draws in it (the fluid in a tank) is right.
+def checkNoTextureIsDrawnInABatch = tasks.register('checkNoTextureIsDrawnInABatch') {
+    def sources = fileTree('src/main/java') { include '**/client/**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def methods = [:]
+        def codes = [:]
+        sources.each { file ->
+            def code = file.getText('UTF-8').replace('\r\n', '\n').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def name = file.name - '.java'
+            codes[name] = code
+            (code =~ /(?ms)^ {4}(?! )[^;={}\n]*?\b(\w+)\([^;{}]*?\)\s*\{\n(.*?)^ {4}\}/).each { found ->
+                methods["${name}.${found[1]}".toString()] = (methods["${name}.${found[1]}".toString()] ?: '') + found[2]
+            }
+        }
+        // The methods of ours that a piece of code of that class calls: its own, and those of another class by its name.
+        def called = { String name, String code ->
+            def own = (code =~ /(?<![.\w])(\w+)\(/).collect { "${name}.${it[1]}".toString() } + (code =~ /(?<![.\w])(\w+)::(\w+)/).collect { "${it[1]}.${it[2]}".toString() }
+            (own + (code =~ /\b([A-Z]\w*)\.(\w+)\(/).collect { "${it[1]}.${it[2]}".toString() }).findAll { methods.containsKey(it) } as Set
+        }
+        def sends = methods.findAll { it.value.contains('.enableScissor(') }.keySet()
+        def draws = new HashSet(methods.findAll { !(it.key in sends) && it.value =~ /\.(?:blit|blitSprite|innerBlit)\(/ }.keySet())
+        for (def grown = true; grown;) {
+            grown = draws.addAll(methods.findAll { name, code -> !(name in sends) && called(name.split(/\./)[0], code).any { it in draws } }.keySet())
+        }
+        def offenders = []
+        def batches = 0
+        codes.each { name, code ->
+            for (def at = code.indexOf('Paint.together('); at >= 0; at = code.indexOf('Paint.together(', at + 1)) {
+                batches++
+                def end = code.indexOf('(', at)
+                for (def depth = 0; end < code.length(); end++) {
+                    depth += code[end] == '(' ? 1 : code[end] == ')' ? -1 : 0
+                    if (depth == 0) {
+                        break
+                    }
+                }
+                def drawing = code.substring(at, end)
+                if (drawing =~ /\.(?:blit|blitSprite|innerBlit)\(/) {
+                    offenders << "${name} draws a texture itself"
+                }
+                called(name, drawing).findAll { it in draws }.each { offenders << "${name} calls ${it}" }
+            }
+        }
+        if (batches < 20 || draws.isEmpty()) {
+            throw new GradleException("checkNoTextureIsDrawnInABatch: ${batches} batches and ${draws.size()} methods that draw a texture found; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNoTextureIsDrawnInABatch: drawn inside Paint.together a texture lies under everything else in there:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNoTextureIsDrawnInABatch: ${batches} batches, none of them with one of the ${draws.size()} methods that draw a texture")
+    }
+}
+tasks.named('check') { dependsOn checkNoTextureIsDrawnInABatch }
+
 // A static field of the client that holds a world, a block entity or an entity keeps the whole old
 // world in memory after its player has left it: the drill's outline and the caster's holder did
 // (2026-12-29). Whoever keeps one lets go of it when that world is unloaded.

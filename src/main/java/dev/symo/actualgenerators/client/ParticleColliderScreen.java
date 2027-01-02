@@ -1,11 +1,9 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.JustSet;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.ParticleColliderMenu;
-import dev.symo.actualgenerators.menu.WindowColours;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.Util;
@@ -26,23 +24,14 @@ public class ParticleColliderScreen extends MultiblockScreen<ParticleColliderMen
         super(menu, playerInventory, title);
     }
 
-    /**
-     * In the ring's colour while the particle speeds up or slows down, green from its insertion to the collision. The mark
-     * is where it is let in, a line through the whole box in the colour of a name.
-     */
+    /** As far as the batch is, which is as far as the particle has sped up: full when it has the speed it is asked for, and they collide. */
     @Override
     protected void renderProgress(GuiGraphics graphics, MachineLayout.Box box) {
-        BeamSpeed particle = menu.particle();
         int x = leftPos + box.x() + 1;
         int y = topPos + box.y() + 1;
         int width = box.width() - 2;
         int height = box.height() - 2;
-        Paint.bar(graphics, x, y + 2, width, height - 4, speed.at(particle.share(), Util.getMillis()), particle.collides() ? WindowColours.GOOD : menu.accent());
-        if (particle.insertion() > 0) {
-            int at = x + (int) (width * BeamSpeed.shareOf(particle.insertion()));
-            Paint.fill(graphics, at - 1, y - 1, 3, height + 2, WindowColours.OUTLINE);
-            Paint.fill(graphics, at, y - 1, 1, height + 2, WindowColours.TEXT_NAME);
-        }
+        Paint.bar(graphics, x, y + 2, width, height - 4, speed.at(menu.particle().share(), Util.getMillis()), menu.accent());
     }
 
     @Override

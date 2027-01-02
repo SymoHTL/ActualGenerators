@@ -13,7 +13,7 @@ item_ids:
 
 # Particle Collider
 
-The Particle Collider makes <ItemLink id="darmstadtium_ingot" /> from lead and nickel. It can also turn lead into gold
+The Particle Collider makes <ItemLink id="darmstadtium_ingot" /> from lead and nickel. It can also turn Blocks of Lead into Blocks of Gold
 and duplicate Echo Shards and Nether Stars. The largest ring makes <ItemLink id="quark_glue" /> and can open a black hole.
 
 <Multiblock id="particle_collider">
@@ -46,22 +46,35 @@ You can use the space inside the ring for other blocks.
 
 | Size | Highest speed | Collisions at a time |
 |---|---|---|
-| 15×3×15 | <Number of="particle_collider.topBeam[0]" unit="TeV" /> | 1 |
-| 23×3×23 | <Number of="particle_collider.topBeam[1]" unit="TeV" /> | 4 |
-| 31×3×31 | <Number of="particle_collider.fullSpeed" unit="TeV" /> | 9 |
+| 15×3×15 | 0.103 c (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | 1 |
+| 23×3×23 | 0.132 c (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | 4 |
+| 31×3×31 | 0.990 c (<Number of="particle_collider.fullSpeed" unit="TeV" />) | 9 |
 
-Up to <Number of="particle_collider.topBeam[2]" unit="TeV" />, a larger ring finishes a recipe in less time. The energy
-per collision stays the same.
+One c is the speed of light. A recipe takes the same time and the same energy per collision in every ring.
 
 ## Recipes
 
 <Recipes type="colliding" />
 
-## Warm-up
+## Collision
 
-The particles need <Number of="particle_collider.climbTicks" unit="ticks" /> to reach their speed, and the ring uses energy
-during that time. They slow down quickly if there is not enough energy. The batch then waits, and no items are lost. Use
-energy storage such as a [Flux Vault](../storage/flux-vault.md) to keep the supply steady.
+The ring speeds up one particle during the whole batch, and the gauge in the window fills. When the gauge is full, the
+second particle enters the ring and they collide. It takes 6,000 ticks to reach 0.990 c.
+
+The light in the tube shows the speed. Turn on the game's **Hide Lightning Flashes** option to slow it down.
+
+The particle slows down quickly if there is not enough energy. The batch then waits, and no items are lost. When the
+energy is back, the particle reaches its old speed within 40 ticks. Use energy storage such as a
+[Flux Vault](../storage/flux-vault.md) to keep the supply steady.
+
+## Real Colliders
+
+The Large Hadron Collider speeds up its particles for about 20 minutes before they collide. In tiny amounts, its lead
+turns into gold.
+
+Darmstadtium was first made in 1994, when nickel hit lead at a tenth of the speed of light.
+
+The copies of items are energy that turns into matter on a very heavy target.
 
 ## Troubleshooting
 

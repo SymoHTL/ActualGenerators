@@ -321,18 +321,19 @@ public class ModRecipeProvider extends RecipeProvider {
     /** Where two particles that meet have the energy a black hole takes, in TeV: the far right of the collider's slider. */
     private static final long FULL_SPEED = 12_200_000_000_000_000L;
 
-    /** The Particle Collider's: two things shot at each other, and the beam it takes, in TeV. */
+    /**
+     * The Particle Collider's: two things shot at each other, and the beam it takes, in TeV. Every ring speeds its particle up alike, so the ticks
+     * are the speed as well: a beam of ours takes the ticks {@code BeamSpeed} has for it.
+     */
     private static void colliding(RecipeOutput output) {
-        collide(output, "darmstadtium_ingot", new ItemStack(ModItems.DARMSTADTIUM_INGOT.get()), 2, 400,
+        collide(output, "darmstadtium_ingot", new ItemStack(ModItems.DARMSTADTIUM_INGOT.get()), 2, 625,
                 SizedIngredient.of(ModOres.LEAD.ingots(), 1), SizedIngredient.of(ModOres.NICKEL.ingots(), 1));
-        collide(output, "gold_ingot", new ItemStack(Items.GOLD_INGOT), 2, 400,
-                SizedIngredient.of(ModOres.LEAD.ingots(), 2));
-        collide(output, "echo_shard", new ItemStack(Items.ECHO_SHARD, 2), 7, 800,
-                SizedIngredient.of(Items.ECHO_SHARD, 1), SizedIngredient.of(Tags.Items.GEMS_AMETHYST, 1));
-        collide(output, "nether_star", new ItemStack(Items.NETHER_STAR, 2), 14, 1200,
-                SizedIngredient.of(Tags.Items.NETHER_STARS, 1), SizedIngredient.of(ModTags.Items.INGOTS_DARMSTADTIUM, 1));
+        collide(output, "gold_block", new ItemStack(Items.GOLD_BLOCK), 1, 400,
+                SizedIngredient.of(ModOres.LEAD.storage(), 2));
         // What the world holds few of, a second one for an ingot of Darmstadtium.
         SizedIngredient darmstadtium = SizedIngredient.of(ModTags.Items.INGOTS_DARMSTADTIUM, 1);
+        collide(output, "echo_shard", new ItemStack(Items.ECHO_SHARD, 2), 7, 800, SizedIngredient.of(Items.ECHO_SHARD, 1), darmstadtium);
+        collide(output, "nether_star", new ItemStack(Items.NETHER_STAR, 2), 14, 1200, SizedIngredient.of(Tags.Items.NETHER_STARS, 1), darmstadtium);
         collide(output, "heavy_core", new ItemStack(Items.HEAVY_CORE, 2), 14, 1200, SizedIngredient.of(Items.HEAVY_CORE, 1), darmstadtium);
         // A worn one goes in and two new ones come out. An enchanted one is left alone: its enchantments would be gone.
         collide(output, "elytra", new ItemStack(Items.ELYTRA, 2), 14, 1200, new SizedIngredient(DataComponentIngredient.of(false,
@@ -341,12 +342,12 @@ public class ModRecipeProvider extends RecipeProvider {
                 SizedIngredient.of(Items.ENCHANTED_GOLDEN_APPLE, 1), darmstadtium);
         collide(output, "heart_of_the_sea", new ItemStack(Items.HEART_OF_THE_SEA, 2), 7, 800,
                 SizedIngredient.of(Items.HEART_OF_THE_SEA, 1), darmstadtium);
-        // At the speed a black hole takes everything else breaks up.
+        // At the speed a black hole takes everything else breaks up, and takes as long to get there.
         accept(output, "black_hole", new ChemicalRecipe(ChemicalRecipe.Kind.COLLIDING,
                 List.of(SizedIngredient.of(ModTags.Items.STORAGE_BLOCKS_DARMSTADTIUM, 1), SizedIngredient.of(ModTags.Items.STORAGE_BLOCKS_LONSDALEITE, 1)),
                 List.of(), List.of(), List.of(), 6_000, FULL_SPEED, null, ChemicalRecipe.Outcome.BLACK_HOLE));
         accept(output, "quark_glue", new ChemicalRecipe(ChemicalRecipe.Kind.COLLIDING, List.of(), List.of(),
-                List.of(new ItemStack(ModItems.QUARK_GLUE.get())), List.of(), 20, FULL_SPEED, null, ChemicalRecipe.Outcome.BREAK_UP));
+                List.of(new ItemStack(ModItems.QUARK_GLUE.get(), 64)), List.of(), 6_000, FULL_SPEED, null, ChemicalRecipe.Outcome.BREAK_UP));
     }
 
     private static void collide(RecipeOutput output, String name, ItemStack result, int beam, int ticks, SizedIngredient... from) {

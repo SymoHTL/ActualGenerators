@@ -9,12 +9,12 @@ item_ids:
   - actualgenerators:beam_magnet
   - actualgenerators:beam_tube
   - actualgenerators:detector
-translated_from: "c5606ac5"
+translated_from: "b507f720"
 ---
 
 # Teilchenbeschleuniger
 
-Der Teilchenbeschleuniger stellt <ItemLink id="darmstadtium_ingot" /> aus Blei und Nickel her. Er kann auch Blei in Gold
+Der Teilchenbeschleuniger stellt <ItemLink id="darmstadtium_ingot" /> aus Blei und Nickel her. Er kann auch Bleiblöcke in Goldblöcke
 umwandeln und Echoscherben und Nethersterne duplizieren. Der größte Ring stellt <ItemLink id="quark_glue" /> her und
 kann ein Schwarzes Loch erzeugen.
 
@@ -49,23 +49,37 @@ Den Platz im Inneren des Rings kannst du für andere Blöcke nutzen.
 
 | Größe | Höchste Geschwindigkeit | Kollisionen auf einmal |
 |---|---|---|
-| 15×3×15 | <Number of="particle_collider.topBeam[0]" unit="TeV" /> | 1 |
-| 23×3×23 | <Number of="particle_collider.topBeam[1]" unit="TeV" /> | 4 |
-| 31×3×31 | <Number of="particle_collider.fullSpeed" unit="TeV" /> | 9 |
+| 15×3×15 | 0,103 c (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | 1 |
+| 23×3×23 | 0,132 c (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | 4 |
+| 31×3×31 | 0,990 c (<Number of="particle_collider.fullSpeed" unit="TeV" />) | 9 |
 
-Bis <Number of="particle_collider.topBeam[2]" unit="TeV" /> verarbeitet ein größerer Ring ein Rezept in kürzerer Zeit.
-Die Energie pro Kollision bleibt gleich.
+Ein c ist die Lichtgeschwindigkeit. Ein Rezept dauert in jedem Ring gleich lang und verbraucht pro Kollision gleich viel
+Energie.
 
 ## Rezepte
 
 <Recipes type="colliding" />
 
-## Aufwärmen
+## Kollision
 
-Die Teilchen brauchen <Number of="particle_collider.climbTicks" unit="Ticks" />, um ihre Geschwindigkeit zu erreichen.
-In dieser Zeit verbraucht der Ring schon Energie. Reicht die Energie nicht aus, werden die Teilchen schnell langsamer.
-Die Charge wartet dann, und es gehen keine Items verloren. Ein Energiespeicher wie der
-[Fluxtresor](../storage/flux-vault.md) sorgt für eine gleichmäßige Versorgung.
+Der Ring beschleunigt ein Teilchen während der ganzen Charge, und die Anzeige im Fenster füllt sich. Wenn die Anzeige
+voll ist, kommt das zweite Teilchen in den Ring, und sie kollidieren. Bis 0,990 c dauert es 6.000 Ticks.
+
+Das Licht im Rohr zeigt die Geschwindigkeit. Mit der Option **Blitzlichter verstecken** des Spiels wird es langsamer.
+
+Reicht die Energie nicht aus, wird das Teilchen schnell langsamer. Die Charge wartet dann, und es gehen keine Items
+verloren. Sobald wieder genug Energie da ist, erreicht das Teilchen innerhalb von 40 Ticks seine alte Geschwindigkeit.
+Ein Energiespeicher wie der [Fluxtresor](../storage/flux-vault.md) sorgt für eine gleichmäßige Versorgung.
+
+## Echte Teilchenbeschleuniger
+
+Der Large Hadron Collider beschleunigt seine Teilchen etwa 20 Minuten lang, bevor sie kollidieren. In winzigen Mengen
+wird dort aus Blei Gold.
+
+Darmstadtium wurde 1994 zum ersten Mal hergestellt. Dafür traf Nickel mit einem Zehntel der Lichtgeschwindigkeit auf
+Blei.
+
+Die Kopien von Items sind Energie, die auf einem sehr schweren Ziel zu Materie wird.
 
 ## Problemlösung
 

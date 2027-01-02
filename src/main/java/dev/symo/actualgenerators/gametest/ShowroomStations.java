@@ -911,7 +911,10 @@ public final class ShowroomStations {
                 new Site("extreme_mob_farm", "the extreme mob farm", new ExtremeMobFarm(), ExtremeMobFarm::originBeside, 0,
                         "the extreme mob farm stands west of the Crusher; pull its lever and the lamps in it go out", false),
                 new Site("extreme_lake", "the extreme lake", new ExtremeLake(), ExtremeLake::originBeside, 0,
-                        "a lake of lava stands west of the mob farm; pull its lever and one Pump drains it", false)));
+                        "a lake of lava stands west of the mob farm; pull its lever and one Pump drains it", false),
+                new Site(ShowroomHole.PLACE, "the ring for a black hole", new ShowroomHole(), ShowroomHole::originBeside, 0,
+                        "the largest Particle Collider stands west of the generators, set to make a black hole; pull its lever and wait, and its"
+                                + " button or /" + ShowroomHole.AGAIN + " lays it anew", false)));
         factory.halls().forEach(hall -> sites.add(Site.hall(hall)));
         return sites;
     }
@@ -925,7 +928,7 @@ public final class ShowroomStations {
 
     /**
      * One book for everything on the base's network, one for the Factory and one for the generators on their own. What an extreme
-     * build takes is counted where its lever is pulled ({@link ExtremeBuildTests}).
+     * build takes is counted where its lever is pulled ({@link ExtremeBuildTests}, {@link ShowroomHoleTests}).
      */
     private static Map<String, PowerBook> books(ServerLevel level, Base base, Tap tap, List<Site> sites) {
         Map<String, List<BenchStations.Station>> places = new LinkedHashMap<>();

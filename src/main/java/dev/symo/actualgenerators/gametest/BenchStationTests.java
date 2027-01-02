@@ -141,8 +141,7 @@ public final class BenchStationTests {
      * The showroom's base and tap, built and then left alone: every multiblock formed with a
      * hatch of every kind it takes, steel, aluminium, oxidised copper and stripped books in the
      * product chest, every generator drawn from, every redstone hatch's lamp lit; and the five plants
-     * on its power, a product of each that hands one on in their chest. The collider is the slowest:
-     * its beam climbs for a minute first. Then the Factory's four halls that need no other mod, their
+     * on its power, a product of each that hands one on in their chest. Then the Factory's four halls that need no other mod, their
      * gold followed from the chest to the ingots in the Depot, and the lever of their Tesla Array.
      */
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 4000)

@@ -290,8 +290,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         chooser(calculator, choice, buttons, slots, lines, counts);
         if (!plan.runs(choice)) {
             Box whyNot = new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9);
-            // The fastest collision has more digits than there is room for: then that a larger ring is what it takes.
-            lines.add(plan.hasBeam() ? PadWindowText.line(whyNot, Tone.BAD, Component.translatable("jei.actualgenerators.calculator.needs_beam", BeamSpeed.tev(choice.beam())),
+            lines.add(plan.hasBeam() ? PadWindowText.line(whyNot, Tone.BAD, Component.translatable("jei.actualgenerators.calculator.needs_beam", BeamSpeed.textAt(choice.beam())),
                     Component.translatable("jei.actualgenerators.calculator.needs_ring"))
                     : PadWindowText.line(whyNot, Tone.BAD, Component.translatable("jei.actualgenerators.calculator.needs_heat", Numbers.grouped(choice.heat()))));
             return;

@@ -27,8 +27,10 @@ final class Plot {
         return own.setMaxY(own.maxY + ABOVE);
     }
 
+    /** By where they stand and not by how wide they are: an Ender Dragon of the next test reaches into this one, and would be swept with it. */
     static <T extends Entity> List<T> all(GameTestHelper helper, Class<T> kind) {
-        return helper.getLevel().getEntitiesOfClass(kind, of(helper));
+        AABB own = of(helper);
+        return helper.getLevel().getEntitiesOfClass(kind, own, one -> own.contains(one.position()));
     }
 
     /**
