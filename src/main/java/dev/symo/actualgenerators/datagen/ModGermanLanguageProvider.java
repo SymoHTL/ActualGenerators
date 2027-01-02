@@ -943,7 +943,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.put_all", "Alle deine Fluxkristalle einlegen");
         add("gui.actualgenerators.flux_vault.none_carried", "Du hast keinen");
         add("gui.actualgenerators.flux_vault.charge_needs", "Die gespeicherte Energie braucht %1$s der %2$s");
-        add("gui.actualgenerators.flux_vault.charge_needs_them", "Nötig für die gespeicherte Energie");
+        add("gui.actualgenerators.flux_vault.charge_needs_them", "Hält noch Energie");
         add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Erst Energie verbrauchen: Beim Abbau geht der Rest verloren");
         add("gui.actualgenerators.flux_vault.rebuild_smaller", "Energie, die nicht mehr hineinpasst, geht verloren");
         add("gui.actualgenerators.flux_vault.only_crystals", "In die Regale kommen nur Fluxkristalle");
@@ -1952,6 +1952,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.made_of", "Besteht aus");
         add("jei.actualgenerators.calculator.made_of.more", "Aus (+%s)");
         add("jei.actualgenerators.calculator.count", "%s insgesamt");
+        add("jei.actualgenerators.calculator.count.and_more", "%s insgesamt. Ohne eigenen Platz: %s");
         add("jei.actualgenerators.calculator.no_recipe", "Kein Rezept");
         add("jei.actualgenerators.calculator.needs_heat", "Braucht Hitze %s");
         add("jei.actualgenerators.calculator.needs_beam", "Braucht %s");

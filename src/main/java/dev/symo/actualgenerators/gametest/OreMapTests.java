@@ -325,7 +325,7 @@ public final class OreMapTests {
                         ServerConfig.RIG_ORE_MAP_BONUS.set(before);
                         ServerConfig.invalidate();
                     }
-                    helper.assertTrue(tip(new ItemStack(ModItems.ORE_MAP.get())).getFirst().startsWith("No ore on it"), "with a bonus a map says what it is for");
+                    helper.assertTrue(tip(new ItemStack(ModItems.ORE_MAP.get())).getFirst().startsWith("No ore set"), "with a bonus a map says what it is for");
                 })
                 .thenSucceed();
     }

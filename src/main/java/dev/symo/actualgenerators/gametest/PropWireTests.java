@@ -26,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -95,6 +96,8 @@ public final class PropWireTests {
             return List.of(Items.STONE, Items.AIR, ModItems.FILTER.get()).get(random.nextInt(3));
         } else if (raw == Block.class) {
             return BuiltInRegistries.BLOCK.byId(random.nextInt(BuiltInRegistries.BLOCK.size()));
+        } else if (raw == BlockState.class) {
+            return Block.stateById(random.nextInt(Block.BLOCK_STATE_REGISTRY.size()));
         } else if (raw == Fluid.class) {
             return PropHandlersTests.fluids().get(random.nextInt(PropHandlersTests.fluids().size()));
         } else if (raw == ItemStack.class) {

@@ -43,6 +43,8 @@ LIGHTS = {
     "silver": ramp("54300A D08C28 F8C258 FFEAB2 FFFAEC"),
     "lithium": ramp("4A0C2A B02459 E0508A FFA2C6 FFF4F8"),
     "darmstadtium": ramp("260C52 5A1FA6 9A45E6 BE84FF FBF3FF"),
+    # The stone, not the gem: as `generate_diamond_textures.py` has it.
+    "lonsdaleite": ramp("624A28 A48652 CEB682 ECDCB2 FFFCEE"),
     # The five tiers.
     "iron": ramp("3A3F48 7C858F B9C2CB E3E9EE FFFFFF"),
     "gold": ramp("5C400A 8C6614 E0A82A FFD968 FFF6CC"),

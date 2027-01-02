@@ -632,7 +632,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_free_spot.help", "There is no free space in its area for the next block. Move the area or make it larger.");
         add("gui.actualgenerators.halt.no_source.help", "There is no fluid in its area that it can pump. Move the area or make it larger.");
         add("gui.actualgenerators.halt.not_endless.help", "This pool does not refill itself. Make it larger, or switch the Pump to Drain to empty it.");
-        add("gui.actualgenerators.halt.not_endless.help.counted", "To never run dry, a pool needs %s source blocks. Make it larger, or switch the Pump to Drain.");
+        add("gui.actualgenerators.halt.not_endless.help.counted", "This pool is too small to refill itself. Make it larger, or switch the Pump to Drain. Source blocks needed: %s");
         add("gui.actualgenerators.halt.nothing_ripe.help", "It continues by itself when something in its area is ripe.");
         add("gui.actualgenerators.halt.no_target.help", "There is no valid target in its area. The mode button shows what it attacks.");
         add("gui.actualgenerators.halt.filtered.help", "The Filters in all output hatches block this item. Change a Filter or add a hatch without one.");
@@ -805,7 +805,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.no_racks", "No Flux Rack inside");
         add("gui.actualgenerators.flux_vault.take.hint", "Click: a stack \u00b7 Right click: half \u00b7 Shift: into the inventory");
         add("gui.actualgenerators.flux_vault.charge_needs", "The stored energy needs %1$s of the %2$s");
-        add("gui.actualgenerators.flux_vault.charge_needs_them", "Needed for the stored energy");
+        add("gui.actualgenerators.flux_vault.charge_needs_them", "Still holds energy");
         add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Use some energy first, or break the rack and lose the rest");
         add("gui.actualgenerators.flux_vault.rebuild_smaller", "Energy that no longer fits is lost");
         add("gui.actualgenerators.flux_vault.put_all", "Put in all your Flux Crystals");
@@ -982,6 +982,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.made_of", "Made of");
         add("jei.actualgenerators.calculator.made_of.more", "Made of (+%s)");
         add("jei.actualgenerators.calculator.count", "%s in all");
+        add("jei.actualgenerators.calculator.count.and_more", "%s in all. Not shown here: %s");
         add("jei.actualgenerators.calculator.no_recipe", "No recipe");
         add("jei.actualgenerators.calculator.needs_heat", "Needs heat %s");
         add("jei.actualgenerators.calculator.needs_beam", "Needs %s");

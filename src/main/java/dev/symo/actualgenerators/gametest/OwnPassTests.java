@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
@@ -26,15 +27,19 @@ import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
@@ -447,6 +452,36 @@ public final class OwnPassTests {
     }
 
     // ------------------------------------------------------------------ multiblocks
+
+    /** A cell holds a hole that is not yet as large as it lets it grow: one item a tick out of its hatch, which draws them from the store past it. */
+    @GameTest(template = ModGameTestStructureProvider.EMPTY, timeoutTicks = 500, batch = "cell_own_pass")
+    public static void containmentCellRunsOnItsOwnPass(GameTestHelper helper) {
+        HoleRigs.Place place = HoleRigs.Place.at(helper, -84_000, -84_400);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-own-pass");
+        player.setGameMode(GameType.SURVIVAL);
+        HoleRigs.close(helper, place, 40, Direction.NORTH);
+        BlockPos hatch = place.middle().offset(1, -2, -2);
+        ForeignInventories.DeepSlots store = source(new ItemStack(Items.DIRT));
+        long[] drawn = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(HoleRigs.CLOSED, () -> {
+                    helper.assertTrue(HoleRigs.letIn(player, hatch,
+                            new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction(), "the rig: a hatch goes in");
+                    // Not relativePos: the game's own turns the place round the test and is no way back.
+                    ForeignInventories.install(helper, hatch.north().subtract(helper.absolutePos(BlockPos.ZERO)), store);
+                    ((HatchBlockEntity) level.getBlockEntity(hatch)).setAuto(true);
+                })
+                .thenExecuteAfter(SETTLE, () -> drawn[0] = store.total())
+                .thenExecuteAfter(WINDOW, () -> {
+                    long eaten = drawn[0] - store.total();
+                    ActualGenerators.LOGGER.info("[balance] {} own  {} items in {} ticks out of a store past its hatch", "containment_cell", eaten, WINDOW);
+                    helper.assertTrue(eaten >= PipeBenchmark.HELD * WINDOW, "a cell drew " + eaten + " items in " + WINDOW
+                            + " ticks by its hatch's own pass and eats one a tick: the pass has become the cap");
+                    place.clear(level);
+                })
+                .thenSucceed();
+    }
 
     /** The largest fork, fitted: iron ore from two stores into the two ends of its beam, the dust out of a hatch in its back. */
     @GameTest(template = FIELD, timeoutTicks = 900)

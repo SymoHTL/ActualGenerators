@@ -117,6 +117,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     private static final int GRID_ROWS = 3;
     private static final int GRID_PITCH = 18;
     private static final int GRID_Y = 19;
+    /** Materials without a slot that the last one names. */
+    private static final int MOST_NAMED = 4;
     /** From one ingredient to the next; with more than three an item has only what its number needs, and this much at the least. */
     private static final int PITCH = 29;
     private static final int TIGHT_PITCH = 20;
@@ -221,6 +223,23 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
                 leftOut <= 0 ? Component.translatable("jei.actualgenerators.calculator.made_of")
                         : Component.translatable("jei.actualgenerators.calculator.made_of.more", Numbers.grouped(leftOut))));
         grid("material", materials, heading + 9, MOST_SLOTS / GRID - rows, slots);
+        if (leftOut > 0 && leftOut < materials.size()) {
+            namesTheRest(slots, materials.get(materials.size() - leftOut - 1), materials.subList(materials.size() - leftOut, materials.size()));
+        }
+    }
+
+    /** The last slot's tooltip names what has none: a heading that says "+1" tells nobody what to bring. */
+    private static void namesTheRest(List<Slot> slots, RawBill.Material shown, List<RawBill.Material> rest) {
+        MutableComponent names = Component.empty();
+        for (RawBill.Material each : rest.subList(0, Math.min(rest.size(), MOST_NAMED))) {
+            names.append(names.getSiblings().isEmpty() ? "" : ", ").append(Numbers.grouped(each.count())).append(" × ").append(each.anyOf().getFirst().getHoverName());
+        }
+        if (rest.size() > MOST_NAMED) {
+            names.append(", …");
+        }
+        Slot last = slots.removeLast();
+        slots.add(new Slot(last.frame(), last.items(), last.fluids(), last.label(),
+                Component.translatable("jei.actualgenerators.calculator.count.and_more", Numbers.grouped(shown.count()), names)));
     }
 
     private static void grid(String name, List<RawBill.Material> parts, int top, int rows, List<Slot> slots) {
