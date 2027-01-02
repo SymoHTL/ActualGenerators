@@ -178,7 +178,8 @@ public final class AreaMachineTests {
                         wrong.add(nameOf(machine[0]) + ", its player looking " + looks + ", says nothing is there for " + emptyFor[0] + " ticks");
                     }
                     if (!taken[0].getAsBoolean()) {
-                        wrong.add(nameOf(machine[0]) + ", its player looking " + looks + ", left it there and says " + machine[0].halt());
+                        wrong.add(nameOf(machine[0]) + ", its player looking " + looks + ", left it there and says " + machine[0].halt() + "; mobs there: "
+                                + Plot.all(helper, Mob.class).stream().map(mob -> mob + " with " + mob.getHealth() + " of " + mob.getMaxHealth()).toList());
                     }
                 });
             }
@@ -288,6 +289,8 @@ public final class AreaMachineTests {
             LogicPadTests.rightClick(helper, player, ground, false);
             List<Mob> mobs = Plot.all(helper, Mob.class);
             helper.assertValueEqual(mobs.size(), 1, "the rig: mobs out of the egg");
+            // One that walks is out of the area before the pylon asks, now and then: another test's player stands within its sight.
+            mobs.getFirst().setNoAi(true);
             return () -> mobs.getFirst().getHealth() < mobs.getFirst().getMaxHealth();
         }
         throw new GameTestAssertException("nothing here puts by hand what the " + nameOf(machine) + " is for");
