@@ -11,9 +11,9 @@ import dev.symo.actualgenerators.network.CraftingGridPayload;
 import dev.symo.actualgenerators.network.CraftingRecipePayload;
 import dev.symo.actualgenerators.network.DepotListPayload;
 import dev.symo.actualgenerators.registry.ModItems;
-import dev.symo.actualgenerators.storage.CraftingGrid;
 import dev.symo.actualgenerators.storage.CraftingGrid.Look;
 import dev.symo.actualgenerators.storage.CraftingGrid.State;
+import dev.symo.actualgenerators.storage.CraftingGrid;
 import dev.symo.actualgenerators.storage.CraftingGrids;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
@@ -35,6 +35,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.Entity;
@@ -779,6 +780,40 @@ public final class CraftingAddOnTests {
                 grid.pick(99, player, depot.stock());
                 grid.pick(-1, player, depot.stock());
                 helper.assertValueEqual(grid.look(player, depot).picked(), 2, "what is picked after a press on no place at all");
+            });
+        }).thenSucceed();
+    }
+
+    /**
+     * With more results than the window has places the one a recipe viewer sent is among those shown, and it is what a craft makes. Mutation:
+     * {@code fits} cuts the list off behind the last place.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void withMoreResultsThanPlacesThePickedOneIsMade(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, CORNER, 27);
+        ServerPlayer player = player(helper, "ag-many");
+        helper.startSequence().thenExecuteAfter(STANDS, () -> {
+            DepotBlockEntity depot = rig.depot();
+            put(helper, depot, Items.DIRT, 100);
+            List<Item> makes = BuiltInRegistries.ITEM.stream().filter(item -> item.getDefaultInstance().is(ItemTags.WOOL)).limit(CraftingGrid.MOST_RESULTS + 4).toList();
+            List<RecipeHolder<?>> recipes = new ArrayList<>();
+            for (int index = 0; index < makes.size(); index++) {
+                recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "many_" + index), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(makes.get(index)), NonNullList.withSize(2, Ingredient.of(Items.DIRT)))));
+            }
+            withRecipes(helper, recipes, () -> {
+                CraftingGrid grid = new CraftingGrid();
+                for (int index = 0; index < makes.size(); index++) {
+                    Item made = makes.get(index);
+                    helper.assertTrue(grid.mark(recipes.get(index)), made + ": the grid does not take its recipe");
+                    Look look = grid.look(player, depot);
+                    helper.assertValueEqual(look.results().size(), CraftingGrid.MOST_RESULTS, made + ": the results shown");
+                    helper.assertValueEqual(look.results().stream().map(ItemStack::getItem).distinct().count(), (long) CraftingGrid.MOST_RESULTS, made + ": each of them once");
+                    helper.assertValueEqual(look.results().get(look.picked()).getItem(), made, made + ": the one that is lit");
+                    helper.assertValueEqual(grid.craft(player, depot, false), 1, made + " is made");
+                    helper.assertValueEqual(player.getInventory().countItem(made), 1, made + " carried");
+                }
+                helper.assertValueEqual(makes.size(), CraftingGrid.MOST_RESULTS + 4, "the rig: recipes that fit");
             });
         }).thenSucceed();
     }

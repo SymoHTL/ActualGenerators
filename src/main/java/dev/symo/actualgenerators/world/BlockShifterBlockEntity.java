@@ -382,7 +382,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     /** What it takes. What it sets is asked about as it picks the slot ({@link #nextSlot}). */
     @Override
     protected boolean lets(BlockState state) {
-        return takesTheSource(state) || (mode() == PLACE ? !isASource(state) : takesTheBlock(state));
+        return takesTheSource(state) || (mode() == BREAK || !isASource(state)) && (mode() == PLACE || takesTheBlock(state));
     }
 
     /** Whether the block is its to break, by what it is and by its Filter. */

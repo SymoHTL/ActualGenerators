@@ -544,7 +544,9 @@ public final class ShifterTankTests {
 
     /**
      * Water in a block comes out as it does for the Pump: a block the machine breaks goes and leaves its water, which comes after it; one it leaves
-     * standing is dry. A plant that lives in its water comes with it. Mutations: {@code takesTheSource} asks for no mode; {@code isAPlant} is false.
+     * standing is dry. A plant that lives in its water comes with it. Where its Filter turns the water down nothing is swapped for what it stands in,
+     * or the water would be gone. Mutations: {@code takesTheSource} asks for no mode; {@code isAPlant} is false; {@code lets} swaps a block its
+     * Filter lets in and asks for nothing else.
      */
     @GameTest(template = ARENA, timeoutTicks = 1_500)
     public static void theWaterOutOfABlock(GameTestHelper helper) {
@@ -553,7 +555,9 @@ public final class ShifterTankTests {
             WorldMachineRigs.pool(rig, RAISED, List.of(MACHINE), Blocks.WATER);
             rig.setBlock(MACHINE, Blocks.KELP);
         };
-        ItemStack water = WorldFilterTests.filter(FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000)));
+        FilterContents.Entry asWater = FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000));
+        ItemStack water = WorldFilterTests.filter(asWater);
+        ItemStack noWater = WorldFilterTests.filter(asWater.withBlacklist(true));
         List<Held> cases = List.of(
                 new Held("a slab it breaks", "break", slab, ItemStack.EMPTY, Blocks.AIR, 1_000, Map.of(Items.STONE_SLAB, 1)),
                 new Held("a slab it breaks with no room for the water", "break", slab, ItemStack.EMPTY, Blocks.WATER, NO_ROOM, Map.of(Items.STONE_SLAB, 1)),
@@ -563,7 +567,10 @@ public final class ShifterTankTests {
                 new Held("kelp it breaks", "break", kelp, ItemStack.EMPTY, Blocks.AIR, 1_000, Map.of(Items.KELP, 1)),
                 new Held("kelp its Filter leaves", "break", kelp, water, Blocks.KELP, 0, Map.of()),
                 new Held("kelp where it places", "place", kelp, ItemStack.EMPTY, Blocks.OAK_PLANKS, 1_000, Map.of(Items.KELP, 1)),
-                new Held("kelp it swaps", "swap", kelp, ItemStack.EMPTY, Blocks.OAK_PLANKS, 1_000, Map.of(Items.KELP, 1)));
+                new Held("kelp it swaps", "swap", kelp, ItemStack.EMPTY, Blocks.OAK_PLANKS, 1_000, Map.of(Items.KELP, 1)),
+                new Held("a slab it swaps with water blocked", "swap", slab, noWater, Blocks.STONE_SLAB, 0, Map.of()),
+                new Held("kelp it swaps with water blocked", "swap", kelp, noWater, Blocks.KELP, 0, Map.of()),
+                new Held("kelp it breaks with water blocked", "break", kelp, noWater, Blocks.WATER, 0, Map.of(Items.KELP, 1)));
         List<String> wrong = new ArrayList<>();
         GameTestSequence steps = helper.startSequence();
         for (Held each : cases) {

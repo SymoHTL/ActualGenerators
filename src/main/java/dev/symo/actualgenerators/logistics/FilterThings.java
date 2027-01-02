@@ -45,23 +45,10 @@ public final class FilterThings {
         }
     }
 
-    /** What of the world an entry fits that no pad carries: the mobs, and whether there is a block. */
-    private record InTheWorld(List<Mob> mobs, boolean blocks) {
-        private static final InTheWorld NOTHING = new InTheWorld(List.of(), false);
-    }
-
-    private final Map<FilterContents.Entry, List<FilterContents.Entry>> answers = new LinkedHashMap<>(16, 0.75F, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<FilterContents.Entry, List<FilterContents.Entry>> eldest) {
-            return size() > ANSWERS_KEPT;
-        }
-    };
-    private final Map<FilterContents.Entry, InTheWorld> worldAnswers = new LinkedHashMap<>(16, 0.75F, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<FilterContents.Entry, InTheWorld> eldest) {
-            return size() > ANSWERS_KEPT;
-        }
-    };
+    private final Map<FilterContents.Entry, List<FilterContents.Entry>> answers = kept();
+    private final Map<FilterContents.Entry, List<Mob>> mobAnswers = kept();
+    /** Whether an entry fits a block. All blocks there are get asked, so it is asked only where nothing else fits. */
+    private final Map<FilterContents.Entry, Boolean> blockAnswers = kept();
     private @Nullable List<Thing> things;
     private @Nullable List<Mob> mobs;
     /** Those without an egg, by the name their entry asks for. */
@@ -166,22 +153,30 @@ public final class FilterThings {
 
     /** The mobs a tag, a mod or a name fits, which an Arc Pylon would go by; asked where nothing a pad carries does. */
     public List<Mob> mobsUnder(FilterContents.Entry entry) {
-        return inTheWorld(entry).mobs();
+        if (entry.isEmpty() || !entry.isGroup()) {
+            return List.of();
+        }
+        List<Mob> all = mobs();
+        return mobAnswers.computeIfAbsent(entry.asked(), asked -> all.stream().filter(mob -> WorldThing.ofMob(mob.kind()).fits(asked)).toList());
     }
 
     /** Whether nothing in the game fits a tag, a mod or a name: nothing a pad carries, no block and no mob. */
     public boolean nothingFits(FilterContents.Entry entry) {
-        return entry.isGroup() && under(entry).isEmpty() && inTheWorld(entry).mobs().isEmpty() && !inTheWorld(entry).blocks();
+        return entry.isGroup() && under(entry).isEmpty() && mobsUnder(entry).isEmpty() && (entry.isEmpty() || !fitsABlock(entry));
     }
 
-    private InTheWorld inTheWorld(FilterContents.Entry entry) {
-        if (entry.isEmpty() || !entry.isGroup()) {
-            return InTheWorld.NOTHING;
-        }
-        List<Mob> all = mobs();
-        return worldAnswers.computeIfAbsent(entry.asked(), asked -> new InTheWorld(
-                all.stream().filter(mob -> WorldThing.ofMob(mob.kind()).fits(asked)).toList(),
-                BuiltInRegistries.BLOCK.stream().anyMatch(block -> WorldThing.ofBlock(block, ItemStack.EMPTY).fits(asked))));
+    private boolean fitsABlock(FilterContents.Entry entry) {
+        return blockAnswers.computeIfAbsent(entry.asked(), asked -> BuiltInRegistries.BLOCK.stream().anyMatch(block -> WorldThing.ofBlock(block, ItemStack.EMPTY).fits(asked)));
+    }
+
+    /** The answers asked for last. */
+    private static <T> Map<FilterContents.Entry, T> kept() {
+        return new LinkedHashMap<>(16, 0.75F, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<FilterContents.Entry, T> eldest) {
+                return size() > ANSWERS_KEPT;
+            }
+        };
     }
 
     private static final int FAR = 3;
@@ -236,7 +231,8 @@ public final class FilterThings {
             builtAt = FilterLookup.tagsRead();
             builtIn = Language.getInstance();
             answers.clear();
-            worldAnswers.clear();
+            mobAnswers.clear();
+            blockAnswers.clear();
             mobs = null;
             mobsAsked = null;
             modsAsked = null;

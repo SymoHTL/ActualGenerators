@@ -502,7 +502,10 @@ public final class CraftingGrid {
             return result.isEmpty() || !result.isItemEnabled(level.enabledFeatures()) ? null : new Fit(recipe, result);
         }
 
-        /** Every recipe that fits and makes something no other does, the picked one in its place, at most {@link #MOST_RESULTS}. */
+        /**
+         * Every recipe that fits and makes something no other does, the picked one in its place, at most {@link #MOST_RESULTS}. A recipe viewer can pick
+         * one that comes after those: it has the last place then.
+         */
         private List<Fit> fits() {
             List<Fit> fits = new ArrayList<>();
             for (RecipeHolder<CraftingRecipe> recipe : recipes()) {
@@ -517,7 +520,15 @@ public final class CraftingGrid {
                     fits.add(fit);
                 }
             }
-            return fits.size() <= MOST_RESULTS ? fits : fits.subList(0, MOST_RESULTS);
+            if (fits.size() <= MOST_RESULTS) {
+                return fits;
+            }
+            Fit wanted = fits.get(placeOf(fits));
+            List<Fit> first = fits.subList(0, MOST_RESULTS);
+            if (!first.contains(wanted)) {
+                first.set(MOST_RESULTS - 1, wanted);
+            }
+            return first;
         }
 
         private boolean knows(RecipeHolder<?> recipe) {
