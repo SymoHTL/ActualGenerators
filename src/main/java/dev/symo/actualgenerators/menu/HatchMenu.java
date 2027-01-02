@@ -111,8 +111,9 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     }
 
     @Override
-    public List<Component> filterSlotHint() {
-        return List.of(Component.translatable("gui.actualgenerators.hatch.filter.slot"),
+    public List<Component> filterSlotHint(FilterSlot slot) {
+        // The Filter's own lines say the rest.
+        return slot.hasItem() ? List.of() : List.of(Component.translatable("gui.actualgenerators.hatch.filter.slot"),
                 Component.translatable("gui.actualgenerators.hatch.filter.slot.hint").withStyle(ChatFormatting.GRAY));
     }
 

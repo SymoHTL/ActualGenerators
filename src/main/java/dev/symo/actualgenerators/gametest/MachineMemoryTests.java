@@ -68,14 +68,14 @@ public final class MachineMemoryTests {
     private static final BlockPos TWIN = new BlockPos(3, 2, 2);
     /** Bytes a block may keep that has no line in {@link #MOST}: a hatch, a machine with a few slots. */
     private static final long MOST_OF_A_SMALL_ONE = 1_200;
-    /** Bytes the others may keep: what they had on 2026-12-31, and a tenth; the Block Shifter 20 more, for what waits in it. Of the three stores ten kilobytes are the rings of their statistics. */
+    /** Bytes the others may keep: what they had on 2026-12-31, and a tenth; the Block Shifter 20 more, for what waits in it, and 240 for its two tanks and its second Filter slot; the Harvester 40 for such a slot. Of the three stores ten kilobytes are the rings of their statistics. */
     private static final Map<String, Long> MOST = Map.ofEntries(
             Map.entry("logic_pad", 560L), Map.entry("energy_injector", 900L), Map.entry("crate", 200L), Map.entry("flux_rack", 200L),
             Map.entry("photovore", 1_570L), Map.entry("geothermal_tap", 1_900L),
             Map.entry("tesla_array", 1_900L), Map.entry("crude_blast_furnace", 1_960L), Map.entry("electric_blast_furnace", 2_000L),
             Map.entry("chemical_reactor", 2_160L), Map.entry("refinery", 2_160L), Map.entry("growth_chamber", 2_160L),
             Map.entry("resonance_crusher", 2_320L), Map.entry("particle_collider", 2_200L), Map.entry("drilling_rig", 2_370L), Map.entry("arc_pylon", 2_640L), Map.entry("containment_cell", 3_200L),
-            Map.entry("block_shifter", 4_800L), Map.entry("pump", 5_100L), Map.entry("harvester", 5_300L),
+            Map.entry("block_shifter", 5_040L), Map.entry("pump", 5_100L), Map.entry("harvester", 5_340L),
             Map.entry("flux_vault", 14_900L), Map.entry("stratum_tank", 15_000L), Map.entry("depot", 15_100L));
     /** Past a transfer pass, in which a machine looks at what stands beside it. */
     private static final int A_PASS = 12;

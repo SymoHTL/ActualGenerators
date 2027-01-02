@@ -306,7 +306,7 @@ public final class GearModuleTests {
                     drops.set(was, level.getServer());
                     NeoForge.EVENT_BUS.unregister(ore);
                 }
-                got.add(experience(helper).stream().mapToInt(ExperienceOrb::getValue).sum());
+                got.add(Plot.points(helper));
                 experience(helper).forEach(ExperienceOrb::discard);
                 sweep(helper);
             }
@@ -321,7 +321,7 @@ public final class GearModuleTests {
         } finally {
             NeoForge.EVENT_BUS.unregister(monster);
         }
-        helper.assertValueEqual(experience(helper).stream().mapToInt(ExperienceOrb::getValue).sum(), much, "experience a Magnet brings of a monster");
+        helper.assertValueEqual(Plot.points(helper), much, "experience a Magnet brings of a monster");
         experience(helper).forEach(ExperienceOrb::discard);
         sweep(helper);
         helper.succeed();

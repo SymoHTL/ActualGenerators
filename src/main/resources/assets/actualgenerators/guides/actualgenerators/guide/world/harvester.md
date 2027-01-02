@@ -68,10 +68,13 @@ crop.
 
 It does not cut huge fungi in the Nether.
 
-## Filter
+## Filters
 
-A [Filter](index.md) controls which plants the Harvester harvests. Add the plant, its seed or one of its drops. For a
-tree, add its log or sapling. Plants that the Filter does not allow stay where they are.
+Put a [Filter](index.md) into the first Filter slot to choose which plants the Harvester harvests. Add the plant, its
+seed or one of its drops. For a tree, add its log or sapling. Plants that the Filter does not allow stay where they are.
+
+Put a Filter into the second slot to choose which drops it keeps, such as wheat without the seeds. **Drops that this
+Filter does not allow are destroyed.** The Harvester still replants the crops.
 
 ## Troubleshooting
 

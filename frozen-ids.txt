@@ -64,6 +64,7 @@ config server block_shifter.blocksPerBook int
 config server block_shifter.capacity long
 config server block_shifter.energyTier int
 config server block_shifter.learnMultiplier int
+config server block_shifter.tank int
 config server block_shifter.ticksPerOperation int
 config server block_shifter.transferRate int
 config server chemical_reactor.capacityPerInteriorBlock long

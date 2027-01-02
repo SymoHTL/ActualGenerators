@@ -1239,7 +1239,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /** The Filter in one slot of the pad, written over from its own window. */
     @Override
-    public void writeFilter(int slot, ItemStack written) {
+    public void writeFilter(IItemHandler filters, int slot, ItemStack written) {
         slots.get(slot).set(written);
     }
 

@@ -45,21 +45,21 @@ import java.util.List;
 /**
  * A Filter item's window: the list, and beside it the entry that is open.
  *
- * <p>With no entry open the four ways to add one stand beside the list. A click on a row opens its entry there: a slot
+ * <p>With no entry open the five ways to add one stand beside the list. A click on a row opens its entry there: a slot
  * to click the item into (right for the fluid inside it), what it stands for, In, Out and Push, Allow or Block, and its
- * own numbers. Three of its keys open a {@link Drawer} in the list's place: the tags, the mods or the names to
+ * own numbers. Three of its keys open a {@link Drawer} in the list's place: the tags, the mods, the names or the mobs to
  * <b>pick</b> from, its <b>data</b> as text to edit, and its further conditions, <b>More</b>.
  *
  * <p>Escape and the key in the header's first place close the innermost of it: the drawer, then the entry, then the
  * window. Every box drawn is one of the menu's, so the layout test sees them all. The text editors are vanilla widgets
  * over those boxes; while one has focus every key is its own, the inventory key included. What stands in a box counts
  * when the player leaves it, by Enter, Tab, a click elsewhere or closing the window; Escape puts back what was. A box to
- * search in (tags, mods) is the exception: only Enter or a click on a row picks. Whatever is set is set on this side at
+ * search in (tags, mods, mobs) is the exception: only Enter or a click on a row picks. Whatever is set is set on this side at
  * once and sent, so the next click works on what the player sees and not on what the server last said.
  */
 public class FilterScreen extends WindowScreen<FilterMenu> {
-    /** What is open beside the list: nothing, or an entry of that kind. */
-    public enum Page { LIST, ITEM, TAG, MOD, NAME }
+    /** What is open beside the list: nothing, or an entry of that kind. A mob is open only until one is picked: its entry is one for an item or a name. */
+    public enum Page { LIST, ITEM, TAG, MOD, NAME, MOB }
 
     /** What the open entry has open in the list's place. */
     public enum Drawer { NONE, PICK, DATA, MORE }
@@ -71,7 +71,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
 
     private Page page = Page.LIST;
     private Drawer drawer = Drawer.NONE;
-    /** The open entry; -1 for a new one nothing has been written into yet. */
+    /** The open entry; -1 for a new one nothing has been written into yet, as it always is with the mobs. */
     private int index = -1;
     private int gone;
     /** The first entry shown on the list; the wheel moves it. */
@@ -158,6 +158,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         MachineLayout.Box box = FilterMenu.PICK_BOX;
         Component hint = Component.translatable(switch (page) {
             case MOD -> "gui.actualgenerators.filter.entry.mod.box";
+            case MOB -> "gui.actualgenerators.filter.entry.mob.box";
             case NAME -> "gui.actualgenerators.filter.entry.name.box";
             case LIST, ITEM, TAG -> "gui.actualgenerators.filter.entry.tag.box";
         });
@@ -172,7 +173,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         lineEditor = addRenderableWidget(editor);
     }
 
-    /** What the entry has to say in the one line; a mod is searched for there, so its line starts empty. */
+    /** What the entry has to say in the one line; a mod or a mob is searched for there, so its line starts empty. */
     private String lineText(FilterContents.Entry entry) {
         return page == Page.TAG ? entry.tag().map(tag -> "#" + tag).orElse("")
                 : page == Page.NAME ? entry.terms().name().text() : "";
@@ -213,7 +214,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
                 dataEditor.setValue(text);
             }
         }
-        if (lineEditor != null && page != Page.MOD && !lineEditor.isFocused()) {
+        if (lineEditor != null && page != Page.MOD && page != Page.MOB && !lineEditor.isFocused()) {
             String text = lineText(entry);
             if (!text.equals(lineEditor.getValue())) {
                 lineEditor.setValue(text);
@@ -263,7 +264,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         setFocused(null);
     }
 
-    /** Enter on a page to pick from: the tag as it was typed, or the first mod under the box. */
+    /** Enter on a page to pick from: the tag as it was typed, or the first mod or mob under the box. */
     private @Nullable FilterContents.Entry firstRow(FilterContents.Entry entry) {
         if (lineEditor == null) {
             return null;
@@ -271,6 +272,9 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         if (page == Page.MOD) {
             List<String> mods = things.mods(lineEditor.getValue());
             return mods.isEmpty() ? null : entry.standingFor(FilterContents.Entry.ofMod(mods.getFirst()));
+        }
+        if (page == Page.MOB) {
+            return mobRows().isEmpty() ? null : mobRows().getFirst().entry();
         }
         ResourceLocation tag = things.tag(lineEditor.getValue());
         return tag == null ? null : withTag(entry, tag);
@@ -320,8 +324,12 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             }
             case MOD -> existing.standingFor(FilterContents.Entry.ofMod(id.getNamespace()));
             case NAME -> existing.standingFor(FilterContents.Entry.ofName(NamePattern.of(id.getPath())));
-            case LIST, ITEM -> pictured(existing, picture);
+            case LIST, ITEM, MOB -> pictured(existing, picture);
         });
+        if (page == Page.MOB && !menu.entry(index).isEmpty()) {
+            // An egg dropped into the slot is the mob, and an item's entry from then on.
+            toggle(Drawer.PICK);
+        }
     }
 
     /** Adds one for a picture, whatever is open: the list is there with it. */
@@ -368,6 +376,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             Chrome.sayWhatFits(graphics, font, refused, terms.has(refused) ? terms.whatFits(refused) : switch (page) {
                 case NAME -> WhatFits.NAME;
                 case MOD -> WhatFits.MOD;
+                case MOB -> WhatFits.MOB;
                 case LIST, ITEM, TAG -> WhatFits.TAG;
             });
         } else if (!lines.isEmpty()) {
@@ -424,6 +433,10 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         for (int row = 0; drawer == Drawer.NONE && row < FilterMenu.ROWS; row++) {
             drawPicture(graphics, contents.entry(first + row), FilterMenu.rowIcon(row), 0);
         }
+        for (int row = 0; drawer == Drawer.PICK && page == Page.MOB && row < FilterMenu.MOB_ROWS && scroll + row < mobRows().size(); row++) {
+            MachineLayout.Box egg = FilterWindowText.mobPicture(row);
+            graphics.renderItem(mobRows().get(scroll + row).egg(), leftPos + egg.x(), topPos + egg.y());
+        }
         Paint.together(graphics, () -> {
             draw(graphics, menu.answer() == WindowAnswer.NONE ? FilterWindowText.title(title.getString()) : menu.answer().line(FilterMenu.TITLE));
             switch (drawer) {
@@ -456,7 +469,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         rowWords.clear();
         for (int row = 0; row < FilterMenu.ROWS && !contents.entry(first + row).isEmpty(); row++) {
             FilterContents.Entry each = contents.entry(first + row);
-            rowWords.add(FilterWindowText.rowLabel(row, Chrome.entryLabel(each)));
+            rowWords.add(FilterWindowText.rowLabel(row, label(each)));
             rowWords.add(FilterWindowText.rowMode(row, each));
             rowWords.add(FilterWindowText.rowTerms(row, each));
         }
@@ -521,24 +534,31 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         }
         int x = leftPos + slot.x() + inset;
         int y = topPos + slot.y() + inset;
+        if (things.mobOf(entry) != null) {
+            Chrome.icon(graphics, leftPos, topPos, slot, FilterMenu.picture(FilterMenu.Way.MOB), WindowColours.KEY);
+            return;
+        }
         Chrome.drawEntry(graphics, Chrome.shownNow(entry, things.under(entry)), x, y);
         if (entry.terms().keep() > 0 && entry.saysKeep()) {
             Chrome.drawKeep(graphics, entry.terms().keep(), x, y);
         }
     }
 
-    // ------------------------------------------------------------------ drawing: with no entry open
+    /** What an entry is called here: a mob without an egg by its own name, and not by the id its entry asks for. */
+    private Component label(FilterContents.Entry entry) {
+        FilterThings.Mob mob = things.mobOf(entry);
+        return mob == null ? Chrome.entryLabel(entry) : Component.literal(mob.name());
+    }
 
-    private static final List<FilterContents.Kind> ADDED = List.of(FilterContents.Kind.EXACT, FilterContents.Kind.TAG, FilterContents.Kind.MOD,
-            FilterContents.Kind.NAME);
+    // ------------------------------------------------------------------ drawing: with no entry open
 
     private void groundAdd(GuiGraphics graphics, int mouseX, int mouseY) {
         if (menu.isFull()) {
             return;
         }
-        for (FilterContents.Kind kind : ADDED) {
-            key(graphics, FilterWindowText.addButton(kind), WindowColours.KEY, mouseX, mouseY);
-            Chrome.icon(graphics, leftPos, topPos, FilterWindowText.addPicture(kind), FilterMenu.picture(kind), WindowColours.KEY);
+        for (FilterMenu.Way way : FilterMenu.Way.values()) {
+            key(graphics, FilterWindowText.addButton(way), WindowColours.KEY, mouseX, mouseY);
+            Chrome.icon(graphics, leftPos, topPos, FilterWindowText.addPicture(way), FilterMenu.picture(way), WindowColours.KEY);
         }
     }
 
@@ -547,7 +567,9 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             draw(graphics, FilterWindowText.full());
         } else {
             draw(graphics, FilterWindowText.addTitle());
-            ADDED.forEach(kind -> draw(graphics, FilterWindowText.addWord(kind)));
+            for (FilterMenu.Way way : FilterMenu.Way.values()) {
+                draw(graphics, FilterWindowText.addWord(way));
+            }
         }
         if (contents.size() > 0) {
             FilterWindowText.editHint().forEach(line -> draw(graphics, line));
@@ -601,13 +623,13 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         if (!menu.isFull()) {
             draw(graphics, FilterWindowText.add());
         }
-        FilterContents.Kind kind = kindOf(page);
-        draw(graphics, FilterWindowText.entryTitle(kind));
+        FilterMenu.Way way = wayOf(page);
+        draw(graphics, FilterWindowText.entryTitle(way));
         if (entry.isEmpty()) {
-            FilterWindowText.newEntry(kind, RecipeViewer.isThere()).forEach(line -> draw(graphics, line));
+            FilterWindowText.newEntry(way, RecipeViewer.isThere()).forEach(line -> draw(graphics, line));
             return;
         }
-        draw(graphics, matchesNothing(entry) ? FilterWindowText.entryNothing() : FilterWindowText.entryName(Chrome.entryLabel(entry)));
+        draw(graphics, matchesNothing(entry) ? FilterWindowText.entryNothing() : FilterWindowText.entryName(label(entry)));
         for (PadAction action : PadAction.values()) {
             PadWindowText.Line word = FilterWindowText.counts(action);
             int at = Chrome.drawLine(graphics, font, leftPos, topPos, word);
@@ -638,22 +660,32 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         return !(entry.isFluid() ? entry.fluid().getComponentsPatch() : entry.item().getComponentsPatch()).isEmpty();
     }
 
-    private static FilterContents.Kind kindOf(Page page) {
+    private static FilterMenu.Way wayOf(Page page) {
         return switch (page) {
-            case TAG -> FilterContents.Kind.TAG;
-            case MOD -> FilterContents.Kind.MOD;
-            case NAME -> FilterContents.Kind.NAME;
-            case LIST, ITEM -> FilterContents.Kind.EXACT;
+            case LIST, ITEM -> FilterMenu.Way.ITEM;
+            case TAG -> FilterMenu.Way.TAG;
+            case MOD -> FilterMenu.Way.MOD;
+            case NAME -> FilterMenu.Way.NAME;
+            case MOB -> FilterMenu.Way.MOB;
+        };
+    }
+
+    private static Page pageFor(FilterMenu.Way way) {
+        return switch (way) {
+            case ITEM -> Page.ITEM;
+            case TAG -> Page.TAG;
+            case MOD -> Page.MOD;
+            case NAME -> Page.NAME;
+            case MOB -> Page.MOB;
         };
     }
 
     /**
-     * Whether nothing in the game could match a tag, a mod or a name. Not said where this side cannot know: of
-     * a name that is also looked for in what is written on an item, or that the server reads in another language.
+     * Whether nothing in the game could match a tag, a mod or a name, no block and no mob either: a machine may hold this Filter. Not said where
+     * this side cannot know: of a name that is also looked for in what is written on an item, or that the server reads in another language.
      */
     private boolean matchesNothing(FilterContents.Entry entry) {
-        return entry.isGroup() && things.under(entry).isEmpty()
-                && (entry.terms().name().isBlank() || !entry.terms().written() && !serverReadsOtherNames());
+        return things.nothingFits(entry) && (entry.terms().name().isBlank() || !entry.terms().written() && !serverReadsOtherNames());
     }
 
     /**
@@ -670,17 +702,29 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
 
     // ------------------------------------------------------------------ drawing: what there is to pick from
 
-    /** Under the box the tags or the mods to pick from, the entry's own lit, or what the name fits. */
+    /** Under the box the tags, the mods or the mobs to pick from, the entry's own lit, or what the name fits. */
     private void groundPicks(GuiGraphics graphics, FilterContents.Entry entry, int mouseX, int mouseY) {
         Chrome.typingGround(graphics, leftPos, topPos, FilterMenu.PICK_BOX);
         int size = picks(entry);
-        scroll = Math.clamp(scroll, 0, Math.max(0, size - FilterMenu.PICK_ROWS));
-        for (int row = 0; page != Page.NAME && row < FilterMenu.PICK_ROWS && scroll + row < size; row++) {
+        scroll = Math.clamp(scroll, 0, Math.max(0, size - pickRows()));
+        for (int row = 0; page != Page.NAME && row < pickRows() && scroll + row < size; row++) {
             boolean own = page == Page.MOD ? entry.mod().filter(modRows().get(scroll + row)::equals).isPresent()
-                    : entry.tag().filter(tagRows(entry).get(scroll + row)::equals).isPresent();
-            Chrome.box(graphics, leftPos, topPos, FilterMenu.pickRow(row), WindowColours.Look.picked(own), mouseX, mouseY);
+                    : page == Page.TAG && entry.tag().filter(tagRows(entry).get(scroll + row)::equals).isPresent();
+            Chrome.box(graphics, leftPos, topPos, pickRow(row), WindowColours.Look.picked(own), mouseX, mouseY);
+            if (page == Page.MOB && mobRows().get(scroll + row).egg().isEmpty()) {
+                Chrome.icon(graphics, leftPos, topPos, FilterWindowText.mobPicture(row), FilterMenu.picture(FilterMenu.Way.MOB), WindowColours.KEY);
+            }
         }
-        mouse.scrollbar(graphics, leftPos, topPos, FilterMenu.PICK_BAR, scroll, size, FilterMenu.PICK_ROWS, to -> scroll = to);
+        mouse.scrollbar(graphics, leftPos, topPos, FilterMenu.PICK_BAR, scroll, size, pickRows(), to -> scroll = to);
+    }
+
+    /** How many rows are shown under the box at once. */
+    private int pickRows() {
+        return page == Page.MOB ? FilterMenu.MOB_ROWS : FilterMenu.PICK_ROWS;
+    }
+
+    private MachineLayout.Box pickRow(int row) {
+        return page == Page.MOB ? FilterMenu.mobRow(row) : FilterMenu.pickRow(row);
     }
 
     private void wordPicks(GuiGraphics graphics, FilterContents.Entry entry) {
@@ -688,11 +732,13 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         if (size == 0) {
             emptyRows(entry).forEach(line -> draw(graphics, line));
         }
-        for (int row = 0; row < FilterMenu.PICK_ROWS && scroll + row < size; row++) {
+        for (int row = 0; row < pickRows() && scroll + row < size; row++) {
             int at = scroll + row;
             draw(graphics, switch (page) {
                 case MOD -> FilterWindowText.mod(row, FilterThings.modName(modRows().get(at)));
-                case NAME -> FilterWindowText.found(row, nameRows(entry).get(at).pictureName().getString());
+                case MOB -> FilterWindowText.mob(row, mobRows().get(at).name());
+                case NAME -> FilterWindowText.found(row, nameRows(entry).isEmpty() ? things.mobsUnder(named(entry)).get(at).name()
+                        : nameRows(entry).get(at).pictureName().getString());
                 case LIST, ITEM, TAG -> FilterWindowText.tag(row, tagRows(entry).get(at).toString());
             });
         }
@@ -702,7 +748,8 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     private int picks(FilterContents.Entry entry) {
         return switch (page) {
             case MOD -> modRows().size();
-            case NAME -> nameRows(entry).size();
+            case MOB -> mobRows().size();
+            case NAME -> nameRows(entry).isEmpty() ? things.mobsUnder(named(entry)).size() : nameRows(entry).size();
             case LIST, ITEM, TAG -> tagRows(entry).size();
         };
     }
@@ -713,6 +760,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             case LIST, ITEM, TAG -> isSearching(entry) ? FilterWindowText.nothingFound(false, false)
                     : FilterWindowText.noTags(!entry.hasPicture());
             case MOD -> List.of(FilterWindowText.noMods());
+            case MOB -> List.of(FilterWindowText.noMobs());
             case NAME -> lineEditor == null || NamePattern.of(lineEditor.getValue()).isBlank() ? FilterWindowText.namesExplained()
                     : FilterWindowText.nothingFound(entry.terms().written(), serverReadsOtherNames());
         };
@@ -734,10 +782,18 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         return things.mods(lineEditor == null ? "" : lineEditor.getValue());
     }
 
-    /** Everything the name in the box fits, with the entry's further conditions, while it is still being typed. */
+    private List<FilterThings.Mob> mobRows() {
+        return things.mobs(lineEditor == null ? "" : lineEditor.getValue());
+    }
+
+    /** Everything the name in the box fits, with the entry's further conditions, while it is still being typed; where no item or fluid does, the mobs. */
     private List<FilterContents.Entry> nameRows(FilterContents.Entry entry) {
-        return lineEditor == null ? List.of()
-                : things.under(entry.standingFor(FilterContents.Entry.ofName(NamePattern.of(lineEditor.getValue()))));
+        return things.under(named(entry));
+    }
+
+    /** The entry with the name in the box. */
+    private FilterContents.Entry named(FilterContents.Entry entry) {
+        return lineEditor == null ? FilterContents.Entry.EMPTY : entry.standingFor(FilterContents.Entry.ofName(NamePattern.of(lineEditor.getValue())));
     }
 
     // ------------------------------------------------------------------ the entry's data, as text
@@ -883,14 +939,9 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     }
 
     private List<Component> addTooltip(int mouseX, int mouseY) {
-        for (FilterContents.Kind kind : ADDED) {
-            if (!menu.isFull() && over(mouseX, mouseY, FilterWindowText.addButton(kind))) {
-                return List.of(tr(switch (kind) {
-                    case TAG -> "add.tag.tip";
-                    case MOD -> "add.mod.tip";
-                    case NAME -> "add.name.tip";
-                    case EXACT, DAMAGED, ENCHANTED -> "add.item.tip";
-                }));
+        for (FilterMenu.Way way : FilterMenu.Way.values()) {
+            if (!menu.isFull() && over(mouseX, mouseY, FilterWindowText.addButton(way))) {
+                return List.of(FilterWindowText.addTip(way));
             }
         }
         return List.of();
@@ -906,7 +957,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
                 return removeTooltip(first + row);
             }
             if (over(mouseX, mouseY, FilterMenu.row(row))) {
-                List<Component> lines = new ArrayList<>(List.of(Chrome.entryLabel(entry)));
+                List<Component> lines = new ArrayList<>(List.of(label(entry)));
                 lines.add(FilterWindowText.counts(entry).copy().withStyle(ChatFormatting.GRAY));
                 FilterWindowText.termsOf(entry).forEach(line -> lines.add(line.copy().withStyle(ChatFormatting.GRAY)));
                 if (matchesNothing(entry)) {
@@ -930,7 +981,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         if (lineEditor != null && !lineEditor.isFocused() && over(mouseX, mouseY, FilterMenu.PICK_BOX)) {
             List<Component> lines = new ArrayList<>();
             lines.add(tr(switch (page) {
-                case MOD -> "entry.mod.box.tip";
+                case MOD, MOB -> "entry.mod.box.tip";
                 case NAME -> "entry.name.box.tip";
                 case LIST, ITEM, TAG -> "entry.tag.box.tip";
             }));
@@ -940,6 +991,11 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             return lines;
         }
         int at = rowAt(entry, mouseX, mouseY);
+        if (at >= 0 && page == Page.MOB) {
+            FilterThings.Mob mob = mobRows().get(at);
+            return List.of(Component.literal(mob.name()), Component.literal(mob.id().toString()).withStyle(ChatFormatting.GRAY),
+                    tr("entry.mob.hint").copy().withStyle(ChatFormatting.GRAY));
+        }
         return at < 0 ? List.of() : page == Page.MOD ? tip(Component.literal(FilterThings.modName(modRows().get(at))), "entry.mod.hint")
                 : tip(Component.literal("#" + tagRows(entry).get(at)), "entry.row.hint");
     }
@@ -963,7 +1019,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             return List.of();
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_NAME)) {
-            return List.of(Chrome.entryLabel(entry));
+            return List.of(label(entry));
         }
         for (PadAction action : PadAction.values()) {
             if (over(mouseX, mouseY, FilterWindowText.button(action))) {
@@ -1057,10 +1113,10 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     }
 
     private boolean clickAdd(double mouseX, double mouseY) {
-        for (FilterContents.Kind kind : ADDED) {
-            if (!menu.isFull() && over(mouseX, mouseY, FilterWindowText.addButton(kind))) {
+        for (FilterMenu.Way way : FilterMenu.Way.values()) {
+            if (!menu.isFull() && over(mouseX, mouseY, FilterWindowText.addButton(way))) {
                 click();
-                open(pageOf(kind), -1);
+                open(pageFor(way), -1);
                 return true;
             }
         }
@@ -1095,7 +1151,8 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             return false;
         }
         click();
-        send(index, page == Page.MOD ? entry.standingFor(FilterContents.Entry.ofMod(modRows().get(picked))) : withTag(entry, tagRows(entry).get(picked)));
+        send(index, page == Page.MOB ? mobRows().get(picked).entry()
+                : page == Page.MOD ? entry.standingFor(FilterContents.Entry.ofMod(modRows().get(picked))) : withTag(entry, tagRows(entry).get(picked)));
         toggle(Drawer.PICK);
         return true;
     }
@@ -1159,11 +1216,11 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         }
     }
 
-    /** Which tag or mod is under the mouse, or -1; what a name fits is only shown. */
+    /** Which tag, mod or mob is under the mouse, or -1; what a name fits is only shown. */
     private int rowAt(FilterContents.Entry entry, double mouseX, double mouseY) {
         int size = page == Page.NAME ? 0 : picks(entry);
-        for (int row = 0; row < FilterMenu.PICK_ROWS && scroll + row < size; row++) {
-            if (over(mouseX, mouseY, FilterMenu.pickRow(row))) {
+        for (int row = 0; row < pickRows() && scroll + row < size; row++) {
+            if (over(mouseX, mouseY, pickRow(row))) {
                 return scroll + row;
             }
         }
@@ -1190,7 +1247,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         gone = 0;
         first = at < 0 ? first : Math.clamp(first, Math.max(0, at - FilterMenu.ROWS + 1), at);
         setFocused(null);
-        // What a new tag, mod or name entry needs first is which one.
+        // What a new entry for a tag, a mod, a name or a mob needs first is which one.
         show(at < 0 && next != Page.LIST && next != Page.ITEM ? Drawer.PICK : Drawer.NONE);
     }
 

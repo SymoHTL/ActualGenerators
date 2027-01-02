@@ -17,7 +17,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -32,9 +31,9 @@ import java.util.List;
  *
  * <p>The list is the filter read at a glance: each row is the entry's picture and name, whether it lets its match
  * through or stops it, an arrow for each thing it counts for, its numbers, and a cross that removes it. A click on a
- * row opens the entry at the right, where its switches and its own Keep and Amount are; with none open the four ways to
- * add one stand there: an item, a tag, a mod or a name. Three things take the list's place while they are open, since
- * they need its width: what there is to <b>pick</b> from for a tag, a mod or a name, an item's <b>data</b> as text,
+ * row opens the entry at the right, where its switches and its own Keep and Amount are; with none open the five ways to
+ * add one stand there: an item, a tag, a mod, a name or a mob ({@link Way}). Three things take the list's place while they are open, since
+ * they need its width: what there is to <b>pick</b> from for a tag, a mod, a name or a mob, an item's <b>data</b> as text,
  * and the further conditions under <b>More</b> ({@link FilterTermsLayout}). Which of them is open is the screen's
  * matter, over this one menu.
  *
@@ -67,6 +66,21 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     public static final int PRESS_ENCHANTED = PRESS_WRITTEN - 1;
     public static final int PRESS_ENCHANTED_BACK = PRESS_WRITTEN - 2;
 
+    /** How an entry is added. A mob becomes an entry for its egg, or for its id where it has none, so it is no kind of entry. */
+    public enum Way {
+        ITEM, TAG, MOD, NAME, MOB;
+
+        /** By which an entry of that kind is added and opened. */
+        public static Way of(FilterContents.Kind kind) {
+            return switch (kind) {
+                case TAG -> TAG;
+                case MOD -> MOD;
+                case NAME -> NAME;
+                case EXACT, DAMAGED, ENCHANTED -> ITEM;
+            };
+        }
+    }
+
     public static final int WIDTH = 296;
     public static final int HEIGHT = 240;
 
@@ -74,14 +88,14 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
 
     /** Under the entries, and under what is picked from or written while that is open. */
     public static final MachineLayout.Box LIST_GLASS = new MachineLayout.Box("list's glass", 5, 25, 168, 128);
-    /** Under the open entry; with none open, under the four ways to add one. */
+    /** Under the open entry; with none open, under the ways to add one. */
     public static final MachineLayout.Box ENTRY_GLASS = new MachineLayout.Box("entry's glass", 176, 25, 115, 211);
     public static final MachineLayout.Box PLAYER_GLASS = new MachineLayout.Box("player's glass", 5, 155, 168, 81);
 
     // ------------------------------------------------------------------ the header and the ear
 
     public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 27, 8, 152, 9);
-    /** While an entry is open: closes it for the four ways to add one, which stand there otherwise. */
+    /** While an entry is open: closes it for the ways to add one, which stand there otherwise. */
     public static final MachineLayout.Box ADD_BUTTON = new MachineLayout.Box("add", 180, 5, 107, 14);
     /** The pad window's Reset tab, the same in the same place: in the bay off the right edge. */
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 6, MachineLayout.BAY_WIDTH, 22);
@@ -96,14 +110,15 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     /** What a list with nothing in it says. */
     public static final MachineLayout.Box EMPTY_LINE = new MachineLayout.Box("empty line", 9, 84, 160, 9);
 
-    // ------------------------------------------------------------------ with no entry open: the four ways to add one
+    // ------------------------------------------------------------------ with no entry open: the five ways to add one
 
     public static final MachineLayout.Box ADD_TITLE = new MachineLayout.Box("add title", 180, 31, 107, 9);
     public static final MachineLayout.Box ADD_ITEM_BUTTON = new MachineLayout.Box("add item", 180, 45, 107, 22);
     public static final MachineLayout.Box ADD_TAG_BUTTON = new MachineLayout.Box("add tag", 180, 70, 107, 22);
     public static final MachineLayout.Box ADD_MOD_BUTTON = new MachineLayout.Box("add mod", 180, 95, 107, 22);
     public static final MachineLayout.Box ADD_NAME_BUTTON = new MachineLayout.Box("add name", 180, 120, 107, 22);
-    /** What stands where the four were once the list is full: there is nothing to press then. */
+    public static final MachineLayout.Box ADD_MOB_BUTTON = new MachineLayout.Box("add mob", 180, 145, 107, 22);
+    /** What stands where they were once the list is full: there is nothing to press then. */
     public static final MachineLayout.Box FULL_LINE = new MachineLayout.Box("full line", 180, 45, 107, 9);
     /** Under them: what a click on a row does. */
     private static final int HINT_Y = 212;
@@ -143,6 +158,9 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     public static final int PICK_ROWS = 8;
     private static final int PICK_ROW_Y = 46;
     private static final int PICK_ROW_HEIGHT = 13;
+    /** A mob's row is as high as its egg. */
+    public static final int MOB_ROWS = 6;
+    private static final int MOB_ROW_HEIGHT = 17;
     public static final MachineLayout.Box PICK_BAR = new MachineLayout.Box("pick scrollbar", 167, PICK_ROW_Y, 4, PICK_ROWS * PICK_ROW_HEIGHT - 1);
     /** The entry's components as text to edit, Apply under it, and what came of the last Apply. */
     public static final MachineLayout.Box DATA_BOX = new MachineLayout.Box("data box", 8, 28, 156, 104);
@@ -189,7 +207,12 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         return new MachineLayout.Box("pick row " + row, 8, PICK_ROW_Y + row * PICK_ROW_HEIGHT, 157, PICK_ROW_HEIGHT - 1);
     }
 
-    /** One line of what an entry with nothing in it yet asks for, and of the hint under the four ways to add one. */
+    /** One mob to pick from, its egg before its name. */
+    public static MachineLayout.Box mobRow(int row) {
+        return new MachineLayout.Box("mob row " + row, 8, PICK_ROW_Y + row * MOB_ROW_HEIGHT, 157, MOB_ROW_HEIGHT - 1);
+    }
+
+    /** One line of what an entry with nothing in it yet asks for, and of the hint under the ways to add one. */
     public static MachineLayout.Box hint(int line, boolean ofAnEntry) {
         return new MachineLayout.Box("hint " + line, 180, (ofAnEntry ? 54 : HINT_Y) + line * 10, 107, 9);
     }
@@ -201,10 +224,10 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
 
     // ------------------------------------------------------------------ what is there in which state, for the layout tests
 
-    /** With no entry open: the list, and the four ways to add one. */
+    /** With no entry open: the list, and the five ways to add one. */
     public static List<MachineLayout.Box> chrome() {
         List<MachineLayout.Box> boxes = listChrome();
-        boxes.addAll(List.of(ADD_TITLE, ADD_ITEM_BUTTON, ADD_TAG_BUTTON, ADD_MOD_BUTTON, ADD_NAME_BUTTON, hint(0, false), hint(1, false)));
+        boxes.addAll(List.of(ADD_TITLE, ADD_ITEM_BUTTON, ADD_TAG_BUTTON, ADD_MOD_BUTTON, ADD_NAME_BUTTON, ADD_MOB_BUTTON, hint(0, false), hint(1, false)));
         return boxes;
     }
 
@@ -218,7 +241,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     /** With no entry on it: no rows, no scrollbar, no Reset tab, one line saying so. */
     public static List<MachineLayout.Box> emptyChrome() {
         return new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, EMPTY_LINE, ADD_TITLE, ADD_ITEM_BUTTON, ADD_TAG_BUTTON,
-                ADD_MOD_BUTTON, ADD_NAME_BUTTON));
+                ADD_MOD_BUTTON, ADD_NAME_BUTTON, ADD_MOB_BUTTON));
     }
 
     /** Beside the list, an open entry with everything it has; an empty one is new, with nothing written into it yet. */
@@ -235,6 +258,17 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         boxes.addAll(List.of(PICK_BOX, PICK_BAR));
         for (int row = 0; row < PICK_ROWS; row++) {
             boxes.add(pickRow(row));
+        }
+        return boxes;
+    }
+
+    /** A new entry with the mobs to pick from. */
+    public static List<MachineLayout.Box> mobChrome() {
+        List<MachineLayout.Box> boxes = headChrome();
+        boxes.addAll(openEntry(FilterContents.Entry.EMPTY));
+        boxes.addAll(List.of(PICK_BOX, PICK_BAR));
+        for (int row = 0; row < MOB_ROWS; row++) {
+            boxes.add(mobRow(row));
         }
         return boxes;
     }
@@ -371,13 +405,14 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         return contents().size() > 0;
     }
 
-    /** On the button that adds an entry of that kind. */
-    public static Icons.Icon picture(FilterContents.Kind kind) {
-        return switch (kind) {
+    /** On the button that adds an entry that way; a mob's also stands where its egg would be if it had one. */
+    public static Icons.Icon picture(Way way) {
+        return switch (way) {
+            case ITEM -> Icons.ITEM;
             case TAG -> Icons.TAG;
             case MOD -> Icons.MOD;
             case NAME -> Icons.NAME;
-            case EXACT, DAMAGED, ENCHANTED -> Icons.ITEM;
+            case MOB -> Icons.ALL_MOBS;
         };
     }
 
@@ -409,7 +444,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     private final Inventory playerInventory;
     private final int hostSlot;
     /** The block's own slot, for a Filter in a block: the last one of the window, which no click reaches. */
-    private final @Nullable Slot blockSlot;
+    private final @Nullable HeldSlot blockSlot;
     /** Server side, for a Filter in a block: the block's window it was opened from. */
     private final @Nullable FilterHost host;
     /** Server side, for a Filter in a block: the stack the window shows, and the list that was on it. */
@@ -434,8 +469,9 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         this.hostSlot = hostSlot;
         this.host = host;
         PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y, hostSlot);
-        this.blockSlot = hostSlot == IN_A_BLOCK ? addSlot(new HeldSlot(filters, filterSlot)) : null;
+        this.blockSlot = hostSlot == IN_A_BLOCK ? new HeldSlot(filters, filterSlot) : null;
         if (blockSlot != null) {
+            addSlot(blockSlot);
             show(blockSlot.getItem());
         }
         this.answer = addDataSlot(answers.slot(playerInventory.player));
@@ -454,7 +490,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
      */
     static boolean isOpen(MinecraftServer server, IItemHandler filters, int slot) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player.containerMenu instanceof FilterMenu window && window.host != null && window.blockSlot instanceof HeldSlot open
+            if (player.containerMenu instanceof FilterMenu window && window.host != null && window.blockSlot instanceof BlockSlot open
                     && open.getItemHandler() == filters && open.getSlotIndex() == slot) {
                 return true;
             }
@@ -532,7 +568,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         FilterItem.setContents(written, after);
         show(written);
         if (host != null) {
-            host.writeFilter(blockSlot.getSlotIndex(), written);
+            host.writeFilter(blockSlot.getItemHandler(), blockSlot.getSlotIndex(), written);
         } else {
             blockSlot.set(written);
         }

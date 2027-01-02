@@ -48,8 +48,14 @@ public class MachineTank extends FluidTank {
 
     /** What is in it, onto the item of the block it belongs to. */
     public void putOnItem(DataComponentMap.Builder item) {
-        if (!isEmpty()) {
-            item.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(getFluid())));
+        putOnItem(item, List.of(this));
+    }
+
+    /** The same for a block with several tanks, no two of which ever hold the same fluid. */
+    static void putOnItem(DataComponentMap.Builder item, List<MachineTank> tanks) {
+        List<SimpleFluidContent> held = tanks.stream().filter(tank -> !tank.isEmpty()).map(tank -> SimpleFluidContent.copyOf(tank.getFluid())).toList();
+        if (!held.isEmpty()) {
+            item.set(ModDataComponents.FLUIDS.get(), held);
         }
     }
 

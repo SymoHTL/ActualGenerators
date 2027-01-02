@@ -3,16 +3,16 @@ navigation:
   title: Maschinen für die Welt
   icon: actualgenerators:block_shifter
   position: 70
-translated_from: "0504400f"
+translated_from: "2829bfe7"
 ---
 
 # Maschinen für die Welt
 
-Maschinen für die Welt bearbeiten eine Zone in ihrer Umgebung.
+Diese Maschinen bearbeiten eine Zone in ihrer Umgebung.
 
 | Maschine | Was sie tut |
 |---|---|
-| <ItemLink id="block_shifter" /> | Baut Blöcke ab, setzt sie oder ersetzt sie |
+| <ItemLink id="block_shifter" /> | Baut Blöcke ab, setzt oder ersetzt sie und sammelt Fluide |
 | <ItemLink id="pump" /> | Sammelt Wasser, Lava und andere Fluide |
 | <ItemLink id="harvester" /> | Erntet Feldpflanzen und Bäume und pflanzt sie neu an |
 | <ItemLink id="arc_pylon" /> | Tötet Kreaturen und sammelt ihre Beute und Erfahrung |
@@ -43,8 +43,8 @@ viele Blöcke, Pflanzen oder Lichtbögen die Maschine auf einmal schafft.
 | Netherit | <Number of="world_machines.areaEdgePerTier[4]" unit="Blöcke" /> | ×<Number of="world_machines.atOncePerTier[4]" /> |
 | Ultimativ | <Number of="world_machines.areaEdgePerTier[5]" unit="Blöcke" /> | ×<Number of="world_machines.atOncePerTier[5]" /> |
 
-Stufen-Upgrades ändern die Zeit pro Charge nicht. Geschwindigkeits- und Übertaktungs-Upgrades verkürzen sie. Eine größere Charge
-verbraucht mehr Energie pro Tick.
+Stufen-Upgrades ändern die Zeit pro Charge nicht, Geschwindigkeits- und Übertaktungs-Upgrades verkürzen sie. Größere Chargen
+verbrauchen mehr Energie pro Tick.
 
 ## Filter
 
@@ -53,19 +53,21 @@ Filter bearbeitet sie alles. Klicke mit rechts auf den Filter im Slot, um ihn zu
 
 | Maschine | Was in den Filter kommt |
 |---|---|
-| Blockversetzer | Blöcke zum Abbauen (**In**) und zum Setzen (**Out**) |
+| Blockversetzer | Blöcke zum Abbauen (**In**) und Setzen (**Out**), Fluide zum Sammeln |
 | Pumpe | Das Fluid oder ein Eimer davon |
-| Erntemaschine | Die Pflanze, ihr Samen oder ihr Ertrag. Bei einem Baum der Stamm oder der Setzling |
-| Lichtbogenmast | Das Spawn-Ei der Kreatur |
+| Erntemaschine | Pflanze, Samen oder Ertrag, beim Baum Stamm oder Setzling |
+| Lichtbogenmast | Die Kreatur (Knopf **Kreatur**) |
 
-Nimm einen Filter in die Hand, schleiche und klicke mit rechts auf einen Block oder eine Kreatur. So kommt der Block
-oder die Kreatur auf die Liste. Der [Photovore](../generators/photovore.md) und der
+Der zweite Filterslot von Blockversetzer, Erntemaschine und Lichtbogenmast bestimmt, welche Beute sie behalten. **Alle andere
+Beute zerstören sie.**
+
+Du kannst auch einen Filter in die Hand nehmen, schleichen und mit rechts auf einen Block oder eine Kreatur klicken. Der [Photovore](../generators/photovore.md) und der
 [Aufpralldynamo](../generators/impact-dynamo.md) haben ebenfalls einen Filterslot.
 
 ## Ausgabe
 
-Was Maschinen für die Welt sammeln, lagern sie in ihren eigenen Slots oder in ihrem Tank. Schalte **Auto-Ausgang** ein, um es in
-Truhen, Tanks oder Rohre neben der Maschine zu leiten.
+Was sie sammeln, lagern sie in ihren eigenen Slots oder Tanks. Schalte **Auto-Ausgang** ein, um es in Truhen, Tanks oder Rohre
+daneben zu leiten.
 
 ## Geschützte Gebiete
 

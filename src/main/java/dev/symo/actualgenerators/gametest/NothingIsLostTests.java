@@ -74,8 +74,9 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /**
- * No item is ever lost: the ways an item, or what is in or on it, was gone without anybody having used it. The one thing that may do that is
- * a black hole, and only to what it eats ({@link BlackHoleTests#aHoleLeavesWhatItsOwnerMayNotBreak}).
+ * No item is ever lost: the ways an item, or what is in or on it, was gone without anybody having used it. Two things may do that: a black
+ * hole, and only to what it eats ({@link BlackHoleTests#aHoleLeavesWhatItsOwnerMayNotBreak}), and a machine with a Filter in the slot for its
+ * drops, and only to what that turns down ({@link KeptFilterTests#whatItTurnsDownIsGoneAndTheRestIsKept}).
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)

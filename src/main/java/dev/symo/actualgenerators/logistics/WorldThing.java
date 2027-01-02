@@ -50,6 +50,12 @@ public final class WorldThing {
         return thing.andItem(new ItemStack(fluid.getBucket()));
     }
 
+    /** Whether an entry is about a fluid, whichever there are. */
+    static Predicate<FilterContents.Entry> aboutAFluid() {
+        List<WorldThing> all = BuiltInRegistries.FLUID.stream().filter(fluid -> fluid.isSource(fluid.defaultFluidState())).map(WorldThing::ofFluid).toList();
+        return entry -> all.stream().anyMatch(fluid -> fluid.fits(entry));
+    }
+
     public static WorldThing ofMob(EntityType<?> kind) {
         WorldThing thing = new WorldThing();
         thing.itself.add(ThingNames.of(EntityType.getKey(kind), kind::getDescription));

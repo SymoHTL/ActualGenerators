@@ -68,7 +68,7 @@ public class VoidAddOnMenu extends AddOnMenu {
 
     private VoidAddOnMenu(int containerId, Inventory playerInventory, StoreAddOnBlockEntity addOn, ContainerData data) {
         super(ModMenus.VOID_ADD_ON.get(), containerId, addOn, data);
-        addSlot(new HatchMenu.FilterSlot(addOn.filter(), FILTER_SLOT.x() + 1, FILTER_SLOT.y() + 1));
+        addSlot(new MachineMenu.FilterSlot(addOn.filter(), FILTER_SLOT, false, null));
         addPlayerSlots(playerInventory);
     }
 

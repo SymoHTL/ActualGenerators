@@ -9,6 +9,7 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -16,6 +17,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,8 +32,8 @@ import java.util.Set;
  * everything that hangs on a tool in a hand works as it does there, whichever mod it is from.
  *
  * <p>Whatever joins the world as an item meanwhile is the machine's: what the block drops once every mod has had its say, and what a
- * tool throws down itself. So is what ends up with the stand-in, which nobody would ever get back. Experience is taken and given to nobody, for the
- * machine has never given any.
+ * tool throws down itself. So is what ends up with the stand-in, which nobody would ever get back, and the experience: a block says
+ * how much it gives before the orbs are made, and what else of it joins the world is taken as an orb.
  *
  * <p>A tool that takes more than the one block asks for each of the others, and is told no for what the machine would not take itself
  * ({@link BlockShifterBlockEntity#takesAlong}); that comes before any claim is asked. Server thread only.
@@ -51,6 +53,7 @@ final class ToolAtWork {
     /** The other blocks it was allowed, as they stood then. */
     private final Map<BlockPos, BlockState> others = new LinkedHashMap<>();
     private boolean took;
+    private int points;
     private ItemStack tool;
 
     private ToolAtWork(BlockShifterBlockEntity machine, ServerLevel level, BlockPos hit, ItemStack tool) {
@@ -129,6 +132,11 @@ final class ToolAtWork {
         return drops;
     }
 
+    /** The points of experience it gave. */
+    int points() {
+        return points;
+    }
+
     /** Where other blocks went with it. */
     Set<BlockPos> others() {
         return others.keySet();
@@ -157,6 +165,16 @@ final class ToolAtWork {
         }
     }
 
+    /** Before there is an orb of it: one that lies there already would take it in, and lie there still. Last of all, as the drops. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void onBlockDrops(BlockDropsEvent event) {
+        ToolAtWork work = now;
+        if (work != null && event.getLevel() == work.level && work.level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
+            work.points += event.getDroppedExperience();
+            event.setDroppedExperience(0);
+        }
+    }
+
     /** Last of all: what another mod takes for itself never gets here. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onJoin(EntityJoinLevelEvent event) {
@@ -168,7 +186,8 @@ final class ToolAtWork {
         if (event.getEntity() instanceof ItemEntity item) {
             work.drops.add(item.getItem().copy());
             event.setCanceled(true);
-        } else if (event.getEntity() instanceof ExperienceOrb) {
+        } else if (event.getEntity() instanceof ExperienceOrb orb) {
+            work.points += orb.getValue();
             event.setCanceled(true);
         }
     }

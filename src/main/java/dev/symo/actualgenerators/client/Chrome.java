@@ -126,6 +126,15 @@ final class Chrome {
         graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
     }
 
+    /** A small sign in the corner of a slot, on a dark ground: over the item that lies there, and on the empty slot alike. */
+    static void sign(GuiGraphics graphics, int left, int top, MachineLayout.Box box, Icons.Icon icon) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, Layers.ON_SLOT);
+        Paint.fill(graphics, left + box.x(), top + box.y(), box.width(), box.height(), WindowColours.PANEL);
+        glyph(graphics, icon, left + box.x() + 1, top + box.y() + 1, WindowColours.INK_LIGHT);
+        graphics.pose().popPose();
+    }
+
     /** The pencil on an item that a click there opens: over the item, on a dark ground that lights under the mouse. */
     static void pencil(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int mouseX, int mouseY) {
         graphics.pose().pushPose();

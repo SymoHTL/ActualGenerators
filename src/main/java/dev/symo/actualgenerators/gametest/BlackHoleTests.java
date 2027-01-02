@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.gametest.HoleRigs.Place;
 import dev.symo.actualgenerators.hole.BlackHoleEntity;
 import dev.symo.actualgenerators.hole.BlackHoles;
 import dev.symo.actualgenerators.hole.CellShape;
+import dev.symo.actualgenerators.hole.HoleFare;
 import dev.symo.actualgenerators.hole.HoleLook;
 import dev.symo.actualgenerators.hole.HoleMass;
 import dev.symo.actualgenerators.hole.Shell;
@@ -19,6 +20,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
@@ -31,9 +33,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.common.NeoForge;
@@ -278,6 +282,10 @@ public final class BlackHoleTests {
         ItemEntity far = HoleRigs.floating(level, middle.add(0, 0, 7), new ItemStack(Items.DIAMOND));
         ItemEntity matter = HoleRigs.floating(level, middle.add(1, 0, 0), new ItemStack(ModItems.EXOTIC_MATTER.get()));
         Zombie zombie = EntityType.ZOMBIE.create(level);
+        // What it drops would be eaten too, as one or two things more.
+        CompoundTag bare = new CompoundTag();
+        bare.putString("DeathLootTable", BuiltInLootTables.EMPTY.location().toString());
+        zombie.readAdditionalSaveData(bare);
         zombie.moveTo(middle.x - 4, middle.y, middle.z, 0, 0);
         zombie.setPersistenceRequired();
         level.addFreshEntity(zombie);
@@ -343,14 +351,18 @@ public final class BlackHoleTests {
     /**
      * Every block there is that nobody can break, that the game or a pack lists as not to be blown up, or that no blast gets through: each stands
      * in the reach of a hole, and each stands there afterwards. It is not even asked about, and counts as nothing eaten. Obsidian is eaten.
+     * One of another mod that works by itself is only asked about: it may take away what stands beside it, as Oritech's own black hole does.
      */
     @GameTest(template = EMPTY, timeoutTicks = 500, batch = "hole_spares")
     public static void nothingThatIsMeantToStandIsEaten(GameTestHelper helper) {
         Place place = Place.at(helper, -80_000, -80_700);
         ServerLevel level = helper.getLevel();
-        List<Block> meant = BuiltInRegistries.BLOCK.stream().filter(block -> block.defaultBlockState().getDestroySpeed(level, place.middle()) < 0
+        List<Block> all = BuiltInRegistries.BLOCK.stream().filter(block -> block.defaultBlockState().getDestroySpeed(level, place.middle()) < 0
                 || block.defaultBlockState().is(BlockTags.WITHER_IMMUNE) || block.getExplosionResistance() >= Blocks.BEDROCK.getExplosionResistance()).toList();
+        List<Block> meant = all.stream().filter(block -> !(block instanceof EntityBlock)
+                || BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)).toList();
         helper.assertTrue(meant.size() >= 15 && meant.contains(Blocks.REINFORCED_DEEPSLATE) && meant.contains(Blocks.BEDROCK), "the rig: blocks that are meant to stand, " + meant);
+        helper.assertValueEqual(all.stream().filter(block -> !HoleFare.isSpared(level, place.middle(), block.defaultBlockState())).toList(), List.of(), "what a hole would eat");
         // Two blocks apart, so that none of them is told of another one that goes.
         List<BlockPos> places = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(place.middle().offset(-8, -8, -8), place.middle().offset(8, 8, 8))) {

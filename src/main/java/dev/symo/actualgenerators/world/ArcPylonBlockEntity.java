@@ -17,7 +17,6 @@ import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModFluids;
 import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -53,8 +52,6 @@ import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -167,7 +164,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
                 () -> ServerConfig.valueOr(ServerConfig.PYLON_CAPACITY, 400_000),
                 () -> ServerConfig.valueOr(ServerConfig.PYLON_TRANSFER, 5_000),
                 SideConfig.of(IoMode.OUTPUT, IoMode.OUTPUT, IoMode.INPUT), GATHERED, true);
-        tank.setValidator(stack -> stack.is(ModFluids.LIQUID_EXPERIENCE.source().get()));
+        tank.setValidator(Experience::isIt);
     }
 
     // ------------------------------------------------------------------ balance
@@ -193,6 +190,11 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     }
 
     // ------------------------------------------------------------------ the area and the mode
+
+    @Override
+    protected boolean sortsItsDrops() {
+        return true;
+    }
 
     @Override
     protected WorkArea firstArea(Direction front) {
@@ -587,12 +589,12 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return ++cries > CRIES_A_TICK;
     }
 
-    /** Past the faces, then into the slots; what neither takes comes back. */
+    /** Past the faces, then into the slots; what neither takes comes back. What the Filter for its drops turns down is gone. */
     private ItemStack bringIn(ItemStack stack) {
-        return ItemHandlerHelper.insertItemStacked(outputs, handOn(stack), false);
+        return keeps(stack) ? ItemHandlerHelper.insertItemStacked(outputs, handOn(stack), false) : ItemStack.EMPTY;
     }
 
-    /** Whether all of it went past the faces or into the slots; what did not lies on the ground for this pylon. */
+    /** Whether nothing of it is left over; what is lies on the ground for this pylon. */
     private boolean take(ItemEntity drop) {
         ItemStack left = bringIn(drop.getItem().copy());
         if (left.isEmpty()) {
@@ -613,28 +615,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     public static void onExperience(LivingExperienceDropEvent event) {
         ArcPylonBlockEntity pylon = catcherOf(event.getEntity());
         if (pylon != null) {
-            event.setDroppedExperience(event.getDroppedExperience() - pylon.store(event.getDroppedExperience()));
+            event.setDroppedExperience(event.getDroppedExperience() - Experience.store(pylon.tank, event.getDroppedExperience(), pylon::handOn));
         }
-    }
-
-    /**
-     * Points of experience past the faces and then into the tank, as many as go; how many went. The tank has to have room for one:
-     * a neighbour that takes part of a point leaves the rest of it to the tank, and no point is halved.
-     */
-    private int store(int points) {
-        int unit = experienceUnit();
-        if (points <= 0 || tank.room() < unit) {
-            return 0;
-        }
-        int offered = Math.min(points, Integer.MAX_VALUE / unit) * unit;
-        FluidStack left = handOn(new FluidStack(ModFluids.LIQUID_EXPERIENCE.source().get(), offered));
-        int gone = offered - left.getAmount();
-        int kept = Math.min(left.getAmount(), tank.room());
-        kept -= (gone + kept) % unit;
-        if (kept > 0) {
-            tank.fill(left.copyWithAmount(kept), IFluidHandler.FluidAction.EXECUTE);
-        }
-        return (gone + kept) / unit;
     }
 
     /**
@@ -669,13 +651,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     /** The whole tank as experience for whoever clicked it; false when there is not a point in it. */
     public boolean drink(Player player) {
-        int points = tank.getFluidAmount() / experienceUnit();
-        if (points <= 0) {
-            return false;
-        }
-        tank.drain(points * experienceUnit(), IFluidHandler.FluidAction.EXECUTE);
-        player.giveExperiencePoints(points);
-        return true;
+        return Experience.drink(tank, player);
     }
 
     // ------------------------------------------------------------------ for its window and the tests

@@ -11,7 +11,7 @@ World machines work in an area of the world around them.
 
 | Machine | What it does |
 |---|---|
-| <ItemLink id="block_shifter" /> | Breaks, places or replaces blocks |
+| <ItemLink id="block_shifter" /> | Breaks, places or replaces blocks and collects fluids |
 | <ItemLink id="pump" /> | Collects water, lava and other fluids |
 | <ItemLink id="harvester" /> | Harvests crops and trees and replants them |
 | <ItemLink id="arc_pylon" /> | Kills mobs and collects their drops and experience |
@@ -51,10 +51,13 @@ works on everything. Right-click the Filter in the slot to change it.
 
 | Machine | What to add to the Filter |
 |---|---|
-| Block Shifter | Blocks to break (**In**) and to place (**Out**) |
+| Block Shifter | Blocks to break (**In**) and to place (**Out**), and fluids to collect |
 | Pump | The fluid, or a bucket of it |
 | Harvester | The plant, its seed or its drops. For a tree, its log or sapling |
-| Arc Pylon | The spawn egg of the mob |
+| Arc Pylon | The mob, from the list behind the **Mob** button |
+
+The second Filter slot of the Block Shifter, Harvester and Arc Pylon controls which drops they keep. **They destroy all
+other drops.**
 
 Sneak and right-click a block or a mob with a Filter in your hand to add it to the list. The
 [Photovore](../generators/photovore.md) and the [Impact Dynamo](../generators/impact-dynamo.md) have a Filter slot too.

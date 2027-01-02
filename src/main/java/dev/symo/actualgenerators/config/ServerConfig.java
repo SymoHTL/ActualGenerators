@@ -210,6 +210,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue SHIFTER_BLOCKS_OF_A_BOOK;
     public static final ModConfigSpec.LongValue SHIFTER_CAPACITY;
     public static final ModConfigSpec.IntValue SHIFTER_TRANSFER;
+    public static final ModConfigSpec.IntValue SHIFTER_TANK;
 
     public static final ModConfigSpec.IntValue HARVESTER_ENERGY_TIER;
     public static final ModConfigSpec.IntValue HARVESTER_TICKS;
@@ -1166,6 +1167,9 @@ public final class ServerConfig {
 
         BUILDER.comment("FE/t each face may move, before energy upgrades.");
         SHIFTER_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment("mB each of its two tanks holds, the one for fluids and the one for experience, before batch upgrades.");
+        SHIFTER_TANK = BUILDER.defineInRange("tank", 16_000, 1_000, 16_000_000);
 
         BUILDER.pop();
 

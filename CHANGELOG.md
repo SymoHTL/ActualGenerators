@@ -48,7 +48,8 @@ The game's text and the guide are in English and German, numbers included ("1,00
   as lava and what is dropped into it as lava does, lights nothing and leaves water alone.
 - Four machines that work in a box of the world, its size and offset set for each axis and drawn
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
-  Silk Touch or Fortune book, which an Ultimate Tier Upgrade never uses up), the **Pump** (draws from a pool that never runs dry and leaves it, or
+  Silk Touch or Fortune book, which an Ultimate Tier Upgrade never uses up; what ores give a player as experience goes into a
+  tank as Liquid Experience, and with its Fluids button on it takes the source blocks of its area into a second one), the **Pump** (draws from a pool that never runs dry and leaves it, or
   drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
   tick, fells whole trees, mangroves with their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
@@ -94,11 +95,14 @@ The game's text and the guide are in English and German, numbers included ("1,00
   Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
+- The Block Shifter, the Harvester and the Arc Pylon have a second slot for a Filter, for their drops: what it does not allow is
+  destroyed, and experience is always kept.
 - Every item and fluid hatch has a slot for a Filter, and so have the Block Shifter, the Pump, the Harvester, the Arc Pylon, the
   Photovore and the Impact Dynamo: what the Filter does not allow is left alone. The Filter opens in its slot with a right click.
 - The Block Shifter has a slot for a tool, beside the one for a book. It breaks blocks with it as a hand does, with its enchantments and
   all it does by itself, wears it by as much, stops before it breaks and charges one that runs on FE.
-- A Filter used while sneaking on a block that holds nothing, or on a mob, puts that block or mob on its list.
+- A Filter used while sneaking on a block that holds nothing, or on a mob, puts that block or mob on its list. Its window also has a
+  list of every mob to pick from, with a search by name and id.
 - The **Wrench** turns a machine and, used while sneaking, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.

@@ -48,7 +48,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.ENERGY_INJECTOR.get());
         dropSelf(ModBlocks.CRYSTAL_CHARGER.get());
         add(ModBlocks.RESONANCE_CRUSHER.get(), block -> itselfCarrying(block, ModDataComponents.CALIBRATIONS.get()));
-        add(ModBlocks.BLOCK_SHIFTER.get(), block -> itselfCarrying(block, ModDataComponents.CALIBRATIONS.get()));
+        add(ModBlocks.BLOCK_SHIFTER.get(), block -> itselfCarrying(block, ModDataComponents.CALIBRATIONS.get(), ModDataComponents.FLUIDS.get()));
         dropSelf(ModBlocks.HARVESTER.get());
         add(ModBlocks.PUMP.get(), this::itselfWithItsFluid);
         add(ModBlocks.ARC_PYLON.get(), this::itsFootWithItsFluid);

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import net.minecraft.locale.Language;
+import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
@@ -45,6 +46,16 @@ public final class WorldAnswers {
     public boolean ask(Object kind, PadAction action, WorldThing thing) {
         boolean answer = contents.allows(thing, action);
         known.computeIfAbsent(action, none -> new HashMap<>()).put(kind, answer);
+        return answer;
+    }
+
+    /**
+     * The same about a fluid, for a machine that is there for blocks and takes fluids as well: an entry for a block says nothing of fluids, so without
+     * one that names a fluid every one of them may go in. Asks each entry about each fluid there is, once for each kind of fluid met.
+     */
+    public boolean askBesideBlocks(Fluid fluid, PadAction action) {
+        boolean answer = contents.allows(WorldThing.ofFluid(fluid), action, WorldThing.aboutAFluid());
+        known.computeIfAbsent(action, none -> new HashMap<>()).put(fluid, answer);
         return answer;
     }
 

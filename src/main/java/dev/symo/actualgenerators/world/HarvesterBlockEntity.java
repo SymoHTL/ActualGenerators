@@ -427,8 +427,14 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     }
 
     @Override
+    protected boolean sortsItsDrops() {
+        return true;
+    }
+
+    /** What a Filter throws away needs no room, so with one it finds out at the plant. */
+    @Override
     protected Halt whyNotStart() {
-        return Movers.hasRoom(outputs) ? Halt.NONE : Halt.NO_ROOM;
+        return throwsDropsAway() || Movers.hasRoom(outputs) ? Halt.NONE : Halt.NO_ROOM;
     }
 
     @Override
@@ -570,17 +576,34 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
                 harvest.removeIf(ItemStack::isEmpty);
             }
         }
-        if (!hasRoomFor(harvest)) {
+        List<ItemStack> kept = keptOf(harvest);
+        if (!hasRoomFor(kept)) {
             return Outcome.NO_ROOM;
         }
         Outcome whyNot = whyNotTake(level, placer, pos, state);
         if (whyNot != null) {
             return whyNot;
         }
-        collect(harvest);
+        if (kept != harvest) {
+            learnWhatGrowsHere(harvest);
+        }
+        collect(kept);
         // Roots, leaves and kelp stand in water, which stays.
         level.setBlock(pos, after.isAir() ? state.getFluidState().createLegacyBlock() : after, Block.UPDATE_ALL);
         return Outcome.DONE;
+    }
+
+    /** A sapling that is thrown away still says what the tree grew from, where neither its place nor its leaves do. */
+    private void learnWhatGrowsHere(List<ItemStack> harvest) {
+        if (fellingFrom == null || sapling != null) {
+            return;
+        }
+        for (ItemStack stack : harvest) {
+            if (isSapling(stack, null)) {
+                sapling = BuiltInRegistries.BLOCK.getKey(((BlockItem) stack.getItem()).getBlock());
+                return;
+            }
+        }
     }
 
     /** What a bush drops, without the bush where there is anything else. One planted with its berry, as the game's own, has no item but that. */

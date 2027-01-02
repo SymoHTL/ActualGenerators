@@ -85,14 +85,15 @@ public final class FrozenIdTests {
             "machine.multiblock.HatchDirection", "machine.multiblock.HatchKind",
             "machine.multiblock.MultiblockControllerBlockEntity$Requirement",
             "machine.multiblock.MultiblockControllerBlockEntity$Walk", "menu.BoxLeft", "menu.DepotMenu$Refusal",
-            "menu.DepotMenu$Take", "menu.FilterTermsLayout$Term", "menu.LogicPadMenu$Held", "menu.LogicPadMenu$Part",
+            "menu.DepotMenu$Take", "menu.FilterMenu$Way", "menu.FilterTermsLayout$Term", "menu.LogicPadMenu$Held", "menu.LogicPadMenu$Part",
             "menu.NetworkOverviewMenu$Tab", "menu.PadWindowText$Align", "menu.PadWindowText$Tone",
             "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.BeamNews$What", "processing.BlastMode",
             "processing.ChemicalPlantBlockEntity$Note", "processing.DrillingRigBlockEntity$MapState",
             "processing.ParticleColliderBlockEntity$Foretold",
             "processing.PlantShape$Part", "recipe.Calculator$Act", "recipe.Calculator$Tab", "recipe.ChemicalRecipe$Kind",
             "recipe.ChemicalRecipe$Outcome",
-            "registry.ModOres$Pick", "stats.Range", "storage.CraftingGrid$State", "storage.StorageRing", "storage.StoreAddOn", "world.SearchingMachineBlockEntity$Outcome");
+            "registry.ModOres$Pick", "stats.Range", "storage.CraftingGrid$State", "storage.StorageRing", "storage.StoreAddOn", "world.FluidSource$Taken",
+            "world.SearchingMachineBlockEntity$Outcome");
     private static final String HEADER = """
             # Every id of Actual Generators a world keeps by name: one line a registered id
             # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")

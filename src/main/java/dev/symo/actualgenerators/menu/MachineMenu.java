@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.KeptFilter;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -15,7 +16,6 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import dev.symo.actualgenerators.stats.CountedBlock;
 import net.minecraft.core.BlockPos;
@@ -107,6 +107,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int BUTTON_STATISTICS = 4;
     /** Opens the Filter in its slot, which stays there ({@link #opensFilter}). */
     public static final int BUTTON_FILTER = 5;
+    /** The same for the Filter that says which drops it keeps. */
+    public static final int BUTTON_KEPT_FILTER = 6;
     /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}: the face's mode one on. See {@link #sideButton}. */
     public static final int BUTTON_SIDES_START = 100;
     /** The same faces, the mode one back: a right click. */
@@ -138,8 +140,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     private final DataSlot answer;
     private int upgradeSlotCount;
     private int tierSlotCount;
-    /** The slot for the block's Filter, in the window of one that has it. */
-    private @Nullable FilterSlot filterSlot;
+    /** The slots for the block's Filters, in the window of one that has any: what it works on, and after it what of its drops it keeps. */
+    private final List<FilterSlot> filterSlots = new ArrayList<>(2);
     /**
      * Whether the upgrade panel is out. A screen's own business: the server never hears of it
      * and keeps it true, so a layout test sees the panel and a slot's rules are the same with
@@ -159,7 +161,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         this.access = ContainerLevelAccess.create(machine.getLevel(), machine.getBlockPos());
 
         addMachineSlots();
-        addFilterSlot();
+        addFilterSlots();
         addUpgradeSlots();
         addTierSlot();
         PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, windowHeight() - PLAYER_INVENTORY_UP,
@@ -176,24 +178,52 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     // ------------------------------------------------------------------ the Filter
 
-    /** The slot for the block's one Filter, after the machine's own slots and before the upgrades. */
+    /** A slot for one of the block's Filters, after the machine's own slots and before the upgrades. */
     public static final class FilterSlot extends MachineSlot {
-        FilterSlot(IItemHandler handler, int x, int y) {
-            super(handler, 0, x, y);
+        private final boolean kept;
+        private final @Nullable Icons.Icon sign;
+
+        FilterSlot(IItemHandler handler, MachineLayout.Box frame, boolean kept, @Nullable Icons.Icon sign) {
+            super(handler, 0, frame.x() + 1, frame.y() + 1);
+            this.kept = kept;
+            this.sign = sign;
+        }
+
+        /** Whether it is the one for the Filter that says which drops are kept. */
+        public boolean isForDrops() {
+            return kept;
+        }
+
+        /** The button that opens the Filter in it. */
+        public int button() {
+            return kept ? BUTTON_KEPT_FILTER : BUTTON_FILTER;
+        }
+
+        /** What tells one slot from the other, on the empty one and on the Filter in it alike; null where there is but one. */
+        public @Nullable Icons.Icon sign() {
+            return sign;
+        }
+
+        /** The corner of the slot the sign stands in. */
+        public MachineLayout.Box signBox() {
+            return new MachineLayout.Box(kept ? "kept filter sign" : "filter sign", x, y, 9, 9);
         }
 
         /** The pencil on the Filter that lies here: a click on it opens the Filter, as a right click on the slot does. */
         public MachineLayout.Box pencil() {
-            return new MachineLayout.Box("filter pencil", x + 7, y + 7, 9, 9);
+            return new MachineLayout.Box(kept ? "kept filter pencil" : "filter pencil", x + 7, y + 7, 9, 9);
         }
     }
 
-    private void addFilterSlot() {
+    private void addFilterSlots() {
+        KeptFilter drops = machine.keptFilter();
         if (machine.filterSlot() instanceof IItemHandler filters) {
-            MachineLayout.Box frame = filterSlotBox();
-            filterSlot = new FilterSlot(filters, frame.x() + 1, frame.y() + 1);
-            addSlot(filterSlot);
+            filterSlots.add(new FilterSlot(filters, filterSlotBox(), false, drops == null ? null : Icons.SMALL_TARGET));
         }
+        if (drops != null) {
+            filterSlots.add(new FilterSlot(drops, keptFilterSlotBox(), true, Icons.SMALL_ITEM));
+        }
+        filterSlots.forEach(this::addSlot);
     }
 
     /** Where the Filter's slot stands: first in the bottom row, where nothing else of a machine does. */
@@ -201,26 +231,54 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return new MachineLayout.Box("filter slot", MachineLayout.column(0), MachineLayout.row(3), MachineLayout.PITCH, MachineLayout.PITCH);
     }
 
+    /** The one for the drops: right beside it. */
+    private MachineLayout.Box keptFilterSlotBox() {
+        MachineLayout.Box first = filterSlotBox();
+        return new MachineLayout.Box("kept filter slot", first.x() + MachineLayout.PITCH, first.y(), first.width(), first.height());
+    }
+
+    /** Every slot for a Filter, in the order a shift-click fills them. */
+    public List<FilterSlot> filterSlots() {
+        return filterSlots;
+    }
+
     /** The slot for the block's Filter; null in the window of a block that has none. */
     public @Nullable FilterSlot filterSlot() {
-        return filterSlot;
+        return slotFor(BUTTON_FILTER);
     }
 
-    /** What the empty slot says it is for: its name, and what a Filter says to this machine. */
-    public List<Component> filterSlotHint() {
-        return List.of(ModItems.FILTER.get().getDescription(), Component.translatable("gui.actualgenerators.filter_slot."
-                + BuiltInRegistries.BLOCK.getKey(machineBlock()).getPath()).withStyle(ChatFormatting.GRAY));
+    /** The slot for the Filter that says which drops it keeps; null in the window of a block that has none. */
+    public @Nullable FilterSlot keptFilterSlot() {
+        return slotFor(BUTTON_KEPT_FILTER);
     }
 
-    /** Whether a right click with nothing in the hand opens a Filter: one lies in the slot. */
-    public boolean opensFilter() {
-        return filterSlot != null && filterSlot.getItem().getItem() instanceof FilterItem && getCarried().isEmpty();
+    private @Nullable FilterSlot slotFor(int button) {
+        return filterSlots.stream().filter(slot -> slot.button() == button).findFirst().orElse(null);
+    }
+
+    /**
+     * What the slot is for, said on the empty one and on the Filter in it: what a Filter there says to this machine, and where it has two
+     * slots also how a thing gets onto it. Every line but the first is one row of a tooltip, and the first is two. Nobody is told to put
+     * one where one lies.
+     */
+    public List<Component> filterSlotHint(FilterSlot slot) {
+        String key = "gui.actualgenerators.filter_slot." + (slot.isForDrops() ? "kept" : BuiltInRegistries.BLOCK.getKey(machineBlock()).getPath());
+        List<Component> lines = new ArrayList<>(List.of(Component.translatable(slot.hasItem() ? key + ".filled" : key)));
+        if (machine.keptFilter() != null) {
+            lines.add(Component.translatable(key + ".how").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable(key + ".also").withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
+    /** Whether a right click on that slot with nothing in the hand opens a Filter: one lies in it. */
+    public boolean opensFilter(FilterSlot slot) {
+        return slot.getItem().getItem() instanceof FilterItem && getCarried().isEmpty();
     }
 
     /** The window of the Filter in the slot, while it stays there; leads back to this one. */
-    private boolean openFilter(Player player) {
-        FilterSlot slot = filterSlot;
-        if (!(player instanceof ServerPlayer serverPlayer) || slot == null || !opensFilter()) {
+    private boolean openFilter(Player player, @Nullable FilterSlot slot) {
+        if (!(player instanceof ServerPlayer serverPlayer) || slot == null || !opensFilter(slot)) {
             return false;
         }
         if (FilterMenu.isOpen(serverPlayer.server, slot.getItemHandler(), slot.getSlotIndex())) {
@@ -232,15 +290,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     @Override
-    public void writeFilter(int slot, ItemStack written) {
-        if (filterSlot != null) {
-            filterSlot.set(written);
-        }
+    public void writeFilter(IItemHandler filters, int slot, ItemStack written) {
+        filterSlots.stream().filter(each -> each.getItemHandler() == filters).forEach(each -> each.set(written));
     }
 
-    /** Whether the thing in that slot of the player's goes where the block's Filter goes: it is one, and none lies there. */
+    /** Whether the thing in that slot of the player's goes where a Filter of the block goes: it is one, and a slot for one is empty. */
     protected final boolean goesToTheFilterSlot(int index) {
-        return filterSlot != null && !filterSlot.hasItem() && slots.get(index).getItem().getItem() instanceof FilterItem;
+        return slots.get(index).getItem().getItem() instanceof FilterItem && filterSlots.stream().anyMatch(slot -> !slot.hasItem());
     }
 
     @Override
@@ -792,9 +848,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return BUTTON_TOGGLE_MODE;
     }
 
-    /** Whether a click on the tank with nothing on the cursor does something right now. */
-    public boolean emptyHandOnTheTank() {
+    /** Whether a click on this tank with nothing on the cursor does something right now: one with experience in it gives that. */
+    public boolean emptyHandOn(Tank tank) {
         return false;
+    }
+
+    /** What this tank is for, where the window has more than one; null where that needs no word. */
+    public @Nullable Component tankWord(Tank tank) {
+        return null;
     }
 
     /** The mode button's picture as the machine is set, for a machine that has the button. */
@@ -878,6 +939,20 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** How much of it there is: behind the hatch of a Stratum Tank more than a stack counts. */
     public long tankAmount() {
         return tankFluid().getAmount();
+    }
+
+    /**
+     * A tank as the window draws it.
+     *
+     * @param fill   the coloured part of it
+     * @param button the id a click on it presses
+     */
+    public record Tank(MachineLayout.Box fill, FluidStack fluid, long amount, long capacity, int button) {
+    }
+
+    /** Every tank of this window, from the left: the one it has, if it has one. The screen and the layout tests ask here and nowhere else. */
+    public List<Tank> tanks() {
+        return hasTank() ? List.of(new Tank(tankFill(), tankFluid(), tankAmount(), tankCapacity(), BUTTON_TANK)) : List.of();
     }
 
     /**
@@ -985,7 +1060,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * than spilling.
      */
     public MachineLayout.Box readoutBox(int line) {
-        int right = (hasTank() ? tankFill() : hasGauge() ? MachineLayout.GAUGE_FILL : energyFill()).x() - 4;
+        int right = (tanks().isEmpty() ? hasGauge() ? MachineLayout.GAUGE_FILL : energyFill() : tanks().getFirst().fill()).x() - 4;
         MachineLayout.Box bar = progressBox();
         int top = lineTops()[line];
         if (hasProgressArrow() && bar.y() < top + MachineLayout.LINE_HEIGHT && top < bar.y() + bar.height()) {
@@ -1194,8 +1269,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             Windows.openFrom(serverPlayer, Windows.of(machine), this::openStatistics);
             return true;
         }
-        if (id == BUTTON_FILTER) {
-            return openFilter(player);
+        if (id == BUTTON_FILTER || id == BUTTON_KEPT_FILTER) {
+            return openFilter(player, slotFor(id));
         }
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;
@@ -1287,11 +1362,15 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        int machineSlots = machineSlotCount() + (filterSlot == null ? 0 : 1) + upgradeSlotCount + tierSlotCount;
+        int machineSlots = machineSlotCount() + filterSlots.size() + upgradeSlotCount + tierSlotCount;
 
-        if (filterSlot != null && index >= machineSlots && goesToTheFilterSlot(index)) {
-            // One of them, and the click is over: the next would go in among the cargo.
-            moveItemStackTo(stack, machineSlotCount(), machineSlotCount() + 1, false);
+        if (index >= machineSlots && goesToTheFilterSlot(index)) {
+            // One of them into the first slot that is empty, and the click is over: the next would go in among the cargo.
+            int empty = machineSlotCount();
+            while (slots.get(empty).hasItem()) {
+                empty++;
+            }
+            moveItemStackTo(stack, empty, empty + 1, false);
             slot.setChanged();
             return ItemStack.EMPTY;
         }
@@ -1307,7 +1386,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             int own = machineSlotCount();
             boolean hasItsOwnSlot = false;
             for (int panel = own; panel < machineSlots; panel++) {
-                hasItsOwnSlot |= slots.get(panel) != filterSlot && slots.get(panel).mayPlace(stack);
+                hasItsOwnSlot |= !(slots.get(panel) instanceof FilterSlot) && slots.get(panel).mayPlace(stack);
             }
             if (!moveItemStackTo(stack, hasItsOwnSlot ? own : 0, machineSlots, false)) {
                 return ItemStack.EMPTY;

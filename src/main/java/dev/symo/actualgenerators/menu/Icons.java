@@ -1078,6 +1078,22 @@ public final class Icons {
             "....##.##....",
             "......#......");
 
+    /** {@link #FLUID} struck through: fluids stay where they are. */
+    public static final Icon NO_FLUID = new Icon("a drop struck through",
+            "#.....+......",
+            ".#....+......",
+            "..#..+.+.....",
+            "...#.+.+.....",
+            "....#...+....",
+            "...+.#...+...",
+            "...+..#..+...",
+            "..+....#..+..",
+            "..+.+...#.+..",
+            "..+.++...#...",
+            "...+.++...#..",
+            "....++.++..#.",
+            "......+.....#");
+
     /** A bolt: energy. */
     public static final Icon ENERGY = new Icon("a bolt",
             "........##...",
@@ -1358,7 +1374,16 @@ public final class Icons {
 
     // The kinds small, before their word on a tab.
 
-    private static final Icon SMALL_ITEM = new Icon("a small chest",
+    /** {@link #TARGET} small, in the corner of a slot: what a machine works on. */
+    public static final Icon SMALL_TARGET = new Icon("a small target",
+            "..###..",
+            ".#...#.",
+            "#..#..#",
+            "#.###.#",
+            "#..#..#",
+            ".#...#.",
+            "..###..");
+    public static final Icon SMALL_ITEM = new Icon("a small chest",
             ".#####.",
             "#.....#",
             "#######",

@@ -274,7 +274,7 @@ public final class GearTests {
         breakBlock(helper, player, hit);
         lieAt(helper, hit, "a vein of fifteen");
         helper.assertTrue(lying(helper, Items.LAPIS_LAZULI) >= 15 * 4, "the rig: lapis of fifteen ores: " + lying(helper, Items.LAPIS_LAZULI));
-        helper.assertTrue(experience(helper).stream().mapToInt(ExperienceOrb::getValue).sum() >= 15 * 2, "the rig: experience of fifteen ores");
+        helper.assertTrue(Plot.points(helper) >= 15 * 2, "the rig: experience of fifteen ores");
         experience(helper).forEach(orb -> helper.assertTrue(new AABB(helper.absolutePos(hit)).inflate(0.6).contains(orb.position()),
                 "experience of a vein lies at " + helper.relativeVec(orb.position()) + ", not at the block that was hit, " + hit));
         experience(helper).forEach(ExperienceOrb::discard);

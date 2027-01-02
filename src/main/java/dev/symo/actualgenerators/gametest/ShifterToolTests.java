@@ -17,17 +17,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
@@ -43,13 +47,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +65,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static dev.symo.actualgenerators.gametest.GearRigs.NICKEL;
 import static dev.symo.actualgenerators.gametest.GearRigs.crystal;
@@ -299,6 +308,119 @@ public final class ShifterToolTests {
             });
         }
         steps.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong))).thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ one tool for three
+
+    private static final ResourceLocation PAXEL = ResourceLocation.fromNamespaceAndPath("gametest", "paxel");
+
+    /** A pickaxe, an axe and a shovel in one, which no mod has to be there for: on a server for these tests alone. */
+    @SubscribeEvent
+    public static void onRegister(RegisterEvent event) {
+        if (GameTestHooks.isGametestServer()) {
+            event.register(Registries.ITEM, PAXEL, () -> new Item(new Item.Properties().durability(500).component(DataComponents.TOOL,
+                    new Tool(Stream.of(BlockTags.MINEABLE_WITH_PICKAXE, BlockTags.MINEABLE_WITH_AXE, BlockTags.MINEABLE_WITH_SHOVEL)
+                            .map(kind -> Tool.Rule.minesAndDrops(kind, 8)).toList(), 1, 1))) {
+                @Override
+                public int getEnchantmentValue(ItemStack stack) {
+                    return 10;
+                }
+            });
+        }
+    }
+
+    /** So many pushes of FE and no more: one that takes little at a time and holds the most a number can would be filled for ever. */
+    private static final int PUSHES = 1_000;
+
+    /** Every item that is the right tool for what a pickaxe, an axe and a shovel dig each, with FE in it where it runs on any. */
+    private static List<ItemStack> toolsForAllThree() {
+        List<ItemStack> found = new ArrayList<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            try {
+                ItemStack tool = new ItemStack(item);
+                IEnergyStorage door = tool.getCapability(Capabilities.EnergyStorage.ITEM);
+                for (int push = 0; door != null && push < PUSHES && door.receiveEnergy(Integer.MAX_VALUE, false) > 0; push++) {
+                    // Until it is full.
+                }
+                if (Stream.of(Blocks.STONE, Blocks.OAK_LOG, Blocks.DIRT).allMatch(block -> tool.getDestroySpeed(block.defaultBlockState()) > 1)
+                        && tool.isCorrectToolForDrops(Blocks.STONE.defaultBlockState())) {
+                    found.add(tool);
+                }
+            } catch (RuntimeException | LinkageError notHere) {
+                ActualGenerators.LOGGER.info("[shifter] {} is not asked: {}", BuiltInRegistries.ITEM.getKey(item), notHere.toString());
+            }
+        }
+        return found;
+    }
+
+    private record Dig(String name, ItemStack tool, List<Block> row) {
+    }
+
+    /**
+     * One tool that digs stone, wood and earth does all of it in the machine, as it does in a hand: the same drops and the same wear, with no
+     * enchantment, with Silk Touch and with Fortune on it. Found by asking every item there is, so those of other mods are walked where there are some. Mutations: the
+     * machine asks for a pickaxe; the enchantments are left off the tool while it is in the hand; a use goes into each block twice.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 20_000)
+    public static void oneToolForAllThreeDigsAllThree(GameTestHelper helper) {
+        List<Block> three = List.of(Blocks.STONE, Blocks.OAK_LOG, Blocks.DIRT);
+        List<Block> forSilk = List.of(Blocks.STONE, Blocks.GRASS_BLOCK, Blocks.COAL_ORE);
+        List<Block> ores = List.of(Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE);
+        List<String> wrong = new ArrayList<>();
+        List<ItemStack> tools = toolsForAllThree();
+        helper.assertTrue(tools.stream().anyMatch(tool -> BuiltInRegistries.ITEM.getKey(tool.getItem()).equals(PAXEL)), "the rig: nobody finds its own tool");
+        ActualGenerators.LOGGER.info("[shifter] {} tools dig stone, wood and earth: {}", tools.size(), tools);
+        var steps = helper.startSequence();
+        for (ItemStack tool : tools) {
+            ItemStack silk = tool.copy();
+            silk.enchant(enchantment(helper, Enchantments.SILK_TOUCH), 1);
+            ItemStack fortune = tool.copy();
+            fortune.enchant(enchantment(helper, Enchantments.FORTUNE), 30);
+            for (Dig dig : List.of(new Dig(tool + " as it is", tool, three), new Dig(tool + " with Silk Touch", silk, forSilk), new Dig(tool + " with Fortune", fortune, ores))) {
+                Map<Item, Integer> byHand = new TreeMap<>(java.util.Comparator.comparing(item -> BuiltInRegistries.ITEM.getKey(item).toString()));
+                int[] worn = new int[1];
+                steps.thenExecute(() -> {
+                    helper.setBlock(MACHINE, Blocks.AIR);
+                    row().forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    sweep(helper);
+                    ServerPlayer player = GearTests.holding(helper, dig.tool.copy());
+                    for (int at = 0; at < dig.row.size(); at++) {
+                        helper.setBlock(row().get(at), dig.row.get(at));
+                        GearRigs.stand(helper, player, new net.minecraft.world.phys.Vec3(row().get(at).getX() + 0.5, 4, 1.5), row().get(at));
+                        GearRigs.breakBlock(helper, player, row().get(at));
+                    }
+                    GearRigs.drops(helper).forEach(drop -> byHand.merge(drop.getItem().getItem(), drop.getItem().getCount(), Integer::sum));
+                    worn[0] = player.getMainHandItem().getDamageValue();
+                    sweep(helper);
+                    Plot.all(helper, ExperienceOrb.class).forEach(ExperienceOrb::discard);
+                    for (int at = 0; at < dig.row.size(); at++) {
+                        helper.setBlock(row().get(at), dig.row.get(at));
+                    }
+                    stand(helper, "break", ROW_OF_FIVE, dig.tool.copy(), dig.row.toArray(Block[]::new));
+                }).thenIdle(dig.row.size() * ONE_BLOCK).thenExecute(() -> {
+                    Map<Item, Integer> gave = held(shifter(helper).outputHandler());
+                    if (dig.row == ores) {
+                        if (gave.getOrDefault(Items.COAL, 0) <= ores.size() || gave.size() != 1) {
+                            wrong.add(dig.name + " gives " + gave + " out of five ores");
+                        }
+                    } else if (!gave.equals(byHand)) {
+                        wrong.add(dig.name + " gives " + gave + ", and in a hand " + byHand);
+                    }
+                    if (inIt(shifter(helper)).getDamageValue() != worn[0]) {
+                        wrong.add(dig.name + " wears by " + inIt(shifter(helper)).getDamageValue() + " and in a hand by " + worn[0]);
+                    }
+                    if (BuiltInRegistries.ITEM.getKey(dig.tool.getItem()).equals(PAXEL)) {
+                        String should = dig.row == three ? "{cobblestone=1, dirt=1, oak_log=1}" : dig.row == forSilk ? "{coal_ore=1, grass_block=1, stone=1}" : null;
+                        helper.assertTrue(should == null || inTheSlots(helper).equals(should), dig.name + " gives " + inTheSlots(helper));
+                        helper.assertValueEqual(inIt(shifter(helper)).getDamageValue(), dig.row.size(), "uses of " + dig.name);
+                    }
+                    if (row().stream().anyMatch(pos -> !helper.getBlockState(pos).isAir())) {
+                        wrong.add(dig.name + " leaves a block standing, and the machine says " + shifter(helper).halt());
+                    }
+                });
+            }
+        }
+        steps.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join("; ", wrong))).thenSucceed();
     }
 
     private static Case one(GameTestHelper helper, String name, ItemStack tool, BlockState state) {

@@ -77,6 +77,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private static final String KEY_OVERCLOCK = "Overclock";
     private static final String KEY_WORKING = "Working";
     private static final String KEY_FILTER = "Filter";
+    private static final String KEY_KEPT = "KeptFilter";
     /** In what a client is sent and never in a save. */
     private static final String KEY_LIT = "Lit";
 
@@ -120,6 +121,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** The Filter of a machine that works on the world; null for every other. */
     private final @Nullable WorldFilter worldFilter = takesAFilter() ? new WorldFilter(this) : null;
+    /** The Filter for the drops of such a machine; null for one whose work drops nothing. */
+    private final @Nullable KeptFilter keptFilter = sortsItsDrops() ? new KeptFilter(this) : null;
 
     private MachineTuning appliedTuning = MachineTuning.DEFAULT;
     /**
@@ -341,6 +344,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
         if (worldFilter != null) {
             card.filter("filter", worldFilter, 0);
+        }
+        if (keptFilter != null) {
+            card.filter("kept", keptFilter, 0);
         }
     }
 
@@ -676,6 +682,37 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     protected void filterChanged() {
         turnedByHand();
         contentsChanged();
+    }
+
+    /** Whether it has a second slot for a Filter that says what of its drops it keeps. Asked while the machine is being made: a constant of its class. */
+    protected boolean sortsItsDrops() {
+        return false;
+    }
+
+    /** The slot of the Filter for its drops, closed to everything but a hand as the first one is; null where it has none. */
+    public final @Nullable KeptFilter keptFilter() {
+        return keptFilter;
+    }
+
+    /** Its work goes on as it was, but not before the Filter has stood for a moment: what it throws away is gone. */
+    void keptFilterChanged() {
+        turnedByHand();
+        contentsChanged();
+    }
+
+    /** Whether some of its drops are thrown away: none while a Filter has just been put in or changed. */
+    protected final boolean throwsDropsAway() {
+        return keptFilter != null && !isBeingSet() && keptFilter.sorts();
+    }
+
+    /** Whether this drop is the machine's to keep. What is not is destroyed, costs what a kept one costs and needs no room. */
+    protected final boolean keeps(ItemStack drop) {
+        return !throwsDropsAway() || keptFilter.keeps(drop);
+    }
+
+    /** What it keeps of these drops. */
+    protected final List<ItemStack> keptOf(List<ItemStack> drops) {
+        return throwsDropsAway() ? drops.stream().filter(keptFilter::keeps).toList() : drops;
     }
 
     // ------------------------------------------------------------------ settings turned by hand
@@ -1466,8 +1503,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                 if (moved && !push) {
                     wake();
                 }
-                FluidStack held = tank.getFluidInTank(0);
-                boolean oursCouldGoOn = push ? !held.isEmpty() : held.getAmount() < tank.getTankCapacity(0);
+                boolean oursCouldGoOn = false;
+                for (int index = 0; index < tank.getTanks() && !oursCouldGoOn; index++) {
+                    FluidStack held = tank.getFluidInTank(index);
+                    oursCouldGoOn = push ? !held.isEmpty() : held.getAmount() < tank.getTankCapacity(index);
+                }
                 perTickFluid.after(side, push, moved ? 1 : 0, moved && oursCouldGoOn);
             }
         }
@@ -1872,6 +1912,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (worldFilter != null) {
             tag.put(KEY_FILTER, worldFilter.serializeNBT(registries));
         }
+        if (keptFilter != null) {
+            tag.put(KEY_KEPT, keptFilter.serializeNBT(registries));
+        }
         tag.put(KEY_SIDES, sideConfig.save());
         tag.putByte(KEY_REDSTONE, (byte) redstoneMode.ordinal());
         tag.putInt(KEY_OVERCLOCK, overclock.workedTicks());
@@ -1896,6 +1939,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         OversizedStacks.load(tag, KEY_TIER, tierSlot, registries);
         if (worldFilter != null) {
             OversizedStacks.load(tag, KEY_FILTER, worldFilter, registries);
+        }
+        if (keptFilter != null) {
+            OversizedStacks.load(tag, KEY_KEPT, keptFilter, registries);
         }
         if (tag.contains(KEY_SIDES) && hasSides()) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
@@ -1952,7 +1998,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
-     * Drops the upgrade slots, the tier and the Filter when the machine is broken. One that a claim takes back out as it is placed
+     * Drops the upgrade slots, the tier and the Filters when the machine is broken. One that a claim takes back out as it is placed
      * drops nothing: what is in it came out of its item, and the player still has that. The flag alone does not say so: it
      * stays on when another mod's block throws while the game takes a refused one back out.
      */
@@ -1988,6 +2034,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (worldFilter != null) {
             takeAll(worldFilter, to);
             worldFilter.forget();
+        }
+        if (keptFilter != null) {
+            takeAll(keptFilter, to);
         }
     }
 

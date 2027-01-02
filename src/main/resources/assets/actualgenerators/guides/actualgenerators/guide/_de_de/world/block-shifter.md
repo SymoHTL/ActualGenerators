@@ -6,12 +6,13 @@ navigation:
   position: 10
 item_ids:
   - actualgenerators:block_shifter
-translated_from: "89dc7944"
+translated_from: "5ad3ea08"
 ---
 
 # Blockversetzer
 
-Der Blockversetzer baut Blöcke in seiner [Zone](index.md) ab, setzt sie oder ersetzt sie.
+Der Blockversetzer baut Blöcke in seiner [Zone](index.md) ab, setzt sie oder ersetzt sie. Er kann auch
+[Werkzeuge und verzauberte Bücher](block-shifter-tools.md) benutzen und [Fluide sammeln](block-shifter-fluids.md).
 
 <Row>
 <GameScene zoom="4" interactive={true}>
@@ -27,6 +28,7 @@ Der Blockversetzer baut Blöcke in seiner [Zone](index.md) ab, setzt sie oder er
   <Fact label="Verbrauch" of="energy_tiers.energyPerTick[0]" unit="FE/t" />
   <Fact label="Energiepuffer" of="block_shifter.capacity" unit="FE" />
   <Fact label="Übertragung" of="block_shifter.transferRate" unit="FE/t" />
+  <Fact label="Jeder Tank" of="block_shifter.tank / 1000" unit="Eimer" />
 </Facts>
 </Row>
 
@@ -48,27 +50,13 @@ Wenn du nichts umstellst, kommen Blöcke zum Setzen oben hinein und abgebaute Bl
 Der erste Block jeder Art dauert <Number of="block_shifter.learnMultiplier" />-mal so lange. Danach gilt für alle Blöcke dieser
 Art die normale Zeit. Das bleibt auch so, wenn du die Maschine abbaust und wieder aufstellst.
 
-## Behutsamkeit und Glück
-
-Lege ein verzaubertes Buch mit Behutsamkeit oder Glück in den Slot für Bücher. Die Verzauberung wirkt auf jeden Block, den die
-Maschine abbaut. Jedes Buch reicht für <Number of="block_shifter.blocksOfABook" unit="Blöcke" />. Ist ein
-<ItemLink id="ultimate_tier_upgrade" /> eingebaut, nutzt es sich nie ab.
-
-## Werkzeuge
-
-Lege ein Werkzeug in den Slot für Werkzeuge, um Blöcke damit abzubauen. Alle seine Verzauberungen und besonderen Effekte wirken.
-
-- Das Werkzeug nutzt sich ab wie in deiner Hand. Die Maschine hält an, bevor es zerbricht.
-- Blöcke, für die das Werkzeug nicht gemacht ist, baut die Maschine ohne das Werkzeug ab.
-- Ein Werkzeug, das mit FE arbeitet, lädt sich an der Maschine auf. Ein Beispiel ist der
-  [Stimmbohrer](../tools/tuning-drill.md).
-
-Haben Werkzeug und Buch dieselbe Verzauberung, gilt die höhere Stufe.
-
 ## Filter
 
-Ein [Filter](index.md) bestimmt, welche Blöcke die Maschine abbaut (**In**) und setzt (**Out**). Schalte im Modus Tauschen beim
-alten Block **Out** und beim neuen Block **In** aus.
+Lege einen [Filter](index.md) in den ersten Filterslot, um festzulegen, welche Blöcke die Maschine abbaut (**In**) und setzt
+(**Out**). Schalte im Modus Tauschen beim alten Block **Out** und beim neuen Block **In** aus.
+
+Lege einen Filter in den zweiten Slot, um festzulegen, welche Beute bleibt. **Beute, die dieser Filter nicht erlaubt, wird
+zerstört.** Erfahrung bleibt immer erhalten.
 
 ## Problemlösung
 
@@ -80,5 +68,7 @@ alten Block **Out** und beim neuen Block **In** aus.
 
 ## Siehe auch
 
+- [Blockversetzer: Werkzeuge](block-shifter-tools.md)
+- [Blockversetzer: Fluide](block-shifter-fluids.md)
 - [Maschinen für die Welt](index.md)
 - [Seiten und automatische Ausgabe](../machines/sides.md)

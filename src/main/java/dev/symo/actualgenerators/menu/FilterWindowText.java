@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Every line of text the filter's window draws, each with the box it may draw in, the way
@@ -144,7 +145,7 @@ public final class FilterWindowText {
 
     // ------------------------------------------------------------------ with no entry open
 
-    /** On the key in the header, which closes the open entry for the four ways to add one, and over those. */
+    /** On the key in the header, which closes the open entry for the ways to add one, and over those. */
     public static Line add() {
         return PadWindowText.onButton(FilterMenu.ADD_BUTTON, Tone.LIGHT, tr("add"));
     }
@@ -153,37 +154,42 @@ public final class FilterWindowText {
         return PadWindowText.line(FilterMenu.ADD_TITLE, Tone.MUTED, tr("add"));
     }
 
-    /** One of the four, its picture before its word. */
-    public static Line addWord(FilterContents.Kind kind) {
-        MachineLayout.Box button = addButton(kind);
-        return PadWindowText.line(PadWindowText.part(button, "word", 26, 7, button.width() - 29, 8), Tone.LIGHT, tr(switch (kind) {
-            case TAG -> "add.tag";
-            case MOD -> "add.mod";
-            case NAME -> "add.name";
-            case EXACT, DAMAGED, ENCHANTED -> "add.item";
-        }));
+    /** One of the ways to add an entry, its picture before its word. */
+    public static Line addWord(FilterMenu.Way way) {
+        MachineLayout.Box button = addButton(way);
+        return PadWindowText.line(PadWindowText.part(button, "word", 26, 7, button.width() - 29, 8), Tone.LIGHT, tr("add." + key(way)));
     }
 
-    public static MachineLayout.Box addButton(FilterContents.Kind kind) {
-        return switch (kind) {
+    /** What is added by it, for its tooltip. */
+    public static Component addTip(FilterMenu.Way way) {
+        return tr("add." + key(way) + ".tip");
+    }
+
+    private static String key(FilterMenu.Way way) {
+        return way.name().toLowerCase(Locale.ROOT);
+    }
+
+    public static MachineLayout.Box addButton(FilterMenu.Way way) {
+        return switch (way) {
+            case ITEM -> FilterMenu.ADD_ITEM_BUTTON;
             case TAG -> FilterMenu.ADD_TAG_BUTTON;
             case MOD -> FilterMenu.ADD_MOD_BUTTON;
             case NAME -> FilterMenu.ADD_NAME_BUTTON;
-            case EXACT, DAMAGED, ENCHANTED -> FilterMenu.ADD_ITEM_BUTTON;
+            case MOB -> FilterMenu.ADD_MOB_BUTTON;
         };
     }
 
-    /** Where the picture on one of the four stands. */
-    public static MachineLayout.Box addPicture(FilterContents.Kind kind) {
-        return PadWindowText.part(addButton(kind), "picture", 4, 1, 20, 20);
+    /** Where the picture on one of them stands. */
+    public static MachineLayout.Box addPicture(FilterMenu.Way way) {
+        return PadWindowText.part(addButton(way), "picture", 4, 1, 20, 20);
     }
 
-    /** Where the four stood, once the list holds no more. */
+    /** Where they stood, once the list holds no more. */
     public static Line full() {
         return PadWindowText.line(FilterMenu.FULL_LINE, Tone.TEXT, tr("full", Numbers.sent(FilterContents.MAX_ENTRIES)));
     }
 
-    /** Under the four, while there is a row to click. */
+    /** Under them, while there is a row to click. */
     public static List<Line> editHint() {
         return List.of(PadWindowText.line(FilterMenu.hint(0, false), Tone.MUTED, tr("edit")),
                 PadWindowText.line(FilterMenu.hint(1, false), Tone.MUTED, tr("edit.more")));
@@ -191,13 +197,8 @@ public final class FilterWindowText {
 
     // ------------------------------------------------------------------ the open entry
 
-    public static Line entryTitle(FilterContents.Kind kind) {
-        return PadWindowText.line(FilterMenu.ENTRY_TITLE, Tone.MUTED, tr(switch (kind) {
-            case TAG -> "entry.tag";
-            case MOD -> "entry.mod";
-            case NAME -> "entry.name";
-            case EXACT, DAMAGED, ENCHANTED -> "entry.item";
-        }));
+    public static Line entryTitle(FilterMenu.Way way) {
+        return PadWindowText.line(FilterMenu.ENTRY_TITLE, Tone.MUTED, tr("entry." + key(way)));
     }
 
     /**
@@ -205,14 +206,9 @@ public final class FilterWindowText {
      *
      * @param viewer whether there is a list of everything beside the window to drag from
      */
-    public static List<Line> newEntry(FilterContents.Kind kind, boolean viewer) {
-        String key = switch (kind) {
-            case TAG -> "entry.new.tag";
-            case MOD -> "entry.new.mod";
-            case NAME -> "entry.new.name";
-            case EXACT, DAMAGED, ENCHANTED -> "entry.new.item";
-        };
-        if (!viewer && key.equals("entry.new.item")) {
+    public static List<Line> newEntry(FilterMenu.Way way, boolean viewer) {
+        String key = "entry.new." + key(way);
+        if (!viewer && way == FilterMenu.Way.ITEM) {
             return List.of(PadWindowText.line(FilterMenu.hint(0, true), Tone.TEXT, tr(key)),
                     PadWindowText.line(FilterMenu.hint(1, true), Tone.TEXT, tr(key + ".two.alone")));
         }
@@ -340,6 +336,22 @@ public final class FilterWindowText {
         return onRow(row, Tone.PLAIN, name);
     }
 
+    /** One mob on its row, after its egg. */
+    public static Line mob(int row, String name) {
+        MachineLayout.Box box = FilterMenu.mobRow(row);
+        return PadWindowText.named(PadWindowText.part(box, "text", 21, 4, box.width() - 24, 8), Tone.PLAIN, name, shown -> shown);
+    }
+
+    /** Where the egg stands on that, or the sign of a mob that has none. */
+    public static MachineLayout.Box mobPicture(int row) {
+        return PadWindowText.part(FilterMenu.mobRow(row), "picture", 1, 0, 16, 16);
+    }
+
+    /** With no mob of the typed name. */
+    public static Line noMobs() {
+        return said(0, "entry.mobs.none");
+    }
+
     /** One thing a name fits: to look at, not to click, so it has no box around it. */
     public static Line found(int row, String name) {
         return onRow(row, Tone.TEXT, name);
@@ -438,12 +450,12 @@ public final class FilterWindowText {
     /** Every line whose words are ours, in every state it has: each has to fit its box whole. */
     public static List<Line> fixed() {
         List<Line> lines = new ArrayList<>(List.of(add(), addTitle(), full(), empty(), moreTitle(), entryNothing(), written(), more(),
-                noMods(), match(), mode(false), mode(true), apply(), data(true), data(false), remove()));
-        for (FilterContents.Kind kind : FilterContents.Kind.values()) {
-            lines.add(entryTitle(kind));
-            lines.add(addWord(kind));
-            lines.addAll(newEntry(kind, true));
-            lines.addAll(newEntry(kind, false));
+                noMods(), noMobs(), match(), mode(false), mode(true), apply(), data(true), data(false), remove()));
+        for (FilterMenu.Way way : FilterMenu.Way.values()) {
+            lines.add(entryTitle(way));
+            lines.add(addWord(way));
+            lines.addAll(newEntry(way, true));
+            lines.addAll(newEntry(way, false));
         }
         lines.addAll(editHint());
         for (PadAction action : PadAction.values()) {

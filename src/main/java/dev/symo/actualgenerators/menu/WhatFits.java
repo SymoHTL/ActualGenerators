@@ -13,6 +13,7 @@ public enum WhatFits {
     SLOTS("slots", "1-9", "1, 3, 5"),
     MOD("mod", "minecraft"),
     TAG("tag", "#c:ingots"),
+    MOB("mob", "wither"),
     NAME("name", "*ingot*");
 
     private final String key;

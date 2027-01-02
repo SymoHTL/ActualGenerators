@@ -43,6 +43,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
+import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -64,6 +65,7 @@ import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -1161,7 +1163,7 @@ public final class MachineFrameworkTests {
         FilterMenu filter = new FilterMenu(1, player.getInventory(), 0);
         List<FilterContents.Entry> entries = new ArrayList<>(FilterTests.oneOfEveryKind());
         entries.add(FilterContents.Entry.EMPTY);
-        for (List<MachineLayout.Box> list : List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome())) {
+        for (List<MachineLayout.Box> list : List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome(), FilterMenu.mobChrome())) {
             assertNothingOverlaps(helper, "filter", list, filter.slots, FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         }
         for (FilterContents.Entry entry : entries) {
@@ -1222,15 +1224,14 @@ public final class MachineFrameworkTests {
         if (menu.hasGauge()) {
             chrome.add(MachineLayout.gauge());
         }
-        if (menu.hasModeButton()) {
-            chrome.add(menu.modeButton());
-        }
+        // The numbers of a structure's size are parts of their row, which is looked at as a whole.
+        menu.turns().stream().map(Turn::box)
+                .filter(box -> !(menu instanceof MultiblockControllerMenu && box.y() == MachineLayout.MULTIBLOCK_ROW.y()))
+                .forEach(chrome::add);
         if (menu.hasProgressArrow()) {
             chrome.add(menu.progressBox());
         }
-        if (menu.hasTank()) {
-            chrome.add(menu.tankFill().grow(1));
-        }
+        menu.tanks().forEach(tank -> chrome.add(tank.fill().grow(1)));
         chrome.addAll(menu.extraChrome());
         for (MachineMenu.TextLine line : menu.textLines()) {
             if (!line.text().getString().isEmpty()) {
@@ -3631,6 +3632,7 @@ public final class MachineFrameworkTests {
         if (menu.hasModeButton()) {
             buttons.add(menu.modeButton());
         }
+        menu.turns().stream().map(Turn::box).filter(MachineFrameworkTests::isSquareButton).forEach(buttons::add);
         if (menu instanceof MultiblockControllerMenu<?> controller && controller.showsPreviewRow()) {
             buttons.add(MachineLayout.PREVIEW_BUTTON);
         }
@@ -3667,6 +3669,9 @@ public final class MachineFrameworkTests {
         if (menu.hasModeButton()) {
             presses += pictureCycle(name, menu.modeButton(), menu.modeChoices(), menu,
                     () -> menu.clickMenuButton(player, menu.modePress(false)), wrong);
+        }
+        if (menu instanceof BlockShifterMenu shifter) {
+            presses += pictureCycle(name, shifter.fluidsButton(), 2, menu, () -> menu.clickMenuButton(player, BlockShifterMenu.BUTTON_FLUIDS), wrong);
         }
         if (menu instanceof TeslaArrayMenu) {
             presses += pictureCycle(name, TeslaArrayMenu.SEED_MODE_BUTTON, TeslaArrayBlockEntity.SeedMode.values().length, menu,

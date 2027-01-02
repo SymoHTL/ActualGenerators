@@ -11,7 +11,8 @@
               "function": "minecraft:copy_components",
               "include": [
                 "minecraft:custom_name",
-                "actualgenerators:calibrations"
+                "actualgenerators:calibrations",
+                "actualgenerators:fluids"
               ],
               "source": "block_entity"
             }

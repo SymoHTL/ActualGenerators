@@ -6,7 +6,7 @@ navigation:
   position: 40
 item_ids:
   - actualgenerators:arc_pylon
-translated_from: "4f479155"
+translated_from: "521f6ae6"
 ---
 
 # Lichtbogenmast
@@ -41,14 +41,19 @@ Klicke auf den Modus-Knopf, um die Ziele zu wählen. Voreingestellt ist **Nur fe
 
 **Die Modi „Alles“ und „Nur Spieler“ treffen auch dich.** Spieler im Kreativmodus nehmen keinen Schaden.
 
-Sollen nur bestimmte Kreaturen getroffen werden, lege einen [Filter](index.md) in den Filterslot und füge ihre
-Spawn-Eier hinzu. Stelle einen Eintrag auf **Stopp**, um eine Art zu schützen. Du kannst auch den Filter in die Hand
-nehmen, schleichen und mit rechts auf eine Kreatur klicken. Damit kommt sie auf die Liste.
+Sollen nur bestimmte Kreaturen getroffen werden, lege einen [Filter](index.md) in den ersten Filterslot. Klicke mit rechts
+auf ihn, dann auf **Eintrag hinzufügen** und auf **Kreatur**, und wähle eine Kreatur aus der Liste. Du kannst auch den Filter
+in die Hand nehmen, schleichen und mit rechts auf eine Kreatur klicken.
+
+Stelle einen Eintrag auf **Stopp**, um eine Art zu schützen. Füge den Tag `c:bosses` hinzu, um alle Bosse anzugreifen.
 
 ## Beute und Erfahrung
 
 Die Kreaturen hinterlassen dieselbe Beute wie beim Tod durch einen Spieler. Die Items kommen in die Slots des
 Lichtbogenmasts. Sind die Slots voll, greift er keine Kreaturen mehr an.
+
+Lege einen Filter in den zweiten Filterslot, um festzulegen, welche Beute bleibt. **Beute, die dieser Filter nicht erlaubt,
+wird zerstört.** Erfahrung bleibt immer erhalten.
 
 Die Erfahrung kommt als Flüssige Erfahrung in den Tank. Jeder Erfahrungspunkt ergibt
 <Number of="arc_pylon.experienceMillibuckets" unit="mB" />. Öffne das Fenster und klicke mit leerer Hand auf den Tank, um die

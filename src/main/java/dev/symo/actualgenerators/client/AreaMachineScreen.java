@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.menu.Icons;
@@ -62,6 +61,10 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
         Chrome.bayTab(graphics, leftPos, topPos, MachineLayout.AREA_TAB, Icons.AREA, isAreaOpen(), menu.accent(),
                 Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB));
+        if (menu instanceof BlockShifterMenu shifter) {
+            Chrome.iconButton(graphics, leftPos, topPos, shifter.fluidsButton(), shifter.takesFluids() ? WindowColours.ON : WindowColours.KEY,
+                    menu.icon(shifter.fluidsButton()), mouseX, mouseY);
+        }
     }
 
     @Override
@@ -110,6 +113,10 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             renderAreaTooltip(graphics, mouseX, mouseY);
             return true;
         }
+        if (menu instanceof BlockShifterMenu shifter && Chrome.isOver(mouseX, mouseY, leftPos, topPos, shifter.fluidsButton())) {
+            Chrome.tooltip(graphics, font, shifter.fluidsTooltip(), mouseX, mouseY);
+            return true;
+        }
         if (menu.getCarried().isEmpty() && hoveredSlot != null && !hoveredSlot.hasItem()
                 && menu.hint(hoveredSlot) != null) {
             Chrome.tooltip(graphics, font, List.of(menu.hint(hoveredSlot).text()), mouseX, mouseY);
@@ -153,22 +160,12 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             if (shifter.isLearning()) {
                 lines.add(Component.translatable("gui.actualgenerators.block_shifter.learning")
                         .withStyle(ChatFormatting.YELLOW));
-            } else if (shifter.batch() > 0) {
-                lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.batch", shifter.batch()),
-                        Numbers.grouped(shifter.batch())).withStyle(ChatFormatting.GRAY));
+            } else if (shifter.blocksAtOnce() > 0) {
+                lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.batch", shifter.blocksAtOnce()),
+                        Numbers.grouped(shifter.blocksAtOnce())).withStyle(ChatFormatting.GRAY));
             }
             lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.kinds", shifter.kindsKnown()),
                     Numbers.grouped(shifter.kindsKnown())).withStyle(ChatFormatting.GRAY));
-        }
-        return lines;
-    }
-
-    @Override
-    protected List<Component> tankTooltip() {
-        List<Component> lines = new ArrayList<>(super.tankTooltip());
-        if (menu instanceof ArcPylonMenu pylon && pylon.points() > 0) {
-            lines.add(Component.translatable(Counted.key("gui.actualgenerators.arc_pylon.drink", pylon.points()),
-                    formatNumber(pylon.points())).withStyle(ChatFormatting.GREEN));
         }
         return lines;
     }

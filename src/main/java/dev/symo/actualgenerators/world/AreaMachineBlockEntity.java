@@ -26,6 +26,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -274,6 +275,16 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         return tank;
     }
 
+    /** Every tank it has: most of these machines have one or none. */
+    protected List<MachineTank> tanks() {
+        return tank == null ? List.of() : List.of(tank);
+    }
+
+    /** The tank this fluid goes into, in a machine that has one. */
+    protected MachineTank tankFor(FluidStack fluid) {
+        return tank;
+    }
+
     @Override
     protected @Nullable IItemHandler autoOutputHandler() {
         return outputs.getSlots() == 0 ? null : outputs;
@@ -335,7 +346,7 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     }
 
     /** The end of a tick's work: what it gave goes out past the faces, and what nobody takes there into the slots or the tank. */
-    protected final void handOver() {
+    protected void handOver() {
         if (!made.isEmpty()) {
             List<ItemStack> gave = List.copyOf(made);
             made.clear();
@@ -348,7 +359,7 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         if (!madeFluid.isEmpty() && tank != null) {
             FluidStack gave = madeFluid;
             madeFluid = FluidStack.EMPTY;
-            tank.fill(handOn(gave), IFluidHandler.FluidAction.EXECUTE);
+            tankFor(gave).fill(handOn(gave), IFluidHandler.FluidAction.EXECUTE);
         }
     }
 
@@ -404,16 +415,16 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (tank != null) {
-            tank.putOnItem(components);
-        }
+        MachineTank.putOnItem(components, tanks());
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
         if (tank != null) {
-            tank.takeOffItem(input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of()));
+            for (SimpleFluidContent held : input.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of())) {
+                tankFor(held.copy()).takeOffItem(List.of(held));
+            }
         }
     }
 

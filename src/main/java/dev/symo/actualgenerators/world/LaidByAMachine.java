@@ -13,9 +13,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SolidBucketItem;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,6 +71,14 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
         }
         wanted = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).apply(wanted);
         return wanted.canSurvive(context.getLevel(), context.getClickedPos()) ? wanted : null;
+    }
+
+    /** Where the second part of a door, a bed or a tall flower comes to stand with this one; null for what fills one place. */
+    static @Nullable BlockPos secondPart(BlockPos pos, BlockState laid) {
+        if (laid.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            return pos.relative(laid.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF).getDirectionToOther());
+        }
+        return laid.hasProperty(BlockStateProperties.BED_PART) ? pos.relative(BedBlock.getConnectedDirection(laid)) : null;
     }
 
     /** What a hand's placing does after the block stands: what was in the item, and the block's own word on it (a door's upper half). */

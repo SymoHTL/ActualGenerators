@@ -15,9 +15,13 @@ Each entry of a [Filter](filters.md) matches a single item or a whole group of i
 | **Tag** | Everything with this tag | `c:ingots` |
 | **Mod** | Everything from one mod | Minecraft |
 | **Name** | Everything with this text in its name or ID | `iron` |
+| **Mob** | One type of mob, for an [Arc Pylon](../world/arc-pylon.md) | Wither |
 
 To add a fluid, right-click the slot of an **Item** entry with a filled bucket. If JEI is installed, you can also drag
 items and fluids into the slot.
+
+To add a mob, click **Mob** and choose it from the list. You can search the list by name or ID. It contains the mobs of
+other mods too.
 
 In a **Name** entry, `*` stands for any text. `*_ingot` matches everything that ends in "_ingot". On a server, use the
 English name or the ID.

@@ -1,8 +1,6 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.logistics.PadAction;
-import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.CardContents;
 import dev.symo.actualgenerators.machine.EnergyTier;
@@ -15,7 +13,6 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.WorldFilter;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModTags;
@@ -34,10 +31,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BubbleColumnBlock;
-import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -125,10 +119,8 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private @Nullable Fluid neverBack;
     @NotSaved("picked with the operation; one under way after a load takes each source for what it is")
     private @Nullable Fluid taking;
-    @NotSaved("how far it is with telling the edges")
-    private int told;
     @NotSaved("whether the edges of a drained pool are still to be told; a load tells them nothing new")
-    private boolean drained;
+    private final DryEdges edges = new DryEdges();
     /** What was in its slot when the last hole stayed open over it. */
     @NotSaved("said again at the next hole")
     private @Nullable Item doesNotStand;
@@ -197,27 +189,18 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     /** A source, in Drain only one that can be taken out of its block. */
     @Override
     protected boolean wanted(BlockState state) {
-        return state.getFluidState().isSource() && (mode() == PUMP || state.getBlock() instanceof LiquidBlock
-                || state.getBlock() instanceof BucketPickup || state.getBlock() instanceof LiquidBlockContainer);
+        return mode() == PUMP ? state.getFluidState().isSource() : FluidSource.canBeTaken(state);
     }
 
-    /** By the fluid, and not by the block it stands in: a Filter that lets water out lets it out of kelp as well. */
     @Override
     protected boolean lets(BlockState state) {
-        Fluid fluid = state.getFluidState().getType();
-        WorldFilter filter = worldFilter();
-        Boolean known = filter.about(fluid, PadAction.IN);
-        return known != null ? known : filter.ask(fluid, PadAction.IN, WorldThing.ofFluid(fluid));
-    }
-
-    private static FluidStack bucketOf(FluidState source) {
-        return new FluidStack(source.getType(), FluidType.BUCKET_VOLUME);
+        return FluidSource.isLet(worldFilter(), state, false);
     }
 
     @Override
     protected @Nullable BlockPos target(ServerLevel level, BlockPos pos, BlockState state) {
         sawSource = true;
-        if (tank.roomFor(bucketOf(state.getFluidState())) < FluidType.BUCKET_VOLUME) {
+        if (tank.roomFor(FluidSource.bucketOf(state.getFluidState())) < FluidType.BUCKET_VOLUME) {
             sawAnotherFluid |= tank.room() >= FluidType.BUCKET_VOLUME;
             return null;
         }
@@ -356,7 +339,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (!wanted(state)) {
             return Outcome.GONE;
         }
-        FluidStack bucket = bucketOf(state.getFluidState());
+        FluidStack bucket = FluidSource.bucketOf(state.getFluidState());
         if (!madeFluid.isEmpty() && !FluidStack.isSameFluidSameComponents(madeFluid, bucket)) {
             // Another fluid by now than when it was picked. What the tick took so far goes on as one.
             return Outcome.GONE;
@@ -388,29 +371,21 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (whyNot != null) {
             return whyNot;
         }
-        if (!take(level, placer, pos, state)) {
+        if (FluidSource.isAPlant(state)) {
+            Block.dropResources(state, level, pos);
+        }
+        FluidSource.Taken taken = FluidSource.take(level, placer, pos, state);
+        if (taken == FluidSource.Taken.NOTHING) {
             return Outcome.GONE;
         }
+        if (taken == FluidSource.Taken.HOLE) {
+            fillTheHole(level, placer, pos);
+        }
         collect(bucket);
-        drained = true;
+        edges.sourceWent();
         // Once nothing is left of the pool, one more look and the edges are told: not half a minute later.
         lookAgain();
         return Outcome.DONE;
-    }
-
-    /** The source gone from its block, the way a bucket or a sponge takes it out of that kind of block. */
-    private boolean take(ServerLevel level, FakePlayer placer, BlockPos pos, BlockState state) {
-        // A bubble column is water that somebody's soul sand stirs: what it leaves tells no neighbour either.
-        if (!(state.getBlock() instanceof LiquidBlock || state.getBlock() instanceof BubbleColumnBlock)) {
-            if (state.getBlock() instanceof BucketPickup holder) {
-                return !holder.pickupBlock(placer, level, pos, state).isEmpty();
-            }
-            Block.dropResources(state, level, pos);
-        }
-        // No neighbour hears of it, or the rest of the pool would run into the hole.
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        fillTheHole(level, placer, pos);
-        return true;
     }
 
     /**
@@ -449,7 +424,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         sawOneThatMayBeEndless = false;
         neverBack = null;
         forgetTheCount();
-        told = 0;
+        edges.passBegins();
     }
 
     private void forgetTheCount() {
@@ -482,12 +457,12 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     protected void startOver() {
         super.startOver();
         endlessPool = null;
-        drained = false;
+        edges.forget();
     }
 
     @Override
     protected boolean lookFurther(ServerLevel level, int budget) {
-        return mode() == PUMP ? countThePools(level, budget) : drained && tellTheEdges(level, budget);
+        return mode() == PUMP ? countThePools(level, budget) : edges.tell(level, box(), budget);
     }
 
     /**
@@ -534,23 +509,6 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             }
         }
         return true;
-    }
-
-    /** What still flows in a drained pool and around it looks at itself again, and runs dry. */
-    private boolean tellTheEdges(ServerLevel level, int budget) {
-        BoundingBox around = box().inflatedBy(1);
-        int all = around.getXSpan() * around.getYSpan() * around.getZSpan();
-        for (int looked = 0; looked < budget && told < all; looked++, told++) {
-            BlockPos at = new BlockPos(around.minX() + told % around.getXSpan(),
-                    around.minY() + told / (around.getXSpan() * around.getZSpan()),
-                    around.minZ() + told / around.getXSpan() % around.getZSpan());
-            FluidState there = LiveChunks.isThere(level, at) ? level.getFluidState(at) : Fluids.EMPTY.defaultFluidState();
-            if (!there.isEmpty() && !there.isSource()) {
-                level.scheduleTick(at, there.getType(), 1);
-            }
-        }
-        drained = told < all;
-        return drained;
     }
 
     // ------------------------------------------------------------------ inventory access

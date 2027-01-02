@@ -60,7 +60,8 @@ import java.util.function.Consumer;
  * Block Shifters and Pumps that work the same few blocks, while somebody builds, digs, pipes, turns their modes, puts Filters and
  * tools into them and takes them out, takes them up and lays them again, and while a claim refuses now and then or another mod is
  * faster. Every block is somewhere: in the
- * world, in a machine, in a bag, on the floor or falling, and every bucket of lava is a source, in a tank or in a bucket.
+ * world, in a machine, in a bag, on the floor or falling, and every bucket of lava is a source, in a tank or in a bucket. Where the Block
+ * Shifters take fluids not one source is lost; where they do not, a block they lay over one is the end of it.
  * And a machine that has come to rest has nothing left to do: loaded anew it finds nothing either.
  */
 @GameTestHolder(ActualGenerators.MODID)
@@ -155,6 +156,8 @@ public final class RandomWorldMachineTests {
         /** One question in so many is refused, or answered by taking the block; nought for never. */
         private final int refusing;
         private final int faster;
+        /** Whether the Block Shifters of this place have their Fluids switch on. */
+        private final boolean fluids;
         private Tally expected;
         /** What a machine asked for and got, and what a claim refused it; what the rig's own hand does counts for neither. */
         private long allowed;
@@ -182,6 +185,7 @@ public final class RandomWorldMachineTests {
             int turn = round / World.values().length + world.ordinal();
             this.refusing = turn % 3 == 1 ? 4 : 0;
             this.faster = turn % 3 == 2 ? 6 : 0;
+            this.fluids = round / World.values().length % 2 == 0;
             this.player = LogicPadTests.testPlayer(helper, "ag-random-digger");
             player.setPos(Vec3.atCenterOf(corner.above(TALL)));
             player.getInventory().clearContent();
@@ -417,13 +421,14 @@ public final class RandomWorldMachineTests {
             for (AreaMachineBlockEntity machine : machines()) {
                 if (!had.contains(machine.getBlockPos())) {
                     WorldMachineRigs.power(machine);
+                    if (machine instanceof BlockShifterBlockEntity shifter) {
+                        shifter.setTakesFluids(fluids);
+                        ((IItemHandlerModifiable) shifter.toolHandler()).setStackInSlot(0, take(Items.IRON_PICKAXE, 1));
+                    }
                     if (random.nextInt(3) != 0) {
                         // One that has been at work for a while: it knows what it meets.
                         machine.applyLearned(blocks.stream().map(block -> "kind=" + BuiltInRegistries.BLOCK.getKey(block)).toList());
                         machine.tierSlot().setStackInSlot(0, take(ModItems.NETHERITE_TIER_UPGRADE.get(), 1));
-                        if (machine instanceof BlockShifterBlockEntity shifter) {
-                            ((IItemHandlerModifiable) shifter.toolHandler()).setStackInSlot(0, take(Items.IRON_PICKAXE, 1));
-                        }
                     }
                     setMode(machine);
                     return laid + ", " + machine.modes().get(machine.mode()) + " " + aim(machine) + ", " + pipeIn(machine.getBlockPos()) + "it";
@@ -697,7 +702,7 @@ public final class RandomWorldMachineTests {
                 return;
             }
             Tally now = count();
-            if (world == World.BOTH) {
+            if (world == World.BOTH && !fluids) {
                 // A shifter lays a block over a source as a hand does, and that is the end of the source.
                 expected.fallTo(now, Fluids.LAVA);
             }

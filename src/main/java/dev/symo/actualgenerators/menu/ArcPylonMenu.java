@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import dev.symo.actualgenerators.world.Experience;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -49,11 +50,11 @@ public class ArcPylonMenu extends AreaMachineMenu<ArcPylonBlockEntity> {
 
     /** The experience in the tank, in points. */
     public int points() {
-        return tankFluid().getAmount() / ArcPylonBlockEntity.experienceUnit();
+        return Experience.pointsIn(tankFluid());
     }
 
     @Override
-    public boolean emptyHandOnTheTank() {
+    public boolean emptyHandOn(Tank tank) {
         return points() > 0;
     }
 

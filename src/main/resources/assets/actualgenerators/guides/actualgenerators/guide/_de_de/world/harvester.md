@@ -6,7 +6,7 @@ navigation:
   position: 30
 item_ids:
   - actualgenerators:harvester
-translated_from: "2b2753a1"
+translated_from: "916594be"
 ---
 
 # Erntemaschine
@@ -72,8 +72,12 @@ Riesige Pilze im Nether fällt sie nicht.
 
 ## Filter
 
-Ein [Filter](index.md) bestimmt, welche Pflanzen die Erntemaschine erntet. Füge die Pflanze, ihren Samen oder ihren Ertrag
-hinzu. Bei einem Baum fügst du den Stamm oder den Setzling hinzu. Pflanzen, die der Filter nicht erlaubt, bleiben stehen.
+Lege einen [Filter](index.md) in den ersten Filterslot, um festzulegen, welche Pflanzen die Erntemaschine erntet. Füge die
+Pflanze, ihren Samen oder ihren Ertrag hinzu. Bei einem Baum fügst du den Stamm oder den Setzling hinzu. Pflanzen, die der
+Filter nicht erlaubt, bleiben stehen.
+
+Lege einen Filter in den zweiten Slot, um festzulegen, welcher Ertrag bleibt, zum Beispiel Weizen ohne die Samen. **Ertrag, den
+dieser Filter nicht erlaubt, wird zerstört.** Die Erntemaschine pflanzt trotzdem alles neu an.
 
 ## Problemlösung
 

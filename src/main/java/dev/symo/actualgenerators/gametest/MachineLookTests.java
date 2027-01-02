@@ -228,18 +228,14 @@ public class MachineLookTests {
             if (menu.hasProgressArrow()) {
                 boxes.add(menu.progressBox().grow(1));
             }
-            if (menu.hasModeButton()) {
-                boxes.add(menu.modeButton());
-            }
+            menu.turns().forEach(turn -> boxes.add(turn.box()));
             if (menu.hasRamp()) {
                 boxes.add(menu.rampFill().grow(1));
             }
             if (menu.hasGauge()) {
                 boxes.add(MachineLayout.gauge());
             }
-            if (menu.hasTank()) {
-                boxes.add(menu.tankFill().grow(1));
-            }
+            menu.tanks().forEach(tank -> boxes.add(tank.fill().grow(1)));
             for (MachineLayout.Box box : boxes) {
                 boolean middle = Math.abs(2 * box.x() + box.width() - MachineLayout.WIDTH) <= 1;
                 if (box.x() < MachineLayout.WIDTH) {
@@ -267,7 +263,14 @@ public class MachineLookTests {
     /** Whether a box is as far from what stands before it in its row as from what stands after it: slots, those of another mode too, and the tank. */
     private static boolean evenlyBetween(MachineMenu<?> menu, MachineLayout.Box box) {
         int before = Integer.MIN_VALUE;
-        int after = menu.hasTank() ? menu.tankFill().grow(1).x() : Integer.MAX_VALUE;
+        int after = Integer.MAX_VALUE;
+        for (MachineMenu.Tank tank : menu.tanks()) {
+            MachineLayout.Box frame = tank.fill().grow(1);
+            if (frame.y() < box.y() + box.height() && box.y() < frame.y() + frame.height()) {
+                before = frame.x() < box.x() ? Math.max(before, frame.x() + frame.width()) : before;
+                after = frame.x() > box.x() ? Math.min(after, frame.x()) : after;
+            }
+        }
         for (Slot slot : menu.slots) {
             if (slot.x >= 0 && slot.y < box.y() + box.height() && box.y() < slot.y + 16) {
                 before = slot.x < box.x() ? Math.max(before, slot.x + 17) : before;

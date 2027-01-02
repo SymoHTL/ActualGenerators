@@ -5,7 +5,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.WorldAnswers;
 import dev.symo.actualgenerators.logistics.WorldThing;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Entries for In count where the machine takes from the world, those for Out where it puts into it. Asked in two steps, so that
  * what stands for a kind is worked out once: {@link #about}, and where that says nothing yet {@link #ask}.
  */
-public final class WorldFilter extends LazySlots {
+public final class WorldFilter extends OneFilter {
     private final MachineBlockEntity machine;
     /** Made again at the first question after the Filter, the tags or the language changed. */
     @NotSaved("what the Filter in its slot says, asked again")
@@ -23,18 +23,7 @@ public final class WorldFilter extends LazySlots {
 
     /** @param machine told when another Filter lies in the slot, or the one in it says something else */
     WorldFilter(MachineBlockEntity machine) {
-        super(1);
         this.machine = machine;
-    }
-
-    @Override
-    public int getSlotLimit(int slot) {
-        return 1;
-    }
-
-    @Override
-    public boolean isItemValid(int slot, ItemStack stack) {
-        return stack.getItem() instanceof FilterItem;
     }
 
     @Override
@@ -78,6 +67,11 @@ public final class WorldFilter extends LazySlots {
     /** What it says about a kind it has not been asked about, which is kept. */
     public boolean ask(Object kind, PadAction action, WorldThing thing) {
         return answers().ask(kind, action, thing);
+    }
+
+    /** The same about a fluid, where the machine works on blocks too ({@link WorldAnswers#askBesideBlocks}). */
+    public boolean askBesideBlocks(Fluid fluid, PadAction action) {
+        return answers().askBesideBlocks(fluid, action);
     }
 
     /** How many kinds it has an answer for. */

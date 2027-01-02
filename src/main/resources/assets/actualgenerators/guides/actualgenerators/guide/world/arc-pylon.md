@@ -40,13 +40,18 @@ Click the mode button to choose the targets. The default mode is **Hostile mobs 
 
 **The modes "Everything" and "Players only" also hit you.** Players in Creative Mode take no damage.
 
-For single types of mobs, put a [Filter](index.md) into the Filter slot and add their spawn eggs. Set an entry to
-**Block** to protect a type of mob. Sneak and right-click a mob with the Filter to add it to the list.
+For single types of mobs, put a [Filter](index.md) into the first Filter slot. Right-click it, click **Add an entry** and
+then **Mob**, and choose a mob from the list. You can also sneak and right-click a mob with the Filter to add it.
+
+Set an entry to **Block** to protect a type of mob. Add the tag `c:bosses` to attack all bosses.
 
 ## Drops and Experience
 
 Mobs drop the same items as if a player had killed them. The items go into the slots of the Arc Pylon. It stops
 attacking mobs when the slots are full.
+
+Put a Filter into the second Filter slot to choose which drops it keeps. **Drops that this Filter does not allow are
+destroyed.** Experience is always kept.
 
 The experience goes into the tank as Liquid Experience. Each experience point gives
 <Number of="arc_pylon.experienceMillibuckets" unit="mB" />. Open the window and click the tank with an

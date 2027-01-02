@@ -1,10 +1,10 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.compat.RecipeViewer;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import org.jetbrains.annotations.Nullable;
-import net.neoforged.neoforge.fluids.FluidStack;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
@@ -21,6 +21,7 @@ import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.Experience;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -130,8 +131,13 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     @Override
     protected final void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderWindow(graphics, mouseX, mouseY, partialTick);
-        if (menu.opensFilter()) {
-            Chrome.pencil(graphics, leftPos, topPos, menu.filterSlot().pencil(), isOverFilter() ? mouseX : -1, mouseY);
+        for (MachineMenu.FilterSlot slot : menu.filterSlots()) {
+            if (slot.sign() != null) {
+                Chrome.sign(graphics, leftPos, topPos, slot.signBox(), slot.sign());
+            }
+            if (menu.opensFilter(slot)) {
+                Chrome.pencil(graphics, leftPos, topPos, slot.pencil(), hoveredSlot == slot ? mouseX : -1, mouseY);
+            }
         }
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);
@@ -171,7 +177,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.upgradeItem(upgradeSlot.upgradeType()).toStack());
             } else if (slot instanceof MachineMenu.TierSlot) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.IRON_TIER_UPGRADE.toStack());
-            } else if (slot == menu.filterSlot()) {
+            } else if (slot instanceof MachineMenu.FilterSlot) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.FILTER.toStack());
             }
         }
@@ -192,8 +198,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         }
         renderSlotFrames(graphics);
         renderEnergyBar(graphics);
-        if (menu.hasTank()) {
-            renderTank(graphics);
+        for (MachineMenu.Tank tank : menu.tanks()) {
+            Chrome.tank(graphics, leftPos, topPos, tank.fill(), tank.fluid(), tank.amount(), tank.capacity());
         }
         if (menu.hasRamp()) {
             renderOverclockBar(graphics);
@@ -266,21 +272,32 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         return List.of();
     }
 
-    /** The tank beside the gauge: the fluid's own sprite, filled from the bottom, in the gauge's frame. */
-    protected void renderTank(GuiGraphics graphics) {
-        MachineLayout.Box tank = menu.tankFill();
-        Chrome.tank(graphics, leftPos, topPos, tank, menu.tankFluid(), menu.tankAmount(), menu.tankCapacity());
+    /** What the tank holds and what it is for, that a container on the cursor fills from it, and what an empty hand gets out of it. */
+    private List<Component> tankTooltip(MachineMenu.Tank tank) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(tank.fluid().isEmpty()
+                ? Component.translatable("gui.actualgenerators.tank.empty", formatNumber(tank.capacity()))
+                : Component.translatable("gui.actualgenerators.tank", tank.fluid().getHoverName(),
+                        formatNumber(tank.amount()), formatNumber(tank.capacity())));
+        Component word = menu.tankWord(tank);
+        if (word != null) {
+            lines.add(word.copy().withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY));
+        if (menu.emptyHandOn(tank)) {
+            int points = Experience.pointsIn(tank.fluid());
+            lines.add(Component.translatable(Counted.key("gui.actualgenerators.arc_pylon.drink", points), formatNumber(points)).withStyle(ChatFormatting.GREEN));
+        }
+        return lines;
     }
 
-    /** What the tank holds, and that a container on the cursor fills from it. */
-    protected List<Component> tankTooltip() {
-        FluidStack fluid = menu.tankFluid();
-        Component line = fluid.isEmpty()
-                ? Component.translatable("gui.actualgenerators.tank.empty", formatNumber(menu.tankCapacity()))
-                : Component.translatable("gui.actualgenerators.tank", fluid.getHoverName(),
-                        formatNumber(menu.tankAmount()), formatNumber(menu.tankCapacity()));
-        return List.of(line,
-                Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY));
+    private @Nullable MachineMenu.Tank tankUnder(double mouseX, double mouseY) {
+        for (MachineMenu.Tank tank : menu.tanks()) {
+            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, tank.fill())) {
+                return tank;
+            }
+        }
+        return null;
     }
 
     /**
@@ -293,8 +310,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             Chrome.tooltip(graphics, font, gaugeTooltip(), mouseX, mouseY);
             return true;
         }
-        if (isOverFilter() && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
-            Chrome.tooltip(graphics, font, menu.filterSlotHint(), mouseX, mouseY);
+        if (hoveredSlot instanceof MachineMenu.FilterSlot filter && !filter.hasItem() && menu.getCarried().isEmpty()) {
+            Chrome.tooltip(graphics, font, menu.filterSlotHint(filter), mouseX, mouseY);
             return true;
         }
         MachineMenu.UpgradeSlot upgrade = hoveredUpgradeSlot(mouseX, mouseY);
@@ -312,8 +329,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         } else if (menu.hasEnergyBar()
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.energyFill())) {
             Chrome.tooltip(graphics, font, energyTooltip(), mouseX, mouseY);
-        } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.tankFill())) {
-            Chrome.tooltip(graphics, font, tankTooltip(), mouseX, mouseY);
+        } else if (tankUnder(mouseX, mouseY) instanceof MachineMenu.Tank tank) {
+            Chrome.tooltip(graphics, font, tankTooltip(tank), mouseX, mouseY);
         } else if (menu.hasRamp()
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.rampFill())) {
             Chrome.tooltip(graphics, font, rampTooltip(), mouseX, mouseY);
@@ -829,16 +846,12 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
                 || menu.extraChrome().stream().anyMatch(box -> box.x() >= MachineLayout.WIDTH && Chrome.isOver(mouseX, mouseY, leftPos, topPos, box));
     }
 
-    /** Whether the mouse is on the Filter's slot, with nothing open over it. */
-    private boolean isOverFilter() {
-        return hoveredSlot != null && hoveredSlot == menu.filterSlot();
-    }
-
-    /** With the click that opens the Filter in its slot. */
+    /** With what the slot is for and the click that opens it, on the Filter in a slot of the machine. */
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
         List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
-        if (menu.opensFilter() && isOverFilter()) {
+        if (hoveredSlot instanceof MachineMenu.FilterSlot slot && menu.opensFilter(slot)) {
+            lines.addAll(menu.filterSlotHint(slot));
             lines.add(Component.translatable("gui.actualgenerators.link.filter.slot.open").withStyle(ChatFormatting.GRAY));
         }
         return lines;
@@ -865,10 +878,9 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             playClick();
             return true;
         }
-        if (menu.hasTank() && (!menu.getCarried().isEmpty() || menu.emptyHandOnTheTank())
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.tankFill())) {
+        if (tankUnder(mouseX, mouseY) instanceof MachineMenu.Tank tank && (!menu.getCarried().isEmpty() || menu.emptyHandOn(tank))) {
             // A container on the cursor, on the tank: the server fills or empties it.
-            pressButton(MachineMenu.BUTTON_TANK);
+            pressButton(tank.button());
             return true;
         }
         if (menu.hasSideConfig()
@@ -883,9 +895,9 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         if (sideConfigOpen && clickKindTab(mouseX, mouseY)) {
             return true;
         }
-        if (menu.opensFilter() && isOverFilter() && (button == 1 || button == 0 && !hasShiftDown()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.filterSlot().pencil()))) {
-            pressButton(MachineMenu.BUTTON_FILTER);
+        if (hoveredSlot instanceof MachineMenu.FilterSlot slot && menu.opensFilter(slot) && (button == 1 || button == 0 && !hasShiftDown()
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, slot.pencil()))) {
+            pressButton(slot.button());
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

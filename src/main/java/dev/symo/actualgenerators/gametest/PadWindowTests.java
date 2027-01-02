@@ -596,7 +596,7 @@ public final class PadWindowTests {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
         List<MachineLayout.Box> chrome = new ArrayList<>();
-        List.of(FilterMenu.chrome(), FilterMenu.fullChrome(), FilterMenu.emptyChrome(), FilterMenu.entryChrome(FilterContents.Entry.EMPTY))
+        List.of(FilterMenu.chrome(), FilterMenu.fullChrome(), FilterMenu.emptyChrome(), FilterMenu.mobChrome(), FilterMenu.entryChrome(FilterContents.Entry.EMPTY))
                 .forEach(chrome::addAll);
         List<FilterContents.Entry> entries = FilterTests.oneOfEveryKind();
         entries.forEach(entry -> Stream.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry),
@@ -643,6 +643,9 @@ public final class PadWindowTests {
                     check.fits("a tag's id", FilterWindowText.tag(row, name));
                     check.fits("a mod's name", FilterWindowText.mod(row, name));
                     check.fits("what a name fits", FilterWindowText.found(row, name));
+                }
+                for (int row = 0; row < FilterMenu.MOB_ROWS; row++) {
+                    check.fits("a mob's name", FilterWindowText.mob(row, name));
                 }
             }
             // A tag as the pack writes them is on its row whole.
@@ -842,7 +845,8 @@ public final class PadWindowTests {
     @GameTest(template = PLATFORM)
     public static void whateverThePadsWindowsHaveToPressIsLargeEnough(GameTestHelper helper) {
         Map<String, List<List<MachineLayout.Box>>> windows = new java.util.LinkedHashMap<>();
-        List<List<MachineLayout.Box>> filter = new ArrayList<>(List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome()));
+        List<List<MachineLayout.Box>> filter = new ArrayList<>(List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome(),
+                FilterMenu.mobChrome()));
         for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
             filter.addAll(List.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry), FilterMenu.termsChrome(entry)));
         }

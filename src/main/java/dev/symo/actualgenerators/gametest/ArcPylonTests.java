@@ -937,7 +937,7 @@ public final class ArcPylonTests {
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 0, "the rig: the creepers left alive"))
                 .thenExecute(() -> {
-                    int points = Plot.all(helper, ExperienceOrb.class).stream().mapToInt(ExperienceOrb::getValue).sum();
+                    int points = Plot.points(helper);
                     helper.assertTrue(points > 0 && points <= 5, "a creeper is worth 5 points, and " + points + " lie on the ground");
                 })
                 .thenSucceed();

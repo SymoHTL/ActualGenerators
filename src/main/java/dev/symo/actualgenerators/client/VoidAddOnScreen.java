@@ -2,7 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.BoxLeft;
-import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.VoidAddOnMenu;
@@ -60,7 +60,7 @@ public class VoidAddOnScreen extends AddOnScreen<VoidAddOnMenu> {
     @Override
     protected void renderPictures(GuiGraphics graphics, int mouseX, int mouseY) {
         for (Slot slot : menu.slots) {
-            if (slot instanceof HatchMenu.FilterSlot && !slot.hasItem()) {
+            if (slot instanceof MachineMenu.FilterSlot && !slot.hasItem()) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.FILTER.toStack());
             }
         }
@@ -73,7 +73,7 @@ public class VoidAddOnScreen extends AddOnScreen<VoidAddOnMenu> {
             return true;
         }
         String says = null;
-        if (hoveredSlot instanceof HatchMenu.FilterSlot && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+        if (hoveredSlot instanceof MachineMenu.FilterSlot && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             Chrome.tooltip(graphics, font, List.of(Component.translatable("gui.actualgenerators.hatch.filter.slot"),
                     Component.translatable("gui.actualgenerators.void_add_on.filter.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return true;

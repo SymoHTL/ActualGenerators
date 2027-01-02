@@ -3,7 +3,7 @@ navigation:
   title: Filtereinträge
   parent: logic-pads/index.md
   position: 100
-translated_from: "8ac07c43"
+translated_from: "19468750"
 ---
 
 # Filtereinträge
@@ -16,9 +16,13 @@ Jeder Eintrag eines [Filters](filters.md) steht für ein einzelnes Item oder fü
 | **Tag** | Allem mit diesem Tag | `c:ingots` |
 | **Mod** | Allem aus einer Mod | Minecraft |
 | **Name** | Allem mit diesem Text im Namen oder in der ID | `iron` |
+| **Kreatur** | Einer Art von Kreatur, für einen [Lichtbogenmast](../world/arc-pylon.md) | Wither |
 
 Um ein Fluid hinzuzufügen, nimm einen vollen Eimer und klicke mit rechts auf den Slot eines **Item**-Eintrags. Wenn JEI
 installiert ist, kannst du Items und Fluide auch in den Slot ziehen.
+
+Um eine Kreatur hinzuzufügen, klicke auf **Kreatur** und wähle sie aus der Liste. Du kannst die Liste nach Name oder ID
+durchsuchen. Sie enthält auch die Kreaturen anderer Mods.
 
 In einem Eintrag vom Typ **Name** steht `*` für beliebigen Text. `*_ingot` passt zu allem, was auf „_ingot“ endet. Nimm
 auf einem Server den englischen Namen oder die ID.

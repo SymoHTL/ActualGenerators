@@ -74,6 +74,8 @@ public final class WorldFilterTests {
     private static final String ARENA = "arena";
     private static final BlockPos MACHINE = new BlockPos(4, 2, 4);
     private static final Set<String> WITH_A_FILTER = Set.of("arc_pylon", "block_shifter", "harvester", "impact_dynamo", "photovore", "pump");
+    /** Those that have drops to sort. A Pump drains, a Photovore and an Impact Dynamo use up what they take. */
+    static final Set<String> WITH_TWO = Set.of("arc_pylon", "block_shifter", "harvester");
 
     private WorldFilterTests() {
     }
@@ -196,7 +198,7 @@ public final class WorldFilterTests {
         return mob.isAlive() && mob.getHealth() >= mob.getMaxHealth();
     }
 
-    private static void clear(GameTestHelper helper) {
+    static void clear(GameTestHelper helper) {
         for (BlockPos pos : BlockPos.betweenClosed(MACHINE.offset(-4, 0, -4), MACHINE.offset(5, 7, 5))) {
             if (!helper.getBlockState(pos).isAir()) {
                 helper.getLevel().setBlock(helper.absolutePos(pos), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -590,6 +592,9 @@ public final class WorldFilterTests {
         if (machine.filterSlot() != null && !(machine instanceof HatchBlockEntity)) {
             own.put(machine.filterSlot(), filter(entry(Items.EMERALD)));
         }
+        if (machine.keptFilter() != null) {
+            own.put(machine.keptFilter(), filter(entry(Items.DIAMOND)));
+        }
         if (machine instanceof BlockShifterBlockEntity shifter) {
             ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
             tool.setDamageValue(7);
@@ -600,13 +605,15 @@ public final class WorldFilterTests {
 
     /**
      * The Filter and the tool come back from a save, are shut to every pipe, and are there again when the machine is broken or taken down
-     * with the Wrench. Which machines have a slot for a Filter is written here. Mutations: {@code KEY_FILTER} and {@code KEY_TOOL} are not
-     * written; {@code takeContents} leaves each out; the tool's slot is in {@code feed}.
+     * with the Wrench. Which machines have a slot for a Filter, and which a second one for what they keep, is written here. Mutations:
+     * {@code KEY_FILTER}, {@code KEY_KEPT} and {@code KEY_TOOL} are not written; {@code takeContents} leaves each out; the tool's slot is in
+     * {@code feed}.
      */
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void theFilterAndTheToolStayWithTheMachineAndComeBack(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         Set<String> seen = new TreeSet<>();
+        Set<String> two = new TreeSet<>();
         for (var block : ModBlocks.BLOCKS.getEntries()) {
             String name = block.getId().getPath();
             for (boolean wrench : List.of(false, true)) {
@@ -619,6 +626,9 @@ public final class WorldFilterTests {
                     continue;
                 }
                 seen.add(name);
+                if (machine.keptFilter() != null) {
+                    two.add(name);
+                }
                 own(machine).forEach((slot, stack) -> ((IItemHandlerModifiable) slot).setStackInSlot(0, stack));
                 MachineBlockEntity loaded = (MachineBlockEntity) Saves.reload(helper, MACHINE);
                 List<ItemStack> all = new ArrayList<>();
@@ -660,6 +670,7 @@ public final class WorldFilterTests {
         }
         clear(helper);
         helper.assertValueEqual(seen, new TreeSet<>(WITH_A_FILTER), "the machines with a slot for a Filter");
+        helper.assertValueEqual(two, new TreeSet<>(WITH_TWO), "the machines with a second one, for their drops");
         helper.succeed();
     }
 
@@ -670,10 +681,11 @@ public final class WorldFilterTests {
     }
 
     /**
-     * In every window with a slot for a Filter, machine and hatch: a shift-click puts one Filter in and leaves the others, a press opens it
-     * where it lies, what is written is on it, the way back leads to the block's window, a second player is told that it is in use, and a
-     * shift-click takes it out again. The Block Shifter's tool goes into its own slot. Mutations: {@code quickMoveStack} knows no Filter's
-     * slot; {@code openFilter} does not ask whether it is open.
+     * In every window with slots for Filters, machine and hatch: a shift-click puts one Filter into the first empty one and leaves the others,
+     * a press opens each where it lies, what is written is on that one alone, the way back leads to the block's window, a second player is told
+     * that it is in use, and a shift-click takes it out again. The Block Shifter's tool goes into its own slot. Mutations: {@code quickMoveStack}
+     * knows no Filter's slot, or the first alone; {@code openFilter} does not ask whether it is open; {@code writeFilter} writes onto the first
+     * whichever was open.
      */
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void everyWindowWithAFilterOpensItWhereItLies(GameTestHelper helper) {
@@ -699,37 +711,61 @@ public final class WorldFilterTests {
                 return 0;
             }
             player.getInventory().clearContent();
-            helper.assertFalse(window.opensFilter() || window.clickMenuButton(player, MachineMenu.BUTTON_FILTER), "the empty slot of " + name + " opens something");
-            player.getInventory().setItem(9, ModItems.FILTER.toStack(3));
-            shiftClick(window, player, 9);
-            helper.assertValueEqual(List.of(machine.filterSlot().getStackInSlot(0).getCount(), player.getInventory().countItem(ModItems.FILTER.get())), List.of(1, 2),
-                    "Filters in " + name + " and with the player");
-            window.setCarried(new ItemStack(Items.STICK));
-            helper.assertFalse(window.opensFilter(), "with a stick in the hand the slot of " + name + " is a slot");
-            window.setCarried(ItemStack.EMPTY);
-            helper.assertTrue(window.clickMenuButton(player, MachineMenu.BUTTON_FILTER) && player.containerMenu instanceof FilterMenu, "a press opens the Filter in " + name
-                    + ", not " + player.containerMenu.getClass().getSimpleName());
-            FilterMenu filter = (FilterMenu) player.containerMenu;
-            helper.assertTrue(filter.isInABlock() && filter.stillValid(player) && filter.setEntry(0, iron), "an entry is written on the Filter in " + name);
-            helper.assertValueEqual(FilterItem.contents(machine.filterSlot().getStackInSlot(0)).entries(), List.of(iron), "the list in " + name);
+            List<IItemHandler> lie = new ArrayList<>(List.of(machine.filterSlot()));
+            if (machine.keptFilter() != null) {
+                lie.add(machine.keptFilter());
+            }
+            helper.assertValueEqual(window.filterSlots().size(), lie.size(), "slots for a Filter in the window of " + name);
+            for (MachineMenu.FilterSlot slot : window.filterSlots()) {
+                helper.assertFalse(window.opensFilter(slot) || window.clickMenuButton(player, slot.button()), "the empty slot of " + name + " opens something");
+            }
+            player.getInventory().setItem(9, ModItems.FILTER.toStack(4));
+            for (int clicks = 1; clicks <= lie.size(); clicks++) {
+                shiftClick(window, player, 9);
+                List<Integer> expected = new ArrayList<>();
+                for (int slot = 0; slot < lie.size(); slot++) {
+                    expected.add(slot < clicks ? 1 : 0);
+                }
+                expected.add(4 - clicks);
+                List<Integer> there = new ArrayList<>(lie.stream().map(each -> each.getStackInSlot(0).getCount()).toList());
+                there.add(player.getInventory().countItem(ModItems.FILTER.get()));
+                helper.assertValueEqual(there, expected, "Filters in the slots of " + name + " and with the player after " + clicks + " shift-clicks");
+            }
+            MachineMenu<?> again = window;
+            for (int which = 0; which < lie.size(); which++) {
+                MachineMenu.FilterSlot slot = again.filterSlots().get(which);
+                again.setCarried(new ItemStack(Items.STICK));
+                helper.assertFalse(again.opensFilter(slot), "with a stick in the hand the slot of " + name + " is a slot");
+                again.setCarried(ItemStack.EMPTY);
+                helper.assertTrue(again.clickMenuButton(player, slot.button()) && player.containerMenu instanceof FilterMenu, "a press opens the Filter in " + name
+                        + ", not " + player.containerMenu.getClass().getSimpleName());
+                FilterMenu filter = (FilterMenu) player.containerMenu;
+                helper.assertTrue(filter.isInABlock() && filter.stillValid(player) && filter.setEntry(0, iron), "an entry is written on the Filter in " + name);
+                for (int each = 0; each < lie.size(); each++) {
+                    helper.assertValueEqual(FilterItem.contents(lie.get(each).getStackInSlot(0)).entries(), each <= which ? List.of(iron) : List.of(),
+                            "the list in slot " + each + " of " + name + " with that in " + which + " written");
+                }
 
-            LogicPadTests.rightClick(helper, other, MachineFrameworkTests.WINDOW_SPOT, false);
-            helper.assertTrue(other.containerMenu instanceof MachineMenu<?>, "the rig: " + name + " opens for the second");
-            MachineMenu<?> theirs = (MachineMenu<?>) other.containerMenu;
-            PadPressTests.whileOnline(helper, player, () -> theirs.clickMenuButton(other, MachineMenu.BUTTON_FILTER));
-            helper.assertTrue(other.containerMenu == theirs, "the Filter in " + name + " opens for two");
-            theirs.broadcastChanges();
-            helper.assertValueEqual(theirs.statusLine() == null ? "" : theirs.statusLine().text().getString(), Component.translatable("gui.actualgenerators.filter_slot.busy").getString(),
-                    "what the second is told at " + name);
-            other.closeContainer();
+                LogicPadTests.rightClick(helper, other, MachineFrameworkTests.WINDOW_SPOT, false);
+                helper.assertTrue(other.containerMenu instanceof MachineMenu<?>, "the rig: " + name + " opens for the second");
+                MachineMenu<?> theirs = (MachineMenu<?>) other.containerMenu;
+                PadPressTests.whileOnline(helper, player, () -> theirs.clickMenuButton(other, slot.button()));
+                helper.assertTrue(other.containerMenu == theirs, "the Filter in " + name + " opens for two");
+                theirs.broadcastChanges();
+                helper.assertValueEqual(theirs.statusLine() == null ? "" : theirs.statusLine().text().getString(), Component.translatable("gui.actualgenerators.filter_slot.busy").getString(),
+                        "what the second is told at " + name);
+                other.closeContainer();
 
-            Windows.back(player);
-            helper.assertTrue(player.containerMenu instanceof MachineMenu<?> again && again.machine() == machine, "the way back from the Filter in " + name + " leads to "
-                    + player.containerMenu.getClass().getSimpleName());
-            MachineMenu<?> again = (MachineMenu<?>) player.containerMenu;
-            again.clicked(again.slots.indexOf(again.filterSlot()), 0, ClickType.QUICK_MOVE, player);
-            helper.assertValueEqual(List.of(machine.filterSlot().getStackInSlot(0).getCount(), player.getInventory().countItem(ModItems.FILTER.get())), List.of(0, 3),
-                    "Filters in " + name + " and with the player after a shift-click on the slot");
+                Windows.back(player);
+                helper.assertTrue(player.containerMenu instanceof MachineMenu<?> back && back.machine() == machine, "the way back from the Filter in " + name + " leads to "
+                        + player.containerMenu.getClass().getSimpleName());
+                again = (MachineMenu<?>) player.containerMenu;
+            }
+            for (int which = 0; which < lie.size(); which++) {
+                again.clicked(again.slots.indexOf(again.filterSlots().get(which)), 0, ClickType.QUICK_MOVE, player);
+                helper.assertValueEqual(List.of(lie.get(which).getStackInSlot(0).getCount(), player.getInventory().countItem(ModItems.FILTER.get())),
+                        List.of(0, 4 - lie.size() + which + 1), "Filters in slot " + which + " of " + name + " and with the player after a shift-click on it");
+            }
             if (again instanceof BlockShifterMenu && machine instanceof BlockShifterBlockEntity shifter) {
                 player.getInventory().clearContent();
                 player.getInventory().setItem(9, new ItemStack(Items.IRON_PICKAXE));

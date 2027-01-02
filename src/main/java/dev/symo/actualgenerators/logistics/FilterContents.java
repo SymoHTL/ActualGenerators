@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.function.Predicate;
 
 /**
  * What a Filter item holds: one list of entries, each saying what it stands for, which way it
@@ -876,6 +877,11 @@ public final class FilterContents {
      * plant. Keep, Amount and slots say nothing here. The whole list is walked; {@link WorldAnswers} keeps what came of it.
      */
     boolean allows(WorldThing thing, PadAction action) {
+        return allows(thing, action, any -> true);
+    }
+
+    /** The same where an Allow entry that is not {@code about} things of this sort leaves none of them out. */
+    boolean allows(WorldThing thing, PadAction action, Predicate<Entry> about) {
         boolean namesSome = false;
         boolean named = false;
         for (Entry entry : entries) {
@@ -887,8 +893,8 @@ public final class FilterContents {
                     return false;
                 }
             } else {
-                namesSome = true;
                 named |= thing.fits(entry);
+                namesSome |= named || about.test(entry);
             }
         }
         return named || !namesSome;

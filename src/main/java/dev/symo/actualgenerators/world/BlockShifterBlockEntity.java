@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -15,7 +16,9 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.WorldFilter;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -35,6 +38,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -43,9 +47,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Tool;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BubbleColumnBlock;
@@ -56,12 +62,18 @@ import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -87,11 +99,19 @@ import java.util.function.Consumer;
  * <p>A Silk Touch or Fortune book in its slot is what it breaks with, and wears out over
  * {@code blocksOfABook} blocks; what is left of it stays written on the book. On the last tier it is not used up. Books come in
  * from outside as the blocks do. Blocks that hold
- * something of their own (a chest, a machine), blocks nothing breaks and fluids it leaves alone.
+ * something of their own (a chest, a machine) and blocks nothing breaks it leaves alone.
  *
  * <p>A tool in the slot beside it is what it breaks with instead ({@link ToolAtWork}), for every block the tool is the right one for, and
  * the book's enchantments count as if they were on it. It wears as in a hand, and the machine stops before it breaks. All others the
  * machine breaks by itself, and its pace is its own with any tool.
+ *
+ * <p>The experience a block gives a player who mines it goes into a tank of its own, as an Arc Pylon's does; what that has no room for falls
+ * where the block was.
+ *
+ * <p><b>Fluids</b>, a switch that is off at first: the sources in its area go into a second tank, each at the Pump's price and the
+ * Pump's way ({@link FluidSource}). Where it places or swaps, its block stands where the source was. While the switch is on it lays no block over a
+ * source: one that its Filter turns down or its tank has no room for is left alone, and the blocks go on. Off, a source is to it what it is to a hand:
+ * a place for a block.
  */
 public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     public static final int BREAK = 0;
@@ -112,6 +132,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     private static final String KEY_WAITING = "Waiting";
     private static final String KEY_KNOWN = "Known";
     private static final String KEY_LEARNING = "Learning";
+    private static final String KEY_HEAVIEST = "Heaviest";
+    private static final String KEY_FLUIDS = "Fluids";
+    private static final String KEY_EXPERIENCE = "Experience";
     /**
      * The FE a tool that runs on FE has to hold before the machine works with it, where it holds that much at all: how much a block costs it
      * nobody can ask it, and one with too little does a part of what it does, or nothing.
@@ -170,14 +193,37 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             return slot == INPUTS && mode() == PLACE ? stack : super.insertItem(slot, stack, simulate);
         }
     };
+    /** The experience of what it broke, and nothing else; a fluid out of the world goes into {@link #tank}. */
+    private final MachineTank experience = new MachineTank(this::tankSize, this::contentsChanged);
+    private final TwoTanks bothTanks;
+    /** Whether it takes the sources of its area out as well. */
+    private boolean fluids;
     /** The kinds of block it has broken or placed once. In the order it met them, so a card is stable. */
     private final Set<ResourceLocation> known = new LinkedHashSet<>();
     /** Whether a block of the operation under way is the first of its kind. */
     private boolean learning;
+    /** How many blocks the dearest place of the operation under way counts as. */
+    private int heaviest = 1;
     @NotSaved("counted while an operation is picked, and kept as its batch")
     private int load;
     @NotSaved("the kinds of the operation that is being picked")
     private final Set<Block> met = new HashSet<>();
+    @NotSaved("counted while an operation is picked: how many of its places are sources")
+    private int sources;
+    @NotSaved("goes with sources: one operation takes one fluid")
+    private Fluid taking = Fluids.EMPTY;
+    @NotSaved("whether the edges of a drained pool are still to be told; a load tells them nothing new")
+    private final DryEdges edges = new DryEdges();
+    /** Whether the last look left a source alone because its tank is full of that fluid. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean tankIsFull;
+    /** The same because another fluid is in the tank. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean sawAnotherFluid;
+    @NotSaved("empty between two ticks, as what else a tick gives")
+    private int points;
+    @NotSaved("where those points came out of the world last")
+    private BlockPos pointsFrom = BlockPos.ZERO;
 
     @NotSaved("made again from the book in its slot")
     private @Nullable ItemStack pickaxe;
@@ -198,12 +244,17 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         super(ModBlockEntities.BLOCK_SHIFTER.get(), pos, state,
                 () -> ServerConfig.valueOr(ServerConfig.SHIFTER_CAPACITY, 100_000),
                 () -> ServerConfig.valueOr(ServerConfig.SHIFTER_TRANSFER, 1_000),
-                defaultSides(), GATHERED, false);
+                defaultSides(), GATHERED, true);
+        experience.setValidator(Experience::isIt);
+        tank.setValidator(fluid -> !Experience.isIt(fluid));
+        bothTanks = new TwoTanks(tank, experience);
     }
 
-    /** Blocks to place in from the top, what it broke out of the bottom, power in from every face. */
+    /** Blocks to place in from the top, what it broke out of the bottom, power in from every face and what is in its tanks out of every one. */
     private static SideConfig defaultSides() {
-        return SideConfig.powerAndItems(IoMode.INPUT);
+        SideConfig config = SideConfig.powerAndItems(IoMode.INPUT);
+        config.setAll(TransferKind.FLUID, IoMode.OUTPUT);
+        return config;
     }
 
     // ------------------------------------------------------------------ balance
@@ -213,15 +264,31 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return EnergyTier.perTick(ServerConfig.SHIFTER_ENERGY_TIER, 1);
     }
 
-    /** Longer only for a first block that counts as more than the machine takes at once: it is alone then. */
+    /** Longer only for a place that counts as more than the machine takes at once: it is alone then. */
     @Override
     public int baseTicks() {
-        int ticks = ServerConfig.valueOr(ServerConfig.SHIFTER_BASE_TICKS, 9);
-        return learning ? Math.max(ticks, Math.ceilDiv(ticks * firstCountsAs(), Math.max(1, batch()))) : ticks;
+        int ticks = ownTicks();
+        return heaviest > 1 ? Math.max(ticks, Math.ceilDiv(ticks * heaviest, Math.max(1, batch()))) : ticks;
+    }
+
+    private static int ownTicks() {
+        return ServerConfig.valueOr(ServerConfig.SHIFTER_BASE_TICKS, 9);
     }
 
     private static int firstCountsAs() {
         return ServerConfig.valueOr(ServerConfig.SHIFTER_LEARN_MULTIPLIER, 4);
+    }
+
+    /** As many blocks as come to what the Pump pays for a source, and take as long: a fluid costs the same out of either. */
+    public static int sourceCountsAs() {
+        long pumps = (long) ServerConfig.valueOr(ServerConfig.PUMP_BASE_TICKS, 18) * EnergyTier.perTick(ServerConfig.PUMP_ENERGY_TIER, 1);
+        long blocks = (long) ownTicks() * EnergyTier.perTick(ServerConfig.SHIFTER_ENERGY_TIER, 1);
+        return (int) Math.clamp(Math.ceilDiv(pumps, Math.max(1, blocks)), 1, 1024);
+    }
+
+    @Override
+    protected int tankSize() {
+        return (int) Math.min(Integer.MAX_VALUE, (long) ServerConfig.valueOr(ServerConfig.SHIFTER_TANK, 16_000) * maxBatch());
     }
 
     // ------------------------------------------------------------------ the area and the mode
@@ -242,6 +309,25 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return "[Block Shifter]";
     }
 
+    @Override
+    protected boolean sortsItsDrops() {
+        return true;
+    }
+
+    /** Whether it takes the sources of its area as well as the blocks. */
+    public boolean takesFluids() {
+        return fluids;
+    }
+
+    public void setTakesFluids(boolean on) {
+        if (fluids != on) {
+            fluids = on;
+            startOver();
+            wake();
+            setChanged();
+        }
+    }
+
     /** What it lays may hang on a wall or stand on a floor that is outside its area. */
     @Override
     protected int hearsAround() {
@@ -256,7 +342,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     // ------------------------------------------------------------------ what it works on
 
-    /** Whether a block is one it takes: no fluid, none that holds something and none that cannot be broken. */
+    /** Whether a block is one it breaks: no fluid, none that holds something and none that cannot be broken. */
     public static boolean mayBreak(BlockState state) {
         return !state.isAir() && !state.hasBlockEntity() && !(state.getBlock() instanceof LiquidBlock)
                 && !(state.getBlock() instanceof BubbleColumnBlock)
@@ -290,17 +376,52 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     protected boolean wanted(BlockState state) {
-        return mode() == PLACE ? state.canBeReplaced() : mayBreak(state);
+        return isASource(state) || (mode() == PLACE ? state.canBeReplaced() : mayBreak(state));
     }
 
     /** What it takes. What it sets is asked about as it picks the slot ({@link #nextSlot}). */
     @Override
     protected boolean lets(BlockState state) {
-        return mode() == PLACE || filterLets(state, PadAction.IN);
+        return takesTheSource(state) || (mode() == PLACE ? !isASource(state) : takesTheBlock(state));
+    }
+
+    /** Whether the block is its to break, by what it is and by its Filter. */
+    private boolean takesTheBlock(BlockState state) {
+        return mayBreak(state) && filterLets(state, PadAction.IN);
+    }
+
+    /** Whether a block is or holds a source that it takes note of: none while its switch is off. */
+    private boolean isASource(BlockState state) {
+        return fluids && FluidSource.canBeTaken(state) && !state.is(ModTags.Blocks.BLOCK_SHIFTER_REFUSED);
+    }
+
+    /**
+     * Whether the source is what it takes at a place, and not the block. A block it breaks goes first and leaves its water behind, which is a
+     * place of its own then; one it does not break, or swaps, is dried. A plant goes with its source, so it is asked about as well.
+     */
+    private boolean takesTheSource(BlockState state) {
+        return isASource(state) && FluidSource.isLet(worldFilter(), state, true) && (!FluidSource.isAPlant(state) || takesTheBlock(state))
+                && (mode() != BREAK || !takesTheBlock(state));
+    }
+
+    /** Where the tank has room for a source, and its block for what comes after it. */
+    private @Nullable BlockPos sourceAt(ServerLevel level, BlockPos pos, BlockState state) {
+        FluidStack bucket = FluidSource.bucketOf(state.getFluidState());
+        if (tankFor(bucket).roomFor(bucket) < FluidType.BUCKET_VOLUME) {
+            boolean another = !tank.isEmpty() && !FluidStack.isSameFluidSameComponents(tank.getFluid(), bucket);
+            sawAnotherFluid |= another;
+            tankIsFull |= !another;
+            isStoodIn(pos);
+            return null;
+        }
+        return mode() == BREAK || !FluidSource.leavesAHole(state) || mayStandAt(level, pos, state, nextSlot()) ? pos : null;
     }
 
     @Override
     protected @Nullable BlockPos target(ServerLevel level, BlockPos pos, BlockState state) {
+        if (takesTheSource(state)) {
+            return sourceAt(level, pos, state);
+        }
         if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER && mode() != PLACE) {
             // A door or a tall flower gives its item out of its lower half; taken from above it
@@ -325,17 +446,31 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (slot < 0 || mode() == SWAP && state.is(blockIn(slot))) {
             return null;
         }
+        return mayStandAt(level, pos, state, slot) ? pos : null;
+    }
+
+    /** Whether the block of that slot could stand there now; where it could not, when it is asked again. */
+    private boolean mayStandAt(ServerLevel level, BlockPos pos, BlockState state, int slot) {
+        if (slot < 0) {
+            return false;
+        }
         BlockState laid = LaidByAMachine.stateWhoeverIsThere(level, standIn(level), pos, facing(getBlockState()),
-                inputs.getStackInSlot(slot), mode() == PLACE);
+                inputs.getStackInSlot(slot), mode() == PLACE && !takesTheSource(state));
         if (laid == null) {
             cannotStandYet(pos);
-            return null;
+            return false;
         }
         if (!AsPlayer.hasRoom(level, pos, laid)) {
             isStoodIn(pos);
-            return null;
+            return false;
         }
-        return pos;
+        BlockPos second = LaidByAMachine.secondPart(pos, laid);
+        if (second != null && isASource(level.getBlockState(second))) {
+            // The other half would be laid over it, and the fluid be gone.
+            cannotStandYet(pos);
+            return false;
+        }
+        return true;
     }
 
     /** The slot the next block to place comes out of, or -1. One that its Filter does not let out stays in its slot. */
@@ -366,9 +501,15 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return false;
     }
 
-    /** Another block is next: a spot the last one could not stand in, or did stand in, may be one for it. */
+    /**
+     * Another block is next: a spot the last one could not stand in, or did stand in, may be one for it. And a tank with room again: the sources it
+     * passed over are wanted now.
+     */
     @Override
     protected void contentsChanged() {
+        if (sawAnotherFluid && tank.isEmpty() || tankIsFull && tank.room() >= FluidType.BUCKET_VOLUME) {
+            lookAgain();
+        }
         int slot = nextSlot();
         if (slot >= 0 && !inputs.getStackInSlot(slot).is(lookedFor)) {
             lookedFor = inputs.getStackInSlot(slot).getItem();
@@ -396,7 +537,8 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (mode() == PLACE) {
             return Halt.NONE;
         }
-        return !Movers.hasRoom(outputs) ? Halt.NO_ROOM : whyNotWithTheTool(tool.getStackInSlot(0));
+        // What a Filter throws away needs no room, so with one it finds out at the block.
+        return !throwsDropsAway() && !Movers.hasRoom(outputs) ? Halt.NO_ROOM : whyNotWithTheTool(tool.getStackInSlot(0));
     }
 
     private Halt whyNotWithTheTool(ItemStack held) {
@@ -405,7 +547,31 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     protected Halt nothingToDo() {
-        return mode() == PLACE ? Halt.NO_FREE_SPOT : hasTurnedDown() ? Halt.FILTER_LEAVES_NOTHING : Halt.NOTHING_TO_BREAK;
+        if (leftASource()) {
+            return Halt.NO_ROOM;
+        }
+        return hasTurnedDown() ? Halt.FILTER_LEAVES_NOTHING : mode() == PLACE ? Halt.NO_FREE_SPOT : Halt.NOTHING_TO_BREAK;
+    }
+
+    private boolean leftASource() {
+        return tankIsFull || sawAnotherFluid;
+    }
+
+    /** Whether it is its tank that is full, where it says that something is: then nothing but fluid is left in its area. */
+    public boolean standsForItsTank() {
+        return halt() == Halt.NO_ROOM && leftASource() && waiting.isEmpty() && (mode() == PLACE || throwsDropsAway() || Movers.hasRoom(outputs));
+    }
+
+    @Override
+    protected void passBegins(ServerLevel level) {
+        tankIsFull = false;
+        sawAnotherFluid = false;
+        edges.passBegins();
+    }
+
+    @Override
+    protected boolean lookFurther(ServerLevel level, int budget) {
+        return edges.tell(level, box(), budget);
     }
 
     /** A batch is set out of one slot, so it is of one kind. */
@@ -420,26 +586,43 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     /**
      * The first block of a kind counts as several. Until 2026-12-30 it was worked on alone and slowly, and a fitted
-     * machine that had just been set down stood still nine tenths of its first seconds.
+     * machine that had just been set down stood still nine tenths of its first seconds. A source counts as what the Pump pays for it, with the
+     * block that comes into its place; an operation takes one fluid, and no more of it than its tank has room for.
      */
     @Override
     protected boolean joins(ServerLevel level, BlockPos pos, BlockState state, boolean first) {
         if (first) {
             load = 0;
             learning = false;
+            heaviest = 1;
             met.clear();
+            sources = 0;
         }
-        boolean news = mode() != PLACE && isNews(state.getBlock()) || mode() != BREAK && isNews(blockIn(nextSlot()));
-        int counts = news ? firstCountsAs() : 1;
+        boolean source = takesTheSource(state);
+        if (source && sources > 0) {
+            FluidStack all = FluidSource.bucketOf(state.getFluidState()).copyWithAmount((sources + 1) * FluidType.BUCKET_VOLUME);
+            if (all.getFluid() != taking || tankFor(all).roomFor(all) < all.getAmount()) {
+                return false;
+            }
+        }
+        boolean breaks = mode() != PLACE && !source;
+        boolean sets = mode() != BREAK && (!source || FluidSource.leavesAHole(state));
+        boolean news = breaks && isNews(state.getBlock()) || sets && isNews(blockIn(nextSlot()));
+        int counts = Math.max(news ? firstCountsAs() : 1, source ? sourceCountsAs() : 1);
         if (!first && load + counts > maxBatch()) {
             return false;
         }
         load += counts;
         learning |= news;
-        if (mode() != PLACE) {
+        heaviest = Math.max(heaviest, counts);
+        if (source) {
+            sources++;
+            taking = state.getFluidState().getType();
+        }
+        if (breaks) {
             met.add(state.getBlock());
         }
-        if (mode() != BREAK) {
+        if (sets) {
             met.add(blockIn(nextSlot()));
         }
         return true;
@@ -462,6 +645,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             return Outcome.GONE;
         }
         FakePlayer placer = standIn(level);
+        if (takesTheSource(state)) {
+            return takeTheSource(level, placer, pos, state);
+        }
         if (mode() == PLACE) {
             return place(level, placer, pos, false);
         }
@@ -471,7 +657,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
                 return withIt;
             }
         }
-        List<ItemStack> drops = Block.getDrops(state, level, pos, null, placer, pickaxe());
+        List<ItemStack> drops = keptOf(Block.getDrops(state, level, pos, null, placer, pickaxe()));
         List<ItemStack> gives = new ArrayList<>(drops);
         if (mode() == SWAP) {
             gives.addAll(LaidByAMachine.leavesBehind(inputs.getStackInSlot(nextSlot())));
@@ -484,6 +670,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             return whyNot;
         }
         collect(drops);
+        if (level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
+            earned(pos, EnchantmentHelper.processBlockExperience(level, pickaxe(), state.getExpDrop(level, pos, null, placer, pickaxe())));
+        }
         took(pos, state);
         if (mode() == SWAP) {
             place(level, placer, pos, true);
@@ -491,6 +680,63 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             level.setBlock(pos, state.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
         }
         return Outcome.DONE;
+    }
+
+    /**
+     * A source into the tank, and where the machine places or swaps its block into the place of it. The block is laid with the place empty already: a
+     * slab would stand there with the water in it that is in the tank. Where it may not stand after all the place stays empty, as behind the Pump.
+     */
+    private Outcome takeTheSource(ServerLevel level, FakePlayer placer, BlockPos pos, BlockState state) {
+        FluidStack bucket = FluidSource.bucketOf(state.getFluidState());
+        if (!madeFluid.isEmpty() && (!FluidStack.isSameFluidSameComponents(madeFluid, bucket)
+                || tankFor(bucket).roomFor(bucket) - madeFluid.getAmount() < FluidType.BUCKET_VOLUME)) {
+            // What the tick took so far goes on first, past the faces or into the tank; then it is asked again.
+            return Outcome.NO_ROOM;
+        }
+        boolean sets = mode() != BREAK && FluidSource.leavesAHole(state);
+        List<ItemStack> drops = FluidSource.isAPlant(state) ? keptOf(Block.getDrops(state, level, pos, null, placer, pickaxe())) : List.of();
+        List<ItemStack> gives = new ArrayList<>(drops);
+        if (sets) {
+            gives.addAll(LaidByAMachine.leavesBehind(inputs.getStackInSlot(nextSlot())));
+        }
+        if (!hasRoomFor(gives)) {
+            return Outcome.NO_ROOM;
+        }
+        Outcome whyNot = whyNotTake(level, placer, pos, state);
+        if (whyNot != null) {
+            return whyNot;
+        }
+        if (FluidSource.take(level, placer, pos, state) == FluidSource.Taken.NOTHING) {
+            return Outcome.GONE;
+        }
+        collect(bucket);
+        collect(drops);
+        edges.sourceWent();
+        // Once nothing is left of the pool, one more look and the edges are told: not half a minute later.
+        lookAgain();
+        if (sets) {
+            place(level, placer, pos, true);
+        }
+        return Outcome.DONE;
+    }
+
+    /** So many points of experience came out of a block there. */
+    private void earned(BlockPos pos, int more) {
+        if (more > 0) {
+            points += more;
+            pointsFrom = pos;
+        }
+    }
+
+    /** With the experience of the tick, which falls where its last block was as far as neither a neighbour nor the tank takes it. */
+    @Override
+    protected void handOver() {
+        super.handOver();
+        if (points > 0 && level instanceof ServerLevel server) {
+            int all = points;
+            points = 0;
+            ExperienceOrb.award(server, Vec3.atCenterOf(pointsFrom), all - Experience.store(experience, all, this::handOn));
+        }
     }
 
     private void took(BlockPos pos, BlockState state) {
@@ -527,11 +773,13 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             tool.setStackInSlot(0, work.tool());
         }
         dearest = Math.max(dearest, charge - chargeOf(held));
-        if (waiting.isEmpty() && hasRoomFor(work.drops())) {
-            collect(work.drops());
+        List<ItemStack> drops = keptOf(work.drops());
+        if (waiting.isEmpty() && hasRoomFor(drops)) {
+            collect(drops);
         } else {
-            work.drops().forEach(this::waits);
+            drops.forEach(this::waits);
         }
+        earned(pos, work.points());
         work.others().forEach(other -> wearTheBook());
         tookAlong(work.others());
         if (!work.took()) {
@@ -551,8 +799,8 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
      */
     boolean takesAlong(ServerLevel level, BlockPos pos, BlockState state, ItemStack held, int more) {
         if (mode() != BREAK || more >= stillToCome() || !waiting.isEmpty() || isWorn(held) || !hasWorkLeft(level)
-                || !box().isInside(pos) || !LiveChunks.isThereAround(level, pos) || !mayBreak(state) || !knows(state.getBlock())
-                || !lets(state) || !pos.equals(target(level, pos, state))) {
+                || !box().isInside(pos) || !LiveChunks.isThereAround(level, pos) || !takesTheBlock(state) || !knows(state.getBlock())
+                || !pos.equals(target(level, pos, state))) {
             return false;
         }
         worked();
@@ -671,7 +919,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     // ------------------------------------------------------------------ setting
 
-    /** Sets the next block out of its slots, into a free spot or into the place of one that is the machine's to take. */
+    /** Sets the next block out of its slots, into a free spot or, {@code swapping}, into the place of what it took there and paid for. */
     private Outcome place(ServerLevel level, FakePlayer placer, BlockPos pos, boolean swapping) {
         int slot = nextSlot();
         ItemStack stack = inputs.getStackInSlot(slot).copyWithCount(1);
@@ -692,13 +940,15 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             worked();
         }
         Runnable rest = () -> LaidByAMachine.rest(level, placer, pos, stack);
-        if (!(swapping ? AsPlayer.swap(level, placer, pos, wanted, rest) : AsPlayer.place(level, placer, pos, wanted, rest))) {
+        // Where a source was the place is empty already, and no neighbour may hear of it.
+        boolean another = swapping && !level.getBlockState(pos).isAir();
+        if (!(another ? AsPlayer.swap(level, placer, pos, wanted, rest) : AsPlayer.place(level, placer, pos, wanted, rest))) {
             return Outcome.REFUSED;
         }
         inputs.extractItem(slot, 1, false);
         collect(leaves);
         learn(block);
-        if (!swapping) {
+        if (mode() == PLACE) {
             lastAt = pos;
             lastBlock = wanted;
         }
@@ -709,6 +959,10 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     protected void startOver() {
         super.startOver();
         learning = false;
+        heaviest = 1;
+        tankIsFull = false;
+        sawAnotherFluid = false;
+        edges.forget();
         lastAt = null;
         lastBlock = null;
     }
@@ -717,6 +971,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected void operationOver(ServerLevel level) {
         learning = false;
+        heaviest = 1;
         if (lastAt == null || lastBlock == null) {
             return;
         }
@@ -786,6 +1041,11 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return learning;
     }
 
+    /** How many blocks the operation under way moves; nought where a place in it counts as more than one. */
+    public int blocksAtOnce() {
+        return heaviest > 1 ? 0 : batch();
+    }
+
     private void learn(Block block) {
         if (known.add(BuiltInRegistries.BLOCK.getKey(block))) {
             setChanged();
@@ -803,6 +1063,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         card.stays("book", book);
         card.stays("tool", tool);
         card.stays("blocks", inputs);
+        card.setting(CardPart.WORK, "fluids", () -> Boolean.toString(fluids), value -> setTakesFluids(Boolean.parseBoolean(value)));
     }
 
     /** Kinds are added to what it knows: a card never makes a machine forget. */
@@ -837,6 +1098,31 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected @Nullable IItemHandler autoInputHandler() {
         return feed;
+    }
+
+    /** The tank for the experience of what it breaks; the one for fluids is {@link #tank()}. */
+    public MachineTank experienceTank() {
+        return experience;
+    }
+
+    /** That tank as experience for whoever clicked it; false when there is not a point in it. */
+    public boolean drink(Player player) {
+        return Experience.drink(experience, player);
+    }
+
+    @Override
+    protected IFluidHandler fluidTank() {
+        return bothTanks;
+    }
+
+    @Override
+    protected List<MachineTank> tanks() {
+        return List.of(tank, experience);
+    }
+
+    @Override
+    protected MachineTank tankFor(FluidStack fluid) {
+        return Experience.isIt(fluid) ? experience : tank;
     }
 
     @Override
@@ -874,6 +1160,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     public void removeComponentsFromTag(CompoundTag tag) {
         super.removeComponentsFromTag(tag);
         tag.remove(KEY_KNOWN);
+        tag.remove(KEY_EXPERIENCE);
     }
 
     // ------------------------------------------------------------------ persistence
@@ -889,6 +1176,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         known.forEach(kind -> kinds.add(StringTag.valueOf(kind.toString())));
         tag.put(KEY_KNOWN, kinds);
         tag.putBoolean(KEY_LEARNING, learning);
+        tag.putInt(KEY_HEAVIEST, heaviest);
+        tag.putBoolean(KEY_FLUIDS, fluids);
+        tag.put(KEY_EXPERIENCE, experience.writeToNBT(registries, new CompoundTag()));
     }
 
     @Override
@@ -909,5 +1199,12 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             }
         }
         learning = tag.getBoolean(KEY_LEARNING);
+        heaviest = Math.max(1, tag.contains(KEY_HEAVIEST) ? SavedCount.of(tag, KEY_HEAVIEST) : learning ? firstCountsAs() : 1);
+        fluids = tag.getBoolean(KEY_FLUIDS);
+        experience.readFromNBT(registries, tag.getCompound(KEY_EXPERIENCE));
+        if (!tag.contains(KEY_FLUIDS) && tag.contains(KEY_KNOWN)) {
+            // Saved before it had tanks: its faces were shut to fluids, and there was no panel to open them in.
+            sideConfig.setAll(TransferKind.FLUID, IoMode.OUTPUT);
+        }
     }
 }

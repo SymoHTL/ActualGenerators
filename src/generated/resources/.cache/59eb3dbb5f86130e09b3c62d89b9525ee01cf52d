@@ -1,10 +1,10 @@
-// 1.21.1	2027-01-02T17:48:38.7403009	Loot Tables
+// 1.21.1	2027-01-02T18:40:37.9412999	Loot Tables
 c3789d45c1565da0a7a527bb260141397d3b8fd8 data/actualgenerators/loot_table/blocks/aluminum_block.json
 0ae1d10a0186ea030943f72a292d2d70c1b0f916 data/actualgenerators/loot_table/blocks/arc_pylon.json
 e9bf0a1dee9f80a4ba4f098001e2e5d8b08b033b data/actualgenerators/loot_table/blocks/bauxite_ore.json
 a0846e9ad5fe4b3817c6d16156bf2f1ac93901f3 data/actualgenerators/loot_table/blocks/beam_magnet.json
 67abcfa52d66cdaeaf616a3566e5b8b965cf11fe data/actualgenerators/loot_table/blocks/beam_tube.json
-7d904e63160af9f96ae491353bb766a85f9c233c data/actualgenerators/loot_table/blocks/block_shifter.json
+fcd1ac941afcf7fd4a110be7c66d79c69fea1598 data/actualgenerators/loot_table/blocks/block_shifter.json
 5de78be1022b756bb3e4e18ae6817e06192750b1 data/actualgenerators/loot_table/blocks/capacitance_cage.json
 6dccc23dcec1028dbd24971dbc106d24c8dc5d2a data/actualgenerators/loot_table/blocks/chemical_reactor.json
 955f90351ff2626a3afe820aa80120c2166b4e08 data/actualgenerators/loot_table/blocks/collision_timer.json

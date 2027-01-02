@@ -93,6 +93,9 @@ key BlackHoleEntity Owner
 key BlackHoleEntity Reach
 key BlackHoleEntity Ticks
 key BlockShifterBlockEntity Book
+key BlockShifterBlockEntity Experience
+key BlockShifterBlockEntity Fluids
+key BlockShifterBlockEntity Heaviest
 key BlockShifterBlockEntity Inputs
 key BlockShifterBlockEntity Known
 key BlockShifterBlockEntity Learning
@@ -229,6 +232,7 @@ key LogicPadBlockEntity Faces
 key LostPicture id
 key MachineBlockEntity Energy
 key MachineBlockEntity Filter
+key MachineBlockEntity KeptFilter
 key MachineBlockEntity Lit
 key MachineBlockEntity Overclock
 key MachineBlockEntity RedstoneMode
