@@ -1793,11 +1793,11 @@ def checkTheInstructionFilesStayTrue = tasks.register('checkTheInstructionFilesS
     def mainLimit = 12000
     def ruleLimit = 20000
     inputs.files(everything)
-    onlyIf {
-        if (!main.exists()) logger.lifecycle("checkTheInstructionFilesStayTrue: NOT RUN, CLAUDE.md is not in this tree")
-        main.exists()
-    }
     doLast {
+        if (!main.exists()) {
+            logger.lifecycle("checkTheInstructionFilesStayTrue: NOT RUN, CLAUDE.md is not in this tree")
+            return
+        }
         def wrong = []
         def paths = everything.files.collect { root.toPath().relativize(it.toPath()).toString().replace('\\', '/') } as Set
         def names = paths.collect { it.substring(it.lastIndexOf('/') + 1) } as Set
