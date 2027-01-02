@@ -484,8 +484,8 @@ public final class HardeningTests {
     public static void onlyAReasonAHatchCouldEndIsPutOnATakenOne(GameTestHelper helper) {
         Map<String, Set<Halt>> expected = Map.of(
                 "ENERGY OUTPUT", EnumSet.complementOf(EnumSet.of(Halt.NONE, Halt.REDSTONE, Halt.NOT_FORMED, Halt.HATCH_TAKEN)),
-                "ITEM INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
-                "FLUID INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
+                "ITEM INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.INGREDIENT_MISSING, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
+                "FLUID INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.INGREDIENT_MISSING, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
                 "ITEM OUTPUT", EnumSet.of(Halt.NO_ITEM_OUTPUT_HATCH),
                 "FLUID OUTPUT", EnumSet.of(Halt.NO_FLUID_OUTPUT_HATCH));
         expected.forEach((hatch, reasons) -> {

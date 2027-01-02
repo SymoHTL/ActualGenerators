@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.menu.ElectricBlastFurnaceMenu;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModRecipes;
@@ -311,7 +312,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity imple
         MultiblockRecipeInput input = MultiblockRecipeInput.of(hatches, 0, hatches.getSlots(), List.of());
         if (smelting.isOn()) {
             Halt why = smelting.begin(level, input, (takes, makes) -> start(hatches, input, takes, makes, smeltingTicksAt(heat)));
-            return why == Halt.NONE || stop(why != Halt.NO_RECIPE ? why : whyNothingMatches(input, () -> false));
+            return why == Halt.NONE || stop(why != Halt.NO_RECIPE ? why : whyNothingMatches(input, () -> Shortfall.NOTHING_FITS));
         }
         // What stopped the recipe that came nearest to starting: the furnace says it when none starts.
         Halt why = null;
@@ -333,9 +334,8 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity imple
                 why = inTheWay;
             }
         }
-        return stop(why != null ? why : whyNothingMatches(input, () -> level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
-                        holder.value().itemsOnly() && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
+        return stop(why != null ? why : whyNothingMatches(input, () -> Shortfall.of(input, level.getRecipeManager()
+                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().map(RecipeHolder::value).filter(BlastSmeltingRecipe::itemsOnly))));
     }
 
     /** Takes the biggest lot there is room for and starts the clock; {@link Halt#NONE} then, else why it has no room. */

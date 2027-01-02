@@ -88,7 +88,9 @@ public enum Halt {
     /** There is work for a machine that works on the world, and the Filter in it turns all of it down. */
     FILTER_LEAVES_NOTHING,
     /** The tool in a Block Shifter would break at the next block. */
-    TOOL_WORN;
+    TOOL_WORN,
+    /** What is in it goes into a recipe of this machine, and something else that recipe takes is not there at all. */
+    INGREDIENT_MISSING;
 
     private static final Halt[] VALUES = values();
 

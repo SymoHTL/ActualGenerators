@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -298,7 +299,7 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
         }
         if (best == null) {
             return stop(why != null ? why : whyNothingMatches(input, () -> recipes.stream()
-                    .anyMatch(holder -> input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
+                    .anyMatch(holder -> input.holdsSomeOfEach(holder.value().ingredients(), List.of())) ? Shortfall.TOO_LITTLE : Shortfall.NOTHING_FITS));
         }
         CrushingRecipe recipe = best.value();
         items.start(hatches, recipe.ingredients(), List.of(recipe.result()), batch);

@@ -4,9 +4,11 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.StorageRing;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,6 +18,9 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -133,7 +138,25 @@ public final class StoresOfBeforeTests {
     }
 
     private static void compare(GameTestHelper helper, String what, StoreRigs.Store rig, Map<String, Long> held) {
-        helper.assertValueEqual(StandingStores.holds(rig.at(StoreBlockEntity.class)), held, what);
+        helper.assertValueEqual(StandingStores.holds(rig.at(StoreBlockEntity.class)), counted(helper, held), what);
+    }
+
+    /** The same in the smallest forms of this game: another mod's tiny dust makes nine of every dust a file tells of. */
+    private static Map<String, Long> counted(GameTestHelper helper, Map<String, Long> held) {
+        Map<String, Long> counted = new TreeMap<>();
+        held.forEach((name, count) -> {
+            // A vault's charge and a tank's fluids are in the same list, under names no item has.
+            ResourceLocation id = ResourceLocation.tryParse(name);
+            Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
+            if (item == Items.AIR) {
+                counted.put(name, count);
+                return;
+            }
+            ItemFamily family = ItemFamily.of(helper.getLevel(), new ItemStack(item));
+            counted.merge(BuiltInRegistries.ITEM.getKey(family.forms().getFirst().getItem()).toString(),
+                    count * family.unit(family.formOf(new ItemStack(item))), Long::sum);
+        });
+        return counted;
     }
 
     private static void clear(GameTestHelper helper, StoreRigs.Store rig) {

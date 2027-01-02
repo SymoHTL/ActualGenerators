@@ -115,6 +115,11 @@ public final class ShowroomWarehouse extends ShowroomFactory.Hall {
         sign(10, 4, "Open a pad and", "its overview:", "every channel", "has a name");
     }
 
+    /** Lays into the Depot what no hall makes. */
+    void keep(ItemStack stack) {
+        helper().assertValueEqual(depot(helper()).depot().stock().insert(stack, stack.getCount(), false), stack.getCount(), "the rig: " + stack + " that went into the Depot");
+    }
+
     /** What the Depot holds of an item, the blocks and nuggets of the same metal counted as that item. */
     long stored(Item item) {
         DepotStock stock = depot(helper()).depot().stock();

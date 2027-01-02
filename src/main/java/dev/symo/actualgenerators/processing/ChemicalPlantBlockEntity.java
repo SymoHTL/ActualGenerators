@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
@@ -146,9 +147,8 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     /** Why none of {@link #matching} is there. */
     protected Halt whyNothingToRun(ServerLevel level, MultiblockRecipeInput input) {
-        return whyNothingMatches(input, () -> level.getRecipeManager()
-                .getAllRecipesFor(recipeKind().type()).stream().anyMatch(holder ->
-                        input.holdsSomeOfEach(holder.value().ingredients(), holder.value().fluidIngredients())));
+        return whyNothingMatches(input, () -> Shortfall.of(input, level.getRecipeManager()
+                .getAllRecipesFor(recipeKind().type()).stream().map(RecipeHolder::value)));
     }
 
     /**

@@ -5,8 +5,10 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -44,7 +46,10 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     /** Ticks what runs still takes at the speed it has, in two halves; nought where nobody can say. */
     public static final int DATA_TICKS_LEFT = BASE_DATA_SIZE + 10;
     /** Where the data of one kind of multiblock starts, after all of these (a constant, so it can label a switch case). */
-    public static final int MULTIBLOCK_DATA_SIZE = BASE_DATA_SIZE + 12;
+    public static final int MULTIBLOCK_DATA_SIZE = BASE_DATA_SIZE + 16;
+    /** What the machine lacks of a recipe and what that makes, each a number of {@link Shortfall} in two slices. */
+    public static final int DATA_MISSING = BASE_DATA_SIZE + 12;
+    public static final int DATA_MISSING_FOR = BASE_DATA_SIZE + 14;
 
     /** A stepper click is {@code BUTTON_PREVIEW_START + extent.ordinal() * PREVIEW_SPAN + step + PREVIEW_HALF}. */
     public static final int BUTTON_PREVIEW_START = 300;
@@ -112,6 +117,13 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
             case NO_INPUT, NO_ROOM -> "hatch";
             default -> super.haltWord(why);
         };
+    }
+
+    /** A machine that lacks an ingredient names it, and what it would make with it. */
+    @Override
+    public MutableComponent haltHelp(Halt why) {
+        Component named = why == Halt.INGREDIENT_MISSING ? Shortfall.line(wide(DATA_MISSING), wide(DATA_MISSING_FOR)) : null;
+        return named == null ? super.haltHelp(why) : named.copy();
     }
 
     /**
@@ -551,6 +563,12 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         }
         if (index == DATA_TICKS_LEFT + 1) {
             return MachineData.high(machine.ticksLeft());
+        }
+        if (index == DATA_MISSING || index == DATA_MISSING_FOR) {
+            return MachineData.low(index == DATA_MISSING ? machine.shortfall().missing() : machine.shortfall().product());
+        }
+        if (index == DATA_MISSING + 1 || index == DATA_MISSING_FOR + 1) {
+            return MachineData.high(index == DATA_MISSING + 1 ? machine.shortfall().missing() : machine.shortfall().product());
         }
         int extent = index - DATA_PREVIEW;
         return extent >= 0 && extent < Extent.values().length ? machine.previewSize(Extent.values()[extent]) : -1;

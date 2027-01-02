@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.LayeredTank;
@@ -49,6 +50,9 @@ public final class MachineSummary {
     private static final String KEY_FORMED = "Formed";
     private static final String KEY_HALT = "Halt";
     private static final String KEY_HALT_NUMBER = "HaltNumber";
+    /** What a machine lacks of a recipe and what that makes, as {@link Shortfall} counts them. */
+    private static final String KEY_MISSING = "Missing";
+    private static final String KEY_MISSING_FOR = "MissingFor";
     private static final String KEY_NOTE = "Note";
     private static final String KEY_STRUCTURE = "Structure";
     /** How many hatches in its walls work for the machine on the other side. */
@@ -97,6 +101,10 @@ public final class MachineSummary {
         if (machine.halt() != Halt.NONE) {
             data.putInt(KEY_HALT, machine.halt().ordinal());
             data.putInt(KEY_HALT_NUMBER, machine.haltNumber());
+            if (machine instanceof MultiblockControllerBlockEntity controller && controller.shortfall().missing() != 0) {
+                data.putInt(KEY_MISSING, controller.shortfall().missing());
+                data.putInt(KEY_MISSING_FOR, controller.shortfall().product());
+            }
         }
 
         if (machine.hasRamp()) {
@@ -180,6 +188,10 @@ public final class MachineSummary {
         Halt halt = Halt.byOrdinal(data.getInt(KEY_HALT));
         if (halt != Halt.NONE && halt != Halt.NOT_FORMED) {
             lines.add(new Line(halt.line(data.getInt(KEY_HALT_NUMBER)).withStyle(ChatFormatting.RED)));
+            Component missing = Shortfall.line(data.getInt(KEY_MISSING), data.getInt(KEY_MISSING_FOR));
+            if (missing != null) {
+                lines.add(new Line(missing));
+            }
         }
         if (data.contains(KEY_FORMED)) {
             lines.add(box(data));

@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.machine.SoundPlace;
 import dev.symo.actualgenerators.machine.WorkLights;
 import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
 import dev.symo.actualgenerators.storage.KeepsContents;
@@ -71,9 +72,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
-import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -184,6 +185,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private record Rebuild(Structure old, List<BlockPos> down, Plan up, BlockPos min, BlockPos max) {
     }
 
+    @NotSaved("said again by the tick that says the reason, which is not saved either")
+    private Shortfall shortfall = Shortfall.NOTHING_FITS;
     /** What the last plan the window asked for found: blocks down, blocks up, spots in the way. */
     @NotSaved("the popover's last plan: worked out again when the window asks")
     private int planDown;
@@ -2497,7 +2500,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         boolean in = direction == HatchDirection.INPUT;
         return switch (why) {
             case NONE, REDSTONE, NOT_FORMED, HATCH_TAKEN -> false;
-            case NO_INPUT, NO_RECIPE, TOO_LITTLE, NO_FUEL, NO_MUD, NO_ITEM_INPUT_HATCH, NO_FLUID_INPUT_HATCH ->
+            case NO_INPUT, NO_RECIPE, TOO_LITTLE, INGREDIENT_MISSING, NO_FUEL, NO_MUD, NO_ITEM_INPUT_HATCH, NO_FLUID_INPUT_HATCH ->
                     kind == HatchKind.ENERGY || in && kind != HatchKind.REDSTONE;
             case NO_ITEM_OUTPUT_HATCH -> kind == HatchKind.ENERGY || !in && kind == HatchKind.ITEM;
             case NO_FLUID_OUTPUT_HATCH -> kind == HatchKind.ENERGY || !in && kind == HatchKind.FLUID;
@@ -2527,11 +2530,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * Why no recipe covers what the input hatches hold: no hatch to hold it, nothing in them,
-     * too little of a recipe's ingredients ({@code someOfEach}: something of every one of some
-     * recipe is there), or nothing a recipe takes. Asked only by a tick on its way to sleep.
+     * Why no recipe covers what the input hatches hold: no hatch to hold it, nothing in them, too little of a recipe's
+     * ingredients, one of them not there at all, or nothing a recipe takes. Asked only by a tick on its way to sleep.
      */
-    protected final Halt whyNothingMatches(MultiblockRecipeInput input, BooleanSupplier someOfEach) {
+    protected final Halt whyNothingMatches(MultiblockRecipeInput input, Supplier<Shortfall> nearest) {
         if (itemInputHatches.isEmpty() && fluidInputHatches.isEmpty()) {
             if (acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT)) {
                 return Halt.NO_ITEM_INPUT_HATCH;
@@ -2548,7 +2550,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (input.holdsNothing()) {
             return Halt.NO_INPUT;
         }
-        return someOfEach.getAsBoolean() ? Halt.TOO_LITTLE : Halt.NO_RECIPE;
+        shortfall = nearest.get();
+        if (shortfall.missing() == 0) {
+            return shortfall.someOfEach() ? Halt.TOO_LITTLE : Halt.NO_RECIPE;
+        }
+        // Where no hatch could take what is missing, the hatch is what to bring first.
+        if (shortfall.isFluid() && fluidInputHatches.isEmpty()) {
+            return Halt.NO_FLUID_INPUT_HATCH;
+        }
+        return !shortfall.isFluid() && itemInputHatches.isEmpty() ? Halt.NO_ITEM_INPUT_HATCH : Halt.INGREDIENT_MISSING;
+    }
+
+    /** What it lacks and for what, while it stands still for {@link Halt#INGREDIENT_MISSING}. */
+    public Shortfall shortfall() {
+        return halt() == Halt.INGREDIENT_MISSING ? shortfall : Shortfall.NOTHING_FITS;
     }
 
     /**

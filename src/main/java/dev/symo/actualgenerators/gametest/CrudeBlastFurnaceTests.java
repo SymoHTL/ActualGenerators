@@ -409,7 +409,7 @@ public final class CrudeBlastFurnaceTests {
      * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE: "8 wrong of the reasons a
      * crude blast furnace gives".
      */
-    @GameTest(template = ARENA, timeoutTicks = 520)
+    @GameTest(template = ARENA, timeoutTicks = 560)
     public static void aFurnaceThatDoesNotLightSaysWhatItWaitsFor(GameTestHelper helper) {
         List<String> wrong = new java.util.ArrayList<>();
         helper.startSequence()
@@ -421,6 +421,13 @@ public final class CrudeBlastFurnaceTests {
                 })
                 .thenExecuteAfter(WAIT, () -> {
                     says(helper, wrong, "with cobblestone in its input hatch", Halt.NO_RECIPE);
+                    empty(helper, WEST_HATCH);
+                    put(helper, new ItemStack(Items.COAL, 4));
+                    put(helper, new ItemStack(ModItems.IRON_DUST.get(), 8));
+                })
+                .thenExecuteAfter(WAIT, () -> {
+                    says(helper, wrong, "with coal and dust and no blend", Halt.INGREDIENT_MISSING);
+                    namesWhatIsMissing(helper, wrong);
                     empty(helper, WEST_HATCH);
                     put(helper, new ItemStack(Items.COAL));
                     put(helper, new ItemStack(ModItems.IRON_DUST.get()));
@@ -518,6 +525,20 @@ public final class CrudeBlastFurnaceTests {
 
     /** Ticks after a change until the furnace has looked again: a change wakes it, it looks on its next tick. */
     private static final int WAIT = 4;
+
+    /** In the status line's tooltip and in Jade, both as they arrive at the player's. */
+    private static void namesWhatIsMissing(GameTestHelper helper, List<String> wrong) {
+        net.minecraft.world.entity.player.Player reader = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var window = (dev.symo.actualgenerators.menu.MachineMenu<?>) furnace(helper).createMenu(1, reader.getInventory(), reader);
+        net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
+        dev.symo.actualgenerators.machine.MachineSummary.tell(data, furnace(helper));
+        List<String> jade = dev.symo.actualgenerators.machine.MachineSummary.lines(data).stream().map(line -> MachineCardTests.inEnglish(line.text())).toList();
+        String wanted = "To make Steel Ingot, it also needs Calcite Blend.";
+        List<String> tooltip = window.statusTooltip().stream().map(MachineCardTests::inEnglish).toList();
+        if (!tooltip.equals(List.of("Ingredient missing", wanted)) || !jade.contains(wanted)) {
+            wrong.add("without blend the tooltip says " + tooltip + " and Jade " + jade);
+        }
+    }
 
     private static void says(GameTestHelper helper, List<String> wrong, String when, Halt reason) {
         CrudeBlastFurnaceBlockEntity furnace = furnace(helper);

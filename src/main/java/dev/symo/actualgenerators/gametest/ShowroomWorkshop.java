@@ -66,6 +66,10 @@ public final class ShowroomWorkshop extends ShowroomFactory.Hall {
     private static final int CRATES = 4;
     private static final int BOARDS_IN_THE_SHOP = 64;
     private static final int CRATES_IN_THE_SHOP = 16;
+    /** Laid into the Depot, each worth the glass of two Crates: many more than the shop has room for. */
+    private static final int CASINGS = 64;
+    /** The glass of the first Crates and of the first boards' panes. */
+    private static final int FIRST_GLASS = 32;
 
     // The AE2 network: a row of cable behind its devices, all of which look at the street.
     private static final int ROW = 9;
@@ -116,7 +120,7 @@ public final class ShowroomWorkshop extends ShowroomFactory.Hall {
         sign(2, 7, "ME Terminal:", "it shows what", "is in the", "Warehouse");
         sign(4, 7, "ME Interface:", "keeps 16 boards", "and 4 Crates,", "all by itself");
         sign(9, 7, "Two Crafting", "CPUs, one for", "each of them", "");
-        sign(13, 7, "Assemblers:", "sugar, planks,", "chest, panes,", "Crate");
+        sign(13, 7, "Assemblers:", "sugar, planks,", "chest, panes,", "glass, Crate");
         sign(17, 7, "One pad sends", "5 patterns to", "5 machines, by", "their Filters");
         sign(23, 7, "The shop:", "64 boards and", "16 Crates, then", "all of it rests");
         sign(5, MACHINES_Z - 1, "Refinery:", "sugar + water", "> ethanol", "");
@@ -281,14 +285,19 @@ public final class ShowroomWorkshop extends ShowroomFactory.Hall {
                         List.of(one(ModItems.CIRCUIT_BOARD.get(), 1))),
                 processing(List.of(one(Items.SAND, 1)), List.of(one(Items.GLASS, 1)))));
         Item steel = ModItems.STEEL_INGOT.get();
-        Item polymer = ModItems.POLYMER.get();
+        Item glass = ModBlocks.FLUX_GLASS.get().asItem();
         put(helper, CRAFTING, List.of(
                 crafting(helper, Items.SUGAR_CANE),
                 crafting(helper, Items.OAK_LOG),
                 crafting(helper, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.AIR, Items.OAK_PLANKS,
                         Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS),
                 crafting(helper, Items.GLASS, Items.GLASS, Items.GLASS, Items.GLASS, Items.GLASS, Items.GLASS),
-                crafting(helper, steel, polymer, steel, polymer, Items.CHEST, polymer, steel, polymer, steel)));
+                crafting(helper, Items.GLASS, Items.GLASS, Items.GLASS, Items.GLASS, ModItems.MACHINE_CASING.get(), Items.GLASS, Items.GLASS,
+                        Items.GLASS, Items.GLASS),
+                crafting(helper, steel, glass, steel, glass, Items.CHEST, glass, steel, glass, steel)));
+        // Nothing in the Factory fires bricks, which a casing is made with; and one smelter takes 200 ticks for a glass.
+        factory.warehouse().keep(new ItemStack(ModItems.MACHINE_CASING.get(), CASINGS));
+        factory.warehouse().keep(new ItemStack(Items.GLASS, FIRST_GLASS));
 
         Object keeper = call("appeng.blockentity.misc.InterfaceBlockEntity", helper.getBlockEntity(INTERFACE), "getInterfaceLogic");
         ItemStack left = (ItemStack) call(AE2_INVENTORY, call(INTERFACE_LOGIC, keeper, "getUpgrades"), "addItems",
@@ -360,6 +369,8 @@ public final class ShowroomWorkshop extends ShowroomFactory.Hall {
         int boards = CompatTests.heldBy(helper, BOARD_CRATE, ModItems.CIRCUIT_BOARD.get());
         int crates = CompatTests.heldBy(helper, CRATE_CRATE, ModBlocks.CRATE.get().asItem());
         watch.see("a full lot of Circuit Boards in the shop, which nobody asked for", boards >= BOARDS, now, boards + " of " + BOARDS);
-        watch.see("a full lot of Crates in the shop, which nobody asked for", crates >= CRATES, now, crates + " of " + CRATES);
+        watch.see("a full lot of Crates in the shop, which nobody asked for", crates >= CRATES, now, crates + " of " + CRATES
+                + "; in the Depot: " + List.of(ModItems.MACHINE_CASING.get(), Items.GLASS, ModBlocks.FLUX_GLASS.get().asItem(), Items.OAK_LOG, Items.OAK_PLANKS,
+                Items.CHEST, ModItems.STEEL_INGOT.get(), Items.SAND).stream().map(item -> item + " " + factory.warehouse().stored(item)).toList());
     }
 }

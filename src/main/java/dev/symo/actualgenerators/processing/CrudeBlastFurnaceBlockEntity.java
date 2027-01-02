@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.recipe.Shortfall;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModRecipes;
@@ -37,8 +38,8 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The first machine of the progression: a coal-fired box of Refractory Bricks that makes steel,
@@ -302,7 +303,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         MultiblockRecipeInput input = MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of());
         if (smelting.isOn()) {
             Halt why = smelting.begin(level, input, (takes, makes) -> start(charge, input, takes, makes, smeltingTicks()));
-            return why == Halt.NONE || stop(why != Halt.NO_RECIPE ? why : nothingMatches(input, () -> false));
+            return why == Halt.NONE || stop(why != Halt.NO_RECIPE ? why : nothingMatches(input, () -> Shortfall.NOTHING_FITS));
         }
         int heat = heat();
         // What stopped the recipe that came nearest to starting: the furnace says it when none starts.
@@ -324,9 +325,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 why = inTheWay;
             }
         }
-        return stop(why != null ? why : nothingMatches(input, () -> level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
-                        holder.value().runsAt(heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
+        return stop(why != null ? why : nothingMatches(input, () -> Shortfall.of(input, level.getRecipeManager()
+                .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().map(RecipeHolder::value).filter(recipe -> recipe.runsAt(heat)))));
     }
 
     /**
@@ -362,10 +362,10 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     }
 
     /** As {@link #whyNothingMatches}; coal alone is fuel waiting for a charge, not a thing the furnace has no recipe for. */
-    private Halt nothingMatches(MultiblockRecipeInput input, BooleanSupplier someOfEach) {
-        Halt why = whyNothingMatches(input, someOfEach);
+    private Halt nothingMatches(MultiblockRecipeInput input, Supplier<Shortfall> nearest) {
+        Halt why = whyNothingMatches(input, nearest);
         boolean onlyFuel = input.items().stream().allMatch(stack -> stack.isEmpty() || isFuel(stack));
-        return why == Halt.NO_RECIPE && onlyFuel ? Halt.NO_INPUT : why;
+        return onlyFuel && (why == Halt.NO_RECIPE || why == Halt.INGREDIENT_MISSING) ? Halt.NO_INPUT : why;
     }
 
     /** The pool with these burn ticks on top. A pack's fuel may burn for longer than the pool can count: it is full then. */

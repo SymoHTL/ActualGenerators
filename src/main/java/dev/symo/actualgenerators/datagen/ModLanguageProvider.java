@@ -484,6 +484,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_input", "Nothing to work on");
         add("gui.actualgenerators.halt.no_recipe", "No recipe for this");
         add("gui.actualgenerators.halt.too_little", "Needs more input");
+        add("gui.actualgenerators.halt.ingredient_missing", "Ingredient missing");
         add("gui.actualgenerators.halt.no_room", "Output is full");
         add("gui.actualgenerators.halt.no_power", "Not enough energy");
         add("gui.actualgenerators.halt.buffer_full", "Energy buffer full");
@@ -535,6 +536,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_recipe.help.alloys", "What is in its input hatches makes no alloy. The button with the two bars switches it to Smelting.");
         add("gui.actualgenerators.halt.no_recipe.help.smelting", "No furnace can smelt what is in its input hatches. The button with the flame switches it to Alloys.");
         add("gui.actualgenerators.halt.too_little.help", "There is not enough for one run. Add more of what is in it.");
+        add("gui.actualgenerators.halt.ingredient_missing.help", "The recipe needs something else as well. Look it up in JEI and add it.");
+        add("gui.actualgenerators.halt.ingredient_missing.help.named", "To make %s, it also needs %s.");
         add("gui.actualgenerators.halt.no_room.help", "Empty it by hand, by pipe or with a Logic Pad.");
         add("gui.actualgenerators.halt.no_room.help.hatch", "Empty its output hatches by hand, by pipe or with a Logic Pad.");
         add("gui.actualgenerators.halt.no_room.help.tank", "Its tank is full, or holds another fluid than the one in its area. Empty it with a bucket, a pipe or a Logic Pad.");

@@ -316,7 +316,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     @Override
     protected Halt whyNothingToRun(ServerLevel level, MultiblockRecipeInput input) {
         Halt why = super.whyNothingToRun(level, input);
-        return why == Halt.NO_INPUT || why == Halt.NO_RECIPE ? Halt.NO_MUD : why;
+        return why == Halt.NO_INPUT || why == Halt.NO_RECIPE || why == Halt.INGREDIENT_MISSING ? Halt.NO_MUD : why;
     }
 
     @Override

@@ -448,6 +448,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_recipe.help.alloys", "Aus dem, was in den Eingabeluken liegt, wird keine Legierung. Der Knopf mit den zwei Barren stellt auf Schmelzen um.");
         add("gui.actualgenerators.halt.no_recipe.help.smelting", "Was in den Eingabeluken liegt, schmilzt kein Ofen. Der Knopf mit der Flamme stellt auf Legierungen um.");
         add("gui.actualgenerators.halt.too_little.help", "Es reicht nicht für einen Durchgang. Leg mehr davon nach.");
+        add("gui.actualgenerators.halt.ingredient_missing.help", "Das Rezept braucht noch etwas anderes. Sieh in JEI nach und gib es dazu.");
+        add("gui.actualgenerators.halt.ingredient_missing.help.named", "Für %s fehlt noch %s.");
         add("gui.actualgenerators.halt.no_room.help", "Leer sie von Hand, mit einem Rohr oder einem Logik-Pad.");
         add("gui.actualgenerators.halt.no_room.help.hatch", "Leer ihre Ausgabeluken von Hand, mit einem Rohr oder einem Logik-Pad.");
         add("gui.actualgenerators.halt.no_room.help.tank", "Ihr Tank ist voll oder enthält ein anderes Fluid. Leer ihn mit Eimer, Rohr oder Logik-Pad.");
@@ -526,6 +528,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.redstone", "Redstone-Stopp");
         add("gui.actualgenerators.halt.too_cold", "Nicht heiß genug");
         add("gui.actualgenerators.halt.too_little", "Zu wenig Material");
+        add("gui.actualgenerators.halt.ingredient_missing", "Eine Zutat fehlt");
         add("gui.actualgenerators.hatch.controller.hint", "Klick: dessen Fenster öffnen");
         add("gui.actualgenerators.hatch.input", "Eingang");
         add("gui.actualgenerators.hatch.lends", "Puffer: +%s FE");
