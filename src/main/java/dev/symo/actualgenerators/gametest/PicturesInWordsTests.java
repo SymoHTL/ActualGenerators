@@ -105,13 +105,14 @@ public class PicturesInWordsTests {
         return words;
     }
 
+    /** Every page by its whole path: two pages of one name are two pages, and which of them is met last is the disk's choice. */
     private static Map<String, String> guide() {
         Path pages = ModList.get().getModFileById(ActualGenerators.MODID).getFile()
                 .findResource("assets", ActualGenerators.MODID, "guides", ActualGenerators.MODID, "guide");
         Map<String, String> texts = new TreeMap<>();
         try (Stream<Path> files = Files.walk(pages)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".md")).toList()) {
-                texts.put("the guide's " + file.getFileName(), Files.readString(file));
+                texts.put("the guide's " + pages.relativize(file), Files.readString(file));
             }
         } catch (IOException e) {
             throw new GameTestAssertException("the guide cannot be read: " + e.getMessage());
