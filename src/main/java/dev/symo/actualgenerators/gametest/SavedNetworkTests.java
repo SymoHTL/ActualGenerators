@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSummary;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -20,11 +21,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -33,16 +36,21 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.INJECTOR;
@@ -302,16 +310,85 @@ public final class SavedNetworkTests {
                 .thenSucceed();
     }
 
+    /**
+     * So is all that a pad out of a save is measured by: who is let on, and which labels there are. With a list older than the chunks a
+     * guest's pads came off the network for good, and a label was made anew after the first pad that wore it, which may have had no Filter.
+     */
+    @GameTest(template = "platform", batch = "written_soon", timeoutTicks = 3000)
+    public static void whoIsLetOnAndWhichLabelsThereAreIsOnTheDiskWithinSeconds(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "owner");
+        ServerPlayer heir = testPlayer(helper, "heir");
+        UUID guest = UUID.randomUUID();
+        barrel(helper, SOURCE);
+        PadFace pad = face(helper, SOURCE_PAD);
+        UUID network = manager.create("Shared", helper.getLevel().dimension(), owner);
+        manager.join(pad, network, owner);
+        UUID nobodys = manager.create("Old", helper.getLevel().dimension(), null);
+        Path file = helper.getLevel().getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve(FILE + ".dat");
+        Map<String, BooleanSupplier> changes = new LinkedHashMap<>();
+        changes.put("a guest is let on", () -> manager.invite(network, owner, guest, "guest"));
+        changes.put("a guest goes", () -> manager.removeMember(network, owner, guest));
+        changes.put("everybody is let on", () -> manager.share(network, owner, Sharing.PUBLIC));
+        changes.put("a label is made", () -> manager.relabel(pad, "feed", false, owner) != null);
+        changes.put("a label is deleted", () -> manager.deleteLabel(network, "feed", owner));
+        changes.put("an old network gets an owner", () -> manager.claim(nobodys, owner));
+        changes.put("the heir is let on", () -> manager.invite(network, owner, heir.getUUID(), "heir"));
+        changes.put("the network is the heir's", () -> manager.transfer(network, owner, heir.getUUID()));
+        GameTestSequence sequence = helper.startSequence().thenIdle(210);
+        changes.forEach((what, change) -> sequence
+                .thenExecute(() -> {
+                    helper.assertTrue(isWritten(file, network) && isWritten(file, nobodys), "the rig: not on the disk before " + what);
+                    helper.assertTrue(change.getAsBoolean(), "the rig: not done: " + what);
+                    helper.assertFalse(isWritten(file, network) && isWritten(file, nobodys), "the rig: nothing changes when " + what);
+                })
+                .thenIdle(210)
+                .thenExecute(() -> helper.assertTrue(isWritten(file, network) && isWritten(file, nobodys),
+                        "not in the world's file ten seconds after " + what)));
+        sequence.thenSucceed();
+    }
+
+    /**
+     * The list of a server that was killed may have counted fewer deletions than a pad has heard of. The next one is news to that pad all the
+     * same: it kept a label that was deleted while its chunk was away, and brought it back into the list.
+     */
+    @GameTest(template = "platform")
+    public static void aLabelDeletedAfterAnOlderListIsDeletedOnAPadThatHeardOfMore(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper);
+        barrel(helper, SOURCE);
+        UUID network = manager.create("Older", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        manager.relabel(face(helper, SOURCE_PAD), "feed", false, owner);
+        CompoundTag away = new CompoundTag();
+        Saves.reload(helper, SOURCE_PAD, saved -> saved.getList("Faces", Tag.TAG_COMPOUND).forEach(pad -> ((CompoundTag) pad).putInt("LabelSince", 5))).onLoad();
+        helper.assertValueEqual(face(helper, SOURCE_PAD).label(), "feed", "the rig: the label of a pad that was loaded");
+        Saves.reload(helper, SOURCE_PAD, away::merge).onLoad();
+        helper.assertTrue(manager.deleteLabel(network, "feed", owner), "the rig: the label is deleted");
+        Saves.reload(helper, SOURCE_PAD, saved -> saved.merge(away)).onLoad();
+        helper.assertValueEqual(face(helper, SOURCE_PAD).label(), "", "the label of a pad that was away while it was deleted");
+        helper.assertValueEqual(manager.labels(network), List.of(), "the labels of the network");
+        helper.succeed();
+    }
+
+    /** Whether the world's file says of the network what the list does. */
     private static boolean isWritten(Path file, UUID network) {
+        // Written on a thread of its own, and the ticks of a test server take no time.
+        IOUtilities.waitUntilIOWorkerComplete();
         if (!Files.exists(file)) {
             return false;
         }
         try {
-            return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data").getList("Networks", Tag.TAG_COMPOUND).stream()
-                    .anyMatch(entry -> ((CompoundTag) entry).getUUID("Id").equals(network));
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            CompoundTag now = LinkNetworkManager.get(server).save(new CompoundTag(), server.registryAccess());
+            return entry(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data"), network).equals(entry(now, network));
         } catch (IOException broken) {
             throw new GameTestAssertException("the file of the networks cannot be read: " + broken);
         }
+    }
+
+    private static List<Tag> entry(CompoundTag list, UUID network) {
+        return list.getList("Networks", Tag.TAG_COMPOUND).stream().filter(entry -> ((CompoundTag) entry).getUUID("Id").equals(network)).toList();
     }
 
     // ------------------------------------------------------------------ the rig

@@ -269,9 +269,18 @@ public class CrateBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------ the drawer
 
-    /** Its doors on its own; none while a Depot stands round it. */
+    /**
+     * Its doors on its own; none while a Depot stands round it. Nobody asks for one inside a Depot, where nothing is but Crates: whoever
+     * does has one beside it that may only say so, and it looks.
+     */
     public @Nullable IItemHandler drawer() {
-        return getBlockState().getValue(CrateBlock.FORMED) ? null : drawer;
+        if (!getBlockState().getValue(CrateBlock.FORMED)) {
+            return drawer;
+        }
+        if (level instanceof ServerLevel server) {
+            server.scheduleTick(worldPosition, getBlockState().getBlock(), CrateBlock.LOOKS_AFTER);
+        }
+        return null;
     }
 
     /** Whoever asked for its door while it stood alone, or while a Depot stood round it, asks again. */

@@ -10,11 +10,13 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -42,7 +45,11 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Every multiblock built, taken apart, patched, resized, filled, emptied, left half done and unloaded at random. Two things
@@ -65,6 +72,14 @@ public final class RandomMultiblockTests {
     private static final int REST = 200;
     private static final int LOOK = 20;
     private static final int ROUND = PLAY + REST + LOOK;
+    /** Ticks between two moments a chunk may be from, and how many of them it may be back: what the game writes at most. */
+    private static final int MOMENT = 10;
+    private static final int MOMENTS = 20;
+    /** Ticks before the kill at which most boxes that stand come down. */
+    private static final int FALLS = 100;
+    /** Ticks a Crate that says that it is in a Depot has to find out that it is not. */
+    private static final int FINDS_OUT = 60;
+    private static final int KILLED_ROUND = PLAY + LOOK + FINDS_OUT + LOOK + REST + LOOK;
 
     /** What is piped in: no recipe of ours takes any of it without FE, and a Crate changes one form of a metal into another. */
     private static final List<Item> PIPED = List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK, Items.DIAMOND, Items.DIAMOND_BLOCK,
@@ -110,6 +125,48 @@ public final class RandomMultiblockTests {
         }).thenSucceed();
     }
 
+    /**
+     * A server that is killed has every chunk from a moment of its own. A box that reached over their borders stands or does not stand
+     * afterwards by what is there now, as if it had been laid so, and goes on.
+     */
+    @GameTest(template = FIELD, batch = "killed_multiblocks", timeoutTicks = 100_000_000)
+    public static void aBoxOfOtherMomentsKnowsWhatItIs(GameTestHelper helper) {
+        List<MultiblockPlan> all = MultiblockPlan.all();
+        List<String> wrong = new ArrayList<>();
+        int[] tick = {0};
+        int[] stood = {0, 0};
+        Rig[] rig = {null};
+        int rounds = all.size() * RandomClickTests.ROUNDS;
+        helper.startSequence().thenExecuteFor(KILLED_ROUND * rounds, () -> {
+            int now = tick[0] % KILLED_ROUND;
+            int round = tick[0]++ / KILLED_ROUND;
+            if (now == 0) {
+                rig[0] = new Rig(helper, all.get(round % all.size()), 1_000 + round);
+            } else if (rig[0].wrong == null) {
+                rig[0].tickOfAKill(now);
+                if (rig[0].wrong != null) {
+                    wrong.add(rig[0].wrong);
+                }
+            }
+            if (now == KILLED_ROUND - 1) {
+                stood[0] += rig[0].stood ? 1 : 0;
+                stood[1] += rig[0].torn ? 1 : 0;
+                rig[0].clear();
+            }
+        }).thenExecute(() -> {
+            ActualGenerators.LOGGER.info("[random] killed multiblocks: {} boxes played, {} stood at one time or another, {} were of several moments, {} went wrong",
+                    rounds, stood[0], stood[1], wrong.size());
+            wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " boxes went wrong, each in the log as [random]; the first: "
+                    + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
+            helper.assertTrue(ConfigAtItsEdge.inUse() || stood[1] * 4 > rounds, "a quarter of the boxes is torn by the kill: " + stood[1] + " of " + rounds);
+        }).thenSucceed();
+    }
+
+    /** A block as a chunk has it on the disk. */
+    private record Stood(BlockState state, @Nullable CompoundTag saved) {
+    }
+
     /** A place a block was laid or broken at by hand, and what stood there. */
     private record Change(BlockPos at, Block before) {
     }
@@ -133,13 +190,16 @@ public final class RandomMultiblockTests {
         /** What the player has no room for. */
         private final List<ItemStack> bag = new ArrayList<>();
         private final Deque<String> last = new ArrayDeque<>();
-        private final Tally expected;
+        private Tally expected;
         /** What was done to the box by hand, the newest last; and whether this one ends with all of it taken back, and no Build. */
         private final Deque<Change> changed = new ArrayDeque<>();
         private final boolean backAgain;
         private String before = "";
         private boolean stood;
         private String wrong;
+        /** The box as it was at some moments before the kill, the newest last; and whether the kill left blocks of different ones. */
+        private final Deque<Map<BlockPos, Stood>> moments = new ArrayDeque<>();
+        private boolean torn;
 
         Rig(GameTestHelper helper, MultiblockPlan plan, int round) {
             this.level = helper.getLevel();
@@ -182,6 +242,9 @@ public final class RandomMultiblockTests {
                     }
                 }
             });
+            if (plan.block() == ModBlocks.DEPOT.get()) {
+                give(ModBlocks.CRATE.toStack(20));
+            }
             ModBlocks.allHatches().forEach(hatch -> give(new ItemStack(hatch.get(), 2)));
             give(new ItemStack(Items.DIRT, 20));
             expected = count();
@@ -225,6 +288,130 @@ public final class RandomMultiblockTests {
                 }
             } else if (now == ROUND - 1 && !looks().equals(before)) {
                 fail("tick " + now, "looked at anew it is another one: " + difference(before, looks()));
+            }
+        }
+
+        private void tickOfAKill(int now) {
+            sweep();
+            MultiblockControllerBlockEntity standing = standing();
+            stood |= standing != null && standing.isFormed();
+            check("tick " + now);
+            int since = now - PLAY;
+            if (since == -FALLS && standing != null && standing.isFormed() && random.nextInt(3) != 0) {
+                // What tears a box most: it came down a moment before, and some of its chunks have not heard of it.
+                level.destroyBlock(random.nextInt(3) != 0 ? controller : standing.structure().min(), true);
+                done(now, "takes the box down");
+            } else if (since < 0 || since > LOOK + FINDS_OUT + LOOK && since < LOOK + FINDS_OUT + LOOK + REST - 60) {
+                if (since < 0 && now % MOMENT == 0) {
+                    moments.addLast(moment());
+                    if (moments.size() > MOMENTS) {
+                        moments.removeFirst();
+                    }
+                }
+                // What came down stays down until the kill.
+                if (now % 100 <= 60 && random.nextInt(4) == 0 && (since > 0 || since < -FALLS || standing != null)) {
+                    done(now, act());
+                }
+            } else if (since == 0) {
+                kill(now);
+            } else if (since == LOOK) {
+                before = looks();
+                askTheDoors();
+            } else if (since == LOOK + FINDS_OUT) {
+                nothingIsHeldByABoxThatIsNotThere(now);
+                before = looks();
+                if (standing != null) {
+                    reload();
+                }
+            } else if (since == LOOK + FINDS_OUT + LOOK && !looks().equals(before)) {
+                fail("tick " + now, "after the kill it is another one when it is looked at anew: " + difference(before, looks()));
+            } else if (now == KILLED_ROUND - 2) {
+                nothingIsHeldByABoxThatIsNotThere(now);
+            }
+        }
+
+        private Map<BlockPos, Stood> moment() {
+            Map<BlockPos, Stood> all = new HashMap<>();
+            for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
+                BlockState there = level.getBlockState(at);
+                if (!there.isAir()) {
+                    BlockEntity inside = level.getBlockEntity(at);
+                    all.put(at.immutable(), new Stood(there, inside == null ? null : inside.saveWithFullMetadata(level.registryAccess())));
+                }
+            }
+            return all;
+        }
+
+        /**
+         * Every chunk as it was at a moment of its own, read as a start reads it: nobody is told of it, and nothing that stood says goodbye.
+         * The borders go through the box: where the field has its own, most boxes are on one side of them.
+         */
+        private void kill(int now) {
+            List<Map<BlockPos, Stood>> of = new ArrayList<>(moments);
+            Map<String, Map<BlockPos, Stood>> chosen = new TreeMap<>();
+            MultiblockControllerBlockEntity standing = standing();
+            BlockPos border = standing != null && standing.structure() != null ? standing.structure().min().offset(1 + random.nextInt(
+                    standing.structure().max().getX() - standing.structure().min().getX() + 1), 0, 1 + random.nextInt(standing.structure().max().getZ() - standing.structure().min().getZ() + 1))
+                    : controller.offset(random.nextInt(3) - 1, 0, random.nextInt(3) - 1);
+            for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
+                if (level.getBlockEntity(at) != null) {
+                    level.removeBlockEntity(at.immutable());
+                }
+            }
+            int[] changes = {0};
+            BlockState air = Blocks.AIR.defaultBlockState();
+            List<Runnable> loads = new ArrayList<>();
+            for (BlockPos spot : BlockPos.betweenClosed(corner, far)) {
+                BlockPos at = spot.immutable();
+                String side = (at.getZ() < border.getZ() ? "north" : "south") + (at.getX() < border.getX() ? "west" : "east");
+                Stood stands = chosen.computeIfAbsent(side, chunk -> of.get(random.nextInt(of.size()))).get(at);
+                BlockState state = stands == null ? air : stands.state();
+                LevelChunk chunk = level.getChunkAt(at);
+                if (chunk.getBlockState(at) != state) {
+                    changes[0]++;
+                    chunk.getSection(chunk.getSectionIndex(at.getY())).setBlockState(at.getX() & 15, at.getY() & 15, at.getZ() & 15, state);
+                }
+                if (stands != null && stands.saved() != null) {
+                    loads.add(() -> level.setBlockEntity(BlockEntity.loadStatic(at, state, stands.saved().copy(), level.registryAccess())));
+                }
+            }
+            loads.forEach(Runnable::run);
+            torn = chosen.values().stream().distinct().count() > 1 && changes[0] > 0;
+            moments.clear();
+            changed.clear();
+            last.addLast(now + " the server is killed, the chunks meet at " + short_(border) + ": " + chosen.entrySet().stream().map(entry -> entry.getKey() + " from "
+                    + (of.size() - of.indexOf(entry.getValue())) * MOMENT + " ticks ago").toList());
+            if (standing() == null) {
+                give(new ItemStack(plan.block()));
+            }
+            expected = count();
+        }
+
+        /** As a pipe beside it does. */
+        private void askTheDoors() {
+            for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
+                if (level.getBlockEntity(at) instanceof CrateBlockEntity) {
+                    level.getCapability(Capabilities.ItemHandler.BLOCK, at, Direction.UP);
+                }
+            }
+        }
+
+        /** What works otherwise in a box that stands does so only where one stands. */
+        private void nothingIsHeldByABoxThatIsNotThere(int now) {
+            MultiblockControllerBlockEntity standing = standing();
+            Structure box = standing == null || !standing.isFormed() ? null : standing.structure();
+            for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
+                boolean within = box != null && at.getX() >= box.min().getX() && at.getX() <= box.max().getX() && at.getY() >= box.min().getY()
+                        && at.getY() <= box.max().getY() && at.getZ() >= box.min().getZ() && at.getZ() <= box.max().getZ();
+                if (within) {
+                    continue;
+                }
+                if (level.getBlockEntity(at) instanceof CrateBlockEntity && level.getCapability(Capabilities.ItemHandler.BLOCK, at, Direction.UP) == null) {
+                    fail("tick " + now, "a Crate at " + short_(at) + " is shut for a Depot that is not there");
+                }
+                if (level.getBlockEntity(at) instanceof HatchBlockEntity hatch && level.getBlockState(at).getSignal(level, at, Direction.UP) > 0) {
+                    fail("tick " + now, "a hatch at " + short_(at) + " gives a signal for a box that is not there");
+                }
             }
         }
 
@@ -347,6 +534,9 @@ public final class RandomMultiblockTests {
                         sweep();
                     }
                     ItemStack taken = take(plan.block().asItem());
+                    if (taken.isEmpty()) {
+                        return "has no controller to lay";
+                    }
                     layController();
                     fill(controller, taken);
                     return "lays the controller again and " + size();
@@ -524,7 +714,7 @@ public final class RandomMultiblockTests {
                 BlockState there = level.getBlockState(at);
                 if (!there.isAir()) {
                     all.append('\n').append(short_(at)).append(' ').append(there);
-                    if (standing == null && there.hasProperty(MultiblockCasingBlock.FORMED) && there.getValue(MultiblockCasingBlock.FORMED)) {
+                    if (moments.isEmpty() && !torn && standing == null && there.hasProperty(MultiblockCasingBlock.FORMED) && there.getValue(MultiblockCasingBlock.FORMED)) {
                         fail("no controller", "a wall at " + short_(at) + " looks as if it stood");
                     }
                 }

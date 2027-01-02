@@ -18,6 +18,16 @@ public interface StoreDoor {
 
     /** A door for items. */
     interface Items extends CountedItems.InForms, StoreDoor, Room<ItemStack> {
+        /**
+         * The slot a thing goes into: each kind has one of its own, and a new one or another form of it goes into the first empty one.
+         * Whoever puts one in asks here, and not a store of three hundred kinds slot by slot.
+         */
+        int slotFor(ItemStack thing);
+
+        /** The same door for the length of one send: it looks the store behind it up now, and not at every call. Never to be kept. */
+        default Items opened() {
+            return this;
+        }
     }
 
     /** A door for fluids. */

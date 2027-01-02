@@ -53,6 +53,12 @@ public final class DepotStock implements StoreItems {
         /** What lies in its Crates beyond what they have room for now, in the smallest form: some went, or a config got smaller. */
         @NotSaved("worked out with the factor")
         private long over;
+        /**
+         * So many of its Crates from the first on have no room, as far as anybody has looked: a Depot has hundreds, and what
+         * goes in goes into the first that has some.
+         */
+        @NotSaved("found again by the next that goes in")
+        private int full;
         /** For each form the lines it is counted on, coming in and going out, so no item is looked up by name. */
         @NotSaved("statistics are never saved")
         private final Book.@Nullable Line<?>[] in;
@@ -89,6 +95,7 @@ public final class DepotStock implements StoreItems {
             long capacity = CrateBlockEntity.capacityFor(family, factor);
             count = 0;
             over = 0;
+            full = 0;
             for (CrateBlockEntity crate : crates) {
                 count = LongMath.saturatedAdd(count, crate.count());
                 over = LongMath.saturatedAdd(over, Math.max(0, crate.count() - capacity));
@@ -294,7 +301,7 @@ public final class DepotStock implements StoreItems {
         Holding holding = holdings.get(family);
         int left = amount;
         if (holding != null) {
-            for (int index = 0; index < holding.crates.size() && left > 0; index++) {
+            for (int index = firstWithRoom(holding); index < holding.crates.size() && left > 0; index++) {
                 left -= holding.crates.get(index).insert(stack, left, simulate);
             }
         }
@@ -323,6 +330,15 @@ public final class DepotStock implements StoreItems {
             count(Subject.ITEMS_IN, holding, holding.in, form, put);
         }
         return put;
+    }
+
+    /** The place of its first Crate that has room for more. */
+    private int firstWithRoom(Holding holding) {
+        long capacity = CrateBlockEntity.capacityFor(holding.family, factor);
+        while (holding.full < holding.crates.size() && holding.crates.get(holding.full).count() >= capacity) {
+            holding.full++;
+        }
+        return holding.full;
     }
 
     @Override
@@ -369,21 +385,21 @@ public final class DepotStock implements StoreItems {
             long unit = family.unit(family.formOf(stack));
             Holding holding = holdings.get(family);
             List<CrateBlockEntity> taken = begun.computeIfAbsent(family, none -> new ArrayList<>());
-            int left = holding == null ? amount : into(holding.crates, family, unit, amount);
-            left = into(taken, family, unit, left);
+            int left = holding == null ? amount : into(holding.crates, firstWithRoom(holding), family, unit, amount);
+            left = into(taken, 0, family, unit, left);
             while (left > 0 && used < empties.size() && empties.get(used).insert(stack, 1, true) > 0) {
                 CrateBlockEntity crate = empties.get(used++);
                 taken.add(crate);
-                left = into(List.of(crate), family, unit, left);
+                left = into(List.of(crate), 0, family, unit, left);
             }
             return amount - left;
         }
 
-        /** Fills these one after the other; how many are left over. */
-        private int into(List<CrateBlockEntity> crates, ItemFamily family, long unit, int amount) {
+        /** Fills these one after the other, from the {@code first} on; how many are left over. */
+        private int into(List<CrateBlockEntity> crates, int first, ItemFamily family, long unit, int amount) {
             long capacity = CrateBlockEntity.capacityFor(family, factor);
             int left = amount;
-            for (int index = 0; index < crates.size() && left > 0; index++) {
+            for (int index = first; index < crates.size() && left > 0; index++) {
                 CrateBlockEntity crate = crates.get(index);
                 long room = capacity - crate.count() - added.getLong(crate);
                 int put = (int) Math.clamp(room / unit, 0, left);
@@ -405,8 +421,9 @@ public final class DepotStock implements StoreItems {
             return wanted;
         }
         int left = wanted;
-        for (int index = holding.crates.size() - 1; index >= 0 && left > 0; index--) {
-            left -= holding.crates.get(index).extract(form, left, false);
+        int first = holding.crates.size();
+        while (first > 0 && left > 0) {
+            left -= holding.crates.get(--first).extract(form, left, false);
         }
         // What is left lies as single nuggets in several Crates: they are put together for it.
         if (left > 0) {
@@ -414,11 +431,13 @@ public final class DepotStock implements StoreItems {
         }
         int taken = wanted - left;
         changeBy(holding, -taken * unit);
-        for (int index = holding.crates.size() - 1; index >= 0; index--) {
+        // Only those that were asked have less in them now.
+        for (int index = holding.crates.size() - 1; index >= first; index--) {
             if (holding.crates.get(index).isEmpty()) {
                 empties.add(holding.crates.remove(index));
             }
         }
+        holding.full = Math.min(holding.full, first);
         if (holding.count <= 0 && level.get() != null) {
             ranOutAt = level.get().getGameTime();
         }
@@ -589,6 +608,16 @@ public final class DepotStock implements StoreItems {
     private long mostOf(Holding holding) {
         long room = LongMath.saturatedMultiply(CrateBlockEntity.capacityFor(holding.family, factor), holding.crates.size() + empties.size());
         return LongMath.saturatedAdd(room, holding.over);
+    }
+
+    @Override
+    public int slotFor(ItemStack stack) {
+        if (stack.isEmpty() || !look()) {
+            return 0;
+        }
+        ItemFamily family = ItemFamily.of((ServerLevel) level.get(), stack);
+        Holding holding = family.formOf(stack) == family.main() ? holdings.get(family) : null;
+        return holding == null ? slots.size() : slots.indexOf(holding);
     }
 
     /** A kind's own slot takes the form it shows; the empty ones after them its other forms, and what is not there yet. */

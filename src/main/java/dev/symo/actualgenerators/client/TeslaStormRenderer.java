@@ -524,14 +524,8 @@ public final class TeslaStormRenderer {
 
     /** Every array on this client whose own storm is up. */
     private static List<TeslaArrayBlockEntity> cells(Level level) {
-        List<TeslaArrayBlockEntity> found = new ArrayList<>();
-        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {
-            if (controller instanceof TeslaArrayBlockEntity array
-                    && array.hasLocalStorm()
-                    && array.structure() != null) {
-                found.add(array);
-            }
-        }
+        List<TeslaArrayBlockEntity> found = MultiblockControllerBlockEntity.clientControllers(level, TeslaArrayBlockEntity.class);
+        found.removeIf(array -> !array.hasLocalStorm() || array.structure() == null);
         return found;
     }
 

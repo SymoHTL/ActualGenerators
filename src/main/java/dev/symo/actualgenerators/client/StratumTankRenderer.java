@@ -107,10 +107,7 @@ public final class StratumTankRenderer {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         RenderType type = Sheets.translucentCullBlockSheet();
         boolean any = false;
-        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {
-            if (!(controller instanceof StratumTankBlockEntity tank)) {
-                continue;
-            }
+        for (StratumTankBlockEntity tank : MultiblockControllerBlockEntity.clientControllers(level, StratumTankBlockEntity.class)) {
             Structure box = tank.structure();
             if (box == null || !tank.isFormed() || tank.tank().layers().isEmpty()) {
                 TANKS.remove(tank.getBlockPos());

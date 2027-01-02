@@ -36,6 +36,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -230,6 +231,36 @@ public final class ElectricBlastFurnaceTests {
                     helper.assertTrue(furnace.isFormed() && furnace.heat() > copper && furnace.lot() == 1, "the rig: the same lot on hotter coils");
                     helper.assertValueEqual(furnace.currentEnergyPerTick(), rate[0], "FE a tick of a lot that began on copper");
                 })
+                .thenSucceed();
+    }
+
+    /**
+     * What is taken without power is saved with the furnace. The hatch says at once that it is empty, and where it lies in another chunk
+     * that one was written and the furnace's was not: what it had taken was in neither, after a clean stop too.
+     */
+    @GameTest(template = "field", timeoutTicks = 100)
+    public static void aLotThatWaitsForPowerIsSavedWithItsFurnace(GameTestHelper helper) {
+        BlockPos corner = new BlockPos(1, 1, 1);
+        while ((helper.absolutePos(corner).getX() & 15) != 15) {
+            corner = corner.east();
+        }
+        BlockPos inlet = MultiblockRigs.furnaceInlet(corner, MIN_STOP);
+        BlockPos controller = MultiblockRigs.controllerPos(corner, side(MIN_STOP));
+        LevelChunk chunk = helper.getLevel().getChunkAt(helper.absolutePos(controller));
+        helper.assertTrue(chunk != helper.getLevel().getChunkAt(helper.absolutePos(inlet)), "the rig: the hatch lies in the furnace's own chunk");
+        MultiblockRigs.buildElectricFurnace(helper, corner, MIN_STOP, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
+        helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+        helper.setBlock(MultiblockRigs.furnaceOutlet(corner, MIN_STOP), ModBlocks.ITEM_OUTPUT_HATCH.get());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(at(helper, controller).isFormed(), "the rig: the furnace does not stand"))
+                .thenExecuteAfter(25, () -> {
+                    at(helper, controller).energyStorage().setEnergy(0);
+                    steelCharge(helper, inlet);
+                    helper.assertValueEqual(at(helper, controller).lot(), 0, "the rig: the lot before the furnace has looked");
+                    chunk.setUnsaved(false);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(at(helper, controller).lot(), 1, "the lot is taken"))
+                .thenExecute(() -> helper.assertTrue(chunk.isUnsaved(), "a furnace that took a lot without power is not to be saved"))
                 .thenSucceed();
     }
 

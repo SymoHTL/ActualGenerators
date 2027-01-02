@@ -466,7 +466,7 @@ public final class LogicPadTests {
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
                 })
-                // The pad was tried twice by then and lies quiet, and its Delay is over: the wake makes it send.
+                // The pad was tried twice by then and lies quiet: the wake makes it send as soon as its Delay is over.
                 .thenIdle(EnergyInjectorBlockEntity.USAGE_TICKS + 25)
                 .thenExecute(() -> {
                     helper.assertValueEqual(injector(helper).paidOverTheLastSecond(), 0L,
@@ -475,11 +475,10 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     face(helper, SOURCE_PAD).wakeNetwork();
                 })
-                .thenIdle(10)
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0, "the rig: nothing went over"))
                 .thenExecute(() -> {
                     EnergyInjectorBlockEntity injector = injector(helper);
                     long lost = before[0] - injector.energyStorage().stored();
-                    helper.assertTrue(count(helper, NEAR, Items.COBBLESTONE) > 0, "the rig: nothing went over in ten ticks");
                     helper.assertTrue(lost > 0, "the rig: moving it cost the injector something");
                     helper.assertValueEqual(injector.paidOverTheLastSecond(), lost,
                             "what the injector says it paid in the last second is what its buffer lost");

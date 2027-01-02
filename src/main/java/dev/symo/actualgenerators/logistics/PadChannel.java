@@ -106,14 +106,17 @@ public class PadChannel {
      * When this pad last sent, or {@link #NEVER}. The wait is worked out from it with the Delay as it is
      * now, so one that is set shorter counts at once.
      */
-    @NotSaved("a pad that is loaded may send at once")
+    @NotSaved("a pad that is loaded has not sent anything")
     private long lastSentAt = NEVER;
+    /** When one that has never sent may begin ({@link #startAt}), whatever Delay it is given until then. */
+    @NotSaved("a pad that is loaded starts at a tick of its own")
+    private long startsAt;
 
     /**
      * Until when this pad is left alone because its last try moved nothing, and which waking of
      * its network that try had seen: a later one ends the quiet early.
      */
-    @NotSaved("a pad that is loaded is tried at once")
+    @NotSaved("a pad that is loaded has not tried anything")
     private long quietUntil;
     @NotSaved("goes with quietUntil")
     private long quietWake;
@@ -531,15 +534,47 @@ public class PadChannel {
 
     /**
      * Whether this pad is tried now: its wait is over, and it is not lying quiet after a try that
-     * moved nothing. A pad that has never sent is due at once, and so is a quiet one whose network
+     * moved nothing. A pad that has never sent is due at once ({@link #startAt} for one out of a save), and so is a quiet one whose network
      * was woken since ({@code wake} is the network's count of that).
      */
     public boolean dueAt(long time, long wake) {
         return time >= nextSendAt() && (time >= quietUntil || wake != quietWake);
     }
 
+    /**
+     * Where the clock is ours to set, pads get to work in every so many ticks and not in those between. All in one tick are one long
+     * tick; each in one of its own cost 3 to 16 % more on average, since the first of every tick finds the processor's caches cold
+     * ({@code knowledge/pipe-benchmark.md}). The waits of all tiers but the fastest are so many ticks or a few times that.
+     */
+    public static final int GROUP_TICKS = 5;
+
+    /**
+     * Its pad was loaded at that time. Pads that were loaded in one tick, each due at once, would send in one tick for ever: every time
+     * their wait comes round. So the first send after a load is at a tick of the pad's own, sooner than its wait and than {@code longest},
+     * and for one that waits long in a group of them ({@link #GROUP_TICKS}).
+     * It is counted from the load and not from the first look, or a pad that is held by redstone would miss its first short pulse.
+     *
+     * @param own a number that is another one for every pad
+     */
+    public void startAt(long time, int own, int longest) {
+        int within = Math.min(delayTicks(), longest);
+        long first = time + Math.floorMod(own, within);
+        if (within > GROUP_TICKS) {
+            first -= Math.floorMod(first, GROUP_TICKS);
+            if (first < time) {
+                first += within - within % GROUP_TICKS;
+            }
+        }
+        startsAt = first;
+    }
+
+    /** What it waited for is here: one that has not sent since it was loaded does not stand back for the others any longer. */
+    void startNow() {
+        startsAt = 0;
+    }
+
     private long nextSendAt() {
-        return lastSentAt == NEVER ? 0 : lastSentAt + delayTicks();
+        return lastSentAt == NEVER ? startsAt : lastSentAt + delayTicks();
     }
 
     /** When this pad is next tried, for the network to sleep until. */
@@ -565,9 +600,19 @@ public class PadChannel {
      * stack at a time is back in time, and one with nothing to do for long looks seldom. A network that is woken has
      * it tried at once, and the doubling goes on from there. The quiet is this pad's own; the other senders of its
      * network keep their clocks.
+     *
+     * <p>Those that rest the longest, and longer than their own wait, look again in a tick of their channel's: a base full to the brim was loaded or woken in one tick, and all
+     * of it would look in one tick from there on. The senders of one channel keep together, for what a full store refused the first of them
+     * the others need not ask.
+     *
+     * @param together a number for every network, channel and kind, each a few times {@link #GROUP_TICKS}
      */
-    public void movedNothing(int longest, long wake) {
-        quietUntil = lastSentAt + Math.min(longest, (long) delayTicks() << inVain);
+    public void movedNothing(int longest, long wake, int together) {
+        long rest = Math.min(longest, (long) delayTicks() << inVain);
+        quietUntil = lastSentAt + rest;
+        if (rest == longest) {
+            quietUntil -= Math.floorMod(quietUntil + together, longest);
+        }
         quietWake = wake;
         inVain = Math.min(inVain + 1, MOST_DOUBLINGS);
     }

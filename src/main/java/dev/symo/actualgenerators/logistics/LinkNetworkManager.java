@@ -145,7 +145,7 @@ public class LinkNetworkManager extends SavedData {
     private final Map<UUID, Network> networks = new HashMap<>();
     /** Networks something stands on that this list does not know: told of once. */
     private final Set<UUID> lost = new HashSet<>();
-    /** Whether a network was made since the list was last written, and when that was, in the server's ticks. */
+    /** Whether the list is to be written before the autosave ({@link #changedForThePads}), and when it last was, in the server's ticks. */
     private boolean hasNew;
     private int writtenAt = -WRITTEN_AT_MOST_EVERY;
     /** How many times any network was woken; each waking takes the next number. Never saved. */
@@ -515,6 +515,11 @@ public class LinkNetworkManager extends SavedData {
             });
         }
 
+        /** A number for every network, channel and kind, the same after every load: in which group of pads those of it rest. */
+        int own(int channel, TransferKind kind) {
+            return Mth.murmurHash3Mixer((id.hashCode() * 31 + channel) * 31 + kind.ordinal()) / PadChannel.GROUP_TICKS * PadChannel.GROUP_TICKS;
+        }
+
         /** What a channel is set to, to look at. */
         ChannelSettings channel(int index) {
             ChannelSettings settings = channels[Math.floorMod(index, channels.length)];
@@ -564,13 +569,21 @@ public class LinkNetworkManager extends SavedData {
         }
         networks.put(id, network);
         lookAt(network, 0);
-        setDirty();
-        hasNew = true;
+        changedForThePads();
         return id;
     }
 
     /**
-     * Writes the list down soon after a network was made, and does not wait for the autosave: a chunk is saved within seconds,
+     * What a pad out of a save is measured by was changed: that there is such a network, who is let onto it, which labels it has.
+     * A pad loaded with an older list would come off its network for good, or make the label anew after what it has itself.
+     */
+    private void changedForThePads() {
+        setDirty();
+        hasNew = true;
+    }
+
+    /**
+     * Writes the list down soon after such a change, and does not wait for the autosave: a chunk is saved within seconds,
      * and a server that was killed minutes later came back with sixty pads on a network nobody had heard of.
      */
     private void writeDownWhatIsNew(MinecraftServer server) {
@@ -979,7 +992,7 @@ public class LinkNetworkManager extends SavedData {
         // An old one was open to all: whoever is no friend of its new owner goes, and may be asked in again.
         network.sharing = Sharing.PRIVATE;
         evict(network);
-        setDirty();
+        changedForThePads();
         return true;
     }
 
@@ -1000,7 +1013,7 @@ public class LinkNetworkManager extends SavedData {
         }
         network.sharing = sharing;
         evict(network);
-        setDirty();
+        changedForThePads();
         return true;
     }
 
@@ -1053,7 +1066,7 @@ public class LinkNetworkManager extends SavedData {
             return false;
         }
         network.members.put(member, memberName);
-        setDirty();
+        changedForThePads();
         return true;
     }
 
@@ -1117,7 +1130,7 @@ public class LinkNetworkManager extends SavedData {
             return false;
         }
         evict(network);
-        setDirty();
+        changedForThePads();
         return true;
     }
 
@@ -1150,7 +1163,7 @@ public class LinkNetworkManager extends SavedData {
         network.owner = newOwner;
         network.ownerName = newName;
         evict(network);
-        setDirty();
+        changedForThePads();
         return true;
     }
 
@@ -1799,7 +1812,11 @@ public class LinkNetworkManager extends SavedData {
         }
         forgotten.forEach(network::forgetLabel);
         network.putLabel(label, settings);
-        setDirty();
+        if (stood == null) {
+            changedForThePads();
+        } else {
+            setDirty();
+        }
         return true;
     }
 
@@ -1855,7 +1872,7 @@ public class LinkNetworkManager extends SavedData {
                 face.setLabel("");
             }
         }
-        setDirty();
+        changedForThePads();
         return true;
     }
 
@@ -2223,7 +2240,7 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /** The longest a sender that moves nothing lies quiet, and how often a network with no sender looks. */
-    private static int idle() {
+    static int idle() {
         return Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40));
     }
 
@@ -2361,12 +2378,14 @@ public class LinkNetworkManager extends SavedData {
     private boolean runPass(Network network, long time) {
         followChunks(network);
         List<PadFace> pads = loadedPads(network);
+        // Asked for here, with one pad or none too: an injector that is gone without a word is counted until somebody looks.
+        List<EnergyInjectorBlockEntity> injectors = loadedInjectors(network);
         runSignals(network, pads, time);
         if (pads.size() < 2) {
             return false;
         }
         NetworkLedger ledger = network.counting.open(time);
-        PowerBank power = new PowerBank(loadedInjectors(network));
+        PowerBank power = new PowerBank(injectors);
         // Items, fluids and chemicals pay the injectors; energy moves free, so a network whose injectors
         // are flat still carries energy.
         boolean paid = power.available() > 0;
@@ -2406,7 +2425,7 @@ public class LinkNetworkManager extends SavedData {
                             moved = true;
                             link.movedSomething();
                         } else {
-                            link.movedNothing(longest, network.woken);
+                            link.movedNothing(longest, network.woken, network.own(channel, kind));
                         }
                     }
                     senders.triedAt(place, link.nextTryAt(network.woken));

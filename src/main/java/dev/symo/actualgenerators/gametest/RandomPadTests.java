@@ -264,7 +264,7 @@ public final class RandomPadTests {
             }
         }
 
-        /** A config may have a pad wait a minute between two sends. One loaded anew sends at once, and that is no work overslept. */
+        /** A config may have a pad wait a minute between two sends. One loaded anew sends sooner, and that is no work overslept. */
         private static boolean waitsLongerThanItIsWatched() {
             return Arrays.stream(MachineTier.values()).anyMatch(tier -> Arrays.stream(TransferKind.values())
                     .anyMatch(kind -> tier.linkDelayTicks(kind) > REST));

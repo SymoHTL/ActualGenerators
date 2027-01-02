@@ -259,8 +259,12 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
             // It may not have worked before either: unsaved, the next start of the world would hand it all back again.
             setChanged();
         }
-        if (lot == 0 && !commit(level)) {
-            return false;
+        if (lot == 0) {
+            if (!commit(level)) {
+                return false;
+            }
+            // Before it is known whether the work can be paid: the hatches are saved without it from here on, and may lie in another chunk.
+            setChanged();
         }
         // A share of the lot at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
         if (progress < WHOLE_OPERATION) {

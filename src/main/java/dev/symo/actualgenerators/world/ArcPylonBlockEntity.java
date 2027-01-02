@@ -45,6 +45,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
@@ -114,6 +115,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private static final double THROWN_OFF = 1.0;
     /** Arcs drawn at most, and the ticks between two flashes: a fitted pylon strikes several times faster than anyone sees. */
     private static final int ARCS_SHOWN = 8;
+    /** So many of those a pylon strikes in a tick are heard. */
+    public static final int CRIES_A_TICK = 4;
     private static final int TICKS_BETWEEN_FLASHES = 4;
     private static final int FALLEN_WAIT = 12;
     /** The middle of the ball, above the bottom of the foot. */
@@ -123,6 +126,12 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private static @Nullable ArcPylonBlockEntity striking;
     /** The mob an arc goes through at this moment. */
     private static @Nullable Mob struck;
+    /** The same, be it a mob or a player. */
+    private static @Nullable LivingEntity hit;
+    @NotSaved("how many cried out in the tick criedIn")
+    private int cries;
+    @NotSaved("goes with cries")
+    private long criedIn;
 
     /** The arcs being charged, and what a tick of it costs; nought between two operations. */
     private int arcs;
@@ -403,7 +412,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             worked();
             one.at = next.getBoundingBox().getCenter();
             boolean may = CommonHooks.onPlayerAttackTarget(placer, next);
-            if (may && hits(level, next, arc, one.damage)) {
+            if (may && strikes(level, next, arc, one.damage)) {
                 path.add(one.at.toVector3f());
                 one.damage *= kept;
                 one.struck++;
@@ -422,6 +431,15 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         }
         arcIsOver();
         return path;
+    }
+
+    private boolean strikes(ServerLevel level, LivingEntity next, DamageSource arc, float damage) {
+        hit = next;
+        try {
+            return hits(level, next, arc, damage);
+        } finally {
+            hit = null;
+        }
     }
 
     /**
@@ -526,6 +544,30 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
                 && striking.take(item)) {
             event.setCanceled(true);
         }
+    }
+
+    /**
+     * A pylon among many mobs strikes dozens of them in a tick, and every one cries out. A client plays some 250 sounds at a time: past that
+     * nothing else is heard any more, and it writes two lines of its log for each. What is heard meanwhile from anywhere else is no cry.
+     */
+    @SubscribeEvent
+    public static void onCry(PlayLevelSoundEvent.AtPosition event) {
+        // A client has such events of its own, on a thread of its own.
+        if (event.getLevel().isClientSide() || striking == null || hit == null || hit.level() != event.getLevel()
+                || !hit.position().equals(event.getPosition())) {
+            return;
+        }
+        if (striking.isOneTooMany(event.getLevel().getGameTime())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private boolean isOneTooMany(long now) {
+        if (now != criedIn) {
+            criedIn = now;
+            cries = 0;
+        }
+        return ++cries > CRIES_A_TICK;
     }
 
     /** Past the faces, then into the slots; what neither takes comes back. */

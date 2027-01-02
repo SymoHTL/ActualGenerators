@@ -65,6 +65,8 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
      */
     @NotSaved("what a client draws, taken from the faces whenever the pad's data is loaded")
     private volatile long[] shown = NO_LOOKS;
+    @NotSaved("says that its pads came out of a save, until the tick after")
+    private boolean loaded;
     @NotSaved("a count of this run's changes, compared by every window that is open on a pad here")
     private int syncs;
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
@@ -274,8 +276,12 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             for (PadFace face : faces.values()) {
                 face.settleACopy(manager, serverLevel.getGameTime());
+                if (loaded) {
+                    face.startApart(serverLevel.getGameTime(), LinkNetworkManager.idle());
+                }
                 manager.refresh(face);
             }
+            loaded = false;
             // And a lever may have moved: the block's tick reads the redstone again. A tick, not
             // here: it runs only where the neighbours are loaded, and outside a network's pass.
             serverLevel.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
@@ -558,6 +564,7 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable, Namea
             face.load(faceTag, registries);
             faces.put(direction, face);
         }
+        loaded = standsIn == null;
         if (standsIn != null) {
             loadedWhereItStands(standsIn, before);
         }

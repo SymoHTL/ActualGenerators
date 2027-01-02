@@ -15,15 +15,32 @@ import org.jetbrains.annotations.Nullable;
  * What the world sees through a hatch of a store: the store itself, one way, and of it only what
  * the hatch's Filter lets through. Both look the store up on every call, as the energy hatch does
  * with its controller's buffer: a pipe that kept one is right again when the store stands again,
- * and finds nothing while it does not.
+ * and finds nothing while it does not. Only one that is {@link Items#opened} for a single send has it at hand.
  */
 final class HatchDoors {
     private HatchDoors() {
     }
 
-    /** Items. What an output hatch may not give is not shown there either. */
-    record Items(HatchBlockEntity hatch, @Nullable Direction side) implements StoreDoor.Items {
+    /**
+     * Items. What an output hatch may not give is not shown there either.
+     *
+     * @param open the store, in a door that is {@link #opened} for one send
+     */
+    record Items(HatchBlockEntity hatch, @Nullable Direction side, @Nullable StoreItems open) implements StoreDoor.Items {
+        Items(HatchBlockEntity hatch, @Nullable Direction side) {
+            this(hatch, side, null);
+        }
+
+        @Override
+        public HatchDoors.Items opened() {
+            StoreItems store = open == null ? store() : null;
+            return store == null ? this : new HatchDoors.Items(hatch, side, store);
+        }
+
         private @Nullable StoreItems store() {
+            if (open != null) {
+                return open;
+            }
             MultiblockControllerBlockEntity controller = hatch.controller();
             return controller == null || !hatch.opensTo(side) ? null : controller.doorItems();
         }
@@ -53,6 +70,12 @@ final class HatchDoors {
         public int placesFor(List<ItemStack> things) {
             StoreItems store = store();
             return store == null ? 0 : store.placesFor(things);
+        }
+
+        @Override
+        public int slotFor(ItemStack thing) {
+            StoreItems store = store();
+            return store == null ? 0 : store.slotFor(thing);
         }
 
         /** Everything another inventory gives that the Filter lets through and the store has room for ({@link Movers#pullSlot}). */

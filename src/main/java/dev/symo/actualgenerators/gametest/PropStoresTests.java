@@ -44,6 +44,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * The stores of ours against a plain count kept beside them: whatever goes in and out in random order and in whichever form,
@@ -270,6 +271,12 @@ public final class PropStoresTests {
                 int permille = stock.fillPermille();
                 if (permille < 0 || permille > 1_000 || permille == 0 != count.isEmpty()) {
                     wrong.add(after + "it is " + permille + " thousandths full");
+                }
+                for (ItemStack thing : kinds) {
+                    int lets = IntStream.range(0, stock.getSlots()).filter(slot -> stock.isItemValid(slot, thing)).findFirst().orElse(-1);
+                    if (lets >= 0 && stock.slotFor(thing) != lets) {
+                        wrong.add(after + thing + " goes into slot " + lets + " and it says " + stock.slotFor(thing));
+                    }
                 }
                 for (int slot = 0; slot < stock.getSlots(); slot++) {
                     ItemStack shown = stock.getStackInSlot(slot);

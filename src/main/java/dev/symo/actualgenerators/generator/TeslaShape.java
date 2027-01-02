@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Where every block of a Tesla Array goes, for a given stop of its one size slider.
@@ -63,7 +64,12 @@ public final class TeslaShape {
         private final int size;
         private final int radius;
         private final Set<Long> floor;
-        private final Map<Long, Column> towers;
+        /**
+         * The same floor and the towers on it, by their place in the square round the hexagon. A look at a box asks for every position
+         * of it, fifty-seven thousand at the last stop, and a map asked that often was twenty milliseconds of one tick.
+         */
+        private final boolean[] decked;
+        private final @Nullable Column[] towers;
         private final List<Rod> rods;
         private final int coils;
 
@@ -71,7 +77,14 @@ public final class TeslaShape {
             this.size = size;
             this.radius = radius;
             this.floor = floor;
-            this.towers = towers;
+            this.decked = new boolean[across() * across()];
+            this.towers = new Column[across() * across()];
+            for (int x = -radius; x <= radius; x++) {
+                for (int z = -radius; z <= radius; z++) {
+                    decked[place(x, z)] = floor.contains(key(x, z));
+                    this.towers[place(x, z)] = towers.get(key(x, z));
+                }
+            }
             this.rods = List.copyOf(rods);
             this.coils = towers.values().stream().mapToInt(column -> column.shell() ? column.coils() : 0).sum();
         }
@@ -110,7 +123,13 @@ public final class TeslaShape {
         }
 
         public boolean isFloor(int x, int z) {
-            return floor.contains(key(x, z));
+            int place = place(x, z);
+            return place >= 0 && decked[place];
+        }
+
+        /** Where a column stands in those lists, or less than 0 outside the square. */
+        private int place(int x, int z) {
+            return Math.max(Math.abs(x), Math.abs(z)) > radius ? -1 : (x + radius) * across() + z + radius;
         }
 
         public Iterable<Long> floorCells() {
@@ -122,7 +141,8 @@ public final class TeslaShape {
             if (y == 0) {
                 return isFloor(x, z) ? Part.DECK : Part.NONE;
             }
-            Column column = towers.get(key(x, z));
+            int place = place(x, z);
+            Column column = place < 0 ? null : towers[place];
             if (column == null || y > column.coils() + (column.cage() ? 1 : 0)) {
                 return Part.NONE;
             }
@@ -228,7 +248,7 @@ public final class TeslaShape {
                 rod(towers, rods, corner[0], corner[1], satelliteSide(size), satelliteCoils(size), true, 0);
             }
         }
-        return new Layout(size, radius, Set.copyOf(floor), Map.copyOf(towers), rods);
+        return new Layout(size, radius, Set.copyOf(floor), towers, rods);
     }
 
     /**

@@ -667,7 +667,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         boolean moved;
         boolean stopped;
         if (controller.doorItems() != null) {
-            HatchDoors.Items store = new HatchDoors.Items(this, side);
+            HatchDoors.Items store = new HatchDoors.Items(this, side).opened();
             moved = inward ? store.pull(theirs, this::drop) : Movers.hasRoom(theirs) && Movers.pushItems(store, theirs);
             // A store has room or something left more often than not, and asking all of it costs a walk.
             stopped = moved;

@@ -26,6 +26,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -47,8 +49,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -60,7 +64,9 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -136,6 +142,59 @@ public final class ArcPylonTests {
                 })
                 .thenIdle(30)
                 .thenExecute(() -> WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.NO_TARGET, "among mobs it spares"))
+                .thenSucceed();
+    }
+
+    /**
+     * Of all whom a pylon strikes in one tick only a few are heard: in the showroom's mob farm the client ran out of places for sounds.
+     * What else makes a sound because one is struck is heard each time, here a stand-in for a Sculk Catalyst.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void onlyAFewOfThoseStruckInATickAreHeard(GameTestHelper helper) {
+        Map<Long, Integer> cries = new HashMap<>();
+        Map<Long, Integer> harmed = new HashMap<>();
+        int[] blooms = new int[1];
+        BlockPos pos = helper.absolutePos(FOOT);
+        Consumer<PlayLevelSoundEvent.AtPosition> heard = event -> {
+            if (event.getLevel() == helper.getLevel() && pos.closerToCenterThan(event.getPosition(), 8)
+                    && event.getSound() != null && event.getSound().value() == SoundEvents.CREEPER_HURT) {
+                cries.merge(event.getLevel().getGameTime(), 1, Integer::sum);
+            }
+            if (event.getLevel() == helper.getLevel() && pos.closerToCenterThan(event.getPosition(), 1)
+                    && event.getSound() != null && event.getSound().value() == SoundEvents.SCULK_CATALYST_BLOOM) {
+                blooms[0]++;
+            }
+        };
+        Consumer<LivingDamageEvent.Post> struck = event -> {
+            if (event.getEntity().level() == helper.getLevel() && pos.closerToCenterThan(event.getEntity().position(), 8)) {
+                harmed.merge(helper.getLevel().getGameTime(), 1, Integer::sum);
+                helper.getLevel().playSound(null, pos, SoundEvents.SCULK_CATALYST_BLOOM, SoundSource.BLOCKS, 1, 1);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    stand(helper, "hostile");
+                    EnergyBalanceTests.fit(pylon(helper), true);
+                    for (BlockPos at : List.of(FOOT.offset(-2, 0, -2), FOOT.offset(0, 0, -2), FOOT.offset(2, 0, -2), FOOT.offset(-2, 0, 0),
+                            FOOT.offset(2, 0, 0), FOOT.offset(-2, 0, 2), FOOT.offset(0, 0, 2), FOOT.offset(2, 0, 2))) {
+                        WorldMachineRigs.creeper(helper, at, true).setSilent(false);
+                    }
+                    WorldMachineRigs.power(pylon(helper));
+                    NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, PlayLevelSoundEvent.AtPosition.class, heard);
+                    NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, LivingDamageEvent.Post.class, struck);
+                })
+                .thenExecuteFor(150, () -> WorldMachineRigs.power(pylon(helper)))
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(heard);
+                    NeoForge.EVENT_BUS.unregister(struck);
+                    int most = harmed.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+                    helper.assertTrue(most > 2 * ArcPylonBlockEntity.CRIES_A_TICK, "the rig: no more than " + most + " creepers are struck in a tick");
+                    int loudest = cries.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+                    helper.assertTrue(loudest > 0, "a creeper that is struck is heard");
+                    helper.assertTrue(loudest <= ArcPylonBlockEntity.CRIES_A_TICK, loudest + " creepers are heard in one tick, of " + most + " struck");
+                    helper.assertValueEqual(blooms[0], harmed.values().stream().mapToInt(Integer::intValue).sum(),
+                            "sounds of a block that were heard, one for every creeper struck");
+                })
                 .thenSucceed();
     }
 

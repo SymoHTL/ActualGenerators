@@ -7,6 +7,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -42,6 +43,9 @@ public final class ClientBlocksTests {
         helper.assertTrue(blocks.in(helper.getLevel()).equals(List.of(there)), "of two block entities at one place the one left behind is given out too");
         blocks.add(beside);
         helper.assertTrue(blocks.in(helper.getLevel(), helper.absolutePos(OTHER)::equals).equals(List.of(beside)), "asked for one place, another is given out");
+        helper.assertTrue(blocks.in(helper.getLevel(), BarrelBlockEntity.class).size() == 2 && !blocks.in(helper.getLevel(), BarrelBlockEntity.class).contains(leftBehind),
+                "asked for barrels, it gives out others than the two that stand");
+        helper.assertTrue(blocks.in(helper.getLevel(), ChestBlockEntity.class).isEmpty(), "asked for chests, it gives out a barrel");
         helper.setBlock(PLACE, Blocks.AIR);
         helper.assertTrue(blocks.in(helper.getLevel()).equals(List.of(beside)), "where nothing stands any more, something is given out");
         blocks.remove(beside);

@@ -360,10 +360,13 @@ public final class ExtremesBenchmark {
             return List.of(pump);
         }
 
-        /** What came goes out of the tank between two phases: it holds no more than two of them bring. */
+        /** What the last round brought goes out of the tank before the next, or it is full in the end. Not at the very start: nothing stands yet. */
         @Override
         void enter(Phase phase) {
             super.enter(phase);
+            if (!phase.pulled()) {
+                return;
+            }
             LayeredTank tank = build.tank().tank().tank();
             while (!tank.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE).isEmpty()) {
                 // A long's worth goes out by ints.

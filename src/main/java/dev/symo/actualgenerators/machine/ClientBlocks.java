@@ -36,6 +36,17 @@ public final class ClientBlocks<T extends BlockEntity> {
         return in(level, pos -> true);
     }
 
+    /** Those of one class. That is asked first: what draws one kind of multiblock in every frame has all the others to pass over. */
+    public <K extends T> List<K> in(Level level, Class<K> kind) {
+        List<K> found = new ArrayList<>();
+        for (T entity : known) {
+            if (kind.isInstance(entity) && entity.getLevel() == level && LiveChunks.stands(entity)) {
+                found.add(kind.cast(entity));
+            }
+        }
+        return found;
+    }
+
     /** Those of them at the places asked for. The place is asked first: a base has thousands of pads, and most are far away. */
     public List<T> in(Level level, Predicate<BlockPos> where) {
         List<T> found = new ArrayList<>();

@@ -2,10 +2,12 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.gametest.ForeignInventories.DeepSlots;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -31,7 +33,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.FAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.FAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
@@ -58,6 +64,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
 @PrefixGameTestTemplate(false)
 public final class NetworkScheduleTests {
     private static final String PLATFORM = "platform";
+    private static final BlockPos STORE = new BlockPos(2, 3, 0);
     private static final int WATCHED = 120;
 
     private NetworkScheduleTests() {
@@ -78,9 +85,10 @@ public final class NetworkScheduleTests {
         UUID network = face(helper, SOURCE_PAD).networkId();
         Set<Long> looks = new HashSet<>();
         helper.startSequence()
-                // So that the watched ticks end with the sender's Delay over and its next look still some way off: only a wake makes it send then.
                 .thenIdle(85)
                 .thenExecuteFor(WATCHED, () -> looks.add(manager.nextLookAt(network)))
+                // The sender's Delay is over and its next look still some way off: only a wake makes it send now.
+                .thenWaitUntil(() -> assertOnlyAWakeMakesItLook(helper, network))
                 .thenExecute(() -> {
                     helper.assertTrue(looks.size() <= WATCHED / idle + 2, "a network with nothing to move was looked at " + looks.size()
                             + " times in " + WATCHED + " ticks, its sender is tried every " + idle);
@@ -96,6 +104,166 @@ public final class NetworkScheduleTests {
                 .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 8,
                         "a pad that was just set up differently is tried in the next tick: its barrel's cobblestone is at the other end"))
                 .thenSucceed();
+    }
+
+    /** The next look of a network whose one sender has long had nothing to move is some ticks off, and its Delay without an upgrade is over. */
+    static void assertOnlyAWakeMakesItLook(GameTestHelper helper, UUID network) {
+        long left = manager(helper).nextLookAt(network) - helper.getLevel().getGameTime();
+        helper.assertTrue(left > 3 && left < 18, "the rig: the network is looked at by itself in " + left + " ticks");
+    }
+
+    /**
+     * Pads that are loaded in one tick send in ticks of their own, each within its Delay: a server that had started sent everything of a
+     * base in every twentieth tick, and nothing in the others.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void padsThatWereLoadedTogetherDoNotSendTogether(GameTestHelper helper) {
+        DeepSlots store = tenSendersTo(helper, new DeepSlots(1, 100_000, false));
+        // The game does this in the tick after, before a network is looked at.
+        senders().forEach(at -> Saves.reload(helper, at).onLoad());
+        int delay = items(helper, senders().getFirst()).delayTicks();
+        Set<Long> ticks = new HashSet<>();
+        long[] had = new long[1];
+        helper.startSequence()
+                .thenExecuteFor(delay, () -> {
+                    if (store.total() != had[0]) {
+                        ticks.add(helper.getLevel().getGameTime());
+                        had[0] = store.total();
+                    }
+                })
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    long sent = items(helper, senders().getFirst()).amount();
+                    helper.assertTrue(store.total() >= senders().size() * sent, "only " + store.total() + " items have arrived "
+                            + delay + " ticks after ten pads were loaded that send " + sent + " every " + delay);
+                    assertInGroups(helper, ticks, "ten pads that were loaded together sent");
+                })
+                .thenSucceed();
+    }
+
+    /** Whoever sets a pad by a Config Card sees it send in the next tick, as after a setting made by hand, also one that has only stood since it was loaded. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void padsSetByACardSendAtOnce(GameTestHelper helper) {
+        DeepSlots store = tenSendersTo(helper, new DeepSlots(1, 100_000, false));
+        // With a long wait: that is the one from a send to the next, and none has gone out yet.
+        items(helper, senders().getFirst()).setDelay(300);
+        PadSnapshot card = PadSnapshot.of(face(helper, senders().getFirst()));
+        senders().forEach(at -> items(helper, at).setRole(false, false));
+        items(helper, senders().getFirst()).setDelay(0);
+        senders().forEach(at -> Saves.reload(helper, at));
+        helper.startSequence()
+                .thenIdle(items(helper, senders().getFirst()).delayTicks() + 2)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(store.total(), 0L, "the rig: items sent by pads that do not send");
+                    senders().forEach(at -> card.applyTo(face(helper, at), null, false));
+                })
+                .thenIdle(2)
+                .thenExecute(() -> helper.assertTrue(store.total() >= (long) senders().size() * items(helper, senders().getFirst()).amount(),
+                        "two ticks after ten pads were set by a card only " + store.total() + " items have arrived"))
+                .thenSucceed();
+    }
+
+    /** One that waits for a signal sends with the first pulse after a load, however short: a loop that is fed by what comes of it stood still after it. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void padsThatWereLoadedSendWithTheirFirstPulse(GameTestHelper helper) {
+        pulsedAfterALoad(helper, false);
+    }
+
+    /** And however soon: an observer that saw the machine done in the very next tick pulses once. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void padsThatWereLoadedSendWithAPulseInTheNextTick(GameTestHelper helper) {
+        pulsedAfterALoad(helper, true);
+    }
+
+    private static void pulsedAfterALoad(GameTestHelper helper, boolean atOnce) {
+        DeepSlots store = tenSendersTo(helper, new DeepSlots(1, 100_000, false));
+        senders().forEach(at -> items(helper, at).setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL));
+        senders().forEach(at -> Saves.reload(helper, at));
+        helper.startSequence()
+                .thenIdle(atOnce ? 1 : items(helper, senders().getFirst()).delayTicks() + 2)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(store.total(), 0L, "the rig: items sent without a signal");
+                    senders().forEach(at -> helper.setBlock(at.above(), Blocks.REDSTONE_BLOCK));
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    senders().forEach(at -> helper.setBlock(at.above(), Blocks.AIR));
+                    helper.assertTrue(store.total() >= (long) senders().size() * items(helper, senders().getFirst()).amount(),
+                            "ten pads that were loaded sent " + store.total() + " items with a pulse of two ticks");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Pads with nowhere to put a thing rest the longest, and those of each channel look again in a tick of its own: a network that was woken
+     * has all of them look in one tick, and that went on every forty ticks for as long as the stores were full.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void channelsThatRestDoNotLookTogether(GameTestHelper helper) {
+        ticksOfTenThatRest(helper, 10, ticks -> assertInGroups(helper, ticks, "pads on ten channels in front of a full store looked"));
+    }
+
+    /** Not all in one tick, and not in any tick either: each group begins as many ticks after the last one, or none is spared its cold start. */
+    private static void assertInGroups(GameTestHelper helper, Set<Long> ticks, String who) {
+        helper.assertTrue(ticks.size() > 1, who + " in one tick");
+        helper.assertValueEqual(ticks.stream().map(tick -> tick % PadChannel.GROUP_TICKS).distinct().count(), 1L,
+                who + " in the ticks " + ticks + ", which are not all a group apart: how many kinds of them");
+    }
+
+    /** The pads of one channel go on looking in one tick, where what the store refused the first is not asked again for the others. */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void padsOfAChannelThatRestLookTogether(GameTestHelper helper) {
+        ticksOfTenThatRest(helper, 1, ticks -> helper.assertValueEqual(ticks.size(), 1,
+                "ticks of forty in which ten pads on one channel looked at a full store"));
+    }
+
+    private static void ticksOfTenThatRest(GameTestHelper helper, int channels, Consumer<Set<Long>> check) {
+        int idle = ServerConfig.valueOr(ServerConfig.LINK_IDLE_INTERVAL_TICKS, 40);
+        DeepSlots full = tenSendersTo(helper, new DeepSlots(1, 100_000, false));
+        full.room = 0;
+        for (int index = 0; index < senders().size(); index++) {
+            items(helper, senders().get(index)).setRole(false, false);
+            PadChannel out = face(helper, senders().get(index)).link(index % channels, TransferKind.ITEM);
+            out.setRole(false, true);
+            out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+            face(helper, STORE.south()).link(index % channels, TransferKind.ITEM).setRole(true, false);
+        }
+        Set<Long> ticks = new HashSet<>();
+        full.whenOffered = () -> ticks.add(helper.getLevel().getGameTime());
+        UUID network = face(helper, senders().getFirst()).networkId();
+        helper.startSequence()
+                .thenIdle(4 * idle)
+                .thenExecute(() -> {
+                    ticks.clear();
+                    manager(helper).wake(network);
+                })
+                // No pad looks again before its own wait is over, woken or not.
+                .thenIdle(items(helper, senders().getFirst()).delayTicks() + 1)
+                .thenExecute(() -> helper.assertTrue(!ticks.isEmpty(), "a network that was woken has its pads look once their own wait is over"))
+                .thenIdle(2 * idle)
+                .thenExecute(ticks::clear)
+                .thenIdle(idle)
+                .thenExecute(() -> check.accept(ticks))
+                .thenSucceed();
+    }
+
+    /** Ten barrels of cobblestone whose pads all send into that store, every one set up and linked in this tick. */
+    private static DeepSlots tenSendersTo(GameTestHelper helper, DeepSlots store) {
+        behindAPad(helper, STORE, store);
+        for (BlockPos at : senders()) {
+            barrel(helper, at.north()).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        linkAll(helper, Stream.concat(senders().stream(), Stream.of(STORE.south())).toArray(BlockPos[]::new));
+        for (BlockPos at : senders()) {
+            items(helper, at).setRole(false, true);
+            items(helper, at).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        }
+        items(helper, STORE.south()).setRole(true, false);
+        return store;
+    }
+
+    private static List<BlockPos> senders() {
+        return IntStream.range(0, 10).mapToObj(index -> new BlockPos(index % 5, 1, index < 5 ? 1 : 3)).toList();
     }
 
     /**

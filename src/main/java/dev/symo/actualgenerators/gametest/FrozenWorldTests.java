@@ -47,7 +47,7 @@ public final class FrozenWorldTests {
     }
 
     /** No test runs on while the world is frozen, so the players are ticked and the world is thawed by a listener. */
-    @GameTest(template = "platform", batch = "frozen_world", timeoutTicks = 200)
+    @GameTest(template = "platform", batch = "frozen_world", timeoutTicks = 400)
     public static void inAFrozenWorldWhatIsCarriedGoesOnAndPadsStandStill(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         Container source = LogicPadTests.barrel(helper, LogicPadTests.SOURCE);
@@ -110,8 +110,9 @@ public final class FrozenWorldTests {
             }
         };
         helper.startSequence()
-                // The pads have looked at their blocks twice, a Delay apart, and lie quiet, and the Delay since is over: a wake makes them send.
-                .thenIdle(2 * LogicPadTests.items(helper, LogicPadTests.SOURCE_PAD).delayTicks() + 5)
+                // The pad has looked at its block a few times and lies quiet, and the Delay since is over: a wake would make it send.
+                .thenIdle(85)
+                .thenWaitUntil(() -> NetworkScheduleTests.assertOnlyAWakeMakesItLook(helper, LogicPadTests.face(helper, LogicPadTests.SOURCE_PAD).networkId()))
                 .thenExecute(() -> {
                     server.tickRateManager().setFrozen(true);
                     NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, frozen);

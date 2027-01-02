@@ -1846,6 +1846,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return CLIENT.in(level);
     }
 
+    /** The same of one kind, for what is drawn in every frame. */
+    public static <C extends MultiblockControllerBlockEntity> List<C> clientControllers(Level level, Class<C> kind) {
+        return CLIENT.in(level, kind);
+    }
+
     private static Collection<MultiblockControllerBlockEntity> controllersIn(Level level) {
         return level instanceof ServerLevel server ? loadedControllers(server) : clientControllers(level);
     }

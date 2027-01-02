@@ -74,6 +74,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -1292,6 +1293,32 @@ public class StoreTests {
                     LogicPadTests.rightClick(helper, player, within, false);
                     helper.assertValueEqual(player.getInventory().countItem(Items.DIRT), 0, "dirt a click takes out of a Crate in a Depot that stands");
                     helper.assertTrue(helper.getBlockState(within).getValue(CrateBlock.FORMED), "a click takes a Crate out of its Depot");
+                })
+                .thenSucceed();
+    }
+
+    /** And for a pipe, which asks once and then waits to be told. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aCrateWithNoDepotRoundItOpensForAPipe(GameTestHelper helper) {
+        BlockPos alone = new BlockPos(8, 2, 8);
+        helper.setBlock(alone, ModBlocks.CRATE.get().defaultBlockState().setValue(CrateBlock.FORMED, true));
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        BlockPos within = rig.inside(0, 0, 0);
+        StoreRigs.crate(helper, within, new ItemStack(Items.DIRT), 64);
+        rig.lay(HatchKind.ITEM);
+        List<BlockCapabilityCache<IItemHandler, Direction>> pipes = Stream.of(alone, within)
+                .map(at -> BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, helper.getLevel(), helper.absolutePos(at), Direction.UP)).toList();
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.depot();
+                    helper.assertTrue(pipes.getFirst().getCapability() == null && pipes.getLast().getCapability() == null,
+                            "the rig: both Crates say that they are in a Depot");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertTrue(pipes.getFirst().getCapability() != null, "a pipe does not get into a Crate that no Depot stands round");
+                    helper.assertTrue(pipes.getLast().getCapability() == null && helper.getBlockState(within).getValue(CrateBlock.FORMED),
+                            "a pipe's question takes a Crate out of a Depot that stands");
                 })
                 .thenSucceed();
     }

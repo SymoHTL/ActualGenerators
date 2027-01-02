@@ -381,6 +381,35 @@ public final class StoreDoorTests {
                 .thenSucceed();
     }
 
+    /** A Depot remembers which of its Crates are full and looks at no others when something goes out: what comes back goes into the room it left. */
+    @GameTest(template = FIELD)
+    public static void aCrateThatWasFullIsFilledAgain(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 3);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    int before = ServerConfig.CRATE_ITEMS.get();
+                    ServerConfig.CRATE_ITEMS.set(100);
+                    try {
+                        int all = stock.insert(IRON, 10_000, false);
+                        helper.assertTrue(all >= 300 && all < 10_000 && stock.emptyCrates() == 0, "the rig: three full Crates, " + all);
+                        helper.assertValueEqual(stock.insert(IRON, 10_000, true), 0, "ingots that go into a full Depot");
+                        helper.assertValueEqual(stock.extractItem(0, 10, false).getCount(), 10, "ingots out of it");
+                        helper.assertValueEqual(stock.trial().put(IRON, 10_000), 10, "ingots a pattern is told go in where ten went out");
+                        helper.assertValueEqual(stock.insert(IRON, 10_000, false), 10, "ingots that go in where ten went out");
+                        while (stock.items() > 10) {
+                            stock.extractItem(0, (int) Math.min(64, stock.items() - 10), false);
+                        }
+                        helper.assertValueEqual(stock.emptyCrates(), 2, "empty Crates beside one with ten ingots in it");
+                        helper.assertValueEqual(stock.insert(IRON, 10_000, false), all - 10, "ingots that go in beside the last ten");
+                        helper.assertValueEqual(stock.emptyCrates(), 0, "empty Crates of a full Depot");
+                    } finally {
+                        ServerConfig.CRATE_ITEMS.set(before);
+                    }
+                })
+                .thenSucceed();
+    }
+
     /** Whoever asks all slots first and fills them afterwards gets in what they said, though the first of it has a slot of its own by then. */
     @GameTest(template = FIELD)
     public static void whatTheSlotsOfADepotSaidGoesInThroughThem(GameTestHelper helper) {

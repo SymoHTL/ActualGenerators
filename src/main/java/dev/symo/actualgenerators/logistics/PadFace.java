@@ -29,6 +29,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -335,6 +336,14 @@ public class PadFace {
 
     public PadRef ref() {
         return new PadRef(host.globalPos(), direction);
+    }
+
+    /** It came out of a save at that time: each of its cards sends first in a tick of its own, by a number that is the same after every load. */
+    void startApart(long time, int longest) {
+        for (PadChannel card : links.all()) {
+            int own = ((hostPos().hashCode() * 31 + direction.ordinal()) * 31 + card.index()) * 31 + card.kind().ordinal();
+            card.startAt(time, Mth.murmurHash3Mixer(own), longest);
+        }
     }
 
     // ------------------------------------------------------------------ channels
@@ -1125,6 +1134,8 @@ public class PadFace {
         LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
         for (PadChannel link : links.all()) {
             if (link.mindsRedstone()) {
+                // The pulse may be over before its own tick comes.
+                link.startNow();
                 manager.linkRuns(networkId, link.index(), link.kind());
             }
         }

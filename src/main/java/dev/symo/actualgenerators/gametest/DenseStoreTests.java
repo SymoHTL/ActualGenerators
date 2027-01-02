@@ -564,9 +564,10 @@ public final class DenseStoreTests {
                         helper.assertValueEqual(tank.fill(new FluidStack(Fluids.WATER, 1), FluidAction.SIMULATE), 0, "mB that go in");
                         DepotStock stock = depots.depot().stock();
                         helper.assertValueEqual(stock.items(), (long) inIt, "items in the Depot under the new config");
-                        helper.assertValueEqual(stock.insert(dirt, 1, true), 0, "items that go in");
                         helper.assertValueEqual(stock.getSlotLimit(0) - stock.getStackInSlot(0).getCount(), 0, "room the Depot shows");
                         helper.assertValueEqual(stock.extractItem(0, 64, false).getCount(), 64, "items that come out");
+                        // Last, so that it has found every Crate full when the old config is back.
+                        helper.assertValueEqual(stock.insert(dirt, 1, true), 0, "items that go in");
                     } finally {
                         back.run();
                     }

@@ -167,6 +167,7 @@ public final class LinkTransfer {
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
         }
+        source = opened(source);
         int carried = 0;
         // Who has already said no to which item. A receiver that took none of an item is not
         // asked about it again in this send, whichever source slot offers it next: thirty slots
@@ -539,7 +540,7 @@ public final class LinkTransfer {
      * items, and what was taken out on that word then has nowhere to go.
      *
      * <p>The slots already holding a part-filled stack of the item are asked first
-     * ({@link #topsUp}), then every slot from the hint on; the slots the receiver's filter keeps the item
+     * ({@link #topsUp}), then every slot from the hint on, and of a store of ours from the slot it names ({@link #firstSlot}); the slots the receiver's filter keeps the item
      * out of are never asked.
      *
      * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
@@ -552,17 +553,17 @@ public final class LinkTransfer {
                             PadChannel receiver,
                             IItemHandler handler,
                             FilterRule rule) {
+        handler = opened(handler);
         int slots = handler.getSlots();
         if (slots <= 0) {
             return REFUSED;
         }
-        int hint = receiver.slotHint();
-        int start = hint >= 0 && hint < slots ? hint : 0;
+        int start = firstSlot(receiver, handler, probe, slots);
         int arrived = 0;
         boolean room = false;
         ItemStack offer = ItemStack.EMPTY;
         walk:
-        for (int pass = firstPass(probe); pass < 2; pass++) {
+        for (int pass = firstPass(handler, probe); pass < 2; pass++) {
             for (int step = 0; step < slots && arrived < count; step++) {
                 int slot = slotAt(pass, start, step, slots);
                 if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, probe)) {
@@ -623,21 +624,21 @@ public final class LinkTransfer {
     /**
      * {@link ItemHandlerHelper#insertItem} that tops up the part-filled stacks of the item first
      * and then starts at the slot that took the last item into this block, remembering the one
-     * that takes this, rather than asking a chest's thirty full slots from the top for every item.
+     * that takes this, rather than asking a chest's thirty full slots from the top for every item. A store of ours names the slot itself.
      * For a push only, where the stack is the pusher's and what does not fit is handed back in the
      * same call; a send goes through {@link #hand}.
      */
     static ItemStack insert(PadChannel receiver, IItemHandler handler, ItemStack stack, boolean simulate) {
+        handler = opened(handler);
         int slots = handler.getSlots();
         if (slots <= 0 || stack.isEmpty()) {
             return stack;
         }
         FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
-        int hint = receiver.slotHint();
-        int start = hint >= 0 && hint < slots ? hint : 0;
+        int start = firstSlot(receiver, handler, stack, slots);
         // How many places are left: a store may close one as another is filled.
         int open = slots;
-        for (int pass = firstPass(stack); pass < 2 && !stack.isEmpty(); pass++) {
+        for (int pass = firstPass(handler, stack); pass < 2 && !stack.isEmpty(); pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
                 if (slot >= open || !rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
@@ -674,8 +675,19 @@ public final class LinkTransfer {
         return !there.isEmpty() && there.getCount() < there.getMaxStackSize() && ItemStack.isSameItemSameComponents(there, item);
     }
 
-    private static int firstPass(ItemStack item) {
-        return item.isStackable() ? TOP_UP : TOP_UP + 1;
+    private static IItemHandler opened(IItemHandler handler) {
+        return handler instanceof StoreDoor.Items door ? door.opened() : handler;
+    }
+
+    /** A store of ours has one slot for a kind, and says which ({@link #firstSlot}): there is no other stack to top up. */
+    private static int firstPass(IItemHandler handler, ItemStack item) {
+        return item.isStackable() && !(handler instanceof StoreDoor.Items) ? TOP_UP : TOP_UP + 1;
+    }
+
+    /** Where the second pass begins: at the slot the store names for the item, or at the one that took the last item into this block. */
+    private static int firstSlot(PadChannel receiver, IItemHandler handler, ItemStack item, int slots) {
+        int first = handler instanceof StoreDoor.Items door ? door.slotFor(item) : receiver.slotHint();
+        return first >= 0 && first < slots ? first : 0;
     }
 
     /** The slot a walk asks at this step: in order on the top-up pass, from the hint round on the other. */
@@ -1135,11 +1147,11 @@ public final class LinkTransfer {
      * the push that follows starts where the promise set the hint.
      */
     private static ItemStack promise(PadChannel receiver, IItemHandler handler, ItemStack stack) {
+        handler = opened(handler);
         FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
         int slots = handler.getSlots();
-        int hint = receiver.slotHint();
-        int start = hint >= 0 && hint < slots ? hint : 0;
-        for (int pass = firstPass(stack); pass < 2; pass++) {
+        int start = firstSlot(receiver, handler, stack, slots);
+        for (int pass = firstPass(handler, stack); pass < 2; pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
                 if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {

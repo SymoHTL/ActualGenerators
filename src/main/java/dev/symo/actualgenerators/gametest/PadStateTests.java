@@ -445,7 +445,8 @@ public final class PadStateTests {
     /** A try that moves nothing, and the tick of the next one: {@code wait} ticks later, a hundred being the longest. */
     private static long triedInVain(GameTestHelper helper, PadChannel link, long now, long wake, int wait) {
         link.sentAt(now);
-        link.movedNothing(100, wake);
+        // Its channel's tick is the one it is due in anyway.
+        link.movedNothing(100, wake, (int) -(now + wait));
         helper.assertValueEqual(link.nextTryAt(wake) - now, (long) wait, "ticks until a pad that moved nothing is tried again");
         helper.assertTrue(!link.dueAt(now + wait - 1, wake) && link.dueAt(now + wait, wake), "the pad is not due exactly " + wait + " ticks later");
         return now + wait;
