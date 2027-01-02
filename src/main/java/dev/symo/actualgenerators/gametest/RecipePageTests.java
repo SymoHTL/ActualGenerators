@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
@@ -118,6 +119,33 @@ public final class RecipePageTests {
         }
         helper.assertTrue(pages > 60, "recipe pages of ours to lay out, only " + pages);
         walk.report(helper, pages + " recipe pages");
+    }
+
+    /**
+     * A bucket of brine has a page for every square plate, and each says the time and the FE of that plate: one page named the FE of a
+     * 15x15, and a small tap brings up nine times as much for its FE.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyPlateHasItsPageOfBrine(GameTestHelper helper) {
+        Map<String, List<Object>> wanted = new LinkedHashMap<>();
+        for (MultiblockPlan plan : MultiblockPlan.of(ModBlocks.GEOTHERMAL_TAP.get()).sizes()) {
+            MultiblockPlan.Figures figures = plan.figures(MultiblockPlan.brine());
+            double ticks = 1000.0 * figures.ticks() / figures.lot();
+            if (plan.box().sizeX() == plan.box().sizeZ()) {
+                wanted.put("brine/" + plan.box().sizeX(), List.of((int) Math.round(ticks), plan.sizeName().getString(),
+                        Component.translatable("jei.actualgenerators.worth", Numbers.grouped(Math.round(ticks * figures.fe()))).getString()));
+            }
+        }
+        helper.assertTrue(wanted.size() >= 6, "the rig: only " + wanted.keySet());
+        Map<String, List<Object>> told = new LinkedHashMap<>();
+        for (Worth worth : Worth.brine()) {
+            RecipePage page = worth.page();
+            String size = page.lines().stream().filter(line -> line.box().name().equals("the size it is for"))
+                    .map(line -> line.forms().getFirst().apply(Component.empty()).getString()).findFirst().orElse("no size");
+            told.put(worth.name(), List.of(page.arrowTicks(), size, page.total() == null ? "no FE" : page.total().getString()));
+        }
+        helper.assertValueEqual(told, wanted, "what the pages of a bucket of brine say");
+        helper.succeed();
     }
 
     /**

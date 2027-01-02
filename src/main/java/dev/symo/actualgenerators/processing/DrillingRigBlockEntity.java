@@ -105,7 +105,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
 
     @Override
     public int energyPerOperationTick() {
-        return EnergyTier.perTick(ServerConfig.RIG_ENERGY_TIER, 4);
+        return EnergyTier.perTick(ServerConfig.RIG_ENERGY_TIER, 3);
     }
 
     @Override

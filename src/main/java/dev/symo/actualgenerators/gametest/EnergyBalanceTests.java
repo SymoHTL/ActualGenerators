@@ -91,6 +91,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
@@ -1951,6 +1952,17 @@ public final class EnergyBalanceTests {
                     " times its coils' heat over copper's")),
             Map.entry("crystal_charger",
                     Tiered.none("what it draws is the charge it puts into the crystals, no price of an operation")));
+
+    /** The energy tier every machine that has one is shipped with, by its block's id. */
+    static Map<String, Integer> shippedTiers() {
+        Map<String, Integer> tiers = new TreeMap<>();
+        ENERGY_TIER.forEach((id, line) -> {
+            if (line.key() != null) {
+                tiers.put(id, line.key().getDefault());
+            }
+        });
+        return tiers;
+    }
 
     /**
      * The {@code tier} reading of a row that spends: what the bare machine paid a tick it

@@ -58,20 +58,21 @@ Y <Number of="geothermal_tap.reach - 64" /> or higher, it generates nothing.
 
 The plate can be 5×5 to 15×15 blocks. Each side must be an odd number.
 
-| Plate | Output |
-|---|---|
-| 5×5 | <Number of="floor(geothermal_tap.energyPerTickAt15x15 * 25 * 25 / 225 / 225)" unit="FE/t" /> |
-| 9×9 | <Number of="floor(geothermal_tap.energyPerTickAt15x15 * 81 * 81 / 225 / 225)" unit="FE/t" /> |
-| 15×15 | <Number of="geothermal_tap.energyPerTickAt15x15" unit="FE/t" /> |
+| Plate | Output | Time per bucket of Thermal Brine |
+|---|---|---|
+| 5×5 | <Number of="floor(geothermal_tap.energyPerTickAt15x15 * 25 * 25 / 225 / 225)" unit="FE/t" /> | <Number of="floor(0.5 + 1000 * geothermal_tap.energyPerBrineMillibucket / floor(geothermal_tap.energyPerTickAt15x15 * 25 * 25 / 225 / 225) / (25 / 225) ^ (geothermal_tap.brineAreaPower - 2))" unit="ticks" /> |
+| 9×9 | <Number of="floor(geothermal_tap.energyPerTickAt15x15 * 81 * 81 / 225 / 225)" unit="FE/t" /> | <Number of="floor(0.5 + 1000 * geothermal_tap.energyPerBrineMillibucket / floor(geothermal_tap.energyPerTickAt15x15 * 81 * 81 / 225 / 225) / (81 / 225) ^ (geothermal_tap.brineAreaPower - 2))" unit="ticks" /> |
+| 15×15 | <Number of="geothermal_tap.energyPerTickAt15x15" unit="FE/t" /> | <Number of="floor(0.5 + 1000 * geothermal_tap.energyPerBrineMillibucket / geothermal_tap.energyPerTickAt15x15)" unit="ticks" /> |
 
 The tap has to [warm up](index.md). It accepts no upgrades.
 
 ## Thermal Brine
 
-The tap also produces 1 mB of Thermal Brine for every
-<Number of="geothermal_tap.energyPerBrineMillibucket" unit="FE" />. A [Refinery](../multiblocks/refinery.md) turns
-it into Salt, Lithium Carbonate and Thermal Sludge. If the Fluid Output Hatch is full or missing, the brine is
-lost.
+The tap also produces Thermal Brine while it generates energy. A small tap generates little energy, but it still
+produces a useful amount of brine.
+
+A [Refinery](../multiblocks/refinery.md) turns the brine into Salt, Lithium Carbonate and Thermal Sludge. If the
+Fluid Output Hatch is full or missing, the brine is lost.
 
 ## Troubleshooting
 

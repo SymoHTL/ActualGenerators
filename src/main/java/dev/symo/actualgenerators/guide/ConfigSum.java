@@ -11,7 +11,8 @@ import java.util.List;
  * The pages of the guide write every number a server can change this way ({@code <Number of="...">}), so the guide of a server says
  * what is true on that server, and a number changed in the code is changed in the guide.
  *
- * <p>A name is a key of {@link ServerConfig} with its sections before it; {@code key[2]} is the third entry of a list. There are
+ * <p>A name is a key of {@link ServerConfig} with its sections before it; {@code key[2]} is the third entry of a list, and the
+ * number of the entry may be a sum itself: {@code energy_tiers.energyPerTick[drilling_rig.energyTier - 1]}. There are
  * {@code + - * / ^ ( )} and {@code min(a, b)}, {@code max(a, b)} and {@code floor(a)}. Gate: {@code GuideTests.everySumOfTheGuideComesOut}.
  */
 public final class ConfigSum {
@@ -108,12 +109,11 @@ public final class ConfigSum {
         }
         int entry = -1;
         if (take('[')) {
-            next();
-            String index = taken("[0-9]");
-            if (index.isEmpty()) {
-                throw wrong("the number of the entry is missing");
+            double index = sum();
+            if (index < 0 || index != Math.rint(index)) {
+                throw wrong("the entry has to be a whole number, not " + index);
             }
-            entry = Integer.parseInt(index);
+            entry = (int) index;
             need(']');
         }
         return number(setting(name), name, entry);

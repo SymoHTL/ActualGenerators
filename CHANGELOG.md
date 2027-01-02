@@ -16,7 +16,8 @@ guide is in English.
 - **Spawner Siphon**: holds a spawner's countdown and banks FE for every spawn it denies.
 - **Enchantment Combustor**: burns the enchantments off gear and hands the gear back.
 - **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
-  its rating growing with the square of the plate; brings up Thermal Brine.
+  its rating growing with the square of the plate; brings up Thermal Brine by the area of it, so a
+  small tap makes little power and brine that is of use.
 - **Annihilation Furnace**: burns blocks by their mass, on the heat of Corium or lava. Corium
   burns whoever stands in it ten times as hard as lava and what is dropped into it as lava
   does, lights nothing and leaves water alone.
@@ -86,8 +87,11 @@ guide is in English.
   A machine that works in the world goes by a new setting after a second, so nothing breaks by one you only pass.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
-  the Electric Blast Furnace and both plants on the third, the Growth
-  Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
+  the Electric Blast Furnace, both plants and the Drilling Rig on the third, the Growth
+  Chamber on the fourth, the Particle Collider on the fifth.
+- An ore out of the Drilling Rig takes 200,000 FE, a tenth of what it took in the test builds; its speed and its mud are
+  the same. A config file written by one of those keeps the old price: delete the key `energyTier` under
+  `[drilling_rig]` in `actualgenerators-server.toml` to get the new one.
 - Every multiblock has its controller in the middle of the front of its lowest course, but for the
   Geothermal Fissure Tap, which has it in a side of its cap. Each is one connected surface once it
   stands, drawn with as few quads as its picture needs. Reactor Glass is see-through.

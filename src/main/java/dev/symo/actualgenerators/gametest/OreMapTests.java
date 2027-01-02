@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.DrillingRigMenu;
 import dev.symo.actualgenerators.processing.ChunkOres;
@@ -62,6 +63,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -517,6 +519,27 @@ public final class OreMapTests {
                 .max().orElseThrow(() -> new GameTestAssertException("no reaction makes mud"));
         double drunk = operations(DRILLING, MAX_STOP) * 250 / 400.0;
         helper.assertTrue(made >= drunk, "the smallest reactor makes " + made + " mB of mud a tick, the largest rig drinks " + drunk);
+        helper.succeed();
+    }
+
+    /** An ore costs a bare rig of every size 200,000 FE, whichever it is: one of coal as much as one of redstone, which is four Redstone Dust. */
+    @GameTest(template = EMPTY)
+    public static void anOreCostsEveryRigTwoHundredThousandEnergy(GameTestHelper helper) {
+        RecipeManager manager = helper.getLevel().getRecipeManager();
+        Set<String> wrong = new TreeSet<>();
+        int reckoned = 0;
+        for (MultiblockPlan plan : MultiblockPlan.of(ModBlocks.DRILLING_RIG.get()).sizes()) {
+            for (MultiblockPlan.Choice choice : plan.choices(manager)) {
+                MultiblockPlan.Figures figures = plan.figures(choice);
+                long price = figures.fe() * figures.ticks() / figures.lot();
+                if (price != 200_000) {
+                    wrong.add("a rig of " + plan.sizeName().getString() + " pays " + price + " FE an ore");
+                }
+                reckoned++;
+            }
+        }
+        helper.assertTrue(reckoned >= 3 * 12, "the rig: only " + reckoned + " ores were reckoned");
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         helper.succeed();
     }
 

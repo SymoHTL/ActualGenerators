@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.SuitShape;
+import dev.symo.actualgenerators.registry.ModCreativeTabs;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
@@ -34,7 +35,9 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.ORE_MAP.get());
         basicItem(ModItems.ENERGY_UPGRADE.get());
         basicItem(ModItems.SPEED_UPGRADE.get());
-        basicItem(ModItems.OVERCLOCK_UPGRADE.get());
+        // The creative tab's icon is an Overclock Upgrade with this look. In a folder of its own, as the coupler's models below.
+        basicItem(ModItems.OVERCLOCK_UPGRADE.get()).override().predicate(mcLoc("custom_model_data"), ModCreativeTabs.ICON_LOOK)
+                .model(withExistingParent("item/icon/creative_tab", mcLoc("item/generated")).texture("layer0", modLoc("item/icon/creative_tab"))).end();
         basicItem(ModItems.STACK_UPGRADE.get());
         basicItem(ModItems.IRON_TIER_UPGRADE.get());
         basicItem(ModItems.GOLD_TIER_UPGRADE.get());

@@ -4,10 +4,11 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
-import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.HolderLookup;
@@ -82,11 +83,25 @@ public record Worth(String name, List<ItemStack> items, List<ItemStack> left, Fl
         return pages;
     }
 
-    /** A bucket of the brine the Geothermal Fissure Tap brings up, by the FE it makes meanwhile. */
+    /**
+     * A bucket of the brine the Geothermal Fissure Tap brings up, a page a square plate: how long it takes one warm and at full
+     * depth, and the FE it makes meanwhile. A config that has it make nothing has no page.
+     */
     public static List<Worth> brine() {
-        long price = Math.round(GeothermalTapBlockEntity.energyPerBrineMillibucket() * 1000.0);
+        MultiblockPlan.Choice choice = MultiblockPlan.brine();
         FluidStack bucket = new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1000);
-        return List.of(new Worth("brine", List.of(), List.of(), bucket, RecipePage.byproduct(1000, fe(price))));
+        List<Worth> pages = new ArrayList<>();
+        for (MultiblockPlan plan : MultiblockPlan.of(ModBlocks.GEOTHERMAL_TAP.get()).sizes()) {
+            int side = plan.box().sizeX();
+            MultiblockPlan.Figures figures = plan.figures(choice);
+            if (side == plan.box().sizeZ() && figures.lot() > 0) {
+                double ticks = (double) bucket.getAmount() * figures.ticks() / figures.lot();
+                pages.add(new Worth("brine/" + side, List.of(), List.of(), bucket, RecipePage.byproduct(bucket.getAmount(),
+                        (int) Math.round(Math.min(Integer.MAX_VALUE, ticks)), plan.sizeName(),
+                        fe(Math.round(ticks * figures.fe())))));
+            }
+        }
+        return pages;
     }
 
     private static Component[] fe(long amount) {

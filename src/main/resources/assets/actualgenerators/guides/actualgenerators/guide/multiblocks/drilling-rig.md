@@ -43,9 +43,13 @@ rig has to start again.
 
 | Size | Ores at a time | Energy |
 |---|---|---|
-| 5×8×5 | 1 | <Number of="energy_tiers.energyPerTick[3]" unit="FE/t" /> |
-| 7×11×7 | 4 | <Number of="energy_tiers.energyPerTick[3] * 4" unit="FE/t" /> |
-| 9×14×9 | 9 | <Number of="energy_tiers.energyPerTick[3] * 9" unit="FE/t" /> |
+| 5×8×5 | 1 | <Number of="energy_tiers.energyPerTick[drilling_rig.energyTier - 1]" unit="FE/t" /> |
+| 7×11×7 | 4 | <Number of="energy_tiers.energyPerTick[drilling_rig.energyTier - 1] * 4" unit="FE/t" /> |
+| 9×14×9 | 9 | <Number of="energy_tiers.energyPerTick[drilling_rig.energyTier - 1] * 9" unit="FE/t" /> |
+
+Stack Upgrades increase the number of ores at a time. With <Number of="machines.maxStackUpgrades" /> of them, the rig
+produces <Number of="1 + machines.batchPerStackUpgrade * machines.maxStackUpgrades" /> times as many ores. Each ore
+still takes the same amount of energy.
 
 ## Ores
 

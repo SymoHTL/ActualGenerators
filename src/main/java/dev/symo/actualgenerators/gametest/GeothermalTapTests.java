@@ -2,17 +2,21 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.item.ThermalProbeItem;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -24,6 +28,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -282,8 +287,9 @@ public final class GeothermalTapTests {
                     int had = outlet.tank().getFluidAmount();
                     helper.assertTrue(outlet.tank().getFluid().getFluid() == ModFluids.THERMAL_BRINE.source().get(),
                             "brine came, into the output hatch, not " + outlet.tank().getFluid().getFluid());
-                    helper.assertValueEqual((long) had, (perMillibucket - 1 + made) / perMillibucket,
-                            "a millibucket for every " + perMillibucket + " FE made, the fee carried over");
+                    // A 5x5 is a ninth of the 15x15 that makes a millibucket for so many FE, so its FE count for nine.
+                    helper.assertValueEqual((long) had, (perMillibucket - 1 + made * 9) / perMillibucket,
+                            "a millibucket for every " + perMillibucket / 9 + " FE made, the fee carried over");
                     helper.assertTrue(had >= 1, "at least the one the fee was short of");
                     helper.assertValueEqual(outlet.tank().getCapacity(), HATCH_TANK, "a plain hatch's tank is the plain size");
                     helper.assertValueEqual(entity.outputTanks().getTankCapacity(0), HATCH_TANK, "which is what the tap has to put brine in");
@@ -530,6 +536,111 @@ public final class GeothermalTapTests {
                     helper.assertValueEqual(helper.getBlockState(centre).getValue(CoilPiece.COIL), CoilPiece.NONE, "and the coil is gone with it");
                 })
                 .thenSucceed();
+    }
+
+    /** Ticks a plate is watched: some seven thousand FE of a 5x5, whose FE are whole. */
+    private static final int WATCHED = 20;
+    /** What the plates are of that are walked: every square one, and one that is not. */
+    private static final List<int[]> PLATES = List.of(new int[] {5, 5}, new int[] {7, 7}, new int[] {9, 9}, new int[] {11, 11}, new int[] {13, 13},
+            new int[] {15, 15}, new int[] {5, 15});
+
+    /**
+     * The FE of a plate go by the square of its blocks and the brine by the blocks, so a small tap is no generator to speak of and
+     * brings up brine that is of use: 0.675 mB a tick times its blocks / 225, where it was times that squared and a 5x5 took 480,000
+     * ticks for one Lithium Carbonate. Every size runs here, warm and at full depth, and the calculator says of it what it does.
+     */
+    @GameTest(template = ModGameTestStructureProvider.FIELD, timeoutTicks = 600)
+    public static void aPlateBringsUpBrineByItsAreaAndEnergyByTheSquareOfIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HolderLookup.Provider registries = level.registryAccess();
+        long perMillibucket = GeothermalTapBlockEntity.energyPerBrineMillibucket();
+        List<String> wrong = new ArrayList<>();
+        GameTestSequence sequence = helper.startSequence();
+        for (int[] plate : PLATES) {
+            int blocks = plate[0] * plate[1];
+            String size = plate[0] + "x" + plate[1];
+            BlockPos tap = MultiblockRigs.tapPos(CORNER, plate[0], plate[1]);
+            BlockPos hatch = MultiblockRigs.capCentre(CORNER, plate[0], plate[1]).east();
+            long[] before = new long[2];
+            sequence.thenExecute(() -> {
+                        // Before the tap stands: one that finds no heat under it rests, and looks again only after a while.
+                        for (ChunkPos under : GeothermalTapBlockEntity.chunksOf(helper.absolutePos(CORNER),
+                                helper.absolutePos(CORNER.offset(plate[0] - 1, 0, plate[1] - 1)))) {
+                            HeatPockets.get(level).set(under, POCKET, POCKET, level.getGameTime());
+                        }
+                        MultiblockRigs.buildTap(helper, CORNER, plate[0], plate[1], pos -> !pos.equals(hatch));
+                        helper.setBlock(hatch, ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    })
+                    .thenExecuteAfter(5, () -> {
+                        GeothermalTapBlockEntity entity = tap(helper, tap);
+                        helper.assertTrue(entity.isFormed(), "the rig: a plate of " + size + " is no tap");
+                        // Warm, the way a tap that has run for long comes back.
+                        CompoundTag saved = entity.saveWithoutMetadata(registries);
+                        saved.putInt("Overclock", 1_000_000);
+                        entity.loadWithComponents(saved, registries);
+                        before[0] = entity.energyStorage().stored();
+                        before[1] = brine(helper, entity, hatch, perMillibucket);
+                    })
+                    .thenExecuteAfter(WATCHED, () -> {
+                        GeothermalTapBlockEntity entity = tap(helper, tap);
+                        double made = (entity.energyStorage().stored() - before[0]) / (double) WATCHED;
+                        double brine = (brine(helper, entity, hatch, perMillibucket) - before[1]) / (double) perMillibucket / WATCHED;
+                        near(wrong, size + " makes", made, 67_500.0 * blocks * blocks / 225 / 225, "FE a tick");
+                        near(wrong, size + " brings up", brine, 0.675 * blocks / 225, "mB of brine a tick");
+                        MultiblockPlan.Figures plan = MultiblockPlanTests.standing(helper, entity).figures(MultiblockPlan.brine());
+                        near(wrong, size + " makes by the calculator", plan.fe(), made, "FE a tick");
+                        near(wrong, size + " brings up by the calculator", plan.lot() / (double) plan.ticks(), brine, "mB of brine a tick");
+                        // The next plate is laid on a bare floor.
+                        BlockPos.betweenClosed(CORNER, CORNER.offset(plate[0], 1, plate[1])).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    });
+        }
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), wrong.size() + " figures of a tap are off: " + String.join("; ", wrong)))
+                .thenSucceed();
+    }
+
+    /** What a tap has brought up, in the FE a millibucket is for: the hatch's tank and the part of the next one. */
+    private static long brine(GameTestHelper helper, GeothermalTapBlockEntity tap, BlockPos hatch, long perMillibucket) {
+        return hatch(helper, hatch).tank().getFluidAmount() * perMillibucket
+                + tap.saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("Fee");
+    }
+
+    /** To the thousandth: the FE of a tick are whole. */
+    private static void near(List<String> wrong, String what, double is, double wanted, String unit) {
+        if (!(Math.abs(is - wanted) <= wanted / 1000)) {
+            wrong.add(String.format(Locale.ROOT, "%s %.5f %s, not %.5f", what, is, unit, wanted));
+        }
+    }
+
+    /**
+     * {@code brineAreaPower} bends the brine and nothing else: at 2 a plate brings up a millibucket for the same FE whatever its size,
+     * as every tap did before the key was there, at 0 every plate brings up what a 15x15 does, and a 15x15 never notices.
+     */
+    @GameTest(template = ARENA)
+    public static void thePowerOfTheAreaIsTheConfigs(GameTestHelper helper) {
+        double was = ServerConfig.GEOTHERMAL_BRINE_AREA_POWER.get();
+        long rated = Math.round(GeothermalTapBlockEntity.ratingAtFullDepth(225));
+        List<String> wrong = new ArrayList<>();
+        try {
+            for (double power : new double[] {2, 0, 1, 0.5}) {
+                ServerConfig.GEOTHERMAL_BRINE_AREA_POWER.set(power);
+                ServerConfig.invalidate();
+                for (int side = 5; side <= 15; side += 2) {
+                    int blocks = side * side;
+                    long made = Math.round(GeothermalTapBlockEntity.ratingAtFullDepth(blocks));
+                    near(wrong, side + "x" + side + " at the power " + power + " counts for", GeothermalTapBlockEntity.brineWorth(made, blocks),
+                            rated * Math.pow(blocks / 225.0, power), "FE of a 15x15 a tick");
+                    if (power == 2 && GeothermalTapBlockEntity.brineWorth(made, blocks) != made) {
+                        wrong.add("at the power 2 " + made + " FE of a " + side + "x" + side + " count for "
+                                + GeothermalTapBlockEntity.brineWorth(made, blocks));
+                    }
+                }
+            }
+        } finally {
+            ServerConfig.GEOTHERMAL_BRINE_AREA_POWER.set(was);
+            ServerConfig.invalidate();
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " plates are off: " + String.join("; ", wrong));
+        helper.succeed();
     }
 
     private static HatchBlockEntity hatch(GameTestHelper helper, BlockPos pos) {

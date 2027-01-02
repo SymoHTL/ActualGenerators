@@ -152,6 +152,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue GEOTHERMAL_POCKET_MAX;
     public static final ModConfigSpec.IntValue GEOTHERMAL_POCKET_REGEN;
     public static final ModConfigSpec.IntValue GEOTHERMAL_FE_PER_BRINE_MB;
+    public static final ModConfigSpec.DoubleValue GEOTHERMAL_BRINE_AREA_POWER;
     public static final ModConfigSpec.LongValue GEOTHERMAL_CAPACITY;
 
     public static final ModConfigSpec.IntValue CRUSHER_FE_PER_TICK;
@@ -743,7 +744,7 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Its tier in energy_tiers: the tier's FE a tick for every operation at a time, drilling",
                 "down and bringing ore up alike.");
-        RIG_ENERGY_TIER = BUILDER.defineInRange("energyTier", 4, 1, 5);
+        RIG_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
 
         BUILDER.comment("Ticks a block of the way down to the bedrock takes, before speed upgrades.");
         RIG_TICKS_PER_BLOCK = BUILDER.defineInRange("ticksPerBlock", 20, 1, 72_000);
@@ -927,9 +928,16 @@ public final class ServerConfig {
         GEOTHERMAL_POCKET_REGEN = BUILDER.defineInRange("pocketRegenPerTick", 250, 0, 1_000_000);
 
         BUILDER.comment(
-                "FE made per millibucket of Thermal Brine left in the fluid output hatches. Full hatches",
-                "collect no more.");
+                "FE a 15x15 plate makes per millibucket of Thermal Brine left in the fluid output hatches.",
+                "Full hatches collect no more.");
         GEOTHERMAL_FE_PER_BRINE_MB = BUILDER.defineInRange("energyPerBrineMillibucket", 100_000, 1, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "How the brine grows with the plate: another plate brings up that of a 15x15 times (its",
+                "blocks / 225) to this power. 1 is by its area: a 5x5 brings up a 9th of the brine for an",
+                "81st of the FE. 2 grows as the FE do, so every plate makes the same FE per millibucket,",
+                "and at 0 every plate brings up the same.");
+        GEOTHERMAL_BRINE_AREA_POWER = BUILDER.defineInRange("brineAreaPower", 1.0, 0.0, 4.0);
 
         BUILDER.comment("Internal FE buffer per block of plate.");
         GEOTHERMAL_CAPACITY = BUILDER.defineInRange("capacity", 40_000L, 0L, Long.MAX_VALUE);

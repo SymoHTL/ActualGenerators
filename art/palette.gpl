@@ -192,7 +192,7 @@ Columns: 5
  46  33  24	Thermal Sludge 3
  64  48  35	Thermal Sludge 4
  88  68  50	Thermal Sludge 5
-# --- Tesla: the Tesla coil's winding as the logo shows it (generate_logo_candidates.py), ink to the lit turn ---
+# --- Tesla: the Tesla coil's winding, ink to the lit turn ---
  24  26  30	Tesla 1
 110  58  30	Tesla 2
 167  92  46	Tesla 3
@@ -727,6 +727,16 @@ Columns: 5
 150  78  42	Tesla Strand 2
 206 118  62	Tesla Strand 3
 240 160  96	Tesla Strand 4
+# --- The mod's icon (generate_logo_candidates.py): ink, ceramic, copper, arc ---
+ 16  19  28	Icon Ink
+150 160 184	Icon Ceramic 1
+210 217 233	Icon Ceramic 2
+248 250 255	Icon Ceramic 3
+122  62  30	Icon Copper 1
+200 112  56	Icon Copper 2
+240 166 104	Icon Copper 3
+ 87 199 240	Icon Arc 1
+206 248 255	Icon Arc 2
 # --- The glint on Reactor Glass ---
 190 232 226	Reactor Glint 1
 # --- The Copper Heating Coil's wire at rest ---

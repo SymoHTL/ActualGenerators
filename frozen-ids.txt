@@ -163,6 +163,7 @@ config server gear.wideFieldCosts int
 config server gear.wideFieldJumpBlocks int
 config server gear.wideFieldJumps int
 config server gear.wideFieldVein int
+config server geothermal_tap.brineAreaPower double
 config server geothermal_tap.capacity long
 config server geothermal_tap.energyPerBrineMillibucket int
 config server geothermal_tap.energyPerTick int

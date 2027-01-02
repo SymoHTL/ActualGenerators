@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-29T15:09:46.1023661	Item Models: actualgenerators
+// 1.21.1	2027-01-02T13:17:27.9692181	Item Models: actualgenerators
 1c4981e8825337f1702227a710b71f4824419082 assets/actualgenerators/models/item/aluminum_dust.json
 d253e6e1100200054119dccd6ae1f7eae6b80d3e assets/actualgenerators/models/item/aluminum_ingot.json
 65ef1388bfd187c7ffae60fe9a21e079364fc035 assets/actualgenerators/models/item/arc_boots.json
@@ -122,6 +122,7 @@ ab6d3e0dcb206ac4616a61f53798747a4423dea5 assets/actualgenerators/models/item/gol
 e5c0300567dc446ff55be8061107ea8d4e5b3115 assets/actualgenerators/models/item/gold_tier_upgrade.json
 c58a441c50f3ddedf3489cfe81c35a879d2ce061 assets/actualgenerators/models/item/hammer.json
 ff7aba34bcdeb65dbc024ee0a2d9edd393c11080 assets/actualgenerators/models/item/heat_guard_module.json
+ecfd98b8bacc81f7a20ae9bf48ad8464a05d28a2 assets/actualgenerators/models/item/icon/creative_tab.json
 56e7ff13cb75c98965063b7620b85d4de75db968 assets/actualgenerators/models/item/induction_module.json
 852b2490177082181dc02c7113ca10962a26a5ca assets/actualgenerators/models/item/iron_dust.json
 3ea9c68cc0670c59b9c3b25c256a862b2b95a4a3 assets/actualgenerators/models/item/iron_tier_upgrade.json
@@ -142,7 +143,7 @@ db0798695948fd602c9fd69bd169453612bf35b9 assets/actualgenerators/models/item/nic
 29bff06e36c9621fc52a9fd42027f03ec1e3cdf0 assets/actualgenerators/models/item/nickel_flux_crystal.json
 f6ae3b3ea41cc12506f443f0d5b9618fd4590bbb assets/actualgenerators/models/item/nickel_ingot.json
 5dfe8593768eb09812d2a5e060935c825b2cb20e assets/actualgenerators/models/item/ore_map.json
-bfb57975d7a7dedc8133de1899763f17225aae62 assets/actualgenerators/models/item/overclock_upgrade.json
+46e25f8c7de2bd46a7f85fbf67c58b52cfd1005a assets/actualgenerators/models/item/overclock_upgrade.json
 06d04e3f8379770d02ec7f1b2db11aa7d3b92abd assets/actualgenerators/models/item/polymer.json
 982c3df5493319035a6a2102fa0d5ff3ab20c01b assets/actualgenerators/models/item/purifier_module.json
 02de2ab40cf35ed49dd475530ad3db809a5276f7 assets/actualgenerators/models/item/raw_bauxite.json

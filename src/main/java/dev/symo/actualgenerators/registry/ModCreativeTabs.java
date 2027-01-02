@@ -4,12 +4,14 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.processing.ChunkOres;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -19,6 +21,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.Set;
 
 public final class ModCreativeTabs {
+    /** The custom model data that turns an Overclock Upgrade into the mod's icon: a look the tab can show without an item of its own. */
+    public static final int ICON_LOOK = 1;
+
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ActualGenerators.MODID);
 
@@ -27,7 +32,7 @@ public final class ModCreativeTabs {
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup." + ActualGenerators.MODID + ".main"))
                     .withTabsBefore(CreativeModeTabs.COMBAT)
-                    .icon(() -> ModItems.OVERCLOCK_UPGRADE.toStack())
+                    .icon(ModCreativeTabs::icon)
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.CORROSION_CELL.get());
                         output.accept(ModItems.HYDROSTATIC_GENERATOR.get());
@@ -137,6 +142,12 @@ public final class ModCreativeTabs {
                     .build());
 
     private ModCreativeTabs() {
+    }
+
+    private static ItemStack icon() {
+        ItemStack icon = ModItems.OVERCLOCK_UPGRADE.toStack();
+        icon.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(ICON_LOOK));
+        return icon;
     }
 
     /**

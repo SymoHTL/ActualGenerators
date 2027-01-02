@@ -376,14 +376,19 @@ public final class MultiblockPlan {
                 }
             }
         } else if (controller instanceof GeothermalTapBlockEntity) {
-            choices.add(new Choice("depth", List.of(new Stream(List.of(),
-                    List.of(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1)), true)), 1, 0, 1));
+            choices.add(brine());
         } else if (controller instanceof TeslaArrayBlockEntity) {
             choices.add(new Choice("clear", List.of(), 1, 0, TeslaArrayBlockEntity.weatherFactor(false, true, false, false)));
             choices.add(new Choice("rain", List.of(), 1, 0, TeslaArrayBlockEntity.weatherFactor(false, true, false, true)));
             choices.add(new Choice("storm", List.of(), 1, 0, TeslaArrayBlockEntity.weatherFactor(true, true, false, false)));
         }
         return choices;
+    }
+
+    /** The Geothermal Fissure Tap at full depth, with the brine it brings up. */
+    public static Choice brine() {
+        return new Choice("depth", List.of(new Stream(List.of(),
+                List.of(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1)), true)), 1, 0, 1);
     }
 
     /** The Annihilation Furnace on nothing but this. */
@@ -446,9 +451,10 @@ public final class MultiblockPlan {
             return new Figures(1, 1, Math.min(Integer.MAX_VALUE, Math.round(perCoil * coils * choice.factor())));
         }
         if (controller instanceof GeothermalTapBlockEntity) {
-            long rated = Math.round(GeothermalTapBlockEntity.ratingAtFullDepth(box.sizeX() * box.sizeZ()));
-            // A millibucket every so many FE: as many millibuckets as FE a tick, in as many ticks as FE a millibucket.
-            return new Figures((int) Math.min(Integer.MAX_VALUE, rated),
+            int plates = box.sizeX() * box.sizeZ();
+            long rated = Math.round(GeothermalTapBlockEntity.ratingAtFullDepth(plates));
+            // A millibucket every so many FE's worth: as many millibuckets as that worth a tick, in as many ticks as FE a millibucket.
+            return new Figures((int) Math.min(Integer.MAX_VALUE, GeothermalTapBlockEntity.brineWorth(rated, plates)),
                     (int) Math.min(Integer.MAX_VALUE, GeothermalTapBlockEntity.energyPerBrineMillibucket()), rated);
         }
         if (controller instanceof AnnihilationFurnaceBlockEntity) {

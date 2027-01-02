@@ -47,8 +47,8 @@ navigation:
 |---|---|---|
 | 1 | <Number of="energy_tiers.energyPerTick[0]" unit="FE/t">20 FE/t</Number> | Resonance Crusher, Block Shifter, Pump, Harvester |
 | 2 | <Number of="energy_tiers.energyPerTick[1]" unit="FE/t">100 FE/t</Number> | Arc Pylon |
-| 3 | <Number of="energy_tiers.energyPerTick[2]" unit="FE/t">500 FE/t</Number> | Electric Blast Furnace, Refinery, Chemical Reactor |
-| 4 | <Number of="energy_tiers.energyPerTick[3]" unit="FE/t">5,000 FE/t</Number> | Growth Chamber, Drilling Rig |
+| 3 | <Number of="energy_tiers.energyPerTick[2]" unit="FE/t">500 FE/t</Number> | Electric Blast Furnace, Refinery, Chemical Reactor, Drilling Rig |
+| 4 | <Number of="energy_tiers.energyPerTick[3]" unit="FE/t">5,000 FE/t</Number> | Growth Chamber |
 | 5 | <Number of="energy_tiers.energyPerTick[4]" unit="FE/t">50,000 FE/t</Number> | Particle Collider |
 
 ## Common Changes
@@ -62,6 +62,7 @@ navigation:
 | Stop Surge Banks from losing energy | Set `surge_bank.leakPermillePerSecond` to 0 |
 | Make the Growth Chamber ignore vibrations | Set `growth_chamber.quietRadius` to 0 |
 | Turn off the effect of Ore Maps | Set `drilling_rig.oreMapBonus` to 0 |
+| Give every Geothermal Fissure Tap the same amount of brine per FE | Set `geothermal_tap.brineAreaPower` to 2 |
 | Make Corium harmless | Set `corium.damagePerHit` to 0 |
 | Record statistics all the time | Set `statistics.alwaysCount` to true |
 

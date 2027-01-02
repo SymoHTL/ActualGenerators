@@ -1,255 +1,218 @@
-"""Candidates for the mod's logo (the mods list's `logoFile`, and the picture a store page shows).
-Nothing is built from them.
+"""The mod's icon: an arc in the gap between two electrodes, a generator at work.
 
-Every candidate is made of textures the mod ships or shipped when the logo was made, pixel for pixel: a block
-the way the game draws it in a slot (top at full light, the left face at 0.8, the right at 0.6) or one face
-flat. Nothing is smoothed, so a candidate is a picture of the mod and reads the same at 16 pixels
-as at 288. The array's three faces are drawn here as they were when the logo was made: the
-blocks went white on 2026-12-30 (generate_ceramic_walls.py), the logo did not.
+One drawing of 16 x 16, written twice: as the texture of the creative tab's icon, and as the logo
+the mods list and a store page show, every pixel of it eighteen wide. Nothing is smoothed, so the
+logo is the icon and reads the same at 16 pixels as at 288.
 
-A slot shows a block from thirty degrees above: its top is half as deep as it is wide and its
-sides are 1.22 times as tall as the top is deep. Here a side is 1.25 times (ten pixels a texel
-down a side to eight across, so every texel row is whole). With sides only as tall as the top is
-deep, a block is 18 % too short and looks squashed.
+The plates are white ceramic, the coils copper, the arc the blue of the mod's own sparks. The
+outline is ink, which a dark ground swallows: what has to be seen on one is drawn bright.
 
-Writes art/mockups/candidates/logo.png only: each candidate at 288 on the mods list's dark and
-on a store page's white, and at 96, 64, 32 and 16 on both. check() refuses a candidate with a
-half-transparent pixel, with a colour that is no texture colour at one of the three lights,
-with nothing drawn, or a block whose sides are not a slot's height; `--selftest` shows it
-refusing each.
+Writes the texture, the logo, and art/mockups/candidates/logo.png: the icon at 16, 32, 64 and 128
+on the mods list's dark and on a store page's white, and in a creative tab, in front and behind.
+
+check() is run before anything is written:
+- the icon is 16 x 16, no pixel of it is half clear, and it is as wide as it is tall, in the middle;
+- every color is in art/palette.gpl;
+- it is the same left as right, but for the light, which comes from the left;
+- nine tenths of its edge, or what is beside it, stands out on the dark, on the white and on both tabs;
+- the logo is the icon, pixel for pixel.
 
 Run from the repository root: python art/mockups/generate_logo_candidates.py [--selftest]"""
 import sys
 from pathlib import Path
+
 from PIL import Image, ImageDraw
 
-from generate_item_mockups import CASING, COPPER, FLUX, HEAT, machine_casing
+from generate_item_mockups import Canvas
+from generate_ore_textures import palette
 
-TEXTURES = Path("src/main/resources/assets/actualgenerators/textures/block")
-OUT = Path("art/mockups/candidates/logo.png")
-# The one that goes into the jar's root as the mods list's logo (neoforge.mods.toml, logoFile):
-# the Tesla Array as a block.
+ICON = Path("src/main/resources/assets/actualgenerators/textures/item/icon/creative_tab.png")
 LOGO = Path("src/main/resources/actualgenerators.png")
-PICKED = 0
-B = 16
-LIGHTS = (1.0, 0.8, 0.6)
-DARK = (27, 27, 31, 255)
-WHITE = (255, 255, 255, 255)
-SIZES = (96, 64, 32, 16)
-BIG = 288
-# The Tesla coil's wire, darkest last, its charge and its core.
-WIRE_LIGHT, WIRE, WIRE_DARK = (200, 118, 60), (167, 92, 46), (110, 58, 30)
-SPARK, SPARK_DARK = (87, 199, 224), (40, 120, 150)
-INK = (24, 26, 30)
-# A side's height over the top's depth: the game's slot is cos 30 / (sqrt 2 * sin 30) = 1.2247.
-SIDE = (5, 4)
+OUT = Path("art/mockups/candidates/logo.png")
+SIZE = 16
+# Screen pixels of the logo a pixel of the icon.
+ENLARGED = 18
+
+COLORS = {
+    "k": (16, 19, 28),
+    "g": (150, 160, 184), "w": (210, 217, 233), "W": (248, 250, 255),
+    "o": (122, 62, 30), "C": (200, 112, 56), "c": (240, 166, 104),
+    "B": (87, 199, 240), "b": (206, 248, 255),
+}
+ART = (
+    "..kkkkkkkkkkkk..",
+    "..kWWWWWwwwwgk..",
+    "..kkkkkkkkkkkk..",
+    "....kcCCCCok....",
+    ".....kkkkkk.....",
+    "...B..BbbB..B...",
+    "....BBbWWbBB....",
+    "..B.BbWWWWbB.B..",
+    "...BBbWWWWbBB...",
+    "....BBbWWbBB....",
+    "...B..BbbB..B...",
+    ".....kkkkkk.....",
+    "....kcCCCCok....",
+    "..kkkkkkkkkkkk..",
+    "..kWWWWwwwwggk..",
+    "..kkkkkkkkkkkk..",
+)
+
+# The grounds it is seen on: the mods list, a store page, a tab that is open and one that is not.
+DARK, WHITE, TAB, TAB_BEHIND = (27, 27, 31), (255, 255, 255), (198, 198, 198), (139, 139, 139)
+GROUNDS = {"the dark": DARK, "the white": WHITE, "a tab": TAB, "a tab behind": TAB_BEHIND}
 
 
-def texture(name):
-    return Image.open(TEXTURES / (name + ".png")).convert("RGBA").crop((0, 0, B, B))
+def icon(art=ART, colors=None):
+    canvas = Canvas(SIZE)
+    for y, row in enumerate(art):
+        for x, letter in enumerate(row):
+            if letter != ".":
+                canvas.dot(x, y, (colors or COLORS)[letter])
+    return canvas.img
 
 
-def coil():
-    """The standing coil's side: two thick strands wound on a dark core, a charge running them."""
-    picture = Image.new("RGBA", (B, B), INK)
-    draw = ImageDraw.Draw(picture)
-    for strand in range(2):
-        for y in range(B):
-            x = strand * 8 + y // 2
-            for step, colour in enumerate((WIRE_LIGHT, WIRE_LIGHT, WIRE, WIRE, WIRE_DARK)):
-                draw.point(((x + step) % B, y), fill=colour)
-            if y % 4 == 0:
-                draw.point(((x + 5) % B, y), fill=SPARK_DARK)
-                draw.point(((x + 5) % B, y + 1), fill=SPARK)
-    return picture
+def enlarged(picture, by=ENLARGED):
+    return picture.resize((picture.width * by, picture.height * by), Image.NEAREST)
 
 
-def coil_end():
-    """Its end: the strands cut through, wound round the core."""
-    picture = Image.new("RGBA", (B, B), INK)
-    draw = ImageDraw.Draw(picture)
-    for ring, colour in ((1, WIRE_DARK), (2, WIRE), (3, WIRE_LIGHT), (4, WIRE)):
-        draw.rectangle([ring, ring, B - 1 - ring, B - 1 - ring], outline=colour)
-    draw.rectangle([6, 6, 9, 9], fill=SPARK_DARK)
-    draw.point([(7, 7), (8, 8)], fill=SPARK)
-    return picture
+def bright(color):
+    """Relative luminance, 0 to 1."""
+    parts = [c / 255 for c in color[:3]]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def array_front():
-    """The controller's face: the field gauge over a spark gap, let into the casing."""
-    c = machine_casing()
-    c.rect(3, 3, 12, 9, CASING[0])
-    c.rect(4, 4, 11, 8, FLUX[0])
-    # The gradient the array reads, drawn as a line climbing to the right.
-    for x in range(4, 12):
-        c.dot(x, 8 - (x - 4) // 2, FLUX[4])
-    c.dot(11, 4, FLUX[4])
-    c.rect(4, 11, 11, 12, CASING[1])
-    for x in (5, 7, 9):
-        c.dot(x, 11, COPPER[3])
-        c.dot(x, 12, COPPER[1])
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        c.dot(x, y, HEAT[3])
-    return c.img
+def contrast(one, other):
+    high, low = sorted((bright(one), bright(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
 
 
-def lit(colour, light):
-    r, g, b, a = colour
-    return (int(r * light), int(g * light), int(b * light), a)
+def apart(one, other):
+    """How far two colors are from each other, 0 to 441."""
+    return sum((a - b) ** 2 for a, b in zip(one[:3], other[:3])) ** 0.5
 
 
-def block(top, left, right, s=8, side=SIDE):
-    """A block as a slot shows it, `s` pixels a texel across: every pixel asks which face it
-    lies on and takes that face's texel, so no pixel is a mix of two. The picture is a square
-    as tall as the block, the block in its middle."""
-    h = B * s
-    tall = h * side[0] // side[1]
-    size = h + tall
-    margin = (size - 2 * h) // 2
-    picture = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    out = picture.load()
-    faces = [f.load() for f in (top, left, right)]
-    for y in range(size):
-        for x in range(margin, margin + 2 * h):
-            cx, cy = x - margin + 0.5, y + 0.5
-            dx = (cx - h) / h
-            tu = (dx + 2 * cy / h) / 2
-            tv = (2 * cy / h - dx) / 2
-            if 0 <= tu < 1 and 0 <= tv < 1:
-                out[x, y] = lit(faces[0][int(tu * B), int(tv * B)], LIGHTS[0])
-                continue
-            if cx < h:
-                u, v = cx / h, (cy - (h / 2 + cx / 2)) / tall
-                face, light = faces[1], LIGHTS[1]
-            else:
-                u, v = (cx - h) / h, (cy - (h - (cx - h) / 2)) / tall
-                face, light = faces[2], LIGHTS[2]
-            if 0 <= u < 1 and 0 <= v < 1:
-                out[x, y] = lit(face[int(u * B), int(v * B)], light)
-    return picture
+def seen(pixels, drawn, ground):
+    """The share of the drawing's edge that is told from the ground: the ink on a light one, and on a
+    dark one, which swallows the ink, what the ink goes round."""
+    def stands(at):
+        return contrast(pixels[at], ground) >= 1.5 or apart(pixels[at], ground) >= 90
+
+    edge = shown = 0
+    for x, y in drawn:
+        if any(at not in drawn for at in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))):
+            edge += 1
+            shown += any(stands((x + dx, y + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (x + dx, y + dy) in drawn)
+    return shown / edge
 
 
-def flat(face, s=BIG // B):
-    return face.resize((B * s, B * s), Image.NEAREST)
-
-
-def candidates():
-    """The name on the sheet, the picture at 288, the textures it may take colours from, and
-    whether it is a block."""
-    face = array_front()
-    tesla = [coil_end(), face, coil()]
-    bank = [texture("surge_bank_top"), texture("surge_bank_front"), texture("logic_pad")]
-    return [
-        ("A  Tesla Array, as a block", block(*tesla), tesla, True),
-        ("B  Surge Bank wearing a Logic Pad", block(*bank), bank, True),
-        ("C  the Tesla Array's face, flat", flat(face), [face], False),
-    ]
-
-
-def allowed(sources):
-    colours = set()
-    for source in sources:
-        for colour in source.getdata():
-            for light in LIGHTS:
-                colours.add(lit(colour, light))
-    return colours
-
-
-def side_over_depth(picture):
-    """How tall a block's side is against how deep its top is, read off the picture: the
-    height of its leftmost column (the left face's outer edge) over half its width."""
-    width, height = picture.size
-    pixels = picture.load()
-    columns = [x for x in range(width) if any(pixels[x, y][3] for y in range(height))]
-    if not columns:
-        return 0.0
-    edge = sum(1 for y in range(height) if pixels[columns[0], y][3])
-    return edge / ((columns[-1] - columns[0] + 1) / 2)
-
-
-def check(named):
-    """Why a candidate may not go on the sheet, or nothing."""
+def check(picture, logo, colors=None):
+    """Why this may not be the mod's icon, or nothing."""
+    if picture.size != (SIZE, SIZE):
+        return [f"the icon is {picture.width}x{picture.height}, not {SIZE} square"]
     wrong = []
-    for name, picture, sources, is_block in named:
-        if picture.size != (BIG, BIG):
-            wrong.append(f"{name}: {picture.size[0]}x{picture.size[1]}, not {BIG} square")
-        if is_block and not 1.2 <= side_over_depth(picture) <= 1.3:
-            wrong.append(f"{name}: its sides are {side_over_depth(picture):.2f} of its top's depth, a slot's are 1.22")
-        colours = allowed(sources)
-        pixels = list(picture.getdata())
-        if not any(p[3] for p in pixels):
-            wrong.append(f"{name}: nothing drawn")
-        if any(p[3] not in (0, 255) for p in pixels):
-            wrong.append(f"{name}: a half-transparent pixel")
-        strangers = {p for p in pixels if p[3] == 255 and p not in colours}
-        if strangers:
-            wrong.append(f"{name}: {len(strangers)} colours no texture has")
+    pixels = picture.load()
+    everywhere = [(x, y) for y in range(SIZE) for x in range(SIZE)]
+    drawn = {(x, y) for x, y in everywhere if pixels[x, y][3]}
+    if not drawn:
+        return ["nothing is drawn"]
+    if any(pixels[at][3] not in (0, 255) for at in drawn):
+        wrong.append("a pixel is half clear")
+    known = palette() if colors is None else colors
+    strangers = sorted({pixels[at][:3] for at in drawn} - known)
+    if strangers:
+        wrong.append(f"{strangers[0]} is not in art/palette.gpl")
+    lopsided = [(x, y) for x, y in drawn if (SIZE - 1 - x, y) not in drawn]
+    if lopsided:
+        wrong.append(f"the pixel {min(lopsided)} has none across from it")
+    for name, ground in GROUNDS.items():
+        share = seen(pixels, drawn, ground)
+        if share < 0.9:
+            wrong.append(f"only {share:.0%} of its edge is seen on {name}")
+    if logo.size != (SIZE * ENLARGED, SIZE * ENLARGED) or logo.tobytes() != enlarged(picture).tobytes():
+        wrong.append("the logo is not the icon enlarged")
     return wrong
 
 
-def shown(picture, size, background):
-    tile = Image.new("RGBA", (size + 16, size + 16), background)
-    small = picture.resize((size, size), Image.NEAREST)
-    tile.alpha_composite(small, (8, 8))
+def tab(picture, scale, ground, edge=(255, 255, 255), shade=(85, 85, 85)):
+    """A creative tab as the game draws it, 26 x 30, with the icon in it."""
+    tile = Image.new("RGBA", (26 * scale, 30 * scale), (0, 0, 0, 255))
+    draw = ImageDraw.Draw(tile)
+    width, height = tile.size
+    draw.rectangle([scale, scale, width - scale - 1, height], fill=ground)
+    draw.rectangle([scale, scale, 2 * scale - 1, height], fill=edge)
+    draw.rectangle([scale, scale, width - scale - 1, 2 * scale - 1], fill=edge)
+    draw.rectangle([width - 2 * scale, 2 * scale, width - scale - 1, height], fill=shade)
+    tile.alpha_composite(enlarged(picture, scale), (5 * scale, 8 * scale))
     return tile
 
 
-def sheet(named):
-    big = BIG + 16
-    column = big + 4 + big + 24
-    row = 30 + big + 12 + (96 + 16) + 12 + (96 + 16) + 20
-    picture = Image.new("RGBA", (16 + len(named) * column, row), (58, 58, 64, 255))
-    draw = ImageDraw.Draw(picture)
-    for i, (name, candidate, _, _) in enumerate(named):
-        x = 16 + i * column
-        draw.text((x, 10), name, fill=(240, 240, 240, 255))
-        picture.alpha_composite(shown(candidate, BIG, DARK), (x, 30))
-        picture.alpha_composite(shown(candidate, BIG, WHITE), (x + big + 4, 30))
-        for line, background in enumerate((DARK, WHITE)):
-            sx = x
-            y = 30 + big + 12 + line * (96 + 16 + 12)
-            for size in SIZES:
-                picture.alpha_composite(shown(candidate, size, background), (sx, y))
-                sx += size + 16 + 8
-    return picture
+def sheet(picture):
+    sizes = (128, 64, 32, 16)
+    row = 128 + 24
+    column = sum(size + 24 for size in sizes)
+    page = Image.new("RGBA", (column + 24 + 4 * 130, 2 * row), DARK + (255,))
+    page.paste(WHITE + (255,), (0, row, column, 2 * row))
+    page.paste((58, 58, 64, 255), (column, 0, page.width, 2 * row))
+    for line in range(2):
+        x = 12
+        for size in sizes:
+            page.alpha_composite(enlarged(picture, size // SIZE), (x, line * row + (row - size) // 2))
+            x += size + 24
+        x = column + 24
+        for scale in (4, 3, 2, 1):
+            shown = tab(picture, scale, *((TAB,) if line == 0 else (TAB_BEHIND, (190, 190, 190), (60, 60, 60))))
+            page.alpha_composite(shown, (x, line * row + row - shown.height - 12))
+            x += shown.width + 24
+    return page
 
 
 def selftest():
-    named = candidates()
-    cases = []
-    cases.append(("the three candidates as drawn", check(named), False))
-    name, picture, sources, is_block = named[0]
-    smooth = picture.resize((128, 128), Image.BILINEAR).resize(picture.size, Image.BILINEAR)
-    cases.append(("a candidate smoothed", check([(name, smooth, sources, is_block)]), True))
-    empty = Image.new("RGBA", picture.size, (0, 0, 0, 0))
-    cases.append(("a candidate with nothing drawn", check([(name, empty, sources, is_block)]), True))
-    tinted = picture.copy()
-    tinted.putpixel((144, 144), (255, 0, 255, 255))
-    cases.append(("one pixel of a colour no texture has", check([(name, tinted, sources, is_block)]), True))
-    squat = Image.new("RGBA", (BIG, BIG), (0, 0, 0, 0))
-    squat.alpha_composite(block(*sources, side=(1, 1)), (16, 16))
-    cases.append(("a block with sides only as tall as its top is deep (the first sheet's)",
-                  check([(name, squat, sources, is_block)]), True))
+    good = icon()
+
+    def painted(at, color):
+        picture = good.copy()
+        picture.putpixel(at, color)
+        return picture
+
+    def case(picture, logo=None):
+        return check(picture, logo or enlarged(picture))
+
+    grey = {letter: (190, 190, 190) for letter in COLORS}
+    cases = [
+        ("the icon as drawn", case(good), None),
+        ("a picture of another size", case(good.resize((32, 32), Image.NEAREST)), "not 16 square"),
+        ("nothing drawn", case(Image.new("RGBA", (SIZE, SIZE))), "nothing is drawn"),
+        ("a half-clear pixel", case(painted((7, 7), (248, 250, 255, 128))), "half clear"),
+        ("a color the palette does not hold", case(painted((7, 7), (255, 0, 255, 255))), "not in art/palette.gpl"),
+        ("a spark on one side only", case(painted((2, 7), (0, 0, 0, 0))), "has none across from it"),
+        ("all of it the grey of a tab", case(icon(colors=grey)), "of its edge is seen on a tab"),
+        ("all of it ink", case(icon(colors={letter: COLORS["k"] for letter in COLORS})), "of its edge is seen on the dark"),
+        ("a logo smoothed", case(good, good.resize((SIZE * ENLARGED, SIZE * ENLARGED), Image.BILINEAR)), "not the icon enlarged"),
+        ("a logo of another picture", case(good, enlarged(painted((7, 7), (0, 0, 0, 0)))), "not the icon enlarged"),
+    ]
     failed = 0
-    for label, wrong, refused in cases:
-        good = bool(wrong) == refused
-        failed += not good
-        print(("ok   " if good else "FAIL ") + label + (": " + wrong[0] if wrong else ""))
+    for label, wrong, expected in cases:
+        ok = not wrong if expected is None else any(expected in line for line in wrong)
+        failed += not ok
+        print(("ok   " if ok else "FAIL ") + label + (": " + "; ".join(wrong) if wrong else ""))
     return 1 if failed else 0
 
 
 def main():
     if "--selftest" in sys.argv:
         return selftest()
-    named = candidates()
-    wrong = check(named)
+    picture = icon()
+    logo = enlarged(picture)
+    wrong = check(picture, logo)
     if wrong:
         print("\n".join(wrong))
         return 1
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    sheet(named).save(OUT)
-    named[PICKED][1].save(LOGO)
-    print(f"wrote {OUT} and {LOGO}")
+    for path, drawn in ((ICON, picture), (LOGO, logo), (OUT, sheet(picture))):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        drawn.save(path)
+        print(f"wrote {path}")
     return 0
 
 

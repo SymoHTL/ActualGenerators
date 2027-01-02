@@ -244,12 +244,17 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         return page.with(line, ticks > 0, energy ? worth[0] : null);
     }
 
-    /** A bucket of a fluid a machine brings up beside its work, and what it does for it, in words. */
-    public static RecipePage byproduct(int millibuckets, Component... price) {
-        RecipePage page = lay(List.of(), List.of(new Amount(true, millibuckets)), Setting.eating(0, true), GAUGED);
-        // Up to the arrow, where an ingredient would stand.
+    /**
+     * A bucket of a fluid a machine brings up beside its work: how long it takes one of this size, and what that one does
+     * meanwhile, in words.
+     */
+    public static RecipePage byproduct(int millibuckets, int ticks, Component size, Component... price) {
+        RecipePage page = lay(List.of(), List.of(new Amount(true, millibuckets)), Setting.eating(ticks, true), GAUGED);
+        // Up to the arrow, where an ingredient would stand, and the size where another page says what it draws.
         return page.with(PadWindowText.aligned(new MachineLayout.Box("what it takes", LEFT, MIDDLE - 4,
-                CENTRE_X - ARROW_WIDTH / 2 - 4 - LEFT, 9), Align.RIGHT, 0, Tone.TEXT, price), false, price[0]);
+                        CENTRE_X - ARROW_WIDTH / 2 - 4 - LEFT, 9), Align.RIGHT, 0, Tone.TEXT, price), true, price[0])
+                .with(PadWindowText.aligned(new MachineLayout.Box("the size it is for", CENTRE_X - CENTRE_WIDTH / 2, MIDDLE + 10, CENTRE_WIDTH, 9),
+                        Align.CENTRE, 0, Tone.TEXT, size), true, price[0]);
     }
 
     /** The page with one more line and what the energy bar says, and without its time where that is no figure of it. */

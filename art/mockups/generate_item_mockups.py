@@ -87,21 +87,6 @@ class Canvas:
         print(f"wrote {directory / name}.png")
 
 
-def machine_casing(ramp=CASING):
-    """The machine shell the blocks were drawn on until 2026-12-30: a bevelled panel with rivets. The
-    logo and the older candidate sheets still start from it."""
-    c = Canvas()
-    c.rect(0, 0, 15, 15, ramp[1])
-    c.rect(1, 1, 14, 14, ramp[2])
-    c.hline(1, 14, 1, ramp[3])
-    c.vline(1, 1, 14, ramp[3])
-    c.hline(1, 14, 14, ramp[0])
-    c.vline(14, 1, 14, ramp[0])
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        c.dot(x, y, ramp[4])
-    return c
-
-
 # Corium: a melt that turns over, bright where a cell wells up, a void skin where two cells meet
 # and sink: the two accents of the Annihilation Furnace's front in one fluid. The frames are one slow
 # breath, printed by the sheet's own script and pasted here: this script is the

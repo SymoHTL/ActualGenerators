@@ -65,10 +65,11 @@ import java.util.stream.Stream;
  * energy hatches, brine through fluid hatches, and a bucket on the controller takes a bucket's
  * worth.
  *
- * <p>As it works it brings up <b>Thermal Brine</b>, a millibucket for every configured FE, into the
- * tanks of its fluid output hatches. Nothing puts anything in, and full hatches simply stop
- * collecting. Until 2026-12-11 it filled Corium there; Corium is the Chemical Reactor's now, out of
- * the sludge the Refinery leaves of the brine, and a hatch that holds Corium keeps it.
+ * <p>As it works it brings up <b>Thermal Brine</b> into the tanks of its fluid output hatches: by
+ * the area of its plate where the FE go by the square of it, so a small tap makes little power and
+ * brine that can be used ({@link #brineWorth}). Nothing puts anything in, and full hatches simply
+ * stop collecting. Corium is the Chemical Reactor's, out of the sludge the Refinery leaves of the
+ * brine; a hatch of an older tap that still holds Corium keeps it.
  */
 public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
     private static final String KEY_FEE = "Fee";
@@ -81,7 +82,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /** Energy hatches hand this out: the buffer, one way. */
     private final IEnergyStorage hatchEnergy = SidedEnergyWrapper.unthrottled(energy, IoMode.OUTPUT);
 
-    /** FE made since the last millibucket of brine. */
+    /** Towards the next millibucket of brine, in FE of a 15x15 plate ({@link #brineWorth}). */
     private long fee;
     /** The pockets under the plate, summed, as of the last tick, for the readouts. */
     @NotSaved("read off the heat pockets by every tick of work")
@@ -433,14 +434,24 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return List.copyOf(found);
     }
 
-    /** FE a tap makes for every millibucket of brine it brings up. */
+    /** FE a 15x15 plate makes for every millibucket of brine it brings up. */
     public static long energyPerBrineMillibucket() {
         return Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
     }
 
-    /** A millibucket of brine for every configured FE made, past its fluid output hatches or into them; what neither takes is lost. */
+    /**
+     * What FE made by a plate of this many blocks count for in brine: as many FE of a 15x15. The FE
+     * grow with the square of the plate and the brine with a configured power of it, so what lies
+     * between the two is put on here, and heat, depth and a pocket running dry are in both alike.
+     */
+    public static long brineWorth(long made, int plates) {
+        double power = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_BRINE_AREA_POWER, 1.0);
+        return Math.round(made * Math.pow(Math.max(1, plates) / (double) REFERENCE_PLATES, power - 2));
+    }
+
+    /** A millibucket of brine for every configured FE's worth, past its fluid output hatches or into them; what neither takes is lost. */
     private void collectBrine(long made) {
-        fee += made;
+        fee += brineWorth(made, plates());
         long perMillibucket = energyPerBrineMillibucket();
         if (fee < perMillibucket) {
             return;

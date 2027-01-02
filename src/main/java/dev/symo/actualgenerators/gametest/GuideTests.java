@@ -4,8 +4,10 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.guide.ConfigSum;
 import dev.symo.actualgenerators.guide.GuideStatus;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.LotRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -102,14 +104,57 @@ public final class GuideTests {
         helper.succeed();
     }
 
+    /** The page for pack makers names every machine in the row of the energy tier it is shipped with, and in no other. */
+    @GameTest(template = "empty")
+    public static void everyMachineStandsInTheRowOfItsEnergyTier(GameTestHelper helper) {
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        Map<String, Integer> tiers = EnergyBalanceTests.shippedTiers();
+        Map<Integer, Set<String>> wanted = new TreeMap<>();
+        Map<Integer, Set<String>> told = new TreeMap<>();
+        tiers.forEach((id, tier) -> wanted.computeIfAbsent(tier, row -> new TreeSet<>()).add(english.get("block.actualgenerators." + id)));
+        for (int tier : wanted.keySet()) {
+            String row = page("pack-makers/config.md").lines().filter(line -> line.startsWith("| " + tier + " |")).findFirst()
+                    .orElseThrow(() -> new GameTestAssertException("no row for the energy tier " + tier));
+            told.put(tier, new TreeSet<>(List.of(row.substring(row.indexOf("</Number> |") + "</Number> |".length(), row.lastIndexOf('|')).trim().split(", "))));
+        }
+        helper.assertTrue(tiers.size() >= 10, "only " + tiers.size() + " machines have an energy tier: this looks at nothing");
+        helper.assertValueEqual(told, wanted, "the machines of each energy tier on the page for pack makers");
+        helper.succeed();
+    }
+
+    /** What the tap's page says of a plate is what the calculator and the recipe viewer's pages say: its FE, and the ticks a bucket of brine takes. */
+    @GameTest(template = "empty")
+    public static void theTapsPageSaysWhatTheCalculatorSays(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int rows = 0;
+        for (MultiblockPlan plan : MultiblockPlan.of(ModBlocks.GEOTHERMAL_TAP.get()).sizes()) {
+            int side = plan.box().sizeX();
+            if (side != plan.box().sizeZ() || !List.of(5, 9, 15).contains(side)) {
+                continue;
+            }
+            rows++;
+            MultiblockPlan.Figures figures = plan.figures(MultiblockPlan.brine());
+            List<Double> is = List.of((double) figures.fe(), Math.rint(1000.0 * figures.ticks() / figures.lot()));
+            List<Double> told = sumsOfRow("generators/geothermal-fissure-tap.md", side + "×" + side);
+            if (!told.equals(is)) {
+                wrong.add(side + "×" + side + " says " + told + " and is " + is);
+            }
+        }
+        helper.assertValueEqual(rows, 3, "rows of the tap's page that were read");
+        helper.assertValueEqual(wrong, List.of(), "plates on the tap's page that are not what the calculator says");
+        helper.succeed();
+    }
+
     /** What the sums are made of, and that a wrong one says so. */
     @GameTest(template = "empty")
     public static void aSumIsWorkedOutInTheUsualOrder(GameTestHelper helper) {
         Map<String, Double> sums = Map.of("2 + 3 * 4", 14.0, "(2 + 3) * 4", 20.0, "2 * 3 ^ 2", 18.0, "2 ^ 3 ^ 2", 512.0, "7 - 2 - 1", 4.0,
                 "24 / 4 / 2", 3.0, "-2 + 5", 3.0, "floor(7 / 2)", 3.0, "min(4, 3) + max(1, 2)", 5.0);
         sums.forEach((sum, value) -> helper.assertValueEqual(ConfigSum.of(sum), value, sum));
+        helper.assertValueEqual(ConfigSum.of("energy_tiers.energyPerTick[6 / 2 - 1] + 1"), ConfigSum.of("energy_tiers.energyPerTick[2]") + 1, "an entry reckoned");
         for (String sum : List.of("", "2 +", "2 3", "(2", "photovore", "photovore.radios", "energy_tiers.energyPerTick", "energy_tiers.energyPerTick[5]",
-                "photovore.radius[0]", "round(2)", "1 / 0", "min(2)")) {
+                "photovore.radius[0]", "round(2)", "1 / 0", "min(2)", "energy_tiers.energyPerTick[]", "energy_tiers.energyPerTick[0 - 1]",
+                "energy_tiers.energyPerTick[1 / 2]", "energy_tiers.energyPerTick[2")) {
             try {
                 throw new GameTestAssertException("\"" + sum + "\" came to " + ConfigSum.of(sum));
             } catch (IllegalArgumentException expected) {

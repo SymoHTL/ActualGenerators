@@ -597,7 +597,7 @@ public final class FluxCrystalTests {
     private static final int SHOWN_OF_A_CRYSTAL = 30;
 
     /** The model the game picks for a property's value: the last override whose every value is reached. */
-    private static String picked(JsonObject model, String property, float value) {
+    static String picked(JsonObject model, String property, float value) {
         String picked = null;
         if (!model.has("overrides")) {
             return null;
