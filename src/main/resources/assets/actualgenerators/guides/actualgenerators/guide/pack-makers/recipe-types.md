@@ -72,8 +72,8 @@ apply to the blast furnaces.
 
 ## Collisions
 
-With `"outcome": "break_up"`, a recipe has no ingredients of its own. At its `beam`, the ingredients of every slower
-recipe are used up, and its results come out instead. With `"outcome": "black_hole"`, a recipe has no results. A black
+With `"outcome": "break_up"`, a recipe has no ingredients of its own. At its `beam`, it uses up the ingredients of any
+slower recipe, and the results of the `break_up` recipe come out. With `"outcome": "black_hole"`, a recipe has no results. A black
 hole opens in the ring when it is done.
 
 ```json

@@ -19,7 +19,7 @@ multiblock you can build.
     The controller. Right-click it to open the window.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:item_input_hatch">
-    Put iron, calcite and coal in here.
+    Put Iron Dust, Calcite Blend and coal in here.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:item_output_hatch">
     Take the steel out here.

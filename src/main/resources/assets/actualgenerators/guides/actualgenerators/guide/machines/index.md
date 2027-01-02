@@ -26,7 +26,9 @@ All machines and generators share the same basic window and the same settings. T
 Sneak and right-click a machine with a [Wrench](../tools/wrench.md) to pick it up. Right-click it with the Wrench to
 rotate it.
 
-If you break a machine, it drops its contents and its upgrades. The energy in its buffer is lost in both cases.
+If you break a machine, it drops its contents and its upgrades.
+
+The energy in its buffer is lost, no matter if you pick the machine up or break it.
 
 ## List of Machines
 

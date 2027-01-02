@@ -10,7 +10,8 @@ navigation:
 
 You can choose what goes in and out on each of the six sides of a machine.
 
-By default, most machines accept items at the top and output them at the bottom. Energy works on all sides.
+By default, most machines accept items at the top and output them at the bottom. Energy works on all sides of most
+machines.
 
 ![The side configuration of a machine](../pictures/side-configuration.png)
 

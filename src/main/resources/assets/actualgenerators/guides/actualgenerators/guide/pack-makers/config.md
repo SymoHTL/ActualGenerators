@@ -76,4 +76,5 @@ navigation:
 |---|---|
 | `overlay` | What the Linking Tool draws in the world |
 | `storm` | Cloud, rain and lightning of the Tesla Array |
+| `black_hole` | How a black hole is drawn |
 | `sounds` | Volume of the machines |

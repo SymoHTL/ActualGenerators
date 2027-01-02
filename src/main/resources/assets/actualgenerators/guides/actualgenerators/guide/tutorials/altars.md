@@ -41,8 +41,9 @@ You need:
 
 ## Setup
 
-1. Place a pad on the middle block and on each pedestal. Add one of the pedestal pads to your network. Turn on its **In** on channel 1 and set **Keep** to 1.
-2. Copy this pad to the other pedestals and the middle block with the Config Card.
+1. Place a pad on the middle block and on each pedestal. Add one of the pedestal pads to your network. Turn on its
+   **In** on channel 1 and set **Keep** to 1.
+2. Copy this pad with the Config Card. Use the card on the pads of the other pedestals and of the middle block.
 3. Open the pad on the middle block and set its **Priority** to 1.
 4. In the pattern, put the item for the middle block first.
 

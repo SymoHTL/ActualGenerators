@@ -5,15 +5,14 @@ the Flux Rack, in white ceramic (ceramic.py). Run from the repository root:
     python art/mockups/generate_ceramic_hatches.py --selftest      check() seen failing on broken textures
     python art/mockups/generate_ceramic_hatches.py --sheet <file>  all of them in one picture, and no texture
 
-A hatch says what it is by three signs, and each of them works without its color:
+A hatch says what it is by three signs, and the first two work without their color:
 - its kind by the shape of its door: a diamond with a bolt for energy, a bay with a shutter and a parcel
   for items, a round porthole with a level for fluids;
 - its way by an arrow behind the glass, down is in and up is out, on glass tinted in the side panel's own
   blue or orange;
-- its grade by the door's collar in the grade's metal, and by the sill under it with one post for iron up
-  to five for ultimate.
-The Redstone Hatch has neither way nor grade; what it wears is a heap of redstone dust. An add-on has no
-sill either, for nothing goes through it: the Collision Timer is a round clock in the collider's own light.
+- its grade by the door's collar in the grade's metal.
+The Redstone Hatch has neither way nor grade; what it wears is a heap of redstone dust. An add-on has
+neither as well, for nothing goes through it: the Collision Timer is a round clock in the collider's own light.
 
 In a standing wall a hatch or an add-on is only the door, with holes round it: the picture `_formed` lies on the
 plate of whichever wall it is let into, so that one door fits every casing.
@@ -37,7 +36,7 @@ from ceramic import (AROUND, CLEAR, DOTS, HATCH, NOTHING, SIZE, add, check_color
 
 # A kind's light.
 KINDS = {"energy": "cyan", "item": "amber", "fluid": "teal"}
-# A grade's metal, lit, body and shade. The place in the list is how many posts are in its sill.
+# A grade's metal, lit, body and shade.
 GRADES = {
     "": ((108, 121, 144), (43, 50, 64), (25, 30, 40)),
     "iron_": ((222, 229, 238), (150, 161, 179), (88, 99, 118)),
@@ -57,8 +56,7 @@ TINTS = {
     "input_": {"k": (9, 23, 44), "j": (18, 46, 82)},
     "output_": {"k": (42, 19, 8), "j": (74, 38, 18)},
 }
-# The door, from the third row of the block down: in, out. M N O are the collar, P Q R the
-# arrow, m the sill.
+# The door, ending on the block's thirteenth row: in, out. M N O are the collar, P Q R the arrow.
 DOORS = {
     "energy": """
         .......MM....... .......MM.......
@@ -71,8 +69,7 @@ DOORS = {
         ...NkPQkkQRkO... ...NkkyyyykkO...
         ....NkPQQRkO.... ....NkkyxkkO....
         .....NkQRkO..... .....NyxkkO.....
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        .......OO....... .......OO.......
         """,
     "item": """
         ..MMMMMMMMMMMN.. ..MMMMMMMMMMMN..
@@ -85,8 +82,6 @@ DOORS = {
         ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
         ..NkkkwwwwkkkO.. ..NkkkwwwwkkkO..
         ..NOOOOOOOOOOO.. ..NOOOOOOOOOOO..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
         """,
     "fluid": """
         ......MMMM...... ......MMMM......
@@ -99,11 +94,10 @@ DOORS = {
         ..NxxzxxxxxxxO.. ..NxxzxxxxxxxO..
         ...NxxxxxxwwO... ...NxxxxxxwwO...
         ...NNxxwwwwOO... ...NNxxwwwwOO...
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ......OOOO...... ......OOOO......
         """,
 }
-SILL_AT = 12
+DOOR_ENDS = 13
 
 # A heap of redstone dust behind glass.
 DUST = pixel_map([
@@ -154,12 +148,9 @@ DOOR_NAMES = ("hatch", *ADD_ONS)
 
 def hatch(kind, way, grade, shell):
     """At rest and at work, on a shell or, for a wall, on nothing."""
-    rows = lay(shell, columns(DOORS[kind])[list(ARROWS).index(way)], 0, 2)
-    posts = list(GRADES).index(grade)
-    for post in range(posts):
-        rows = lay(rows, ["M", "N"], SIZE // 2 - posts + 2 * post, SILL_AT)
-    metal = dict(zip("MNO", GRADES[grade]))
-    return [paint(rows, {**metal, "m": metal["O"], **light(KINDS[kind], work), **ARROWS[way][work], **TINTS[way]}) for work in (False, True)]
+    door = columns(DOORS[kind])[list(ARROWS).index(way)]
+    rows = lay(shell, door, 0, DOOR_ENDS - len(door))
+    return [paint(rows, {**dict(zip("MNO", GRADES[grade])), **light(KINDS[kind], work), **ARROWS[way][work], **TINTS[way]}) for work in (False, True)]
 
 
 def hatches(textures):

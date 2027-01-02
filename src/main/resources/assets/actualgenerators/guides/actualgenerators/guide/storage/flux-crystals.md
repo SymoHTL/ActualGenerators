@@ -38,8 +38,8 @@ Crystals of the same type stack if they have the same charge.
 
 ## Crafting
 
-Each crystal requires two crystals of the previous type. You can also grow every crystal except the first in a [Growth Chamber](../multiblocks/growth-chamber.md). Crafting destroys the energy inside, so use empty
-crystals.
+Lead is the first type. Every other crystal requires two crystals of the previous type. You can also grow them in a
+[Growth Chamber](../multiblocks/growth-chamber.md). Crafting destroys the energy inside, so use empty crystals.
 
 <Row>
 <RecipeFor id="lead_flux_crystal" />

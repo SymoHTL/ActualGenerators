@@ -41,7 +41,7 @@ If a Surge Bank is not used for <Number of="surge_bank.leakIdleTicks" unit="tick
 
 Use a [Flux Vault](flux-vault.md) to store energy for a long time.
 
-**A Surge Bank loses all its energy when you break it or pick it up.**
+**A Surge Bank loses all its energy when you break it or pick it up with a Wrench.**
 
 ## Crafting
 

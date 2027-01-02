@@ -37,8 +37,8 @@ The Flux Vault is a multiblock that stores large amounts of FE. Its capacity dep
 
 ## Sizes
 
-A crystal stores <Number of="flux_vault.crystalFactor" /> times as much energy in the vault. The more crystals there
-are in the vault, the more each of them stores. A band of [Storage Rings](storage-rings.md) multiplies the capacity
+A crystal stores <Number of="flux_vault.crystalFactor" /> times as much energy in the vault as in your inventory. The
+more crystals there are in the vault, the more each of them stores. A band of [Storage Rings](storage-rings.md) multiplies the capacity
 again.
 
 | Size | Flux Racks | With Lead crystals | With Darmstadtium crystals |

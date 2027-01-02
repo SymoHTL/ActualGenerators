@@ -22,7 +22,7 @@ A Filter controls which items, fluids or chemicals a pad moves. Without a Filter
 
 ![The window of a Filter with one entry open](../pictures/filter-window.png)
 
-Each tab of each channel has its own Filter slot. Energy cannot be filtered.
+Each channel has its own Filter slot for items, one for fluids and one for chemicals. Energy has no Filter.
 
 ## Settings of an Entry
 

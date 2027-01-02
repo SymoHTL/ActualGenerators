@@ -66,8 +66,8 @@ the size of the tank.
 
 ## Filter
 
-A [Filter](index.md) controls which fluids the Pump collects. Add the fluid or a bucket of it. **Drain** also removes the
-water from waterlogged blocks only if the Filter allows water.
+A [Filter](index.md) controls which fluids the Pump collects. Add the fluid or a bucket of it. If the Filter does
+not allow water, **Drain** leaves the water in waterlogged blocks.
 
 ## Troubleshooting
 

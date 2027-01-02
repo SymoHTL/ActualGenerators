@@ -50,7 +50,7 @@ Clicking it during construction stops it.
 ## Planning with JEI
 
 Look up the uses of a controller in JEI and open the **Multiblocks** page. It shows the materials and the output for
-each size. Enter a rate under **Goal** to find the smallest size that reaches it.
+each size. Under **Goal**, enter how much you want to make to find the smallest size that reaches it.
 
 ## Casings
 

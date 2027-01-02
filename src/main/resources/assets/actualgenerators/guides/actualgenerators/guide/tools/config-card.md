@@ -34,10 +34,10 @@ If you hold the card in your off hand, every machine of this type that you place
 | Upgrades and tier | All machines with upgrade slots |
 | Learned recipes | Resonance Crusher |
 | Area and mode | [World machines](../world/index.md) |
-| Known block types | Block Shifter |
+| Learned block types | Block Shifter |
 | Selected size | [Multiblocks](../multiblocks/index.md) |
 | Filter and redstone signal | [Hatches](../multiblocks/hatches.md) |
-| Network, range and dimension upgrade | [Energy Injector](../logic-pads/energy-injector.md) |
+| Network, <ItemLink id="link_range_upgrade" /> and <ItemLink id="unbound_link_card" /> | [Energy Injector](../logic-pads/energy-injector.md) |
 
 Books, Ore Maps and blocks in the slots of a machine are not copied. The window lists what is not on the card.
 

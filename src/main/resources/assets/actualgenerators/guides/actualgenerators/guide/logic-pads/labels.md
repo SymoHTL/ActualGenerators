@@ -32,7 +32,7 @@ of them. If you remove a tier upgrade from one pad, you get the upgrades of all 
 If you do not have enough, a red message at the label box shows how many pads are missing something.
 
 - **Missing Filter:** Put an empty Filter into each of these pads.
-- **Missing tier upgrade:** Carry enough upgrades and put one into a pad that is missing it.
+- **Missing tier upgrade:** Carry enough upgrades and put one into a pad that has none.
 
 ## Removing a Label
 

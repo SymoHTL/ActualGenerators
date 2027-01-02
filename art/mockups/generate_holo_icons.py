@@ -40,10 +40,11 @@ NUMBER_TOP = 9  # the first row the game writes a stack's number in (`item/Stack
 DARK_FOOT = 45  # the brightness a crystal's foot may have behind that white number
 
 
-TURN = 12  # pictures until the two lights of the Exotic Matter have changed places
+TURN = 16  # pictures until the drop of Exotic Matter is what it was
 FRAME_TICKS = 3
-# What holds the Compound Pebble: white, and the three quarks of `generate_diamond_textures.py`.
-GLUE = {"w": (255, 255, 255), "R": (255, 112, 96), "G": (120, 226, 120), "B": (124, 170, 255)}
+SWELLS = 16  # pixels its outline may gain and lose from one picture to the next
+# What the Compound Pebble needs beside its three ramps: the glow of its glue, and the two ramps' shade as it is, not deepened as glass.
+PRESSED = {"w": holo.LIGHTS["cyan"][2], "W": holo.LIGHTS["cyan"][3], "B": holo.LIGHTS["lonsdaleite"][1], "Q": holo.LIGHTS["darmstadtium"][1]}
 
 
 def rows(text):
@@ -244,23 +245,23 @@ ITEMS = {
 ......srq.......
 ......rqp.......
 ......ppp......."""),
-    # Two halves, the stone's and the metal's, and the glue that holds them, with its three quarks in it.
+    # Pieces of the stone and of the metal pressed together until they fit, and the glue that glows between them.
     "compound_pebble": ("housing", "lonsdaleite", "darmstadtium", """
 ................
+................
+.....ppppppp....
+...ppttssWddpp..
+..peWssssWccccp.
+.peddWssrccccwp.
+peddddWwcwccwccp
+pWWWdwccccwwwBBp
+pssrwwwcccwQQwwp
+prrwrrwccBwQQQQp
+prrwrrrwwwwQQQp.
+.pwrrrQwBBBwwQp.
+..prQQwBBBBBpp..
+...ppwwBBBpp....
 .....ppppp......
-....pddeeppp....
-...pdeeeedGspp..
-..pdeeeeddwtssp.
-..pddeeedcwtsrp.
-.pdddeedccRtsrqp
-.pddddeccwwssrqp
-.pcddddccBssrrqp
-.pcccddcbwssrrqp
-.pbcccccbwwsrqqp
-..pbbccbGssrrqqp
-..ppbbbbwsrrqqp.
-....ppppwrrqqpp.
-.......ppppppp..
 ................"""),
     "circuit_board": ("housing", "green", None, """
 ................
@@ -821,29 +822,25 @@ def empty_slot():
     return image
 
 
+def rainbow(share):
+    """A light's ramp, `share` of the way round from violet over pink and cyan back to violet. Whole ramps, so every shade is one of ours."""
+    ramps = [holo.LIGHTS[name] for name in ("violet", "pink", "cyan")]
+    return ramps[round(share * len(ramps)) % len(ramps)]
+
+
 def exotic_matter(tick):
-    """A dark ball in a tilted ring: the two lights in the ring, one across from the other, are `tick` of TURN along it. The near half
-    of the ring passes before the ball, the far one behind it."""
-    lean, wide, high, ball = math.radians(25), 7.7, 3.4, 4.1
-    ring, rim = holo.LIGHTS["pink"], holo.LIGHTS["cyan"]
+    """A drop that keeps neither its shape nor its color: at `tick` of TURN its edge has swelled elsewhere and the colors have run on."""
+    turn = 2 * math.pi * tick / TURN
     image = Image.new("RGBA", (holo.SIZE, holo.SIZE), holo.CLEAR)
     places = [(x, y) for y in range(holo.SIZE) for x in range(holo.SIZE)]
-
-    def half(near):
-        for x, y in places:
-            dx, dy = x + .5 - 8, y + .5 - 8
-            along, across = dx * math.cos(lean) - dy * math.sin(lean), dx * math.sin(lean) + dy * math.cos(lean)
-            if .6 < math.hypot(along / wide, across / high) <= 1 and (across > 0) == near:
-                behind = (math.atan2(across / high, along / wide) / math.pi - tick / TURN) % 1
-                image.putpixel((x, y), ring[4 if behind > .86 else 3 if behind > .66 else 2 if behind > .36 else 1] + (255,))
-
-    half(near=False)
     for x, y in places:
         dx, dy = x + .5 - 8, y + .5 - 8
-        if math.hypot(dx, dy) <= ball + .9:
-            edge = rim[3 if dx + dy < -3 else 2 if dx + dy < 0 else 1]
-            image.putpixel((x, y), (edge if math.hypot(dx, dy) > ball - .1 else holo.METALS["housing"][0]) + (255,))
-    half(near=True)
+        angle = math.atan2(dy, dx)
+        reach = 5.5 + .8 * math.sin(3 * angle + turn) + .6 * math.sin(2 * angle - turn)
+        if math.hypot(dx, dy) <= reach:
+            lit = (-dx - dy) / (reach * math.sqrt(2))
+            ramp = rainbow((dx - dy) / 32 + .25 * math.sin(dx * .55 + turn) * math.cos(dy * .5 - turn) + tick / TURN)
+            image.putpixel((x, y), ramp[4 if lit > .62 else 3 if lit > .2 else 2 if lit > -.45 else 1] + (255,))
     there = holo.seen(image)
     for x, y in set(places) - there:
         if {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} & there:
@@ -861,7 +858,7 @@ def drawn():
     out = {}
     for name, (metal, light, second, text) in ITEMS.items():
         letters = holo.table(metal, light, second)
-        letters.update(GLUE if name == "compound_pebble" else {})
+        letters.update(PRESSED if name == "compound_pebble" else {})
         if name == "wrench":
             letters["q"] = holo.ramp("2B394A")[0]  # deeper than the steel's own glass, or the head is one grey
         out[f"item/{name}"] = holo.painted(rows(text), letters)
@@ -1012,10 +1009,11 @@ HANDHELD = (*WORKS_WITH, *TOOLS)
 def check(textures=None, light=None, parts=None, models=model, films=None):
     textures, light = textures or drawn(), light or holo.LIGHTS
     for name, frames in (films or moving()).items():
-        assert len({frozenset(holo.seen(frame)) for frame in frames}) == 1, f"the outline of {name} changes as it moves"
         for n, frame in enumerate(frames):
-            change = holo.apart(frame, frames[(n + 1) % len(frames)])
-            assert 4 <= change <= 20, f"{name} moves by {change} pixels from picture {n} to the next"
+            following = frames[(n + 1) % len(frames)]
+            swelled, change = len(holo.seen(frame) ^ holo.seen(following)), holo.apart(frame, following)
+            assert swelled <= SWELLS, f"the outline of {name} jumps by {swelled} pixels from picture {n} to the next"
+            assert 4 <= change <= 60, f"{name} moves by {change} pixels from picture {n} to the next"
             for slot, ground in (("the game's", holo.VANILLA), ("our dark", holo.DARK)):
                 share = holo.stands_out(frame, ground)
                 assert share >= .9, f"only {share:.0%} of the outline of picture {n} of {name} stands out on {slot} slot"
@@ -1140,8 +1138,8 @@ def selftest():
         textures["item/gold_tier_upgrade"] = holo.painted(bars(1), holo.table("plate", "gold"))
         return {"textures": textures}
 
-    def as_he_saw_them():
-        """The ramps of the picked sheet, on which nickel and silver were as bright as each other."""
+    def two_as_bright():
+        """Ramps on which nickel and silver are as bright as each other."""
         old = {"nickel": "0A3A28 24965C 56CC84 B0F4C4 F2FFF4", "silver": "4A280A C47C20 EEB24C FFE4A2 FFFAEC"}
         new = {name: holo.LIGHTS[name] for name in old}
         holo.LIGHTS.update({name: holo.ramp(text) for name, text in old.items()})
@@ -1181,7 +1179,7 @@ def selftest():
         ("an empty tool of another shape", put("item/arc_cutter", dot("item/arc_cutter", (0, 0), white)), "has another outline"),
         ("a tool that hides its crystal", put("item/arc_cutter/silver_flux_crystal", lambda t: t["item/arc_cutter/nickel_flux_crystal"]), "look the same"),
         ("two tiers with as many bars", same_bars, "lights 1 bars instead of 2"),
-        ("two crystals as bright as each other", as_he_saw_them, "by their colour alone"),
+        ("two crystals as bright as each other", two_as_bright, "by their colour alone"),
         ("a crystal with a white foot", put("item/lead_flux_crystal", lambda t: holo.painted(rows(CRYSTAL), {
             **holo.table("ceramic", "lead"), "5": (255, 255, 255)})), "is as bright as 100"),
         ("a crystal with one grey pixel in its foot", put("item/lead_flux_crystal", dot("item/lead_flux_crystal", (7, 13), (0xA0, 0xA0, 0xA0, 255))),
@@ -1192,9 +1190,9 @@ def selftest():
         ("a wrench held by its head", flipped("wrench", Image.ROTATE_180), "held by its working end"),
         ("a hammer held like a clock", modelled("item/hammer", lambda found: found.update(parent="item/generated")), "is held as"),
         ("a picture that stands still", lambda: {"films": {"item/exotic_matter": [exotic_matter(0)] * TURN}}, "moves by 0 pixels"),
-        ("a picture that jumps where it begins again", lambda: {"films": {"item/exotic_matter": moving()["item/exotic_matter"][:TURN // 2]}}, "to the next"),
-        ("a picture that grows as it moves", lambda: {"films": {"item/exotic_matter": [*moving()["item/exotic_matter"][1:], drawn()["item/filter"]]}},
-         "changes as it moves"),
+        ("a picture that jumps where it begins again", lambda: {"films": {"item/exotic_matter": moving()["item/exotic_matter"][:TURN // 2]}}, "jumps by"),
+        ("a picture of something else among them", lambda: {"films": {"item/exotic_matter": [*moving()["item/exotic_matter"][1:], drawn()["item/filter"]]}},
+         "jumps by"),
         ("a wedge with a pixel less", short_wedge, "do not cover"),
         ("a corner on the ring", corner_on_the_ring, "flat plate"),
         ("a pad with a mark on its rim", put("block/logic_pad", dot("block/logic_pad", (7, 1), white)), "plain rim"),
@@ -1229,7 +1227,7 @@ def main():
         for n, frame in enumerate(frames):
             film.paste(frame, (0, n * holo.SIZE))
         film.save(TEXTURES / f"{name}.png")
-        (TEXTURES / f"{name}.png.mcmeta").write_text(json.dumps({"animation": {"frametime": FRAME_TICKS, "interpolate": True}}, indent=2) + "\n", newline="\n")
+        (TEXTURES / f"{name}.png.mcmeta").write_text(json.dumps({"animation": {"frametime": FRAME_TICKS, "interpolate": False}}, indent=2) + "\n", newline="\n")
     print(f"checked and wrote {len(textures)} textures")
 
 

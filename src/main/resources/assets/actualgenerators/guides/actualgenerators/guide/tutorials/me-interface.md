@@ -50,7 +50,7 @@ For fluids, do the same in the **Fluids** tab.
 | **Keep** on **In** | Stops when the whole system holds this many of an item. |
 | **Out** | Sends only the items that the Interface keeps in stock. Set them in the window of the Interface. |
 
-**Example:** Set **Keep** to 10,000 on the pad that stores cobblestone. Your generator then stops at 10,000 instead of
+**Example:** Set **Keep** to 10,000 on the pad that stores cobblestone. Your cobblestone generator then stops at 10,000 instead of
 filling the whole system.
 
 ## Troubleshooting

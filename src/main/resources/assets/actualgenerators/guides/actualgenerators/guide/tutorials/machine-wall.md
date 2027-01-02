@@ -2,7 +2,7 @@
 navigation:
   title: A Wall of Machines
   parent: tutorials/index.md
-  icon: actualgenerators:resonance_crusher
+  icon: actualgenerators:corrosion_cell
   position: 65
 ---
 
@@ -17,13 +17,13 @@ You need:
 - the same upgrades for each of the other machines
 
 <GameScene zoom="4" interactive={true}>
-  <Block id="actualgenerators:resonance_crusher" x="0" y="0" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="1" y="0" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="2" y="0" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="0" y="1" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="1" y="1" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="2" y="1" z="0" p:facing="north" />
-  <Block id="actualgenerators:resonance_crusher" x="5" y="0" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="0" y="0" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="1" y="0" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="2" y="0" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="0" y="1" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="1" y="1" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="2" y="1" z="0" p:facing="north" />
+  <Block id="actualgenerators:corrosion_cell" x="5" y="0" z="0" p:facing="north" />
   <DiamondAnnotation pos="5.5 1.5 0.5" color="#00e000">
     The machine you copied.
   </DiamondAnnotation>
@@ -53,7 +53,7 @@ sets up at most <Number of="logic_pads.cardMachines" unit="machines" />.
   a [linked storage system](../tools/config-card.md).
 - **You get back:** Upgrades that were in the machines before.
 
-If you do not have enough upgrades, all machines still get the settings. The nearest machines get the upgrades first.
+If you do not have enough upgrades, all machines still get the settings. The machines closest to you get the upgrades first.
 
 ## Troubleshooting
 

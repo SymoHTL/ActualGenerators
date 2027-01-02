@@ -39,7 +39,7 @@ Priority -1. The overflow chest only receives items when the main chest is full.
 ## Spread
 
 Spread sets how a pad divides its items between receivers with the **same** Priority. Click the **To** button on the
-**Out** card of the sending pad to change it. **Push** has its own Spread button.
+**Out** card of the sending pad to change it. **Push** has its own **To** button.
 
 | Button | Effect |
 |---|---|
