@@ -13,6 +13,7 @@
     { "name": "DiscEnd", "type": "float", "count": 1, "values": [ 9.0 ] },
     { "name": "Bends", "type": "float", "count": 1, "values": [ 15.0 ] },
     { "name": "Clock", "type": "float", "count": 1, "values": [ 0.0 ] },
-    { "name": "Beyond", "type": "float", "count": 3, "values": [ 0.5, 0.6, 0.9 ] }
+    { "name": "Beyond", "type": "float", "count": 3, "values": [ 0.5, 0.6, 0.9 ] },
+    { "name": "Plane", "type": "float", "count": 1, "values": [ 1.0 ] }
   ]
 }

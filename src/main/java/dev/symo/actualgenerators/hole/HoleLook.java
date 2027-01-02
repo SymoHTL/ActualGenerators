@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.hole;
 
 import dev.symo.actualgenerators.world.LightQuads;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -77,6 +78,37 @@ public final class HoleLook {
         right = Math.min(right, 1);
         top = Math.min(top, 1);
         return left < right && bottom < top ? new float[] {left, bottom, right, top} : null;
+    }
+
+    // ------------------------------------------------------------------ what lies behind it
+
+    /**
+     * How deep the plane lies that goes through a place and faces the camera, as the depth of the frame counts, from 0 to 1. 0 where the
+     * camera is at it or past it: all that is seen lies behind it then.
+     *
+     * @param toScreen what the game draws with, for places counted from the camera
+     */
+    public static float plane(Matrix4f toScreen, Vector3f place) {
+        Vector4f at = toScreen.transform(new Vector4f(place, 1));
+        return at.w < 0.06F ? 0 : Math.clamp(at.z / at.w * 0.5F + 0.5F, 0, 1);
+    }
+
+    /** The same for the plane behind the whole cell that holds a hole. */
+    public static float planeBehindTheCell(Matrix4f toScreen, Vector3f middle) {
+        Vector3f away = new Vector3f(toScreen.m03(), toScreen.m13(), toScreen.m23()).normalize();
+        float reaches = FIELD * (Math.abs(away.x) + Math.abs(away.y) + Math.abs(away.z));
+        return plane(toScreen, new Vector3f(middle).fma(reaches, away));
+    }
+
+    /**
+     * What the game draws with, cut off at two depths: the card throws away what lies before the one or behind the other. Together with a
+     * depth range of the same two, everything between them has the depth it always has. Counted in doubles: both depths are nearly 1.
+     */
+    public static Matrix4f between(Matrix4f projection, float from, float to) {
+        double near = from * 2.0 - 1;
+        double far = to * 2.0 - 1;
+        Matrix4d cut = new Matrix4d().m22(2 / (far - near)).m32(-(far + near) / (far - near));
+        return new Matrix4f(cut.mul(new Matrix4d(projection)));
     }
 
     // ------------------------------------------------------------------ the plain form

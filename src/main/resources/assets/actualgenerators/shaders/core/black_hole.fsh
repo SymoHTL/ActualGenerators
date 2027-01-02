@@ -1,7 +1,8 @@
 #version 150
 
-// One black hole over a copy of the finished frame. For every dot of the screen the way of its light is followed backwards, bent by the
-// hole: into the ball, through the disc that glows round it, or past it to another place of the frame.
+// One black hole over a copy of the frame, in which water, glass and clouds behind the hole are drawn already. For every dot of the screen the way
+// of its light is followed backwards, bent by the hole: into the ball, through the disc that glows round it, or past it to the place of the frame
+// where it meets something, by the depth of the copy.
 // All lengths are counted in radii of the ball once the light is near it, and from the middle of the hole.
 
 uniform sampler2D Frame;
@@ -14,6 +15,7 @@ uniform float DiscEnd;
 uniform float Bends;
 uniform float Clock;
 uniform vec3 Beyond;
+uniform float Plane;
 
 in vec2 place;
 
@@ -75,17 +77,126 @@ vec3 worldAt(vec2 screen, float depth) {
     return there.xyz / there.w;
 }
 
-// What is seen in that direction, turned back into the frame where it lies outside of it.
-vec3 frameTowards(vec3 there, vec3 unbent) {
-    vec4 clip = ToScreen * vec4(there, 1.0);
-    if (clip.w <= 0.05) {
-        return Beyond;
-    }
-    vec2 at = clip.xy / clip.w * 0.5 + 0.5;
-    vec2 turned = 1.0 - abs(1.0 - mod(at, 2.0));
+vec4 clipAt(vec3 there) {
+    return ToScreen * vec4(there, 1.0);
+}
+
+// How deep a place of the frame lies before the eye, in blocks; the sky lies behind everything.
+float deep(vec2 at, float depth) {
+    return depth >= 1.0 ? 1.0e5 : 1.0 / dot(vec4(ToWorld[0][3], ToWorld[1][3], ToWorld[2][3], ToWorld[3][3]), vec4(at * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0));
+}
+
+float deepAt(vec2 at) {
+    at = clamp(at, 0.0, 1.0);
+    return deep(at, textureLod(FrameDepth, at, 0.0).r);
+}
+
+vec2 onScreen(vec4 clip) {
+    return clip.xy / clip.w * 0.5 + 0.5;
+}
+
+// What is seen at a place of the frame, turned back into it where it lies outside.
+vec3 seenAt(vec2 at) {
     vec2 outside = max(abs(at - 0.5) - 0.5, 0.0);
-    vec3 seen = texture(Frame, turned).rgb;
-    return mix(seen, Beyond, smoothstep(0.0, 1.0, max(outside.x, outside.y)));
+    return mix(textureLod(Frame, 1.0 - abs(1.0 - mod(at, 2.0)), 0.0).rgb, Beyond, smoothstep(0.0, 1.0, max(outside.x, outside.y)));
+}
+
+// How deep the middle of the hole lies, and how wide one dot is, a block before the eye.
+float middle;
+float dotWide;
+
+// The light on its way through the frame: the last place where it was seen to run before everything, and how far before it.
+vec3 clear;
+float ahead;
+// Something that stands nearer may hide it: where that begins and how deep that is, the last place known to be hidden, and the dot beside it.
+bool hidden = false;
+vec3 hides;
+float hidesAt;
+vec3 lost;
+vec2 beside;
+// The dot where it was met.
+vec2 met;
+
+// What nobody can see is taken for what lies beside it, turned over the edge: so there are no stripes, and no jump at the edge.
+vec2 turnedOver(vec2 edge, vec4 within) {
+    vec2 over = edge - onScreen(within);
+    vec2 at = edge + over * 0.03 / (0.03 + length(over));
+    return within.w > 0.05 && deepAt(at) > hidesAt ? at : edge;
+}
+
+// How much deeper the scene is than a place of the light.
+float gapAt(vec3 there) {
+    vec4 clip = clipAt(there);
+    return deepAt(onScreen(clip)) - clip.w;
+}
+
+// Goes on to the next place of the light. True where it met the scene on the way there: the dot is in met.
+bool meets(vec3 there) {
+    vec4 clip = clipAt(there);
+    if (clip.w < 0.05) {
+        return false;
+    }
+    float scene = deepAt(onScreen(clip));
+    if (scene > clip.w) {
+        clear = there;
+        ahead = scene - clip.w;
+        hidden = false;
+        return false;
+    }
+    vec3 from = clear;
+    vec3 to = there;
+    if (hidden) {
+        if (scene <= hidesAt) {
+            lost = there;
+            return false;
+        }
+        // It comes out from behind that, and is within something by now that it met on the way, where nobody could see.
+        from = lost;
+        for (int k = 0; k < 5; k++) {
+            vec3 halfway = 0.5 * (from + to);
+            if (deepAt(onScreen(clipAt(halfway))) > hidesAt) {
+                to = halfway;
+            } else {
+                from = halfway;
+            }
+        }
+        clip = clipAt(to);
+        vec2 edge = onScreen(clip);
+        met = turnedOver(edge, clipAt(mix(hides, to, clamp((deepAt(edge) - hidesAt) / (clip.w - hidesAt), 0.0, 1.0))));
+        return true;
+    }
+    float before = ahead;
+    float after = scene - clip.w;
+    for (int k = 0; k < 6; k++) {
+        vec3 halfway = 0.5 * (from + to);
+        float gap = gapAt(halfway);
+        if (gap > 0.0) {
+            from = halfway;
+            before = gap;
+        } else {
+            to = halfway;
+            after = gap;
+        }
+    }
+    vec4 at = clipAt(mix(from, to, before / (before - after)));
+    // A surface is met where the two come together. At the edge of something that stands far before the light the one jumps past the other.
+    if (before - after < 0.2 + 0.03 * at.w + at.w * at.w * dotWide) {
+        met = onScreen(at);
+        return true;
+    }
+    clip = clipAt(to);
+    float cut = deepAt(onScreen(clip)) - middle;
+    if (cut > -0.01 && cut < 0.2 + clip.w * clip.w * dotWide) {
+        // Water or glass that is cut off at the plane, and goes on before it: the light was under it all the way.
+        met = place;
+        return true;
+    }
+    hidden = true;
+    hides = to;
+    hidesAt = clip.w;
+    lost = there;
+    beside = onScreen(clipAt(from));
+    return false;
 }
 
 void main() {
@@ -93,28 +204,40 @@ void main() {
     vec3 camera = lens.xyz / lens.w;
     vec3 eye = camera - Middle;
     vec3 way = normalize(worldAt(place, 0.9) - camera);
-    float depth = texture(FrameDepth, place).r;
+    float depth = textureLod(FrameDepth, place, 0.0).r;
     float scene = depth >= 1.0 ? 1.0e5 : length(worldAt(place, depth) - camera);
 
     // Where the light passes nearest to the middle, and whether it is bent at all.
     float nearest = dot(-eye, way);
     float passes = dot(eye, eye) - nearest * nearest;
-    if (passes > Bends * Bends || nearest + Bends < 0.0 || scene < nearest - DiscEnd * Ball * 0.9 && scene < length(eye)) {
+    float begins = max(0.0, nearest - sqrt(max(0.0, Bends * Bends - passes)));
+    if (passes > Bends * Bends || nearest + Bends < 0.0 || scene < begins) {
         discard;
     }
-    float half_ = sqrt(Bends * Bends - passes);
-    float begins = max(0.0, nearest - half_);
+    // Less and less towards the edge, and not at all there: what is seen outside goes on inside.
+    float bends = 1.0 - smoothstep(0.5, 1.0, sqrt(passes) / Bends);
     vec3 x = (eye + way * begins) / Ball;
     vec3 v = way;
     vec3 turns = cross(x, v);
-    float h2 = dot(turns, turns);
+    float pull = -1.5 * bends * dot(turns, turns);
     vec3 glow = vec3(0.0);
     float through = 1.0;
     float path = begins;
     float solid = -1.0;
     bool fallen = false;
+    bool found = false;
+    dotWide = 2.0 / (float(textureSize(Frame, 0).y) * length(vec3(ToScreen[0][1], ToScreen[1][1], ToScreen[2][1])));
+    // Before the plane through the middle everything is seen straight, as the water and the glass are that the game draws there after this: the light is not
+    // half a block off by then. Behind the plane it goes on from that place, and comes to where it ought to be little by little.
+    vec3 deeper = vec3(ToScreen[0][3], ToScreen[1][3], ToScreen[2][3]);
+    float along = dot(deeper, way);
+    middle = clipAt(Middle).w;
+    float stands = deep(place, depth);
+    bool passed = false;
+    vec3 off = vec3(0.0);
+    float since = 0.0;
+    float r = length(x);
     for (int i = 0; i < STEPS; i++) {
-        float r = length(x);
         if (r < 1.0) {
             fallen = true;
             break;
@@ -122,60 +245,82 @@ void main() {
         if (r > Bends / Ball + 0.2 && dot(x, v) > 0.0) {
             break;
         }
-        float stride = clamp(0.07 * r, 0.02, 0.5);
+        float stride = clamp(0.085 * r, 0.02, 1.2);
         float before = dot(x, AXIS);
-        v += -1.5 * h2 * x / pow(r, 5.0) * stride;
+        v += pull * stride / (r * r * r * r * r) * x;
         vec3 y = x + v * stride;
         path += stride * Ball;
         float after = dot(y, AXIS);
         if (before * after < 0.0) {
             vec4 hit = disc(mix(x, y, before / (before - after)), normalize(v));
-            if (path < scene || scene > length(eye)) {
-                glow += through * hit.rgb * hit.a;
-                through *= 1.0 - hit.a * 0.82;
-                if (solid < 0.0 && hit.a > 0.45) {
-                    solid = path;
-                }
+            glow += through * hit.rgb * hit.a;
+            through *= 1.0 - hit.a * 0.82;
+            if (solid < 0.0 && hit.a > 0.45) {
+                solid = path;
             }
         }
         // A thin veil over and under the disc.
-        float out_ = length(y);
-        if (out_ > 2.6 && out_ < DiscEnd) {
-            float over = abs(after) / (0.05 * out_ + 0.05);
-            glow += through * vec3(1.0, 0.55, 0.25) * exp(-over * over) * 0.054 * stride * smoothstep(DiscEnd, 3.0, out_);
+        r = length(y);
+        if (r > 2.6 && r < DiscEnd) {
+            float over = abs(after) / (0.05 * r + 0.05);
+            glow += through * vec3(1.0, 0.55, 0.25) * exp(-over * over) * 0.054 * stride * smoothstep(DiscEnd, 3.0, r);
         }
         x = y;
+        vec3 there = Middle + x * Ball;
+        float far = dot(deeper, there) + ToScreen[3][3];
+        if (!passed) {
+            if (far >= stands) {
+                met = place;
+                found = true;
+                break;
+            }
+            if (far >= middle) {
+                passed = true;
+                clear = camera + way * (far / along);
+                ahead = stands - far;
+                off = clear - there;
+            }
+        } else {
+            since += stride * Ball;
+            if ((i & 1) == 1 && meets(there + off * max(0.0, 1.0 - since / Bends))) {
+                found = true;
+                break;
+            }
+        }
         if (through < 0.02) {
             break;
         }
     }
-    if (scene < path && scene < length(eye) - Ball) {
-        // Something stands before the ball here; only what glows in front of it counts.
-        fallen = false;
-    }
-    vec3 plain = texture(Frame, place).rgb;
     vec3 behind = vec3(0.0);
     if (!fallen) {
         vec3 leaves = normalize(v);
-        vec3 there = Middle + x * Ball + leaves * 24.0;
-        behind = frameTowards(there, plain);
-        vec4 clip = ToScreen * vec4(there, 1.0);
-        // What stands before the hole is not behind it: light that has passed the hole can not come from there.
-        vec2 at = clip.xy / max(clip.w, 0.05) * 0.5 + 0.5;
-        float stands = texture(FrameDepth, clamp(at, 0.0, 1.0)).r;
-        if (clip.w > 0.05 && stands < 1.0 && length(worldAt(clamp(at, 0.0, 1.0), stands) - camera) < length(eye) - 4.0 * Ball) {
-            behind = plain;
+        vec3 there = Middle + x * Ball;
+        float stride = 0.6;
+        for (int i = 0; i < 18 && !found; i++) {
+            there += leaves * stride;
+            since += stride;
+            stride *= 1.35;
+            found = meets(there + off * max(0.0, 1.0 - since / Bends));
         }
-        behind = mix(plain, behind, smoothstep(Bends, Bends * 0.8, sqrt(passes)));
+        if (!found) {
+            // Nothing is there: the sky in that direction. Or it is hidden to the end.
+            vec4 clip = ToScreen * vec4(leaves, 0.0);
+            if (hidden) {
+                met = turnedOver(beside, clipAt(hides) + clip * max(0.0, deepAt(beside) - hidesAt) / max(clip.w, 0.01));
+            } else {
+                met = clip.w < 0.05 ? vec2(-9.0) : onScreen(clip);
+            }
+        }
+        behind = seenAt(met);
     } else if (solid < 0.0) {
         solid = path;
     }
     fragColor = vec4(1.0 - exp(-glow * 1.25) + through * behind, 1.0);
 
-    // Where the ball or the disc is, it has a place in the world for the water and the glass that are drawn after it.
-    gl_FragDepth = depth;
+    // What is drawn after it lies before the plane through its middle, or it is in the picture already. The ball and the disc have a place of their own.
+    gl_FragDepth = min(depth, Plane);
     if (solid > 0.0) {
-        vec4 clip = ToScreen * vec4(camera + way * solid, 1.0);
-        gl_FragDepth = min(depth, clip.z / clip.w * 0.5 + 0.5);
+        vec4 clip = clipAt(camera + way * solid);
+        gl_FragDepth = min(gl_FragDepth, clip.z / clip.w * 0.5 + 0.5);
     }
 }

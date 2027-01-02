@@ -267,7 +267,7 @@ public final class BlackHoleView {
                 float radius = (float) hole.radius(partial);
                 Vector3f middle = hole.middle().subtract(camera).toVector3f();
                 if (bent && seen.size() - at <= BENT_AT_ONCE && middle.lengthSquared() < BENT_WITHIN * BENT_WITHIN) {
-                    HoleShader.draw(event, middle, radius, HoleLook.disc(radius, hole.isLoose()), (level.getGameTime() % 240 + partial) / 20);
+                    HoleShader.draw(event, middle, radius, hole.isLoose(), (level.getGameTime() % 240 + partial) / 20);
                 } else {
                     PLAIN.add(hole);
                     drawBall(middle, radius);

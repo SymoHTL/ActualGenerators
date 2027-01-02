@@ -551,17 +551,100 @@ public final class BlackHoleTests {
         helper.assertTrue(HoleLook.onScreen(toScreen, new Vector3f(40, 0, -12), 3) == null, "one beside the screen is drawn");
         helper.assertTrue(HoleLook.onScreen(toScreen, new Vector3f(0, 0, -1), 3)[2] == 1, "one the camera is in covers the whole screen");
 
-        String shader;
-        try (InputStream in = BlackHoleTests.class.getResourceAsStream("/assets/actualgenerators/shaders/core/black_hole.fsh")) {
-            shader = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException | NullPointerException e) {
-            throw new GameTestAssertException("no shader of a black hole: " + e);
-        }
+        String shader = partOfTheShader("fsh");
         Matcher axis = Pattern.compile("AXIS = normalize\\(vec3\\(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\\)\\)").matcher(shader);
         Matcher begins = Pattern.compile("DISC_BEGINS = ([0-9.]+);").matcher(shader);
         helper.assertTrue(axis.find() && begins.find(), "the shader no longer says how its disc lies and where it begins");
         Vector3f lies = new Vector3f(Float.parseFloat(axis.group(1)), Float.parseFloat(axis.group(2)), Float.parseFloat(axis.group(3))).normalize();
         helper.assertTrue(lies.distance(HoleLook.AXIS) < 1.0e-4F && Float.parseFloat(begins.group(1)) == HoleLook.DISC_BEGINS, "the disc of the shader does not lie as the plain one does");
+        helper.succeed();
+    }
+
+    private static String partOfTheShader(String ending) {
+        try (InputStream in = BlackHoleTests.class.getResourceAsStream("/assets/actualgenerators/shaders/core/black_hole." + ending)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException | NullPointerException e) {
+            throw new GameTestAssertException("no shader of a black hole: " + e);
+        }
+    }
+
+    /** A number that the shader asks for and its list does not name is 0 in it, and nobody says so: with 0 for the plane all water before a hole would be gone. */
+    @GameTest(template = EMPTY)
+    public static void theShaderOfAHoleIsToldAllItAsksFor(GameTestHelper helper) {
+        Set<String> asked = new HashSet<>();
+        for (String part : List.of("fsh", "vsh")) {
+            Matcher uniform = Pattern.compile("(?m)^uniform \\w+ (\\w+);").matcher(partOfTheShader(part));
+            while (uniform.find()) {
+                asked.add(uniform.group(1));
+            }
+        }
+        Set<String> named = new HashSet<>();
+        Matcher name = Pattern.compile("\"name\": \"(\\w+)\"").matcher(partOfTheShader("json"));
+        while (name.find()) {
+            named.add(name.group(1));
+        }
+        helper.assertTrue(asked.contains("Plane") && asked.contains("FrameDepth"), "the shader no longer asks for the plane and the depth of the frame: " + asked);
+        helper.assertValueEqual(named, asked, "what the list of the shader names, and what the shader asks for");
+        helper.succeed();
+    }
+
+    /**
+     * Water and glass behind a hole are drawn a second time, cut off at the plane through its middle: what lies behind it has the depth it always has, to the last few
+     * steps the card can tell apart, and what lies before it is thrown away. In a cell all of the cell lies before the second plane, and hardly more than that.
+     */
+    @GameTest(template = EMPTY)
+    public static void whatLiesBehindAHoleIsCutOffAtItsPlane(GameTestHelper helper) {
+        Random random = new Random(7);
+        int behind = 0;
+        int before = 0;
+        for (int round = 0; round < 400; round++) {
+            // A view between the narrowest and the widest, from 2 to 32 chunks, with the sway of somebody who walks.
+            Matrix4f projection = new Matrix4f().perspective((float) Math.toRadians(30 + random.nextInt(80)), 16 / 9.0F, 0.05F, 128 << random.nextInt(5))
+                    .translate(random.nextFloat() * 0.1F - 0.05F, random.nextFloat() * 0.1F - 0.05F, 0).rotateZ(random.nextFloat() * 0.05F);
+            Matrix4f view = new Matrix4f().rotateX(random.nextFloat() * 3 - 1.5F).rotateY(random.nextFloat() * 7);
+            Matrix4f toScreen = new Matrix4f(projection).mul(view);
+            float far = 0.5F + random.nextFloat() * 47;
+            Vector3f middle = new Matrix4f(view).invert().transformPosition(new Vector3f(far * (random.nextFloat() - 0.5F), far * (random.nextFloat() - 0.5F), -far));
+            float plane = HoleLook.plane(toScreen, middle);
+            float back = HoleLook.planeBehindTheCell(toScreen, middle);
+            helper.assertTrue(plane > 0 && plane < back && back < 1, "a hole " + far + " blocks away lies at " + plane + ", and its cell ends at " + back);
+            for (float[] slice : new float[][]{{plane, 1}, {back, 1}, {plane, back}}) {
+                Matrix4f cut = HoleLook.between(projection, slice[0], slice[1]).mul(view);
+                for (int i = 0; i < 40; i++) {
+                    float deep = far * (float) Math.pow(4, random.nextDouble() * 2 - 1);
+                    Vector3f place = new Matrix4f(view).invert().transformPosition(new Vector3f(deep * (random.nextFloat() - 0.5F), deep * (random.nextFloat() - 0.5F), -deep));
+                    Vector4f at = toScreen.transform(new Vector4f(place, 1));
+                    Vector4f now = cut.transform(new Vector4f(place, 1));
+                    double depth = at.z / (double) at.w * 0.5 + 0.5;
+                    double drawn = now.z / (double) now.w;
+                    if (Math.abs(depth - slice[0]) < 2.0e-6 || Math.abs(depth - slice[1]) < 2.0e-6) {
+                        continue;
+                    }
+                    boolean inside = depth > slice[0] && depth < slice[1];
+                    helper.assertTrue(inside == (drawn >= -1 && drawn <= 1), "what lies " + deep + " blocks away is " + (inside ? "cut off" : "drawn")
+                            + " between the depths " + slice[0] + " and " + slice[1]);
+                    if (inside) {
+                        behind++;
+                        double gets = slice[0] + (slice[1] - slice[0]) * (drawn * 0.5 + 0.5);
+                        helper.assertTrue(Math.abs(gets - depth) < 1.0e-6, "what lies " + deep + " blocks away is drawn at the depth " + gets + " behind a hole, and at " + depth + " else");
+                    } else {
+                        before++;
+                    }
+                }
+            }
+            double deepest = 0;
+            for (int corner = 0; corner < 8; corner++) {
+                Vector4f at = toScreen.transform(new Vector4f(middle.x + ((corner & 1) == 0 ? -2.5F : 2.5F), middle.y + ((corner & 2) == 0 ? -2.5F : 2.5F),
+                        middle.z + ((corner & 4) == 0 ? -2.5F : 2.5F), 1));
+                deepest = Math.max(deepest, at.w);
+            }
+            // The depth of the plane as blocks from the eye.
+            Vector4f ends = new Matrix4f(projection).invert().transform(new Vector4f(0, 0, back * 2 - 1, 1));
+            double reaches = -ends.z / ends.w;
+            helper.assertTrue(Math.abs(reaches - deepest) < 0.02 * deepest, "the cell ends " + deepest + " blocks away, and its second plane is " + reaches + " away");
+        }
+        helper.assertTrue(behind > 5000 && before > 5000, "too few places tried: " + behind + " behind and " + before + " before");
+        helper.assertTrue(HoleLook.plane(new Matrix4f().perspective(1, 1, 0.05F, 500), new Vector3f(0, 0, 1)) == 0, "where the hole is behind the camera not all that is seen lies behind it");
         helper.succeed();
     }
 

@@ -27,11 +27,12 @@ import java.io.IOException;
 
 /**
  * The bent picture of a black hole ({@code shaders/core/black_hole.fsh}): what is behind it, as its light comes round it, and the disc that
- * glows. It is drawn before the game's water and glass, over a copy of everything solid, and leaves the depth of ball and disc behind: glass
- * before it is drawn over it, and water behind it is not.
+ * glows. It is drawn before the game's water and glass, from a copy of everything solid, into which what comes after that and lies behind the
+ * hole is drawn ahead of time ({@link HoleBackdrop}). It leaves the depth of ball and disc behind and, wherever it bends, that of the plane
+ * through its middle: glass before it is drawn over it, and water behind it, which is in the picture already, is not drawn again.
  *
- * <p>Cost, for each hole in sight that is near enough: one copy of the frame with its depth, and for each dot of the part of the screen it
- * bends at most 260 steps. Nothing, not even the memory for the copy, while none is in sight.
+ * <p>Cost, for each hole in sight that is near enough: one copy of the frame with its depth, what {@link HoleBackdrop} says of itself, and for
+ * each dot of the part of the screen it bends at most 260 steps with 130 looks at the depth. Nothing, not even the memory for the copy, while none is in sight.
  */
 final class HoleShader {
     private static final int ALWAYS = GL11.GL_ALWAYS;
@@ -68,17 +69,25 @@ final class HoleShader {
 
     /**
      * @param middle where it is, counted from the camera
+     * @param loose  whether no cell is round it
      * @param clock  seconds, from 0 to 12 and again from 0
      */
-    static void draw(RenderLevelStageEvent event, Vector3f middle, float radius, double disc, float clock) {
+    static void draw(RenderLevelStageEvent event, Vector3f middle, float radius, boolean loose, float clock) {
         ShaderInstance holes = shader;
+        double disc = HoleLook.disc(radius, loose);
         float bends = (float) HoleLook.bends(radius, disc);
         Matrix4f toScreen = new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
         float[] area = HoleLook.onScreen(toScreen, middle, bends);
         if (holes == null || area == null) {
             return;
         }
+        HoleBackdrop.finishTheEntities();
         RenderTarget copy = copyOfTheFrame();
+        float plane = HoleBackdrop.draw(event, copy, toScreen, middle, loose);
+        if (plane == HoleBackdrop.BROKE_OFF) {
+            copy = copyOfTheFrame();
+            plane = HoleBackdrop.NOTHING;
+        }
         float[] fog = RenderSystem.getShaderFogColor();
         holes.setSampler("Frame", copy.getColorTextureId());
         holes.setSampler("FrameDepth", copy.getDepthTextureId());
@@ -90,6 +99,7 @@ final class HoleShader {
         holes.safeGetUniform("Bends").set(bends);
         holes.safeGetUniform("Clock").set(clock);
         holes.safeGetUniform("Beyond").set(fog[0], fog[1], fog[2]);
+        holes.safeGetUniform("Plane").set(plane);
         RenderSystem.setShader(() -> holes);
         RenderSystem.disableBlend();
         RenderSystem.disableCull();
@@ -116,6 +126,8 @@ final class HoleShader {
                 // The depth of two frames is only copied between two of the same kind.
                 frame.enableStencil();
             }
+            // The light comes from between the dots. The depth stays as it is, or there was something between what is near and what is far.
+            frame.setFilterMode(GL11.GL_LINEAR);
         }
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame.frameBufferId);

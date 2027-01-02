@@ -2,10 +2,17 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * When everything we draw into the world is drawn. The one class that knows the stages of a frame.
@@ -27,6 +34,9 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class WorldStages {
+    /** NeoForge's own table: which stage is told of after which layer. */
+    private static @Nullable Map<RenderType, RenderLevelStageEvent.Stage> toldOf;
+
     private WorldStages() {
     }
 
@@ -47,7 +57,7 @@ public final class WorldStages {
 
     /** Everything the world can hide. The lights first: a tank's fluid and a ghost write their depth, and would hide a light behind them. */
     private static void beforeTheGlass(RenderLevelStageEvent event) {
-        // First of all: it bends what it finds, and what is drawn over it lies before it or is hidden by it.
+        // First of all: it bends what it finds and what it draws behind itself ahead of time, and what is drawn over it lies before it or is hidden by it.
         BlackHoleView.render(event);
         TeslaStormRenderer.before(event);
         WorldLight.before(event);
@@ -57,6 +67,45 @@ public final class WorldStages {
             LinkOverlayRenderer.before(event);
             AreaPreviewRenderer.before(event);
             MultiblockPreviewRenderer.before(event);
+        }
+    }
+
+    /**
+     * What of ours lies behind a black hole, once more, into the copy of the frame that its picture is bent from ({@link HoleBackdrop}): the things of
+     * the world, in the order of a frame, and no overlay.
+     *
+     * @param projection what the game draws with, cut off at the hole
+     * @param theGames   what the game draws between our two halves
+     */
+    static void behindAHole(RenderLevelStageEvent event, Matrix4f projection, Runnable theGames) {
+        RenderLevelStageEvent cut = new RenderLevelStageEvent(event.getStage(), event.getLevelRenderer(), null, event.getModelViewMatrix(), projection,
+                event.getRenderTick(), event.getPartialTick(), event.getCamera(), event.getFrustum());
+        TeslaStormRenderer.before(cut);
+        WorldLight.before(cut);
+        StratumTankRenderer.render(cut);
+        theGames.run();
+        TeslaStormRenderer.after(cut);
+        WorldLight.after(cut);
+    }
+
+    /**
+     * Draws a layer of the world that the game draws again later in the frame, without the event that comes with it: whoever draws at its stage, we
+     * or another mod, does so once a frame, and some forget what they drew. The game looks the stage up by the layer, so the entry is
+     * taken out of that table for the time.
+     *
+     * @throws RuntimeException where the table is not to be had
+     */
+    static void untold(RenderType layer, Runnable draws) {
+        if (toldOf == null) {
+            toldOf = ObfuscationReflectionHelper.getPrivateValue(RenderLevelStageEvent.Stage.class, null, "RENDER_TYPE_STAGES");
+        }
+        RenderLevelStageEvent.Stage stage = Objects.requireNonNull(toldOf, "no table of the stages").remove(layer);
+        try {
+            draws.run();
+        } finally {
+            if (stage != null) {
+                toldOf.put(layer, stage);
+            }
         }
     }
 
