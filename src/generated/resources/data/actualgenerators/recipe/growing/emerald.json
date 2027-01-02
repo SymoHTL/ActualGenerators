@@ -3,7 +3,7 @@
   "fluid_ingredients": [
     {
       "amount": 250,
-      "tag": "c:brine"
+      "tag": "actualgenerators:thermal_brine"
     }
   ],
   "ingredients": [

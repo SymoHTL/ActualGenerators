@@ -86,7 +86,7 @@ public final class MultiblockPlan {
      * @param factor  what a generator's rating is multiplied by, or the FE one item is worth
      * @param share   how much of what it makes an operation gives on the average: under one for an ore a
      *                Drilling Rig brings up beside the others of its chunk, over one for the bonus of a crusher that
-     *                knows its material
+     *                knows its material where that is no ore
      * @param beam    the speed a collision asks for, in TeV; nought for every other machine
      * @param outcome what a collision comes to
      */
@@ -443,9 +443,9 @@ public final class MultiblockPlan {
                 recipe.ticks(), recipe.heat(), 0);
     }
 
-    /** As a crusher that knows the material does it, with the bonus it shakes loose on the average. */
+    /** As a crusher that knows the material does it: an ore in less time, all else with the bonus it shakes loose on the average. */
     public static Choice choice(CrushingRecipe recipe) {
-        double bonus = ResonanceCrusherBlockEntity.bonusChance() / Math.max(1, recipe.result().getCount());
+        double bonus = recipe.ore() ? 0 : ResonanceCrusherBlockEntity.bonusChance() / Math.max(1, recipe.result().getCount());
         return new Choice("", streams(recipe.ingredients(), List.of(), List.of(recipe.result()), List.of()),
                 ResonanceCrusherBlockEntity.knownTicks(recipe), 0, 0, 1 + bonus, 0, ChemicalRecipe.Outcome.ITEMS);
     }

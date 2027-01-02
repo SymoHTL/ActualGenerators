@@ -29,8 +29,8 @@ get the block back.
 </GameScene>
 <Facts id="corrosion_cell">
   <Fact label="Output" of="corrosion_cell.energyPerTick" unit="FE/t" />
-  <Fact label="Time per block" of="corrosion_cell.ticksPerStage" unit="ticks" />
-  <Fact label="Energy per block" of="corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />
+  <Fact label="Time per full block" of="corrosion_cell.ticksPerStage" unit="ticks" />
+  <Fact label="Energy per full block" of="corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />
   <Fact label="Energy buffer" of="corrosion_cell.capacity" unit="FE" />
   <Fact label="Transfer" of="corrosion_cell.transferRate" unit="FE/t" />
 </Facts>
@@ -47,8 +47,11 @@ A new block can go through the cell three times:
 2. Exposed Copper to Weathered Copper
 3. Weathered Copper to Oxidized Copper
 
-All three stages together generate
+All three stages of a Block of Copper together generate
 <Number of="3 * corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />.
+
+Blocks that contain less copper take less time and generate less energy. For example, 4 Cut Copper generate as much as
+1 Block of Copper. Slabs, stairs, grates, bulbs, doors and trapdoors also generate less.
 
 ## Upgrades
 

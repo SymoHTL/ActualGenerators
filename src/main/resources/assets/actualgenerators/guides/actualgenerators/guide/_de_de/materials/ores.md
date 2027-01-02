@@ -31,7 +31,7 @@ item_ids:
 item_sections:
   drops: [raw_lead, raw_nickel, raw_silver, raw_wolframite, raw_bauxite, raw_lead_block, raw_nickel_block,
     raw_silver_block, raw_wolframite_block, raw_bauxite_block, salt, salt_block]
-translated_from: "72db022d"
+translated_from: "8b093344"
 ---
 
 # Erze
@@ -98,8 +98,8 @@ Erze entstehen nur in neuen Chunks. Reise in einer bestehenden Welt in ein Gebie
 Erze lassen ihr Rohmetall fallen, Steinsalz lässt <ItemLink id="salt" /> fallen. Die Verzauberung Glück erhöht die
 Menge. Mit Behutsamkeit bekommst du den Block selbst.
 
-Der <ItemLink id="resonance_crusher" /> macht aus jedem Erz oder Rohmetall 2 Staub. Aus jedem Block Steinsalz macht er 2
-Salz.
+Der <ItemLink id="resonance_crusher" /> macht aus 3 Rohmetallen 4 Staub. Aus Kupfererz macht er 5 Staub, aus
+jedem anderen Metallerz 2 Staub. Aus jedem Block Steinsalz macht er 2 Salz.
 
 Die <ItemLink id="refinery" /> kann Salz auch aus Wasser herstellen.
 
@@ -108,5 +108,5 @@ Neun Rohmetalle ergeben einen Block, und neun Salz ergeben einen Salzblock.
 ## Siehe auch
 
 - [Metalle und Stäube](metals.md)
-- [Erze verdoppeln](../tutorials/ore-processing.md)
+- [Mehr Barren aus Erzen](../tutorials/ore-processing.md)
 - [Bohranlage](../multiblocks/drilling-rig.md)

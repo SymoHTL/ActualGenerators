@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.hole.CellShape;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.SlotList;
@@ -35,7 +36,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -740,15 +740,12 @@ public final class HatchIntakeTests {
     public static void containmentCellPullsOnlyWhatItUses(GameTestHelper helper) {
         HoleRigs.Place place = HoleRigs.Place.at(helper, -81_000, -81_600);
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-puller");
-        BlockPos at = place.middle().offset(1, -2, -2);
+        BlockPos at = CellShape.food(place.middle(), Direction.NORTH);
         ForeignInventories.DeepSlots drawer = drawer(new ItemStack(ModItems.EXOTIC_MATTER.get()), new ItemStack(Items.DIRT));
         double[] size = new double[1];
         helper.startSequence()
                 .thenExecute(() -> HoleRigs.close(helper, place, 30, Direction.NORTH))
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
-                    helper.assertTrue(HoleRigs.letIn(player, at, new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction(),
-                            "the rig: a hatch goes in");
                     ForeignInventories.install(helper, at.north().subtract(helper.absolutePos(BlockPos.ZERO)), drawer);
                     ((HatchBlockEntity) level.getBlockEntity(at)).setAuto(true);
                     size[0] = HoleRigs.cell(level, place, Direction.NORTH).mass().size();

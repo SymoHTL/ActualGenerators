@@ -1,10 +1,13 @@
 {
   "type": "actualgenerators:crushing",
+  "count": 3,
   "ingredient": {
     "tag": "c:raw_materials/tungsten"
   },
+  "ore": true,
   "result": {
-    "count": 2,
+    "count": 4,
     "id": "actualgenerators:tungsten_dust"
-  }
+  },
+  "ticks": 200
 }

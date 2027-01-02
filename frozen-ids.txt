@@ -302,6 +302,7 @@ config server resonance_crusher.energyTier int
 config server resonance_crusher.ticksPerOperation int
 config server resonance_crusher.transferRate int
 config server resonance_crusher.tunedBonusPermille int
+config server resonance_crusher.tunedOreSavingPermille int
 config server silver_flux_crystal.capacity long
 config server silver_flux_crystal.transferRate int
 config server spawner_siphon.capacity long
@@ -422,6 +423,7 @@ minecraft:block actualgenerators:liquid_experience
 minecraft:block actualgenerators:logic_pad
 minecraft:block actualgenerators:lonsdaleite_block
 minecraft:block actualgenerators:machine_casing
+minecraft:block actualgenerators:magnet_coil
 minecraft:block actualgenerators:netherite_energy_input_hatch
 minecraft:block actualgenerators:netherite_energy_output_hatch
 minecraft:block actualgenerators:netherite_fluid_input_hatch
@@ -566,7 +568,9 @@ minecraft:item actualgenerators:compressed_diamond
 minecraft:item actualgenerators:config_card
 minecraft:item actualgenerators:constantan_heating_coil
 minecraft:item actualgenerators:constantan_ingot
+minecraft:item actualgenerators:containment_base
 minecraft:item actualgenerators:containment_cell
+minecraft:item actualgenerators:containment_projector
 minecraft:item actualgenerators:copper_dust
 minecraft:item actualgenerators:copper_heating_coil
 minecraft:item actualgenerators:corium_bucket
@@ -667,6 +671,7 @@ minecraft:item actualgenerators:lonsdaleite_block
 minecraft:item actualgenerators:lonsdaleite_nugget
 minecraft:item actualgenerators:machine_casing
 minecraft:item actualgenerators:magnet
+minecraft:item actualgenerators:magnet_coil
 minecraft:item actualgenerators:magnet_module
 minecraft:item actualgenerators:netherite_energy_input_hatch
 minecraft:item actualgenerators:netherite_energy_output_hatch
@@ -1335,6 +1340,8 @@ state actualgenerators:logic_pad west=false
 state actualgenerators:logic_pad west=true
 state actualgenerators:machine_casing formed=false
 state actualgenerators:machine_casing formed=true
+state actualgenerators:magnet_coil formed=false
+state actualgenerators:magnet_coil formed=true
 state actualgenerators:netherite_energy_input_hatch facing=east
 state actualgenerators:netherite_energy_input_hatch facing=north
 state actualgenerators:netherite_energy_input_hatch facing=south

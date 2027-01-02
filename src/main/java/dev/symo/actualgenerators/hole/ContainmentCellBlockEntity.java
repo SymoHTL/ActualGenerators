@@ -4,6 +4,7 @@ import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -58,13 +59,14 @@ import java.util.stream.Stream;
  * <p>It comes charged and holds no more than that; nothing ever gets any of it out again.
  *
  * <p>It works for as long as its chunk does, whoever is near. Cost a tick while it holds one: one look for what is in the 27 blocks inside,
- * and its four redstone hatches, each told its signal only when that is another one. A client that has the chunk is told the size twice in a
+ * its three redstone hatches and itself, each told its signal only when that is another one, and its four item hatches looked through. A client that has the chunk is told the size twice in a
  * second while it changes, and nobody where nobody has it.
  */
 public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider, Hole {
     private static final String KEY_HOLE = "Hole";
     private static final String KEY_HOLE_OWNER = "HoleOwner";
     private static final String KEY_STRAIN = "Strain";
+    private static final String KEY_EMITTED = "Emitted";
 
     /** How near to its middle something in the cell has to get to be eaten, in blocks. */
     private static final double TOUCHES = 1.2;
@@ -83,6 +85,8 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
     private @Nullable UUID holeOwner;
     /** Ticks it has been cracking for, less what has healed since. */
     private int strain;
+    /** The signal the blocks around its front were told last. */
+    private int emitted;
 
     @NotSaved("set by the look that finds the box gone, and done with in the same tick")
     private boolean comesDown;
@@ -158,6 +162,18 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
             case FLOOR, PROJECTOR, FIELD -> Requirement.SPECIAL;
             case INSIDE -> Requirement.INTERIOR;
         };
+    }
+
+    /** Each hatch is where it came: another one in its place would be one somebody has taken apart. */
+    @Override
+    protected boolean isWallAt(BlockPos min, BlockPos max, BlockPos pos, BlockState state) {
+        return state.is(CellShape.block(middlePos(), facing(getBlockState()), pos).getBlock());
+    }
+
+    @Override
+    public @Nullable Block wantedAt(BlockPos min, BlockPos max, BlockPos pos) {
+        return CellShape.at(min, pos) == CellShape.Part.EDGE ? CellShape.block(middlePos(), facing(getBlockState()), pos).getBlock()
+                : super.wantedAt(min, max, pos);
     }
 
     @Override
@@ -344,6 +360,22 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
         return mode == HatchSignal.SIZE ? signal() : super.report(mode);
     }
 
+    @Override
+    public void refreshSignals() {
+        super.refreshSignals();
+        int now = signal();
+        if (emitted != now && level instanceof ServerLevel server) {
+            emitted = now;
+            setChanged();
+            LiveChunks.tellAroundNowOrLater(server, worldPosition, getBlockState().getBlock());
+        }
+    }
+
+    /** The signal its front gives off on every side, as the redstone hatch in each other side does. */
+    public int emitted() {
+        return emitted;
+    }
+
     /** For how many ticks what is in it lasts with no power coming; the most an int holds where it takes none. */
     @Override
     public int ticksLeft() {
@@ -363,10 +395,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
             if (strain > 0) {
                 return Halt.TOO_LARGE;
             }
-            if (runningOut) {
-                return hasHatch(HatchKind.ENERGY, HatchDirection.INPUT) ? Halt.NO_POWER : Halt.NO_ENERGY_HATCH;
-            }
-            return Halt.NONE;
+            return runningOut ? Halt.NO_POWER : Halt.NONE;
         }
         return super.halt();
     }
@@ -422,7 +451,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
             mass = null;
             strain = 0;
             told();
-            return false;
+            return stop(Halt.NO_HOLE);
         }
         if (isCracking(level, now)) {
             breakOut(level);
@@ -498,7 +527,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
         mass.feed(eaten);
     }
 
-    /** Not while one structure follows the other: a hatch let into a cell makes another one of it, which is as whole as the last. */
+    /** Not while one structure follows the other: a look at a cell that is whole finds another one, which is as whole as the last. */
     @Override
     protected void onStructureChanged() {
         if (structure() == null && level instanceof ServerLevel server) {
@@ -578,6 +607,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
             tag.put(KEY_HOLE, mass.save(level != null ? level.random : RandomSource.create()));
         }
         tag.putInt(KEY_STRAIN, strain);
+        tag.putInt(KEY_EMITTED, emitted);
         if (holeOwner != null) {
             tag.putUUID(KEY_HOLE_OWNER, holeOwner);
         }
@@ -589,6 +619,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
         mass = tag.contains(KEY_HOLE, Tag.TAG_COMPOUND) ? HoleMass.load(tag.getCompound(KEY_HOLE)) : null;
         holeOwner = tag.hasUUID(KEY_HOLE_OWNER) ? tag.getUUID(KEY_HOLE_OWNER) : null;
         strain = Math.clamp(tag.getInt(KEY_STRAIN), 0, ServerConfig.valueOr(ServerConfig.CELL_BREAK_TICKS, 200));
+        emitted = Math.clamp(tag.getInt(KEY_EMITTED), 0, 15);
         if (level != null && level.isClientSide) {
             if (mass != null) {
                 BlackHoles.isThere(level, this);

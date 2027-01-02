@@ -1,10 +1,13 @@
 {
   "type": "actualgenerators:crushing",
+  "count": 3,
   "ingredient": {
     "tag": "c:raw_materials/iron"
   },
+  "ore": true,
   "result": {
-    "count": 2,
+    "count": 4,
     "id": "actualgenerators:iron_dust"
-  }
+  },
+  "ticks": 200
 }

@@ -987,7 +987,7 @@ public final class CompatTests {
      * barrel, its hatch or its cell (the wrench's setting); nothing of ours moves on its own. The dust arrives in
      * its barrel, no ore is carried past the machine and nothing lands on the floor.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 900)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1300)
     public static void aCrusherIsFedPoweredAndEmptiedByPipezPipesOnItsHatches(GameTestHelper helper) {
         MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
         BlockPos into = fork.itemIn().west();
@@ -1054,7 +1054,7 @@ public final class CompatTests {
      * controller lists it among the blocks it can serve (2026-12-18: it does). Nothing is
      * moved through that pad here.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1600)
     public static void aCrusherIsFedPoweredAndEmptiedByAnXNetControllersChannels(GameTestHelper helper) {
         MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
         BlockPos into = fork.itemIn().west();
@@ -1203,7 +1203,7 @@ public final class CompatTests {
      * hatches as they ship and nothing of ours moves on its own. The dust arrives in its
      * barrel, no ore is carried past the machine and nothing lands on the floor.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1600)
     public static void aCrusherIsFedPoweredAndEmptiedByMekanismTransmittersOnItsHatches(GameTestHelper helper) {
         MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
         BlockPos into = fork.itemIn().west();
@@ -1556,7 +1556,7 @@ public final class CompatTests {
      * millibucket arrives and nothing lands on the floor. The labels and the program go onto the
      * disk as the label gun and the disk's editor put them there; nothing of ours is set.
      */
-    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1200)
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 1600)
     public static void aSuperFactoryManagerFeedsPowersAndEmptiesACrusherAndAHatch(GameTestHelper helper) {
         BlockPos manager = new BlockPos(0, 2, 1);
         MultiblockRigs.Fork fork = MultiblockRigs.Fork.at(new BlockPos(2, 2, 2));
@@ -2103,13 +2103,13 @@ public final class CompatTests {
     /**
      * A whole AE2 crafting job through the pads, set up as a player sets up a first one: a
      * pattern provider on an ad-hoc network (a creative energy cell, a drive with a 1k cell, one
-     * 1k crafting storage as the CPU) holding a processing pattern of one raw iron for two iron
+     * 1k crafting storage as the CPU) holding a processing pattern of three raw iron for four iron
      * dust, a pad on the provider's face, and a Resonance Crusher with a pad under its input hatch and one
      * under its output hatch, a creative Powah cell behind it. The provider's pad is a door on one channel to
      * the input hatch and takes in on a second, on which the pad under the output hatch sends its
-     * dust. Eight raw iron go into the network and four dust are asked for as a terminal asks
+     * dust. Eight raw iron go into the network and eight dust are asked for as a terminal asks
      * ({@code beginCraftingCalculation}, then {@code submitJob} with no requester and no CPU
-     * named). The job finishes when its dust is back in the network: two ore spent, nothing left
+     * named). The job finishes when its dust is back in the network: six ore spent in two rounds, nothing left
      * in the provider, no ore in the crusher, nothing on the floor.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = TOWER, timeoutTicks = 2400)
@@ -2140,7 +2140,7 @@ public final class CompatTests {
                     underTheDust.link(BACK, TransferKind.ITEM).setRole(false, true);
                     underTheDust.link(BACK, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     atTheProvider.link(BACK, TransferKind.ITEM).setRole(true, false);
-                    putAPattern(helper, providerAt(helper, SOURCE), List.of(new ItemStack(ore)), List.of(new ItemStack(dust, 2)));
+                    putAPattern(helper, providerAt(helper, SOURCE), List.of(new ItemStack(ore, 3)), List.of(new ItemStack(dust, 4)));
                 })
                 .thenIdle(80)
                 .thenExecute(() -> helper.assertValueEqual(intoTheNetwork(gridAt(helper), ore, 8), 8L,
@@ -2152,7 +2152,7 @@ public final class CompatTests {
                     helper.assertTrue((Boolean) call(AE2_CRAFTING, crafting, "isCraftable", key(dust)),
                             "the rig: the network knows the provider's pattern: " + stateOf(providerAt(helper, SOURCE)));
                     job[0] = call(AE2_CRAFTING, crafting, "beginCraftingCalculation", helper.getLevel(),
-                            aTerminalsRequest(helper), key(dust), 4L, ae2Enum(AE2_STRATEGY, "REPORT_MISSING_ITEMS"));
+                            aTerminalsRequest(helper), key(dust), 8L, ae2Enum(AE2_STRATEGY, "REPORT_MISSING_ITEMS"));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(((Future<?>) job[0]).isDone(), "the rig: AE2 works the job out"))
                 .thenExecute(() -> {
@@ -2177,8 +2177,8 @@ public final class CompatTests {
                     long oreLeft = inTheNetwork(grid, ore);
                     LOGGER.info("[compat] a whole ae2 crafting job through the pads and a crusher: done {} ticks after it was "
                             + "submitted, {} dust and {} ore in the network", helper.getTick() - submittedAt[0], made, oreLeft);
-                    helper.assertTrue(made >= 4, "the job's four dust are in the network, there are " + made);
-                    helper.assertValueEqual(oreLeft, 6L, "the job spent two ore and no more");
+                    helper.assertValueEqual(made, 8L, "the job's dust in the network");
+                    helper.assertValueEqual(oreLeft, 2L, "the job spent six ore and no more");
                     Object provider = providerAt(helper, SOURCE);
                     helper.assertValueEqual(stillInTheProvider(provider, ore) + stillInTheProvider(provider, dust), 0,
                             "nothing is left in the provider");

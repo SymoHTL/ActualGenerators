@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "actualgenerators:energy_input_hatch"
+    },
+    "I": {
+      "item": "actualgenerators:item_input_hatch"
+    },
+    "P": {
+      "item": "actualgenerators:containment_projector"
+    },
+    "R": {
+      "item": "actualgenerators:redstone_hatch"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    "PXP",
+    "XXX",
+    "ERI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:containment_base"
+  }
+}

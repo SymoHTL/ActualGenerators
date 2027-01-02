@@ -25,9 +25,9 @@ import java.util.Locale;
  */
 public final class ExtremeCrushers extends ExtremeBuild {
     public static final String CRUSHERS = "extreme_crushers";
-    /** Ores it takes at once with every Stack Upgrade, and the ticks that takes with every Speed and Overclock Upgrade once they are warm. */
+    /** Ores it takes at once with every Stack Upgrade, and the ticks an ore it knows takes with every Speed and Overclock Upgrade once they are warm. */
     static final int BATCH = 1_575;
-    static final int TICKS = 12;
+    static final int TICKS = 9;
 
     private static final int DUST = 1;
     private static final int ORES = 2;

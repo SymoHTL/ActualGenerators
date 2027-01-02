@@ -484,8 +484,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private int intakeBuiltFor;
 
     /**
-     * Whether a player builds it of its blocks. One that comes as a single item has no Build and no Resize tab and no hologram, and no plan
-     * in the recipe viewer's calculator.
+     * Whether a player builds it of its blocks. One that comes as a single item has no Build and no Resize tab and no hologram, no plan
+     * in the recipe viewer's calculator, and every hatch it will ever have ({@link ComesWhole}).
      */
     public boolean isBuiltOfBlocks() {
         return true;
@@ -1640,7 +1640,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private boolean alreadyRight(BlockPos min, BlockPos max, BlockPos pos, BlockState there) {
         return switch (requirementAt(min, max, pos)) {
             // As the box is looked at: a controller in its wall keeps it from standing.
-            case SHELL -> isWall(there);
+            case SHELL -> isWallAt(min, max, pos, there);
             case SPECIAL -> specialAccepts(min, max, pos, there);
             case INTERIOR, FREE -> true;
         };
@@ -2033,7 +2033,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos, Block hatch) {
         return standingAt(level, pos, (controller, need) -> need == Requirement.SPECIAL
                 || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))
-                || need == Requirement.SHELL && !controller.takesInItsWall(hatch));
+                || need == Requirement.SHELL && !controller.letsIn(hatch));
     }
 
     /** The same for a block that may go round a band and nowhere else: the controller that stands there and does not take it. */
@@ -2227,7 +2227,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             case FREE -> true;
             case INTERIOR -> interiorAccepts(pos, state);
             case SPECIAL -> specialAccepts(min, max, pos, state);
-            case SHELL -> isWall(state);
+            case SHELL -> isWallAt(min, max, pos, state);
         };
     }
 
@@ -2392,6 +2392,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** Casing, or a hatch or an add-on this machine takes: what a wall is whole with. */
     protected final boolean isWall(BlockState state) {
         return isCasing(state) || takesInItsWall(state.getBlock());
+    }
+
+    /** Whether the wall is whole with this block at this place of it. */
+    protected boolean isWallAt(BlockPos min, BlockPos max, BlockPos pos, BlockState state) {
+        return isWall(state);
+    }
+
+    /** Whether a player may put this hatch or add-on into its wall. */
+    public final boolean letsIn(Block held) {
+        return isBuiltOfBlocks() && takesInItsWall(held);
     }
 
     /** Whether this is a hatch or an add-on, and one that may stand in this machine's wall where a casing would. */

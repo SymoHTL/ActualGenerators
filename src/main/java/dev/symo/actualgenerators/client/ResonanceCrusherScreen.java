@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Inventory;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The crusher's window: a controller's, and a bar that says why a first run is slow. */
+/** The crusher's window: a controller's, and a bar that says why a first run is slow and what it was good for. */
 public class ResonanceCrusherScreen extends MultiblockScreen<ResonanceCrusherMenu> {
 
     public ResonanceCrusherScreen(ResonanceCrusherMenu menu, Inventory playerInventory, Component title) {
@@ -19,8 +19,9 @@ public class ResonanceCrusherScreen extends MultiblockScreen<ResonanceCrusherMen
     @Override
     protected List<Component> progressTooltip() {
         List<Component> lines = new ArrayList<>(super.progressTooltip());
-        if (menu.frequency() > 0 && !menu.isTuned()) {
-            lines.add(Component.translatable("gui.actualgenerators.crusher.calibrating.hint").withStyle(ChatFormatting.GRAY));
+        Component tuning = menu.whatTuningDoes();
+        if (tuning != null) {
+            lines.add(tuning.copy().withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }

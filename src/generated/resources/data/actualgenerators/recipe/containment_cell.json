@@ -2,20 +2,17 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
+    "B": {
+      "item": "actualgenerators:containment_base"
+    },
     "D": {
-      "tag": "c:ingots/darmstadtium"
-    },
-    "M": {
-      "item": "actualgenerators:beam_magnet"
-    },
-    "X": {
-      "item": "actualgenerators:extreme_temperature_casing"
+      "tag": "c:storage_blocks/darmstadtium"
     }
   },
   "pattern": [
-    "MXM",
-    "XDX",
-    "MXM"
+    " B ",
+    "BDB",
+    " B "
   ],
   "result": {
     "count": 1,

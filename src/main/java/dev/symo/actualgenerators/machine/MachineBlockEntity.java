@@ -412,13 +412,22 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      */
     protected final int burn(long due, int baseTicks, int progress) {
         int share = tickOf(baseTicks);
+        return burn(due, share, progress, progress % share != 0);
+    }
+
+    /**
+     * The same where a tick does {@code share} of the operation, more than a whole one where it is over within the tick.
+     *
+     * @param exact whether the last tick pays for what is left of the operation alone
+     */
+    protected final int burn(long due, long share, int progress, boolean exact) {
         int left = WHOLE_OPERATION - progress;
-        if (left < share && progress % share != 0) {
+        if (left < share && exact) {
             due = Math.max(1, (long) (due * ((double) left / share)));
             share = left;
         }
         long made = make(due);
-        return made >= due ? share : (int) Math.ceil(share * ((double) made / due));
+        return (int) (made >= due ? share : Math.ceil(share * ((double) made / due)));
     }
 
     /** FE the machine's own work took, where {@link #pay} does not fit: out of the buffer and into the figure. Returns what was spent. */

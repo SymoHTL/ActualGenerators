@@ -26,7 +26,8 @@ Wolframite uses the `tungsten` tags, and bauxite uses the `aluminum` tags.
 The fluid tags are `c:ethanol`, `c:ethylene`, `c:brine` and `c:experience`. Liquid Experience is worth
 <Number of="arc_pylon.experienceMillibuckets" unit="mB">20 mB</Number> per experience point.
 
-The recipe for Thermal Sludge, and with it Corium, does not use `c:brine`. It uses `actualgenerators:thermal_brine`.
+The recipes for Thermal Sludge, Diamonds, Emeralds and Lapis Lazuli do not use `c:brine`. They use
+`actualgenerators:thermal_brine`.
 
 ## Tags That Change Machines
 
@@ -49,7 +50,7 @@ These tags start with `actualgenerators:`.
 | `compressed_diamond`, `double_compressed_diamond`, `triple_compressed_diamond` (items) | Blocks that count as the Compressed Diamonds of this mod in every recipe. By default, those of AllTheCompressed, Compressed Blocks and Compressium. Add a block only if it is packed from nine of the step before. |
 | `blast_fuel` (items) | Fuel for the Crude Blast Furnace. The item also needs a burn time. |
 | `endless_in_large_pools` (fluids) | Fluids a Pump can take from a large pool without removing it. By default, water and lava. |
-| `thermal_brine` (fluids) | Brines that the Refinery turns into Thermal Sludge. By default, only the Thermal Brine of this mod. |
+| `thermal_brine` (fluids) | Brines for Thermal Sludge, and for Diamonds, Emeralds and Lapis Lazuli in the Growth Chamber. By default, only the Thermal Brine of this mod. |
 | `purified` (effects) | Effects that the Purification Module removes |
 | `black_hole_immune` (entities) | Entities that a black hole does not pull or destroy |
 

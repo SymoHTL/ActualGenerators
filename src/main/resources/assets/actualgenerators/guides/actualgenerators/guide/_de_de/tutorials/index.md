@@ -3,7 +3,7 @@ navigation:
   title: Anleitungen
   icon: minecraft:book
   position: 20
-translated_from: "81517314"
+translated_from: "02eb592f"
 ---
 
 # Anleitungen
@@ -30,7 +30,7 @@ Jede Anleitung zeigt eine komplette Anlage, die du Schritt für Schritt nachbaue
 
 ## Farmen und Rohstoffe
 
-- [Erze verdoppeln](ore-processing.md)
+- [Mehr Barren aus Erzen](ore-processing.md)
 - [Eine Wand aus Maschinen](machine-wall.md): Kopiere Einstellungen und Upgrades auf viele Maschinen auf einmal.
 - [Eine automatische Farm](crop-farm.md)
 - [Eine Mobfarm](mob-farm.md)

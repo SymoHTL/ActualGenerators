@@ -19,7 +19,7 @@ Sizes are width × height × depth. Larger sizes have a larger batch size. The b
 | Multiblock | What it does | Sizes |
 |---|---|---|
 | [Crude Blast Furnace](crude-blast-furnace.md) | Makes steel and smelts items with coal | 3×<Number of="crude_blast_furnace.minHeight" />×3, 3×<Number of="crude_blast_furnace.maxHeight" />×3 |
-| [Resonance Crusher](resonance-crusher.md) | Doubles your ores | 3×4×1, 5×7×1, 7×11×3 |
+| [Resonance Crusher](resonance-crusher.md) | Makes more ingots from your ores | 3×4×1, 5×7×1, 7×11×3 |
 | [Electric Blast Furnace](electric-blast-furnace.md) | Makes steel, silicon, constantan, aluminum and tungsten, and smelts items | 3×5×3, 5×7×5, 7×9×7 |
 | [Refinery](refinery.md) | Separates Thermal Brine and makes ethanol and ethylene | 3×7×3, 5×9×5, 7×11×7 |
 | [Chemical Reactor](chemical-reactor.md) | Makes polymer, circuit boards, Corium and Drilling Mud | 3×3×3, 5×5×5, 7×7×7 |

@@ -6,7 +6,6 @@ import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.hole.CellShape;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
@@ -300,15 +299,12 @@ public class ModGuideStructureProvider implements DataProvider {
         return structure;
     }
 
-    /** A Containment Cell as its item lays it, and a hatch for power and one for things in the edge of its base. */
+    /** A Containment Cell as its item lays it. */
     private static Structure cell() {
         Structure structure = new Structure(CellShape.SIZE, CellShape.SIZE, CellShape.SIZE);
         BlockPos middle = new BlockPos(CellShape.HALF, CellShape.HALF, CellShape.HALF);
-        Map<BlockPos, BlockState> hatches = Map.of(
-                new BlockPos(0, 0, 1), formed(ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get()).setValue(HatchBlock.FACING, Direction.WEST),
-                new BlockPos(3, 0, 0), formed(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get()));
         for (BlockPos at : BlockPos.betweenClosed(0, 0, 0, CellShape.SIZE - 1, CellShape.SIZE - 1, CellShape.SIZE - 1)) {
-            BlockState state = hatches.getOrDefault(at, CellShape.block(middle, Direction.NORTH, at.immutable()));
+            BlockState state = CellShape.block(middle, Direction.NORTH, at);
             if (!state.isAir()) {
                 structure.put(at.getX(), at.getY(), at.getZ(), state.hasProperty(MultiblockCasingBlock.FORMED) ? state.setValue(MultiblockCasingBlock.FORMED, true) : state);
             }

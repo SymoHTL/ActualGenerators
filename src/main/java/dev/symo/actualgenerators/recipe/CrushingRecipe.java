@@ -31,8 +31,11 @@ import java.util.List;
  *
  * <p>{@code ticks} is the one timing a recipe may set for itself, because a block of cobble is not
  * an iron ore; zero means "whatever the config says".
+ *
+ * <p>{@code ore} says what a tuned crusher is good for here. An ore gives the same every time, and is done in less time
+ * and so for less FE; of everything else now and then one more comes loose.
  */
-public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result, int ticks)
+public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result, int ticks, boolean ore)
         implements Recipe<SingleRecipeInput> {
     private static final int LOWEST = 100;
     private static final int SPAN = 900;
@@ -107,7 +110,8 @@ public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result,
                 Ingredient.CODEC_NONEMPTY.fieldOf("ingredient").forGetter(CrushingRecipe::input),
                 ExtraCodecs.POSITIVE_INT.optionalFieldOf("count", 1).forGetter(CrushingRecipe::inputCount),
                 ItemStack.CODEC.fieldOf("result").forGetter(CrushingRecipe::result),
-                Codec.INT.optionalFieldOf("ticks", 0).forGetter(CrushingRecipe::ticks)
+                Codec.INT.optionalFieldOf("ticks", 0).forGetter(CrushingRecipe::ticks),
+                Codec.BOOL.optionalFieldOf("ore", false).forGetter(CrushingRecipe::ore)
         ).apply(instance, CrushingRecipe::new));
 
         private static final StreamCodec<RegistryFriendlyByteBuf, CrushingRecipe> STREAM_CODEC =
@@ -116,6 +120,7 @@ public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result,
                         ByteBufCodecs.VAR_INT, CrushingRecipe::inputCount,
                         ItemStack.STREAM_CODEC, CrushingRecipe::result,
                         ByteBufCodecs.VAR_INT, CrushingRecipe::ticks,
+                        ByteBufCodecs.BOOL, CrushingRecipe::ore,
                         CrushingRecipe::new);
 
         @Override

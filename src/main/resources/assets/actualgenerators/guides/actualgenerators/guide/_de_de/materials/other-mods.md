@@ -4,7 +4,7 @@ navigation:
   parent: materials/index.md
   icon: minecraft:raw_iron
   position: 40
-translated_from: "299e1282"
+translated_from: "11a5dbdd"
 ---
 
 # Metalle anderer Mods
@@ -28,7 +28,8 @@ Wolframiterz zählt als Wolframerz, und Bauxiterz zählt als Aluminiumerz.
 
 Rezepte mit <ItemLink id="polymer" />, <ItemLink id="circuit_board" />n, <ItemLink id="lithium_carbonate" /> oder
 <ItemLink id="calcite_blend" /> nehmen nur die Items dieser Mod an. Thermalschlamm, aus dem Corium entsteht, lässt sich
-nur aus der Thermalsole dieser Mod herstellen.
+nur aus der Thermalsole dieser Mod herstellen. Auch Diamanten, Smaragde und Lapislazuli in der Kristallzuchtkammer
+benötigen sie.
 
 ## Tipps
 

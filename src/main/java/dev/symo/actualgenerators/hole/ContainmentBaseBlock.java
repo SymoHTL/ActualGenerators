@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 import java.util.Properties;
 
-/** The base of a Containment Cell: magnets round its edge, where a hatch may take the place of one, and dark plates for a floor. */
+/** The base of a Containment Cell: dark plates for its floor. The magnets of its edge show on what has the hatches in it. */
 public class ContainmentBaseBlock extends MultiblockCasingBlock implements CellPart {
     public static final BooleanProperty EDGE = BooleanProperty.create("edge");
     /** What a hatch beside one is rimmed as: a magnet. */

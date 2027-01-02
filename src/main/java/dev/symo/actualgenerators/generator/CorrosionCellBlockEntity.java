@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
+import dev.symo.actualgenerators.recipe.OxidizableShare;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -46,6 +47,10 @@ import java.util.function.Consumer;
  * hardcoded list, so every vanilla copper variant works, and so does any copper another mod or
  * a datapack adds. Waxed copper has no entry there and is rejected for free — which is exactly
  * right, since wax is what stops the reaction.
+ *
+ * <p>A block with less copper in it than a full one lasts for its share of the time and pays as much less
+ * ({@link OxidizableShare}): a stonecutter makes four Cut Copper out of one Block of Copper, and each of them
+ * paid what the block would have.
  */
 public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements MenuProvider {
     private static final String KEY_INPUT = "Input";
@@ -109,12 +114,20 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
         }
 
         // Each tick does its share at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
-        progress += burn(generatedEnergyPerTick(processing.getCount()), baseTicksPerStage(), progress);
+        progress += oxidize(level);
         changedWithin();
         if (progress >= WHOLE_OPERATION) {
             deliver();
         }
         return true;
+    }
+
+    /** A tick of the batch. A block of less copper is done in less time, and the tick it is done in pays for no more than was left of it. */
+    private int oxidize(ServerLevel level) {
+        int rate = generatedEnergyPerTick(processing.getCount());
+        double share = OxidizableShare.of(processing, level.getRecipeManager(), level.registryAccess());
+        return share >= 1 ? burn(rate, baseTicksPerStage(), progress)
+                : burn(rate, (long) Math.ceil(tickOf(baseTicksPerStage()) / share), progress, true);
     }
 
     /**

@@ -140,13 +140,13 @@ public final class BillTests {
             Map.entry("arc_pylon", 3),
             Map.entry("resonance_crusher", 2),
             Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
-            // Of no use before there is a black hole, which the collider of the fifth tier makes: the cell itself is no second hurdle.
-            Map.entry("containment_cell", 2),
             // The chamber grows in the tap's brine, the rig stands on Extreme Temperature Casing, and
             // the ring takes what both of them bring.
             Map.entry("growth_chamber", 3), Map.entry("drilling_rig", 4), Map.entry("particle_collider", 5),
             Map.entry("geothermal_tap", 3), Map.entry("surge_bank", 3), Map.entry("photovore", 3),
             Map.entry("flux_coupler", 3),
+            // One item with all its hatches in it, so its price is all there is to pay. The collider that makes the hole for it is a hurdle two tiers higher.
+            Map.entry("containment_cell", 3),
             Map.entry("tesla_array", 5),
             Map.entry("stratum_tank", 2), Map.entry("flux_vault", 3), Map.entry("depot", 2));
 
@@ -159,9 +159,10 @@ public final class BillTests {
     private static final double LADDER_CEILING = 10;
     /**
      * A machine that stands lower than its tier: most of a Growth Chamber is Polymer, which is sugar cane, and a crusher gets two
-     * sugar out of one. Its floor is just under what it costs, so that it falls no further unseen.
+     * sugar out of one. The Resonance Crusher is a small fork of plain casing, which the first steel has to reach. Each floor is just under
+     * what the machine costs, so that it falls no further unseen.
      */
-    private static final Map<String, Double> LOWER_FLOOR = Map.of("growth_chamber", 2.3);
+    private static final Map<String, Double> LOWER_FLOOR = Map.of("growth_chamber", 2.3, "resonance_crusher", 2.15);
     /** How many of a small machine the ladder has made at once, so that nothing is left over of what comes by the eight. */
     private static final long IN_A_ROW = 64;
 
@@ -430,6 +431,9 @@ public final class BillTests {
         }
         if (!(machine instanceof MultiblockControllerBlockEntity controller)) {
             return new Parts("one block", demand, false);
+        }
+        if (!controller.isBuiltOfBlocks()) {
+            return new Parts("as one item", demand, true);
         }
         for (Extent extent : controller.sliders()) {
             controller.setPreviewSize(extent, controller.sliderMax(extent));

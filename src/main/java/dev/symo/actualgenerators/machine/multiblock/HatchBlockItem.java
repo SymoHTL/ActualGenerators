@@ -1,11 +1,15 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -26,8 +30,23 @@ public class HatchBlockItem extends BlockItem {
         super(block, properties);
     }
 
+    /** Whether this click would put a hatch into or onto a structure that has all of its own. One that opens a window there is none of those. */
+    private boolean hasNoPlaceIn(UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        return getBlock() instanceof HatchBlock && context.getPlayer() != null && ComesWhole.isAt(level, pos)
+                && (context.getPlayer().isShiftKeyDown() || !(level.getBlockState(pos).getBlock() instanceof EntityBlock));
+    }
+
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        if (hasNoPlaceIn(context)) {
+            if (context.getPlayer() instanceof ServerPlayer player) {
+                player.displayClientMessage(Component.translatable("message.actualgenerators.hatch.built_in"), true);
+                return InteractionResult.FAIL;
+            }
+            return InteractionResult.SUCCESS;
+        }
         BlockState there = context.getLevel().getBlockState(context.getClickedPos());
         Block held = getBlock();
         BlockState placed = held.defaultBlockState().trySetValue(HatchBlock.FACING, context.getHorizontalDirection().getOpposite());

@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -39,11 +40,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Arrow;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -71,8 +73,8 @@ import static dev.symo.actualgenerators.datagen.ModGameTestStructureProvider.EMP
 @PrefixGameTestTemplate(false)
 public final class ContainmentCellTests {
     private static final Direction FRONT = Direction.NORTH;
-    /** Places of the base's edge that are neither the controller's nor a redstone hatch's, for a cell that looks north. */
-    private static final BlockPos[] FREE = {new BlockPos(1, -2, -2), new BlockPos(-2, -2, 1), new BlockPos(2, -2, -1), new BlockPos(1, -2, 2)};
+    private static final HatchBlock POWER = ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get();
+    private static final HatchBlock FOOD = ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get();
 
     private ContainmentCellTests() {
     }
@@ -98,8 +100,9 @@ public final class ContainmentCellTests {
     }
 
     /**
-     * One item, a click that looks at the hole, two seconds: the cell stands round it with a front towards whoever used it, charged, with a
-     * redstone hatch in each side of its base. What came in its way lies in front of it, and the hole is as large as it was.
+     * One item, a click that looks at the hole, two seconds: the cell stands round it with a front towards whoever used it, charged, with the same
+     * three doors in each side of its base: power on the left, things on the right, and between them what says the size. What came in its way
+     * lies in front of it, and the hole is as large as it was.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cell_closes")
     public static void aCellClosesRoundALooseHole(GameTestHelper helper) {
@@ -130,11 +133,21 @@ public final class ContainmentCellTests {
                     helper.assertTrue(wrong == null, "the cell: " + wrong);
                     ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
                     helper.assertTrue(cell.holdsOne() && Math.abs(cell.mass().size() - size[0]) < 0.01, "it holds a hole of " + cell.mass().size() + ", and it was " + size[0]);
+                    int hatches = 0;
                     for (Direction side : Direction.Plane.HORIZONTAL) {
-                        BlockPos at = CellShape.signal(place.middle(), FRONT, side);
-                        helper.assertTrue(level.getBlockEntity(at) instanceof HatchBlockEntity hatch && hatch.mode() == HatchSignal.SIZE && hatch.isBuiltIn(),
-                                "the hatch in its " + side + " side does not say the size");
+                        BlockPos says = CellShape.signal(place.middle(), side);
+                        List<HatchBlock> doors = side == FRONT ? List.of(POWER, FOOD) : List.of(POWER, FOOD, ModBlocks.REDSTONE_HATCH.get());
+                        List<BlockPos> places = List.of(says.relative(side.getClockWise()), says.relative(side.getCounterClockWise()), says);
+                        for (int door = 0; door < doors.size(); door++) {
+                            BlockState there = level.getBlockState(places.get(door));
+                            String what = "in its " + side + " side, where its " + doors.get(door).getName().getString() + " is meant to be: ";
+                            helper.assertTrue(there.is(doors.get(door)) && there.getValue(HatchBlock.FACING) == side, what + there);
+                            helper.assertTrue(level.getBlockEntity(places.get(door)) instanceof HatchBlockEntity hatch && hatch.isBuiltIn()
+                                    && (hatch.kind() != HatchKind.REDSTONE || hatch.mode() == HatchSignal.SIZE), what + "one that did not come with it, or does not say the size");
+                            hatches++;
+                        }
                     }
+                    helper.assertValueEqual(hatches, 11, "hatches in its base beside the controller");
                     helper.assertValueEqual(HoleRigs.count(HoleRigs.lying(level, place, Items.DIAMOND)), 40, "diamonds of a chest in its way");
                     helper.assertValueEqual(HoleRigs.count(HoleRigs.lying(level, place, Items.CHEST)), 1, "chests in its way");
                     AABB box = new AABB(place.middle()).inflate(2);
@@ -295,28 +308,16 @@ public final class ContainmentCellTests {
     }
 
     /**
-     * Nothing ever takes back what it holds: every one of its 125 blocks with every kind of hatch that goes in, asked on each of its sides and
-     * on none, and again after a card of a machine that gives its energy away.
+     * Nothing ever takes back what it holds: every one of its 125 blocks, its hatches among them, asked on each of its sides and on none, and
+     * again after a card of a machine that gives its energy away.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cell_no_way_out")
     public static void nothingTakesTheChargeOutOfACell(GameTestHelper helper) {
         Place place = Place.at(helper, -81_000, -80_600);
         ServerLevel level = helper.getLevel();
         HoleRigs.close(helper, place, 30, FRONT);
-        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-thief");
-        player.setGameMode(GameType.SURVIVAL);
         helper.startSequence()
-                .thenExecuteAfter(HoleRigs.CLOSED, () -> {
-                    int at = 0;
-                    for (Item hatch : List.of(ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get().asItem(),
-                            ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get().asItem(), ModBlocks.REDSTONE_HATCH.get().asItem())) {
-                        InteractionResult went = HoleRigs.letIn(player, place.middle().offset(FREE[at++]), new ItemStack(hatch));
-                        helper.assertTrue(went.consumesAction(), hatch + " does not go in: " + LogicPadTests.saidLast(player));
-                    }
-                    ItemStack out = new ItemStack(ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NONE).get());
-                    helper.assertValueEqual(HoleRigs.letIn(player, place.middle().offset(FREE[3]), out), InteractionResult.FAIL, "an energy output hatch");
-                })
-                .thenExecuteAfter(3, () -> {
+                .thenExecuteAfter(HoleRigs.CLOSED + 3, () -> {
                     ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
                     helper.assertTrue(cell.holdsOne(), "the rig: it holds its hole");
                     assertNothingComesOut(helper, place, "as it came");
@@ -352,53 +353,101 @@ public final class ContainmentCellTests {
                 helper.assertValueEqual(door.extractEnergy(Integer.MAX_VALUE, false), 0, "FE it gave: " + where);
             }
         }
-        helper.assertTrue(doors >= 3 && ways >= 2, "the rig: doors and ways in, " + doors + " and " + ways);
+        helper.assertTrue(doors >= 8 && ways >= 8, "the rig: its four energy hatches on a side and on none, doors and ways in: " + doors + " and " + ways);
         helper.assertValueEqual(HoleRigs.cell(level, place, FRONT).energyStorage().stored(), held, "FE in it");
     }
 
     /**
-     * A hatch is let into a cell that holds its hole, which is the only time there is to do it: the cell stays whole, the hole stays in it, and
-     * the hatches work. One in the place of a hatch the cell came with gives nothing for that one.
+     * The hatches it comes with are all it ever has. Every hatch of the mod, used while sneaking on every block of a cell, goes back into the hand
+     * with a word that says why, and so does a plain click with one where no window would open. The cell stays as it came.
      */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "cell_hatches")
-    public static void hatchesAreLetIntoACellThatHoldsAHole(GameTestHelper helper) {
+    public static void noHatchGoesIntoACellOrTakesThePlaceOfOne(GameTestHelper helper) {
         Place place = Place.at(helper, -81_000, -80_700);
         ServerLevel level = helper.getLevel();
         ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-builder");
         player.setGameMode(GameType.SURVIVAL);
         HoleRigs.close(helper, place, 30, FRONT);
-        BlockPos energy = place.middle().offset(FREE[0]);
-        BlockPos items = place.middle().offset(FREE[1]);
-        BlockPos builtIn = CellShape.signal(place.middle(), FRONT, Direction.SOUTH);
-        double[] size = new double[1];
+        List<Block> hatches = new ArrayList<>(ModBlocks.allHatches().stream().<Block>map(hatch -> hatch.get()).toList());
+        hatches.add(ModBlocks.REDSTONE_HATCH.get());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(HoleRigs.cell(level, place, FRONT).holdsOne(), "not closed yet"))
                 .thenExecute(() -> {
-                    player.getInventory().clearContent();
-                    helper.assertTrue(HoleRigs.letIn(player, energy, new ItemStack(ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction()
-                            && HoleRigs.letIn(player, items, new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction()
-                            && HoleRigs.letIn(player, builtIn, new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.GOLD).get())).consumesAction(),
-                            "a hatch does not go in: " + LogicPadTests.saidLast(player));
-                    helper.assertTrue(player.getInventory().isEmpty(), "got for a hatch or a wall that came with the cell: " + player.getInventory().items.stream().filter(stack -> !stack.isEmpty()).toList());
-                    BlockPos floor = place.middle().below(2);
-                    helper.assertValueEqual(HoleRigs.letIn(player, floor, new ItemStack(ModBlocks.REDSTONE_HATCH.get())), InteractionResult.FAIL, "a hatch in its floor");
+                    int clicks = 0;
+                    for (BlockPos at : BlockPos.betweenClosed(place.middle().offset(-2, -2, -2), place.middle().offset(2, 2, 2))) {
+                        BlockState there = level.getBlockState(at);
+                        if (there.isAir()) {
+                            continue;
+                        }
+                        for (Block hatch : hatches) {
+                            for (boolean sneaking : new boolean[] {true, false}) {
+                                int heard = LogicPadTests.heard(player).size();
+                                ItemStack held = new ItemStack(hatch, 2);
+                                InteractionResult went = HoleRigs.use(player, at.immutable(), held, sneaking);
+                                String what = (sneaking ? "sneaking with a " : "a click with a ") + hatch.getName().getString() + " on " + there.getBlock().getName().getString();
+                                boolean opens = !sneaking && there.getBlock() instanceof EntityBlock;
+                                helper.assertValueEqual(went, opens ? InteractionResult.PASS : InteractionResult.FAIL, what);
+                                if (!opens) {
+                                    helper.assertTrue(LogicPadTests.heard(player).size() == heard + 1
+                                            && LogicPadTests.saidLast(player).equals(List.of("message.actualgenerators.hatch.built_in")), "said of " + what + ": " + LogicPadTests.saidLast(player));
+                                }
+                                helper.assertTrue(held.getCount() == 2 && level.getBlockState(at) == there, what + " changed something");
+                                clicks++;
+                            }
+                        }
+                    }
+                    helper.assertTrue(clicks > 90 * hatches.size() * 2, "the rig: clicks with a hatch on a cell, only " + clicks);
+                    String wrong = HoleRigs.whatIsWrongWith(level, place, FRONT);
+                    helper.assertTrue(wrong == null, "the cell after all that: " + wrong);
                 })
                 .thenExecuteAfter(3, () -> {
                     ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
-                    helper.assertTrue(cell.holdsOne() && cell.isFormed(), "three hatches later it " + (cell.isFormed() ? "holds no hole" : "does not stand"));
-                    size[0] = cell.mass().size();
-                    IEnergyStorage door = level.getCapability(Capabilities.EnergyStorage.BLOCK, energy, Direction.NORTH);
-                    helper.assertTrue(door != null && door.receiveEnergy(1_000_000, false) == 1_000_000, "its energy hatch takes nothing");
-                    IItemHandler slots = level.getCapability(Capabilities.ItemHandler.BLOCK, items, Direction.WEST);
-                    helper.assertTrue(slots != null && ItemHandlerHelper.insertItem(slots, new ItemStack(Items.DIRT, 50), false).isEmpty(), "its item hatch takes nothing");
-                })
-                .thenExecuteAfter(60, () -> {
-                    ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
-                    helper.assertTrue(cell.holdsOne(), "it let go");
-                    helper.assertTrue(Math.abs(cell.mass().size() - size[0] - 50 * 0.02) < 0.01, "fifty blocks of dirt made it larger by " + (cell.mass().size() - size[0]));
+                    helper.assertTrue(cell.holdsOne() && cell.isFormed(), "a moment later it " + (cell.isFormed() ? "holds no hole" : "does not stand"));
+                    for (Block hatch : hatches) {
+                        helper.assertFalse(cell.letsIn(hatch), "a green frame round its blocks for whoever holds a " + hatch.getName().getString());
+                    }
                     place.clear(level);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * One side of it is enough: each of its four energy hatches alone carries all that holding a hole takes, tick after tick, and each of its four
+     * item hatches feeds the hole.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "cell_each_hatch")
+    public static void eachHatchOfACellAloneIsEnough(GameTestHelper helper) {
+        Place place = Place.at(helper, -81_000, -82_100);
+        ServerLevel level = helper.getLevel();
+        HoleRigs.close(helper, place, 30, FRONT);
+        long cost = ServerConfig.CELL_ENERGY_PER_TICK.get();
+        int dirt = 10;
+        double[] size = new double[1];
+        GameTestSequence sequence = helper.startSequence().thenIdle(HoleRigs.CLOSED);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            sequence.thenExecute(() -> {
+                ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
+                cell.energyStorage().setEnergy(2 * cost);
+                size[0] = cell.mass().size();
+                IItemHandler slots = level.getCapability(Capabilities.ItemHandler.BLOCK, CellShape.food(place.middle(), side), side);
+                helper.assertTrue(slots != null && ItemHandlerHelper.insertItem(slots, new ItemStack(Items.DIRT, dirt), false).isEmpty(), "the item hatch in its " + side + " side takes nothing");
+            });
+            for (int tick = 0; tick < 2 * dirt; tick++) {
+                sequence.thenExecuteAfter(1, () -> {
+                    IEnergyStorage door = level.getCapability(Capabilities.EnergyStorage.BLOCK, CellShape.power(place.middle(), side), side);
+                    helper.assertTrue(door != null, "no energy hatch in its " + side + " side");
+                    helper.assertValueEqual((long) door.receiveEnergy((int) cost, false), cost, "FE the energy hatch in its " + side + " side takes in a tick");
+                });
+            }
+            sequence.thenExecute(() -> {
+                ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
+                helper.assertTrue(cell.holdsOne() && cell.energyStorage().stored() >= 2 * cost, "held by the energy hatch in its " + side + " side alone, it has "
+                        + cell.energyStorage().stored() + " FE left of " + 2 * cost);
+                double grown = cell.mass().size() - size[0];
+                helper.assertTrue(Math.abs(grown - dirt * 0.02) < 0.002, dirt + " dirt in the item hatch in its " + side + " side made its hole larger by " + grown);
+            });
+        }
+        sequence.thenExecute(() -> place.clear(level)).thenSucceed();
     }
 
     /** Any block of it gone, the hole is loose, as large as it was, and eats on from three blocks out; nothing of the cell is left and nothing drops. */
@@ -408,18 +457,24 @@ public final class ContainmentCellTests {
         ServerLevel level = helper.getLevel();
         BlockPos middle = place.middle();
         Map<String, BlockPos> parts = new LinkedHashMap<>();
-        parts.put("a magnet", middle.offset(FREE[0]));
+        parts.put("an energy hatch", CellShape.power(middle, FRONT));
+        parts.put("an item hatch", CellShape.food(middle, Direction.WEST));
         parts.put("the floor", middle.below(2));
         parts.put("a projector", middle.offset(2, 2, 2));
         parts.put("the field", middle.offset(0, 1, 2));
-        parts.put("a hatch", CellShape.signal(middle, FRONT, Direction.EAST));
+        parts.put("a redstone hatch", CellShape.signal(middle, Direction.EAST));
         parts.put("the controller", CellShape.controller(middle, FRONT));
+        parts.put("an item hatch, which an energy hatch is in the place of", CellShape.food(middle, Direction.SOUTH));
         GameTestSequence sequence = helper.startSequence();
         parts.forEach((what, at) -> sequence
                 .thenExecute(() -> HoleRigs.close(helper, place, 42, FRONT))
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
                     helper.assertTrue(HoleRigs.cell(level, place, FRONT).holdsOne(), "the rig: a cell before it loses " + what);
-                    level.destroyBlock(at, true);
+                    if (what.contains("in the place of")) {
+                        level.setBlockAndUpdate(at, POWER.defaultBlockState());
+                    } else {
+                        level.destroyBlock(at, true);
+                    }
                 })
                 .thenExecuteAfter(4, () -> {
                     Hole loose = BlackHoles.nearest(level, middle.getCenter(), 1);
@@ -438,7 +493,7 @@ public final class ContainmentCellTests {
 
     /**
      * The hole in it shrank away: the cell stands empty, and comes off as the one item it was, by a Wrench and by losing any block, with the
-     * name it had and no word of a charge on it. A hatch somebody put in stays. One that holds a hole a Wrench leaves alone.
+     * name it had and no word of a charge on it, and its hatches with it. One that holds a hole a Wrench leaves alone.
      */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "cell_empty")
     public static void anEmptyCellIsOneItem(GameTestHelper helper) {
@@ -447,13 +502,11 @@ public final class ContainmentCellTests {
         floor(level, place);
         ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-wrench");
         player.setGameMode(GameType.SURVIVAL);
-        BlockPos hatch = place.middle().offset(FREE[0]);
         GameTestSequence sequence = helper.startSequence();
         for (boolean wrench : new boolean[]{true, false}) {
             String how = wrench ? "by a Wrench" : "by a pickaxe";
             sequence.thenExecute(() -> HoleRigs.close(helper, place, 30, FRONT, HoleRigs.named()))
                     .thenExecuteAfter(HoleRigs.CLOSED, () -> {
-                        helper.assertTrue(HoleRigs.letIn(player, hatch, new ItemStack(ModBlocks.REDSTONE_HATCH.get())).consumesAction(), "the rig: a hatch goes in");
                         ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
                         ((ContainmentCellBlock) cell.getBlockState().getBlock()).takeDown(level, cell.getBlockPos(), cell.getBlockState(), player);
                         helper.assertTrue(cell.holdsOne() && !cell.isRemoved(), "a Wrench let the hole loose");
@@ -469,7 +522,7 @@ public final class ContainmentCellTests {
                         if (wrench) {
                             ((ContainmentCellBlock) cell.getBlockState().getBlock()).takeDown(level, cell.getBlockPos(), cell.getBlockState(), player);
                         } else {
-                            player.gameMode.destroyBlock(place.middle().offset(FREE[3]));
+                            player.gameMode.destroyBlock(CellShape.power(place.middle(), Direction.SOUTH));
                         }
                     })
                     .thenExecuteAfter(4, () -> {
@@ -478,12 +531,10 @@ public final class ContainmentCellTests {
                         helper.assertTrue(got.size() == 1 && ItemStack.matches(got.getFirst(), HoleRigs.named()), "taken down " + how + " it is " + got
                                 + (got.isEmpty() ? "" : " with " + got.getFirst().getComponentsPatch()));
                         for (BlockPos pos : BlockPos.betweenClosed(place.middle().offset(-2, -2, -2), place.middle().offset(2, 2, 2))) {
-                            boolean own = pos.equals(hatch);
-                            helper.assertTrue(own ? level.getBlockState(pos).is(ModBlocks.REDSTONE_HATCH.get()) : level.getBlockState(pos).isAir(),
+                            helper.assertTrue(level.getBlockState(pos).isAir(),
                                     "taken down " + how + " there is " + level.getBlockState(pos) + " at " + pos.subtract(place.middle()).toShortString());
                         }
                         level.getEntitiesOfClass(ItemEntity.class, place.around(8)).forEach(Entity::discard);
-                        level.setBlock(hatch, Blocks.AIR.defaultBlockState(), HoleRigs.QUIETLY);
                     });
         }
         sequence.thenExecute(() -> place.clear(level)).thenSucceed();
@@ -520,8 +571,8 @@ public final class ContainmentCellTests {
     }
 
     /**
-     * It says how large its hole is as a comparator would: nothing for none, then one to fifteen. On all four sides of its base, and a wire is
-     * told only when the number is another one.
+     * It says how large its hole is as a comparator would: nothing for none, then one to fifteen. In the middle of all four sides of its base,
+     * the controller's among them, and a wire is told only when the number is another one.
      */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "cell_signal")
     public static void aCellSaysTheSizeOfItsHoleOnEverySide(GameTestHelper helper) {
@@ -529,7 +580,7 @@ public final class ContainmentCellTests {
         ServerLevel level = helper.getLevel();
         HoleRigs.close(helper, place, 30, FRONT);
         int[][] table = {{30, 5}, {50, 8}, {80, 12}, {90, 13}, {100, 15}};
-        List<BlockPos> hatches = Direction.Plane.HORIZONTAL.stream().map(side -> CellShape.signal(place.middle(), FRONT, side)).toList();
+        List<BlockPos> hatches = Direction.Plane.HORIZONTAL.stream().map(side -> CellShape.signal(place.middle(), side)).toList();
         List<BlockPos> told = new ArrayList<>();
         Consumer<BlockEvent.NeighborNotifyEvent> wires = event -> {
             if (hatches.contains(event.getPos())) {
@@ -678,14 +729,10 @@ public final class ContainmentCellTests {
     public static void aHatchFeedsAHoleNoFurtherThanFourFifths(GameTestHelper helper) {
         Place place = Place.at(helper, -81_000, -81_400);
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-feeder");
-        player.setGameMode(GameType.SURVIVAL);
         HoleRigs.close(helper, place, 79.5, FRONT);
-        BlockPos items = place.middle().offset(FREE[0]);
+        BlockPos items = CellShape.food(place.middle(), Direction.NORTH);
         helper.startSequence()
-                .thenExecuteAfter(HoleRigs.CLOSED, () -> helper.assertTrue(
-                        HoleRigs.letIn(player, items, new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction(), "the rig: a hatch goes in"))
-                .thenExecuteAfter(3, () -> {
+                .thenExecuteAfter(HoleRigs.CLOSED, () -> {
                     IItemHandler slots = level.getCapability(Capabilities.ItemHandler.BLOCK, items, Direction.NORTH);
                     ItemHandlerHelper.insertItem(slots, new ItemStack(ModItems.EXOTIC_MATTER.get(), 3), false);
                     ItemHandlerHelper.insertItem(slots, new ItemStack(Items.DIRT, 64), false);

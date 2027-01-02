@@ -80,6 +80,7 @@ public final class ModCreativeTabs {
                             output.accept(hatch.get());
                         }
                         output.accept(ModItems.RESONANCE_CRUSHER.get());
+                        output.accept(ModItems.MAGNET_COIL.get());
                         output.accept(ModItems.BLOCK_SHIFTER.get());
                         output.accept(ModItems.HARVESTER.get());
                         output.accept(ModItems.PUMP.get());
@@ -125,6 +126,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.LONSDALEITE_NUGGET.get());
                         output.accept(ModItems.LONSDALEITE_BLOCK.get());
                         output.accept(ModItems.QUARK_GLUE.get());
+                        output.accept(ModItems.CONTAINMENT_PROJECTOR.get());
+                        output.accept(ModItems.CONTAINMENT_BASE.get());
                         output.accept(ModItems.CONTAINMENT_CELL.get());
                         output.accept(ModItems.SLINGSHOT.get());
                         output.accept(ModItems.COMPOUND_PEBBLE.get());

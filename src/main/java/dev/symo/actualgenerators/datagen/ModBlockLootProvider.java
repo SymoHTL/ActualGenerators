@@ -66,6 +66,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
         dropSelf(ModBlocks.COPPER_HEATING_COIL.get());
         dropSelf(ModBlocks.CONSTANTAN_HEATING_COIL.get());
+        dropSelf(ModBlocks.MAGNET_COIL.get());
         dropSelf(ModBlocks.REFRACTORY_BRICKS.get());
         dropSelf(ModBlocks.REFINERY.get());
         dropSelf(ModBlocks.DISTILLATION_TRAY.get());

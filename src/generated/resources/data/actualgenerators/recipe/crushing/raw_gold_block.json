@@ -1,0 +1,12 @@
+{
+  "type": "actualgenerators:crushing",
+  "ingredient": {
+    "tag": "c:storage_blocks/raw_gold"
+  },
+  "ore": true,
+  "result": {
+    "count": 12,
+    "id": "actualgenerators:gold_dust"
+  },
+  "ticks": 600
+}

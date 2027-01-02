@@ -64,7 +64,8 @@ import java.util.function.Consumer;
  *
  * <p><b>Tuning.</b> Every material has a frequency, and the crusher does not know it until it has taken one ore apart
  * the slow way: that first run is a <em>calibration</em>, which takes several times as long and yields nothing but the
- * plain result. After that the frequency is written down, the material is crushed at full speed and by the lot, and the
+ * plain result. After that the frequency is written down and the material is crushed at full speed and by the lot. An ore
+ * is then done in less time and for less FE ({@link #knownTicks}) and gives no more than it says; of everything else the
  * crusher shakes a bonus loose on top of the ordinary yield. A material it does not know goes before those it knows,
  * and of those the one there is the most of.
  *
@@ -168,7 +169,13 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
 
     @Override
     public @Nullable Block specialCasing(BlockPos min, BlockPos max, BlockPos pos) {
-        return partAt(min, max, pos) == Part.COIL ? ModBlocks.COPPER_HEATING_COIL.get() : null;
+        return partAt(min, max, pos) == Part.COIL ? ModBlocks.MAGNET_COIL.get() : null;
+    }
+
+    /** The Copper Heating Coil as well, which a fork was built with before it had a coil of its own. Nothing asks for one any more. */
+    @Override
+    public boolean specialAccepts(BlockPos min, BlockPos max, BlockPos pos, BlockState state) {
+        return super.specialAccepts(min, max, pos, state) || partAt(min, max, pos) == Part.COIL && state.is(ModBlocks.COPPER_HEATING_COIL.get());
     }
 
     /** The lowest course of the beam, its ends first: no smaller stop reaches there. */
@@ -241,21 +248,32 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
         return energyPerOreTick();
     }
 
-    /** What the first operation of a recipe takes that takes {@code ticks} from then on. */
+    /** What the first operation of a recipe takes that says {@code ticks}. */
     public static int calibrationTicks(int ticks) {
         return (int) Math.clamp((long) ticks * calibrationMultiplier(), 1, Integer.MAX_VALUE);
     }
 
-    /** Ticks one operation of a recipe the crusher has calibrated takes at base speed. */
-    public static int knownTicks(CrushingRecipe recipe) {
+    /** Ticks one operation takes at base speed by the recipe alone, before the crusher has anything of knowing it. */
+    public static int plainTicks(CrushingRecipe recipe) {
         return recipe.ticks() > 0 ? recipe.ticks() : ServerConfig.valueOr(ServerConfig.CRUSHER_TICKS, 100);
+    }
+
+    /** Ticks one operation of a recipe the crusher has calibrated takes at base speed: less than it says for an ore, and so less FE. */
+    public static int knownTicks(CrushingRecipe recipe) {
+        int plain = plainTicks(recipe);
+        return recipe.ore() ? (int) Math.max(1, plain - (long) plain * oreSavingPermille() / 1000) : plain;
+    }
+
+    /** How much of an ore's time, and so of its FE, a tuned crusher saves. */
+    public static int oreSavingPermille() {
+        return ServerConfig.valueOr(ServerConfig.CRUSHER_ORE_SAVING_PERMILLE, 250);
     }
 
     public static int calibrationMultiplier() {
         return ServerConfig.valueOr(ServerConfig.CRUSHER_CALIBRATION_MULTIPLIER, 4);
     }
 
-    /** The chance, per item in a batch, that a tuned crusher shakes an extra one loose. */
+    /** The chance, per item in a batch of anything but an ore, that a tuned crusher shakes an extra one loose. */
     public static double bonusChance() {
         return ServerConfig.valueOr(ServerConfig.CRUSHER_BONUS_PERMILLE, 250) / 1000.0;
     }
@@ -291,7 +309,7 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
             }
             // With room for the bonus of every item of it, which might all land at once.
             List<ItemStack> leaving = Remainders.with(
-                    List.of(recipe.result().copyWithCount(recipe.result().getCount() + (knows ? 1 : 0))), recipe.ingredients());
+                    List.of(recipe.result().copyWithCount(recipe.result().getCount() + (knows && !recipe.ore() ? 1 : 0))), recipe.ingredients());
             int fits = roomFor(leaving, most);
             if (fits <= 0) {
                 why = why == null ? whyNoRoom(leaving, List.of()) : why;
@@ -310,14 +328,14 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
         }
         CrushingRecipe recipe = best.value();
         items.start(hatches, recipe.ingredients(), List.of(recipe.result()), batch);
-        if (known) {
+        if (known && !recipe.ore()) {
             items.owe(recipe.result().copyWithCount(bonusRolls(level.getRandom(), batch, bonusChance())));
         }
         lot = batch;
         sinceATurn = turn ? 0 : sinceATurn + 1;
         lastInTurn = turn ? best.id() : lastInTurn;
         progress = 0;
-        lotTicks = known ? knownTicks(recipe) : calibrationTicks(knownTicks(recipe));
+        lotTicks = known ? knownTicks(recipe) : calibrationTicks(plainTicks(recipe));
         if (!best.id().equals(workingOn)) {
             workingOn = best.id();
             // The one thing of its work a client is told, and only when it is another: what falls between the prongs.
@@ -369,6 +387,12 @@ public class ResonanceCrusherBlockEntity extends LotMachineBlockEntity {
     /** Whether the crusher knows the frequency of what it is at. */
     public boolean isTuned() {
         return lot > 0 && workingOn != null && tuned.contains(workingOn);
+    }
+
+    /** Whether what it is at is an ore, which knowing it makes quicker and not more. */
+    public boolean isAtAnOre() {
+        return lot > 0 && workingOn != null && level != null && level.getRecipeManager().byKey(workingOn)
+                .map(holder -> holder.value() instanceof CrushingRecipe recipe && recipe.ore()).orElse(false);
     }
 
     /** The frequency of what it is at, or zero between lots. */

@@ -3,8 +3,9 @@
   "ingredient": {
     "tag": "c:ores/copper"
   },
+  "ore": true,
   "result": {
-    "count": 3,
+    "count": 5,
     "id": "actualgenerators:copper_dust"
   }
 }

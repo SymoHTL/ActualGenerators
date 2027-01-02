@@ -102,6 +102,13 @@ public final class LiveChunks {
         return true;
     }
 
+    /** The same for a block that hears its own tick: where they are not all there, that tick asks here again. */
+    public static void tellAroundNowOrLater(ServerLevel level, BlockPos pos, Block block) {
+        if (!tellAround(level, pos, block)) {
+            level.scheduleTick(pos, block, 1);
+        }
+    }
+
     private static boolean areThere(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
         int toX = SectionPos.blockToSectionCoord(maxX);
         int toZ = SectionPos.blockToSectionCoord(maxZ);

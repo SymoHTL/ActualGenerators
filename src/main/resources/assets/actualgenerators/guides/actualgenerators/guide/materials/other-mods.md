@@ -27,7 +27,7 @@ Wolframite Ore counts as tungsten ore, and Bauxite Ore counts as aluminum ore.
 
 Recipes that require <ItemLink id="polymer" />, <ItemLink id="circuit_board" />s, <ItemLink id="lithium_carbonate" /> or
 <ItemLink id="calcite_blend" /> only accept the items of this mod. Thermal Sludge, which becomes Corium, can only be made from
-the Thermal Brine of this mod.
+the Thermal Brine of this mod. Diamonds, Emeralds and Lapis Lazuli in the Growth Chamber require it as well.
 
 ## Tips
 

@@ -566,8 +566,8 @@ public final class ShowroomMods extends BenchStations.Station {
         CompatTests.laserCard(helper, LASER_FROM, Direction.WEST, "laserio:card_energy", CompatTests.LASER_EXTRACT);
         CompatTests.laserCard(helper, LASER_TO, Direction.EAST, "laserio:card_energy", CompatTests.LASER_INSERT);
 
-        CompatTests.putAPattern(helper, providerAt(helper, PROVIDER_DUST), List.of(new ItemStack(Items.RAW_IRON)),
-                List.of(new ItemStack(ModItems.IRON_DUST.get(), 2)));
+        CompatTests.putAPattern(helper, providerAt(helper, PROVIDER_DUST), List.of(new ItemStack(Items.RAW_IRON, 3)),
+                List.of(new ItemStack(ModItems.IRON_DUST.get(), 4)));
         Object alloyProvider = providerAt(helper, PROVIDER_ALLOY);
         CompatTests.putAPattern(helper, alloyProvider, List.of(new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.REDSTONE)),
                 List.of(new ItemStack(alloy())));
@@ -746,7 +746,7 @@ public final class ShowroomMods extends BenchStations.Station {
         boolean powered = grid != null && Boolean.TRUE.equals(call("appeng.api.networking.energy.IEnergyService",
                 call(AE2_GRID, grid, "getEnergyService"), "isNetworkPowered"));
         watch.see("the AE2 network is powered", powered, now);
-        watch.see("the stock is in the AE2 network", powered && inTheNetwork(grid, Items.RAW_IRON) >= 2
+        watch.see("the stock is in the AE2 network", powered && inTheNetwork(grid, Items.RAW_IRON) >= 3
                 && inTheNetwork(grid, Items.COPPER_INGOT) >= 4 && inTheNetwork(grid, Items.REDSTONE) >= 4, now);
         watch.see("AE2 can craft iron dust and Infused Alloy", powered && craftable(grid, dust) && craftable(grid, alloy()), now);
         List<BlockPos> dark = INFUSERS.stream().filter(infuser -> energyHeld(helper, infuser) <= 0).toList();

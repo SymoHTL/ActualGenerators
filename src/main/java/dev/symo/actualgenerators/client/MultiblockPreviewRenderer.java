@@ -226,7 +226,7 @@ public final class MultiblockPreviewRenderer {
             }
             picture.refresh(level, controller, entry.getValue(), now);
             pictures.add(picture);
-            if (held != null && controller.takesInItsWall(held)) {
+            if (held != null && controller.letsIn(held)) {
                 picture.collectHatchSpots(cam, hatchSpots);
             }
         }
@@ -240,7 +240,7 @@ public final class MultiblockPreviewRenderer {
                 if (box == null) {
                     continue;
                 }
-                if (!controller.takesInItsWall(held)) {
+                if (!controller.letsIn(held)) {
                     // A frame where this hatch would be a foreign block is a lie.
                     continue;
                 }

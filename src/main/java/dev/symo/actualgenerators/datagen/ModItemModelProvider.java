@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.client.model.generators.loaders.DynamicFluidContainerModelBuilder;
@@ -22,6 +23,22 @@ public class ModItemModelProvider extends ItemModelProvider {
 
     public ModItemModelProvider(PackOutput output, ExistingFileHelper existingFileHelper) {
         super(output, ActualGenerators.MODID, existingFileHelper);
+    }
+
+    /** One side of a Containment Cell's base in small, as it stands in the world: a projector at each end and the three hatches between them. */
+    private void sideOfACell() {
+        String[] row = {"containment_projector", "item_input_hatch", "redstone_hatch", "energy_input_hatch", "containment_projector"};
+        float side = 16F / row.length;
+        float low = 8 - side / 2;
+        ItemModelBuilder base = withExistingParent("containment_base", mcLoc("block/block")).texture("particle", modLoc("block/beam_magnet"));
+        for (int at = 0; at < row.length; at++) {
+            String picture = "part" + at;
+            base.texture(picture, modLoc("block/" + row[at]));
+            base.element().from(at * side, low, low).to((at + 1) * side, low + side, low + side)
+                    .allFaces((face, builder) -> builder.uvs(0, 0, 16, 16).texture("#" + picture)).end();
+        }
+        // Six times as long as high, so it is shown larger than a block is.
+        base.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(1.05F).end().end();
     }
 
     @Override
@@ -60,6 +77,8 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.LONSDALEITE_NUGGET.get());
         basicItem(ModItems.QUARK_GLUE.get());
         basicItem(ModItems.CONTAINMENT_CELL.get());
+        withExistingParent("containment_projector", modLoc("block/containment_projector"));
+        sideOfACell();
         basicItem(ModItems.EXOTIC_MATTER.get());
         basicItem(ModItems.COMPOUND_PEBBLE.get());
         // Drawn in three pictures, as a bow is.

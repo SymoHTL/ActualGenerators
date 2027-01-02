@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_darmstadtium": {
+    "has_base": {
       "conditions": {
         "items": [
           {
-            "items": "#c:ingots/darmstadtium"
+            "items": "actualgenerators:containment_base"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_darmstadtium"
+      "has_base"
     ]
   ],
   "rewards": {

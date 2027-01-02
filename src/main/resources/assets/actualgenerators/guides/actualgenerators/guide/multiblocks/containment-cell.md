@@ -6,6 +6,10 @@ navigation:
   position: 120
 item_ids:
   - actualgenerators:containment_cell
+  - actualgenerators:containment_base
+  - actualgenerators:containment_projector
+item_sections:
+  crafting: [containment_base, containment_projector]
 ---
 
 # Containment Cell
@@ -16,13 +20,16 @@ structure for you.
 <GameScene zoom="4" interactive={true}>
   <ImportStructure src="../structures/containment_cell.snbt" />
   <BlockAnnotationTemplate id="actualgenerators:containment_cell">
-    The controller. Right-click it to open the window.
+    The controller. Right-click it to open the window. It also outputs the size of the black hole.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:redstone_hatch">
     Outputs the size of the black hole.
   </BlockAnnotationTemplate>
   <BlockAnnotationTemplate id="actualgenerators:energy_input_hatch">
-    Hatches can replace the edge of the base.
+    Accepts energy.
+  </BlockAnnotationTemplate>
+  <BlockAnnotationTemplate id="actualgenerators:item_input_hatch">
+    Accepts items for the black hole.
   </BlockAnnotationTemplate>
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
@@ -41,18 +48,23 @@ in its way are broken and drop in front of it.
 The black hole must not be larger than <Number of="black_hole.cellHoldsAtMost" unit="%" />. If a block cannot be removed,
 a message shows which one.
 
+## Hatches
+
+Each side of the base has an Energy Input Hatch, a [Redstone Hatch](hatches.md) and an Item Input Hatch. On the front, the
+controller replaces the Redstone Hatch. You cannot remove, replace or add hatches.
+
 ## Energy
 
 The cell comes with a full energy buffer, which lasts for <Number of="black_hole.cellTicksHeld" unit="ticks" />. Connect
-energy during this time: sneak and right-click the edge of the base with an Energy Input Hatch. The energy in the cell
-cannot be extracted.
+energy to an Energy Input Hatch during this time. One hatch is enough. The energy in the cell cannot be extracted.
 
 The cell uses energy whenever its chunk is loaded.
 
 ## Feeding the Black Hole
 
-Items, arrows and pebbles pass through the force field. Players and mobs do not. Drop items into the cell, or add an Item
-Input Hatch to the base. The hatch stops when the black hole reaches <Number of="black_hole.cellFedUpTo" unit="%" />.
+Items, arrows and pebbles pass through the force field. Players and mobs do not. Drop items into the cell, or insert them
+into an Item Input Hatch. With **Auto-input**, the hatch pulls items from the container next to it. The hatches stop when
+the black hole reaches <Number of="black_hole.cellFedUpTo" unit="%" />.
 
 ## How the Black Hole Breaks Out
 
@@ -67,8 +79,7 @@ You can use another cell on it.
 
 ## Redstone Signal
 
-The cell has a [Redstone Hatch](hatches.md) on each side of its base. Each one outputs the size of the black hole. There is
-no signal without a black hole.
+The Redstone Hatches and the controller output the size of the black hole. There is no signal without a black hole.
 
 | Size | Signal |
 |---|---|
@@ -84,8 +95,12 @@ When the black hole is gone, sneak and right-click the cell with a Wrench. You g
 
 ## Troubleshooting
 
-<Status ids="no_power, no_energy_hatch, too_large, no_hole" />
+<Status ids="no_power, too_large, no_hole" />
 
-## Crafting
+## <a name="crafting" />Crafting
 
+<Row>
+<RecipeFor id="containment_projector" />
+<RecipeFor id="containment_base" />
 <RecipeFor id="containment_cell" />
+</Row>

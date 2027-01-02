@@ -827,10 +827,16 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
     }
 
-    /** Lets it into a structure that is one item: whoever takes it out has no hatch in hand, for the item brings a new one along. */
+    /**
+     * It came with a structure that is one item: nobody takes it out or puts another in its place ({@link ComesWhole}), and it drops nothing.
+     *
+     * @param says what a redstone hatch gives off
+     */
     public void buildIn(HatchSignal says) {
         builtIn = true;
-        setMode(says);
+        if (kind() == HatchKind.REDSTONE) {
+            setMode(says);
+        }
         setChanged();
     }
 
@@ -856,10 +862,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     void tellOfSignal(ServerLevel world) {
-        Block hatch = getBlockState().getBlock();
-        if (!LiveChunks.tellAround(world, worldPosition, hatch)) {
-            world.scheduleTick(worldPosition, hatch, 1);
-        }
+        LiveChunks.tellAroundNowOrLater(world, worldPosition, getBlockState().getBlock());
     }
 
     // ------------------------------------------------------------------ menu

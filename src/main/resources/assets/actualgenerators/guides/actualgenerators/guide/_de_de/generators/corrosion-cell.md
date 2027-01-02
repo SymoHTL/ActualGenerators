@@ -6,7 +6,7 @@ navigation:
   position: 10
 item_ids:
   - actualgenerators:corrosion_cell
-translated_from: "e14f33a3"
+translated_from: "7613946f"
 ---
 
 # Korrosionszelle
@@ -30,8 +30,8 @@ Stufe. Danach bekommst du den Block zurück.
 </GameScene>
 <Facts id="corrosion_cell">
   <Fact label="Ertrag" of="corrosion_cell.energyPerTick" unit="FE/t" />
-  <Fact label="Zeit pro Block" of="corrosion_cell.ticksPerStage" unit="Ticks" />
-  <Fact label="Energie pro Block" of="corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />
+  <Fact label="Zeit pro vollem Block" of="corrosion_cell.ticksPerStage" unit="Ticks" />
+  <Fact label="Energie pro vollem Block" of="corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />
   <Fact label="Energiepuffer" of="corrosion_cell.capacity" unit="FE" />
   <Fact label="Übertragung" of="corrosion_cell.transferRate" unit="FE/t" />
 </Facts>
@@ -48,8 +48,11 @@ Du kannst einen neuen Block dreimal in die Zelle legen:
 2. Der angelaufene Kupferblock wird zum verwitterten Kupferblock.
 3. Der verwitterte Kupferblock wird zum oxidierten Kupferblock.
 
-Alle drei Stufen zusammen liefern
+Alle drei Stufen eines Kupferblocks zusammen liefern
 <Number of="3 * corrosion_cell.energyPerTick * corrosion_cell.ticksPerStage" unit="FE" />.
+
+Blöcke mit weniger Kupfer sind schneller fertig und liefern weniger Energie. Zum Beispiel liefern 4 geschnittene
+Kupferblöcke so viel wie 1 Kupferblock. Auch Stufen, Treppen, Roste, Birnen, Türen und Falltüren liefern weniger.
 
 ## Upgrades
 

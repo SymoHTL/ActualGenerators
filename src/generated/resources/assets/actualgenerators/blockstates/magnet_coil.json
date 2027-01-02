@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "actualgenerators:block/magnet_coil"
+    },
+    "formed=true": {
+      "model": "actualgenerators:block/magnet_coil_formed"
+    }
+  }
+}

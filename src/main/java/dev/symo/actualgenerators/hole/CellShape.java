@@ -1,8 +1,11 @@
 package dev.symo.actualgenerators.hole;
 
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,8 +22,10 @@ import java.util.List;
 
 /**
  * A Containment Cell, five blocks each way round its hole: a base of magnets with a floor in it, a projector at each of its eight corners,
- * and a force field everywhere else in the outer layer. No posts and no beams, so one sees the hole from every side. In the middle of each
- * side of the base is a redstone hatch that says how large the hole is; on the front the controller is there, and the hatch to its right.
+ * and a force field everywhere else in the outer layer. No posts and no beams, so one sees the hole from every side.
+ *
+ * <p>All round the base are its doors, the same three on each side and seen from outside in the same order: an energy hatch, what says how
+ * large the hole is, an item hatch. The one in the middle is a redstone hatch, and on the front the controller, which gives the same signal.
  */
 public final class CellShape {
     public static final int SIZE = 5;
@@ -29,7 +34,7 @@ public final class CellShape {
 
     /** What belongs at a place of the box. */
     public enum Part {
-        /** The round of the base, where the controller and every hatch are. */
+        /** The round of the base between its corners: the controller and a hatch at every other place. */
         EDGE,
         FLOOR, PROJECTOR, FIELD, INSIDE
     }
@@ -68,25 +73,41 @@ public final class CellShape {
         return controller.above(HALF).relative(front.getOpposite(), HALF);
     }
 
-    /** The redstone hatch a new cell has on this side of its base. */
-    public static BlockPos signal(BlockPos middle, Direction front, Direction side) {
-        BlockPos pos = controller(middle, side);
-        return side == front ? pos.relative(front.getCounterClockWise()) : pos;
+    /** What says how large the hole is on this side of the base: a redstone hatch in the middle of it, and on the front the controller. */
+    public static BlockPos signal(BlockPos middle, Direction side) {
+        return controller(middle, side);
     }
 
-    /** What a new cell with this front has there; air for the room inside. */
-    public static BlockState block(BlockPos middle, Direction front, BlockPos pos) {
+    /** The energy hatch in this side of the base: the left one of the three, seen from outside. */
+    public static BlockPos power(BlockPos middle, Direction side) {
+        return controller(middle, side).relative(side.getClockWise());
+    }
+
+    /** The item hatch in this side of the base: the right one of the three, seen from outside. */
+    public static BlockPos food(BlockPos middle, Direction side) {
+        return controller(middle, side).relative(side.getCounterClockWise());
+    }
+
+    private static BlockState edge(BlockPos middle, Direction front, BlockPos pos) {
         if (pos.equals(controller(middle, front))) {
             return ModBlocks.CONTAINMENT_CELL.get().defaultBlockState().setValue(MachineBlock.FACING, front);
         }
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            if (pos.equals(signal(middle, front, side))) {
-                return ModBlocks.REDSTONE_HATCH.get().defaultBlockState().setValue(HatchBlock.FACING, side);
+            Block hatch = pos.equals(power(middle, side)) ? ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get()
+                    : pos.equals(food(middle, side)) ? ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get()
+                    : pos.equals(signal(middle, side)) ? ModBlocks.REDSTONE_HATCH.get() : null;
+            if (hatch != null) {
+                return hatch.defaultBlockState().setValue(HatchBlock.FACING, side);
             }
         }
+        throw new IllegalArgumentException("not in the edge of the base: " + pos.subtract(middle).toShortString());
+    }
+
+    /** What a cell with this front has there; air for the room inside. */
+    public static BlockState block(BlockPos middle, Direction front, BlockPos pos) {
         BlockPos min = min(middle);
         return switch (at(min, pos)) {
-            case EDGE -> ModBlocks.CONTAINMENT_BASE.get().defaultBlockState();
+            case EDGE -> edge(middle, front, pos);
             case FLOOR -> ModBlocks.CONTAINMENT_BASE.get().defaultBlockState().setValue(ContainmentBaseBlock.EDGE, false);
             case PROJECTOR -> ModBlocks.CONTAINMENT_PROJECTOR.get().defaultBlockState();
             case FIELD -> ModBlocks.CONTAINMENT_FIELD.get().defaultBlockState()
@@ -147,7 +168,7 @@ public final class CellShape {
         return state.getBlock() instanceof CellPart || level.getBlockEntity(pos) instanceof HatchBlockEntity hatch && hatch.isBuiltIn();
     }
 
-    /** Takes down all that came with the cell. A hatch somebody put in stays where it is. */
+    /** Takes down all that came with the cell, and nothing else that got between its blocks. */
     static void takeDown(ServerLevel level, BlockPos middle) {
         BlockPos min = min(middle);
         for (BlockPos pos : BlockPos.betweenClosed(min, min.offset(SIZE - 1, SIZE - 1, SIZE - 1))) {

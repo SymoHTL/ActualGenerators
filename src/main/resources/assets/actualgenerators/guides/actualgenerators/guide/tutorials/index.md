@@ -29,7 +29,7 @@ Each tutorial shows a complete setup that you can build step by step.
 
 ## Farms and Resources
 
-- [Doubling Your Ores](ore-processing.md)
+- [More Ingots from Ores](ore-processing.md)
 - [A Wall of Machines](machine-wall.md): Copy settings and upgrades to many machines at once.
 - [An Automatic Farm](crop-farm.md)
 - [A Mob Farm](mob-farm.md)

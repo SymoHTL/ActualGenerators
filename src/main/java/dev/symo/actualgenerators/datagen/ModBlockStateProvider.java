@@ -62,6 +62,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
     /** Clamp, lead, thermocouple; while the furnace works all of them glow, and these are not seen. */
     private static final int[] HEATING_COIL_SHARES = {70, 12, 10, 8};
+    /** Terminals, clamp, gauge; while the fork swings none of them is seen. */
+    private static final int[] MAGNET_COIL_SHARES = {64, 14, 12, 10};
     /** Standoff, arc burn, corona, clamp band: few, the tower is forty courses of one block. */
     private static final int[] TESLA_COIL_SHARES = {90, 3, 3, 1, 3};
     /** Vent slots, inspection hatch, brine pipe, salt crust. */
@@ -290,6 +292,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
         // Formed, its sides wear detail tiles, and glow while the furnace works.
         column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil", HEATING_COIL_SHARES, true, false);
         column(ModBlocks.CONSTANTAN_HEATING_COIL.get(), "constantan_heating_coil", HEATING_COIL_SHARES, true, false);
+        // The fork's electromagnet is laid the same way, its light where theirs is heat.
+        column(ModBlocks.MAGNET_COIL.get(), "magnet_coil", MAGNET_COIL_SHARES, true, false);
 
         column(ModBlocks.TESLA_COIL.get(), "tesla_coil", TESLA_COIL_SHARES, false, true);
         // A ring seen from above or below is one bolted plate round the tower, not its rails.
@@ -305,7 +309,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
     }
 
     /**
-     * The Containment Cell: a base in the magnets and the plate of the collider it comes out of, the controller let into it, the
+     * The Containment Cell: a base in the magnets and the plate of the collider it comes out of, the controller and the hatches in it, the
      * projectors at the corners, and the field as panes on the outside of its blocks, with a bright line where two of them meet.
      */
     private void containmentCell() {

@@ -154,7 +154,7 @@ public final class RandomLotTests {
         }
     }
 
-    /** What the crusher runs, said as the recipes of the others are. What it shakes loose on top stands in none of them. */
+    /** What the crusher runs, said as the recipes of the others are. What it shakes loose on top of all but an ore stands in none of them. */
     private record Crushing(CrushingRecipe recipe) implements LotRecipe {
         @Override
         public List<SizedIngredient> ingredients() {
@@ -198,7 +198,7 @@ public final class RandomLotTests {
         /** Counts what came on top of its products in {@code makes}, where {@code there} has no more of it than one for every time. */
         private void addTheBonus(Tally makes, Tally there, int times) {
             long more = there.many(counted()) - makes.many(counted());
-            if (more > 0 && more <= times * each()) {
+            if (!recipe.ore() && more > 0 && more <= times * each()) {
                 makes.add(counted(), more);
             }
         }

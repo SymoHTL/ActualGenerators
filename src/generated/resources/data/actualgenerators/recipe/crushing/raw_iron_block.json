@@ -1,0 +1,12 @@
+{
+  "type": "actualgenerators:crushing",
+  "ingredient": {
+    "tag": "c:storage_blocks/raw_iron"
+  },
+  "ore": true,
+  "result": {
+    "count": 12,
+    "id": "actualgenerators:iron_dust"
+  },
+  "ticks": 600
+}

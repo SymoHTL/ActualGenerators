@@ -3,6 +3,7 @@
   "ingredient": {
     "tag": "c:ores/aluminum"
   },
+  "ore": true,
   "result": {
     "count": 2,
     "id": "actualgenerators:aluminum_dust"

@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.hole;
 
-/** A block the Containment Cell lays by itself: it has no item and drops nothing, and it comes down with the cell. */
-public interface CellPart {
+import dev.symo.actualgenerators.machine.multiblock.ComesWhole;
+
+/** A block the Containment Cell lays by itself: nothing else lays one, it drops nothing, and it comes down with the cell. */
+public interface CellPart extends ComesWhole {
 }

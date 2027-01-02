@@ -3,7 +3,7 @@ navigation:
   title: Multiblöcke
   icon: actualgenerators:electric_blast_furnace
   position: 40
-translated_from: "b5d8c702"
+translated_from: "7ab8afbf"
 ---
 
 # Multiblöcke
@@ -21,7 +21,7 @@ die eine Maschine auf einmal verarbeitet.
 | Multiblock | Was er tut | Größen |
 |---|---|---|
 | [Einfacher Hochofen](crude-blast-furnace.md) | Stellt Stahl her und schmilzt Items mit Kohle | 3×<Number of="crude_blast_furnace.minHeight" />×3, 3×<Number of="crude_blast_furnace.maxHeight" />×3 |
-| [Resonanzbrecher](resonance-crusher.md) | Verdoppelt deine Erze | 3×4×1, 5×7×1, 7×11×3 |
+| [Resonanzbrecher](resonance-crusher.md) | Macht mehr Barren aus deinen Erzen | 3×4×1, 5×7×1, 7×11×3 |
 | [Elektrischer Hochofen](electric-blast-furnace.md) | Stellt Stahl, Silizium, Konstantan, Aluminium und Wolfram her und schmilzt Items | 3×5×3, 5×7×5, 7×9×7 |
 | [Raffinerie](refinery.md) | Trennt Thermalsole und stellt Ethanol und Ethylen her | 3×7×3, 5×9×5, 7×11×7 |
 | [Chemiereaktor](chemical-reactor.md) | Stellt Polymer, Leiterplatten, Corium und Bohrschlamm her | 3×3×3, 5×5×5, 7×7×7 |

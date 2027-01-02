@@ -360,6 +360,9 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CONSTANTAN_HEATING_COIL =
             ITEMS.registerSimpleBlockItem(ModBlocks.CONSTANTAN_HEATING_COIL);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> MAGNET_COIL =
+            ITEMS.registerSimpleBlockItem(ModBlocks.MAGNET_COIL);
+
     /** Lead tungstate, grown in the Growth Chamber: it lights up where a particle goes through it, and the Detector is full of it. */
     public static final DeferredItem<Item> SCINTILLATOR_CRYSTAL = ITEMS.registerSimpleItem("scintillator_crystal");
 
@@ -401,6 +404,13 @@ public final class ModItems {
     public static final DeferredItem<HintItem> COMPOUND_PEBBLE = ITEMS.registerItem("compound_pebble", HintItem::new);
 
     public static final DeferredItem<SlingshotItem> SLINGSHOT = ITEMS.registerItem("slingshot", SlingshotItem::new, new Item.Properties().stacksTo(1));
+
+    /**
+     * What a Containment Cell is crafted of: two of its corners for each side of its base, and the three hatches of that side in it. Steps of a
+     * recipe and nothing to place; the cell lays its blocks by itself.
+     */
+    public static final DeferredItem<Item> CONTAINMENT_PROJECTOR = ITEMS.registerSimpleItem("containment_projector");
+    public static final DeferredItem<Item> CONTAINMENT_BASE = ITEMS.registerSimpleItem("containment_base");
 
     /** Used while looking at a loose black hole: closes round it. Comes back when the cell is empty and taken down. */
     public static final DeferredItem<ContainmentCellItem> CONTAINMENT_CELL = ITEMS.registerItem("containment_cell",

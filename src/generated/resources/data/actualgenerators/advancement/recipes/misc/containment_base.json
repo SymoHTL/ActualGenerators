@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_projector": {
+      "conditions": {
+        "items": [
+          {
+            "items": "actualgenerators:containment_projector"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "actualgenerators:containment_base"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_projector"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "actualgenerators:containment_base"
+    ]
+  }
+}

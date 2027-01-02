@@ -10,7 +10,7 @@ item_ids:
   - actualgenerators:scintillator_crystal
 item_sections:
   recipes: [scintillator_crystal]
-translated_from: "4b329826"
+translated_from: "bb3cbb16"
 ---
 
 # Kristallzuchtkammer
@@ -50,7 +50,8 @@ Die Kristallzuchtkammer züchtet Kristalle wie Netherquarz, Amethystscherben, <I
 <Recipes type="growing" />
 
 <ItemLink id="lonsdaleite" /> benötigt Corium. Alle anderen Rezepte benötigen Thermalsole aus dem
-[Geothermischen Spaltzapfer](../generators/geothermal-fissure-tap.md).
+[Geothermischen Spaltzapfer](../generators/geothermal-fissure-tap.md). Für Diamanten, Smaragde und Lapislazuli
+funktioniert die Sole anderer Mods nicht.
 
 <ItemLink id="scintillator_crystal" />e brauchst du für den [Teilchenbeschleuniger](particle-collider.md), für
 Ultimative Stufen-Upgrades und für Ultimative Luken.

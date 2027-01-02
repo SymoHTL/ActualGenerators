@@ -9,7 +9,7 @@ item_ids:
   - actualgenerators:magnet
 item_sections:
   magnet: [magnet]
-translated_from: "03bcaeeb"
+translated_from: "6bdb2d4e"
 ---
 
 # Hammer und Magnet
@@ -34,7 +34,7 @@ Lege den Hammer und eines dieser Items in die Werkbank. Du erhältst jedes Mal 1
 
 Der Hammer geht nach 64 Benutzungen kaputt. Du kannst ihn nicht reparieren.
 
-Der [Resonanzbrecher](../multiblocks/resonance-crusher.md) macht aus jedem Rohmetall 2 Staub. Baue ihn deshalb früh.
+Der [Resonanzbrecher](../multiblocks/resonance-crusher.md) macht aus 3 Rohmetallen 4 Staub. Baue ihn deshalb früh.
 
 <RecipeFor id="hammer" />
 

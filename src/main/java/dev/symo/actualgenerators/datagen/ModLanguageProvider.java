@@ -82,6 +82,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.CONTAINMENT_BASE.get(), "Containment Base");
         add(ModBlocks.CONTAINMENT_PROJECTOR.get(), "Containment Projector");
         add(ModBlocks.CONTAINMENT_FIELD.get(), "Force Field");
+        add(ModItems.CONTAINMENT_PROJECTOR.get(), "Containment Projector");
+        add(ModItems.CONTAINMENT_BASE.get(), "Containment Base");
         add("item.actualgenerators.containment_cell.hint", "Closes around a black hole and holds it. Use it while looking at one.");
         add("message.actualgenerators.containment_cell.no_hole", "There is no black hole in sight.");
         add("message.actualgenerators.containment_cell.already", "Another cell is closing around it.");
@@ -136,6 +138,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.ELECTRIC_BLAST_FURNACE.get(), "Electric Blast Furnace");
         add(ModBlocks.COPPER_HEATING_COIL.get(), "Copper Heating Coil");
         add(ModBlocks.CONSTANTAN_HEATING_COIL.get(), "Constantan Heating Coil");
+        add(ModBlocks.MAGNET_COIL.get(), "Magnet Coil");
         add(ModBlocks.REFRACTORY_BRICKS.get(), "Refractory Bricks");
         add(ModBlocks.REFINERY.get(), "Refinery");
         add(ModBlocks.DISTILLATION_TRAY.get(), "Distillation Tray");
@@ -632,7 +635,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_free_spot.help", "There is no free space in its area for the next block. Move the area or make it larger.");
         add("gui.actualgenerators.halt.no_source.help", "There is no fluid in its area that it can pump. Move the area or make it larger.");
         add("gui.actualgenerators.halt.not_endless.help", "This pool does not refill itself. Make it larger, or switch the Pump to Drain to empty it.");
-        add("gui.actualgenerators.halt.not_endless.help.counted", "This pool is too small to refill itself. Make it larger, or switch the Pump to Drain. Source blocks needed: %s");
+        add("gui.actualgenerators.halt.not_endless.help.counted", "Source blocks a pool needs to refill itself: %s. Make this one larger, or switch the Pump to Drain.");
         add("gui.actualgenerators.halt.nothing_ripe.help", "It continues by itself when something in its area is ripe.");
         add("gui.actualgenerators.halt.no_target.help", "There is no valid target in its area. The mode button shows what it attacks.");
         add("gui.actualgenerators.halt.filtered.help", "The Filters in all output hatches block this item. Change a Filter or add a hatch without one.");
@@ -686,7 +689,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.draw.number", "%s FE/t");
         add("gui.actualgenerators.crusher.tuned", "Tuned: %s Hz");
         add("gui.actualgenerators.crusher.calibrating", "Calibrating: %s Hz");
-        add("gui.actualgenerators.crusher.calibrating.hint", "The first run with a new material crushes one ore, takes longer and gives no bonus");
+        add("gui.actualgenerators.crusher.tuned.ore", "Tuned: an ore takes %s%% less time and FE");
+        add("gui.actualgenerators.crusher.tuned.other", "Tuned: %s%% chance of an extra item from each");
+        add("gui.actualgenerators.crusher.calibrating.hint", "The first run with a new material makes the recipe once, takes longer and gives no bonus");
         add("gui.actualgenerators.crusher.preview.label", "Size %s · %s · %s at a time");
         add("message.actualgenerators.crusher.handed_back", "You got back the items of the old Resonance Crusher");
         // The machines that work in a box of the world: the box, what each does, their slots.
@@ -743,6 +748,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.CRATE.get(), "Crate");
         add("gui.actualgenerators.multiblock.either", "%s or %s");
         add("message.actualgenerators.hatch.not_here", "The %s does not accept a hatch here");
+        add("message.actualgenerators.hatch.built_in", "It comes with all its hatches.");
         add("message.actualgenerators.hatch.not_this_kind", "Does not go in here: %s");
         add("message.actualgenerators.crate.empty", "Empty");
         add("message.actualgenerators.crate.no_filled_ones", "A Crate with items in it can't go into a Crate");

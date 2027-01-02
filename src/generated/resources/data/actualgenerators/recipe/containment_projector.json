@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "tag": "c:ingots/darmstadtium"
+    },
+    "M": {
+      "item": "actualgenerators:beam_magnet"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    "MXM",
+    "XDX",
+    "MXM"
+  ],
+  "result": {
+    "count": 2,
+    "id": "actualgenerators:containment_projector"
+  }
+}

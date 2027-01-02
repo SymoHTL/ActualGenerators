@@ -84,8 +84,8 @@ Nine ingots make a block, and a block makes nine ingots.
   <ItemIcon id="calcite_blend" />
 </ItemGrid>
 
-The <ItemLink id="resonance_crusher" /> makes 2 dusts from 1 ore or raw metal. In a crafting grid, a
-<ItemLink id="hammer" /> makes 1 dust from 1 ingot or raw metal. It does not work on raw copper and raw gold.
+The <ItemLink id="resonance_crusher" /> makes 4 dusts from 3 raw metals. It makes 5 dusts from Copper Ore and 2 dusts from
+every other metal ore. In a crafting grid, a <ItemLink id="hammer" /> makes 1 dust from 1 ingot or raw metal. It does not work on raw copper and raw gold.
 
 Smelt Iron, Copper, Gold, Lead, Nickel and Silver Dust in a normal furnace. Aluminum and Tungsten Dust need an
 <ItemLink id="electric_blast_furnace" />.

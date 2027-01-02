@@ -1,4 +1,4 @@
-"""Every wall a multiblock is built of, its parts (the glasses, the heating coils, the storage rings, the
+"""Every wall a multiblock is built of, its parts (the glasses, the heating coils, the magnet coil, the storage rings, the
 Tesla coil, the beam's tube, the drill pipe) and every controller, in white ceramic (ceramic.py). Run from the
 repository root:
 
@@ -17,8 +17,9 @@ a wall has where it ends, and `<name>_panel_1` and up are the plate with a detai
 
 A Heating Coil that works is another picture altogether, since its wire cools towards the ends of a
 run: `_hot` in the middle of one, `_hot_left_end`, `_hot_right_end`, and `_hot_alone` for a run of one.
-What of them shines (`_hot_glow` and so on) is what differs from the coil at rest. A Storage Ring has the
-same four, its light going out where the band has a gap.
+What of them shines (`_hot_glow` and so on) is what differs from the coil at rest. A Magnet Coil has the same
+four, though nothing in it is hot: its light goes out towards the ends. So has a Storage Ring, whose light goes
+out where the band has a gap.
 
 check() is run before anything is written:
 - what ceramic.py asks of every picture;
@@ -581,6 +582,60 @@ def coils(textures):
         textures[f"{name}_top_formed"] = paint(inside, colors)
 
 
+# ---------------------------------------------------------------- the magnet coil
+
+# What keeps a tuning fork swinging: an electromagnet, and nothing in it is warm. Copper wire between two white
+# flanges on a core of iron sheets; the core is seen in a window in the middle of a block, and the slit in it and
+# the gaps between the turns shine while it works. The wire stays copper. One block high, so it runs on sideways alone.
+MAGNET_WIRE = {"A": (236, 150, 92), "B": (196, 108, 58), "C": (122, 62, 36)}
+MAGNET_LIGHT = "arc"
+IRON_SHEETS = {"I": "dddc", "i": "cccb"}
+SPOOL = "I53bABwABwABb53i"
+CORE = "bdyxcb"
+SPOOL_TOP = pixel_map([
+    "1555555555555541",
+    "5544444444444433",
+    "54bbbbbbbbbbbb43",
+    "54bABAAABAAABb43",
+    "54bBCBBBCBBBCb43",
+    "54bABddddddABb43",
+    "54bABdcdcdcABb43",
+    "54bBCdcdcdcBCb43",
+    "54bABdcdcdcABb43",
+    "54bABdcdcdcABb43",
+    "54bBCbbbbbbBCb43",
+    "54bABAAABAAABb43",
+    "54bBCBBBCBBBCb43",
+    "54bbbbbbbbbbbb43",
+    "4344444444444432",
+    "1433333333333321",
+])
+
+
+def magnet_coil(textures):
+    def spool(x, y):
+        letter = SPOOL[y]
+        if letter in "AB" and (x + y) % 4 == 0:
+            return "BC"["AB".index(letter)]
+        return IRON_SHEETS[letter][x % 4] if letter in IRON_SHEETS else letter
+
+    wire = drawn(spool)
+    rows = [row[:5] + ("b" * len(CORE) if y in (3, 12) else CORE) + row[5 + len(CORE):] if 3 <= y <= 12 else row for y, row in enumerate(wire)]
+    alone = ["ccd5555555555dcc", *("4b" + row[2:14] + "b3" for row in rows[1:15]), "ccd2222222222dcc"]
+    cold, fire = both(rows, MAGNET_WIRE, MAGNET_LIGHT)
+    textures["magnet_coil"], textures["magnet_coil_formed"] = both(alone, MAGNET_WIRE, MAGNET_LIGHT)[0], cold
+    for n, detail in enumerate((
+            lay(rows, ["54444443", "4bb44bb2", "4bAAAAb2", "4bb44bb2", "32222221"], 4, 5),  # the two ends of the wire on a terminal plate
+            lay(rows, ["dddddddd", "ettttttd", "ssssssss"], 4, 6),  # a clamp round the turns
+            lay(rows, [".bbbb.", "b5554b", "b5bU3b", "b4333b", ".bbbb."], 5, 5),  # a gauge
+    ), start=1):
+        textures[f"magnet_coil_formed_{n}"] = both(detail, MAGNET_WIRE, MAGNET_LIGHT)[0]
+    runs(textures, "magnet_coil", cold, fire)
+    textures["magnet_coil_top"] = paint(SPOOL_TOP, MAGNET_WIRE)
+    inside = ["".join("b" if letter in "12345" else letter for letter in row) for row in SPOOL_TOP]
+    textures["magnet_coil_top_formed"] = paint(inside, MAGNET_WIRE)
+
+
 # ---------------------------------------------------------------- the storage rings
 
 # A band of the grade's metal between white edges, its light in black channels that run round the store without
@@ -918,7 +973,7 @@ def controllers(textures):
 def everything():
     """name -> image, all of them."""
     textures = {}
-    for part in (casings, chimney, tray, detector, magnet, projector, tube, cage, derrick, pipe, tesla, coils, rings, glasses, controllers):
+    for part in (casings, chimney, tray, detector, magnet, projector, tube, cage, derrick, pipe, tesla, coils, magnet_coil, rings, glasses, controllers):
         part(textures)
     return textures
 
@@ -927,13 +982,13 @@ def everything():
 
 STUFFS = {"the heat shield": HEAT, "the steel sheet": SHEET, "the fire brick": BRICK, "the deck": DECK, "the chimney": CHIMNEY, "the salt": SALT,
           "the crystal cells": CELLS, "the cryostat": CRYOSTAT, "the tube's glass": GLASS_EDGE, "the girder": GIRDER, "the drill pipe": PIPE,
-          "the Tesla coil": STRAND, "Reactor Glass": STEEL, **{f"the {metal} wire": wire[3] for metal, wire in WIRES.items()},
+          "the Tesla coil": STRAND, "the magnet's wire": MAGNET_WIRE, "Reactor Glass": STEEL, **{f"the {metal} wire": wire[3] for metal, wire in WIRES.items()},
           **{f"the {metal} ring": colors for metal, colors in RING_METALS.items()}}
 
 # What a block shows whole, edge and all: the pictures a wall of them is laid with.
 WHOLE = ("geothermal_casing_plate", "tesla_coil_formed", *(f"{metal}_heating_coil{state}" for metal in WIRES for state in ("_formed", "_hot")))
 # What is one block high, or has its own top and foot: it runs on sideways alone.
-BANDS = ("distillation_tray_panel", "geothermal_casing_ring", "beam_tube_formed", "capacitance_cage_formed",
+BANDS = ("distillation_tray_panel", "geothermal_casing_ring", "beam_tube_formed", "capacitance_cage_formed", "magnet_coil_formed", "magnet_coil_hot",
          *(f"{metal}_storage_ring{state}" for metal in RINGS for state in ("_formed", "_hot")))
 # A wall whose lamp is on the picture with the edge and not on the plate.
 LAMP_AT_THE_END = ("machine_casing", "extreme_temperature_casing")
@@ -1003,16 +1058,25 @@ def row(image, y):
 
 
 def check_runs(textures):
-    for name in (*(f"{metal}_heating_coil" for metal in WIRES), *(f"{metal}_storage_ring" for metal in RINGS)):
+    heated = [f"{metal}_heating_coil" for metal in WIRES]
+    for name in (*heated, "magnet_coil", *(f"{metal}_storage_ring" for metal in RINGS)):
         cold, hot = textures[f"{name}_formed"], textures[f"{name}_hot"]
         for run_of, ends in RUNS.items():
             image, light_of = textures[f"{name}{run_of}"], textures.get(f"{name}{run_of}_glow")
             assert light_of, f"{name}{run_of} does not shine"
-            posts = [spot for spot in DOTS if name.endswith("coil") and spot[0] in POSTS and light_of.getpixel(spot)[3]]
+            posts = [spot for spot in DOTS if name in heated and spot[0] in POSTS and light_of.getpixel(spot)[3]]
             assert not posts, f"{name}{run_of}: a post shines at {posts[0]}"
             for x, cools in zip((0, SIZE - 1), ends):
                 assert column(image, x) == column(cold if cools else hot, x), \
                     f"{name}{run_of} {'is still hot where it ends' if cools else 'does not run on into the next hot coil'}, at column {x}"
+
+
+def check_magnet(textures):
+    """A magnet is no heater: nothing that shines on it is warm, and its copper looks at work as it does at rest."""
+    for run_of in RUNS:
+        light_of = textures[f"magnet_coil{run_of}_glow"]
+        warm = [spot for spot in DOTS if light_of.getpixel(spot)[3] and light_of.getpixel(spot)[0] >= light_of.getpixel(spot)[2]]
+        assert not warm, f"magnet_coil{run_of} glows as a heater does, at {warm[0]}"
 
 
 def check_rings(textures):
@@ -1107,6 +1171,7 @@ def check(textures, stuffs=STUFFS):
     check_ends(textures)
     check_details(textures)
     check_runs(textures)
+    check_magnet(textures)
     check_rings(textures)
     check_projector(textures)
     check_controllers(textures)
@@ -1147,6 +1212,8 @@ CASES = [
     ("a post that shines", "a post shines", dot("constantan_heating_coil_hot_glow", 8, 8, "5")),
     ("a run that is hot at its end", "is still hot where it ends", same_as("copper_heating_coil_hot_left_end", "copper_heating_coil_hot")),
     ("a run that is cold in its middle", "does not run on into the next hot coil", same_as("copper_heating_coil_hot_left_end", "copper_heating_coil_hot_alone")),
+    ("a magnet coil that does not run on", "magnet_coil_formed does not run on sideways", dot("magnet_coil_formed", 15, 4, "5")),
+    ("a magnet coil that is hot", "glows as a heater does", dot("magnet_coil_hot_glow", 2, 4, (255, 140, 28))),
     ("a ring whose light a clamp crosses", "something crosses its light", dot("darmstadtium_storage_ring_hot_glow", 8, 3, CLEAR)),
     ("a ring whose light is hot at a gap", "steel_storage_ring_hot_right_end is still hot", same_as("steel_storage_ring_hot_right_end", "steel_storage_ring_hot")),
     ("two rings with the same lines", "has the lines of steel_storage_ring", same_as("tungsten_storage_ring_hot_glow", "steel_storage_ring_hot_glow")),

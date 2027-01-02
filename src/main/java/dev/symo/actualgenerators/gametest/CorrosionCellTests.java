@@ -15,19 +15,35 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.DataMapHooks;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * In-world tests for the first real machine, which is also the first end-to-end exercise of the
@@ -294,6 +310,75 @@ public final class CorrosionCellTests {
                     helper.assertTrue(out.is(Items.STONE) && out.getCount() == 8, "the batch is in the output, not " + out);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Nothing a crafting table or a stonecutter makes out of copper generates more than the copper it was made of, at any stage, in a bare
+     * cell or a fitted one: a stonecutter cuts four out of one block, and each of the four was paid as the block. It is every block
+     * that oxidizes, each through a cell of its own, and every recipe that makes one. What the game's own are worth stands beside it, so that none is paid
+     * too little either.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void nothingMadeOfCopperGeneratesMoreThanTheCopperInIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<Item> oxidize = BuiltInRegistries.ITEM.stream().filter(item -> item instanceof BlockItem block
+                && DataMapHooks.getNextOxidizedStage(block.getBlock()) != null).toList();
+        helper.assertTrue(oxidize.size() >= 27, "the rig: blocks that oxidize, " + oxidize.size());
+        Map<Item, Double> made = new HashMap<>(Map.of(Items.COPPER_BLOCK, 1.0, Items.CUT_COPPER, 0.25, Items.CUT_COPPER_STAIRS, 0.25,
+                Items.CUT_COPPER_SLAB, 0.125, Items.CHISELED_COPPER, 0.25, Items.COPPER_GRATE, 0.25, Items.COPPER_BULB, 0.75,
+                Items.COPPER_DOOR, 2 / 9.0, Items.COPPER_TRAPDOOR, 1 / 3.0));
+        made.putAll(Map.of(Items.WEATHERED_COPPER, 1.0, Items.EXPOSED_CUT_COPPER, 0.25, Items.WEATHERED_CUT_COPPER_SLAB, 0.125,
+                Items.WEATHERED_COPPER_DOOR, 2 / 9.0));
+        List<String> wrong = new ArrayList<>();
+        for (boolean fitted : new boolean[] {false, true}) {
+            Map<Item, Long> pays = new HashMap<>();
+            for (Item item : oxidize) {
+                pays.put(item, generatedOf(helper, item, fitted));
+            }
+            long block = pays.get(Items.COPPER_BLOCK);
+            String how = fitted ? " in a fitted cell" : " in a bare cell";
+            made.forEach((item, share) -> {
+                if (Math.abs(pays.get(item) - block * share) > block * share / 20) {
+                    wrong.add(item + how + " generates " + pays.get(item) + " FE, and " + share + " of a block's " + block + " would be right");
+                }
+            });
+            int ways = 0;
+            for (RecipeHolder<?> holder : level.getRecipeManager().getRecipes()) {
+                Recipe<?> recipe = holder.value();
+                ItemStack result = recipe.getResultItem(level.registryAccess());
+                if (recipe.getType() != RecipeType.CRAFTING && recipe.getType() != RecipeType.STONECUTTING || !pays.containsKey(result.getItem())) {
+                    continue;
+                }
+                double in = recipe.getIngredients().stream().mapToDouble(ingredient -> Arrays.stream(ingredient.getItems())
+                        .mapToDouble(stack -> stack.is(Tags.Items.INGOTS_COPPER) ? block / 9.0 : pays.getOrDefault(stack.getItem(), 0L))
+                        .min().orElse(0)).sum();
+                // A tick's FE is a whole number: a block may be one off.
+                if (pays.get(result.getItem()) * result.getCount() > in + result.getCount()) {
+                    wrong.add(holder.id() + how + ": " + result + " generate " + pays.get(result.getItem()) + " FE each and were made of " + in);
+                }
+                ways++;
+            }
+            helper.assertTrue(ways >= 27, "the rig: recipes that make one, " + ways);
+        }
+        helper.assertTrue(wrong.isEmpty(), "what " + wrong.size() + " blocks and recipes of copper are worth: " + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** The FE a cell gives for one stage of one of these, run through within this tick. */
+    private static long generatedOf(GameTestHelper helper, Item item, boolean fitted) {
+        helper.setBlock(CELL, Blocks.AIR);
+        helper.setBlock(CELL, ModBlocks.CORROSION_CELL.get());
+        CorrosionCellBlockEntity cell = fitted ? runHot(cell(helper)) : cell(helper);
+        helper.assertTrue(cell.inputHandler().insertItem(0, new ItemStack(item), false).isEmpty(), "the rig: a cell takes " + item);
+        long made = 0;
+        for (int tick = 0; cell.outputHandler().getStackInSlot(0).isEmpty(); tick++) {
+            helper.assertTrue(tick < 3_000, "the rig: " + item + " is never through, the cell says " + cell.halt());
+            cell.energyStorage().setEnergy(0);
+            cell.wake();
+            cell.serverTick(helper.getLevel(), cell.getBlockPos(), cell.getBlockState());
+            made += cell.energyStorage().stored();
+        }
+        return made;
     }
 
     /**

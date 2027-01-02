@@ -12,7 +12,8 @@ The game's text and the guide are in English and German, numbers included ("1,00
 - **Impact Dynamo**: catches falling blocks, pays FE by how far they fell and keeps the block.
 - **Hydrostatic Generator**: paid by the water sources above it.
 - **Photovore**: eats placed light sources and pays by how brightly they burned.
-- **Corrosion Cell**: weathers copper one stage at a time and harvests the reaction.
+- **Corrosion Cell**: weathers copper one stage at a time and harvests the reaction. A block with less copper in it than a full
+  one, such as Cut Copper or a slab, generates as much less.
 - **Spawner Siphon**: holds a spawner's countdown and banks FE for every spawn it denies.
 - **Enchantment Combustor**: burns the enchantments off gear and hands the gear back.
 - **Geothermal Fissure Tap**: a plate over the finite heat pockets of the chunks it covers,
@@ -23,8 +24,9 @@ The game's text and the guide are in English and German, numbers included ("1,00
 
 ### Machines
 
-- **Resonance Crusher** (ores to dust between the prongs of a tuning fork, in three sizes, 9, 45 or 175 ores at a time; each
-  material has its own frequency, and the first ore of a new one calibrates it),
+- **Resonance Crusher** (ores to dust between the prongs of a tuning fork on **Magnet Coils**, in three sizes, 9, 45 or 175 ores at
+  a time: three raw ore make four dust, blocks of raw ore go in whole; each material has its own frequency, and the first ore of a
+  new one calibrates it: after that an ore takes a quarter less time and FE, and anything else gives an extra piece now and then),
   **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), both with a button that has them smelt what a furnace smelts, a batch at once, **Refinery** and
   **Chemical Reactor** (items and fluids through hatches),
@@ -41,7 +43,7 @@ The game's text and the guide are in English and German, numbers included ("1,00
 - They make what the game gives only to those who go out and look for it. The crusher: sand, sugar, bone meal, string, magma cream
   and two scrap out of an Ancient Debris. The plants: clay, slime, gunpowder, leather, sponges, obsidian, magma, dragon's breath and
   Bottles o' Enchanting. Out of one of its own the Growth Chamber grows lapis, prismarine, calcite and, slowly, diamonds and
-  emeralds, and the Particle Collider makes a second Heavy Core, Elytra, Enchanted Golden Apple or Heart of the Sea.
+  emeralds (these two and lapis in our own Thermal Brine alone), and the Particle Collider makes a second Heavy Core, Elytra, Enchanted Golden Apple or Heart of the Sea.
 - **Corium**, made in the Chemical Reactor of the Thermal Brine of our own tap alone, burns whoever stands in it ten times as hard
   as lava and what is dropped into it as lava does, lights nothing and leaves water alone.
 - Four machines that work in a box of the world, its size and offset set for each axis and drawn
@@ -56,7 +58,8 @@ The game's text and the guide are in English and German, numbers included ("1,00
 - The **Black Hole**: it destroys everything within 11 blocks and pulls everything within 24. What it takes makes it
   larger, and too much at once makes it collapse. A **Containment Cell**, used on it, closes a force field around it
   that things pass through and nobody else does. The cell requires 2,000,000 FE a tick and starts with a full
-  buffer, feeds the hole through Item Hatches and says its size as a redstone signal. A **Compound Pebble**, shot past the
+  buffer. Its hatches are built in, one for energy, one for items and one for redstone on each side: it feeds the hole what comes
+  in there and says its size as a redstone signal. A **Compound Pebble**, shot past the
   hole with the **Slingshot**, can split in two: the hole gets smaller, and one half comes out as **Exotic Matter**.
   It leaves alone what its owner may not break, unbreakable blocks, and what two tags for modpacks list.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux

@@ -3,7 +3,7 @@ navigation:
   title: Rezeptarten
   parent: pack-makers/index.md
   position: 20
-translated_from: "e0245018"
+translated_from: "476d17f0"
 ---
 
 # Rezeptarten
@@ -31,12 +31,16 @@ unterstützt.
   "ingredient": { "tag": "c:ores/tin" },
   "count": 1,
   "result": { "id": "mymod:tin_dust", "count": 2 },
-  "ticks": 100
+  "ticks": 100,
+  "ore": true
 }
 ```
 
-`count` und `ticks` sind optional. Ohne `ticks` verwendet das Rezept `resonance_crusher.ticksPerOperation` aus der
+`count`, `ticks` und `ore` sind optional. Ohne `ticks` verwendet das Rezept `resonance_crusher.ticksPerOperation` aus der
 Konfiguration.
+
+Setze `ore` bei Erzen auf `true`. Ein kalibrierter Brecher braucht dann für das Rezept weniger Zeit und Energie und
+liefert keine zusätzlichen Ergebnisse.
 
 ## Alle anderen Typen
 

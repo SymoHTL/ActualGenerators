@@ -48,6 +48,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ICondition;
@@ -84,12 +85,10 @@ public class ModRecipeProvider extends RecipeProvider {
         // Metals go through dust, which is what lets raw ore be worth crushing at all: raw iron
         // into more raw iron would be a duplication bug wearing a machine costume, so it crushes
         // into a dust that smelts back into exactly one ingot.
-        crushTag(output, "iron_ore", Tags.Items.ORES_IRON, ModItems.IRON_DUST.get(), 2);
-        crushTag(output, "copper_ore", Tags.Items.ORES_COPPER, ModItems.COPPER_DUST.get(), 3);
-        crushTag(output, "gold_ore", Tags.Items.ORES_GOLD, ModItems.GOLD_DUST.get(), 2);
-        crushTag(output, "raw_iron", Tags.Items.RAW_MATERIALS_IRON, ModItems.IRON_DUST.get(), 2);
-        crushTag(output, "raw_copper", Tags.Items.RAW_MATERIALS_COPPER, ModItems.COPPER_DUST.get(), 2);
-        crushTag(output, "raw_gold", Tags.Items.RAW_MATERIALS_GOLD, ModItems.GOLD_DUST.get(), 2);
+        crushMetal(output, "iron", Tags.Items.ORES_IRON, 2, Tags.Items.RAW_MATERIALS_IRON, Tags.Items.STORAGE_BLOCKS_RAW_IRON, ModItems.IRON_DUST.get());
+        // An ore of it drops two to five raw copper and not one.
+        crushMetal(output, "copper", Tags.Items.ORES_COPPER, 5, Tags.Items.RAW_MATERIALS_COPPER, Tags.Items.STORAGE_BLOCKS_RAW_COPPER, ModItems.COPPER_DUST.get());
+        crushMetal(output, "gold", Tags.Items.ORES_GOLD, 2, Tags.Items.RAW_MATERIALS_GOLD, Tags.Items.STORAGE_BLOCKS_RAW_GOLD, ModItems.GOLD_DUST.get());
         crushTag(output, "coal_ore", Tags.Items.ORES_COAL, Items.COAL, 2);
         crushTag(output, "redstone_ore", Tags.Items.ORES_REDSTONE, Items.REDSTONE, 8);
         crushTag(output, "lapis_ore", Tags.Items.ORES_LAPIS, Items.LAPIS_LAZULI, 12);
@@ -184,7 +183,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.ETHANOL, 250)),
                 List.of(), List.of(new FluidStack(ModFluids.ETHYLENE.source().get(), 125),
                         new FluidStack(Fluids.WATER, 125)), 100);
-        // The one way to Corium: our own brine, where every other recipe takes any mod's.
+        // The one way to Corium: our own brine, as for a grown diamond, where other recipes take any mod's.
         chemical(output, ChemicalRecipe.Kind.REFINING, "thermal_brine",
                 List.of(), List.of(SizedFluidIngredient.of(ModTags.Fluids.THERMAL_BRINE, 4000)),
                 List.of(new ItemStack(ModOres.SALT.get(), 4), new ItemStack(ModItems.LITHIUM_CARBONATE.get())),
@@ -236,16 +235,17 @@ public class ModRecipeProvider extends RecipeProvider {
      * The Growth Chamber's: each crystal round a seed of its
      * own kind, or of the kind below for a Flux Crystal, in a little hot brine. The first of each
      * is found; from one on they are grown. A diamond or an emerald is the dearest thing in it by
-     * far: what is grown must never be the quick way past the ore.
+     * far: what is grown must never be the quick way past the ore. These two and lapis lazuli take our
+     * own brine, for the same reason: another mod's comes out of a pond.
      */
     private static void growing(RecipeOutput output) {
-        grow(output, "diamond", new ItemStack(Items.DIAMOND, 2), 250, 4000,
+        grow(output, "diamond", ModTags.Fluids.THERMAL_BRINE, new ItemStack(Items.DIAMOND, 2), 250, 4000,
                 SizedIngredient.of(Tags.Items.GEMS_DIAMOND, 1), SizedIngredient.of(Tags.Items.STORAGE_BLOCKS_COAL, 4));
-        grow(output, "emerald", new ItemStack(Items.EMERALD, 2), 250, 3000,
+        grow(output, "emerald", ModTags.Fluids.THERMAL_BRINE, new ItemStack(Items.EMERALD, 2), 250, 3000,
                 SizedIngredient.of(Tags.Items.GEMS_EMERALD, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 4),
                 SizedIngredient.of(ModOres.BAUXITE.dusts(), 4));
         // The salt lapis is made of comes with the brine.
-        grow(output, "lapis_lazuli", new ItemStack(Items.LAPIS_LAZULI, 4), 50, 400,
+        grow(output, "lapis_lazuli", ModTags.Fluids.THERMAL_BRINE, new ItemStack(Items.LAPIS_LAZULI, 4), 50, 400,
                 SizedIngredient.of(Tags.Items.GEMS_LAPIS, 1), SizedIngredient.of(Tags.Items.GEMS_QUARTZ, 2),
                 SizedIngredient.of(ModOres.BAUXITE.dusts(), 1));
         grow(output, "prismarine_crystals", new ItemStack(Items.PRISMARINE_CRYSTALS, 4), 10, 200,
@@ -280,8 +280,12 @@ public class ModRecipeProvider extends RecipeProvider {
     }
 
     private static void grow(RecipeOutput output, String name, ItemStack crystal, int brine, int ticks, SizedIngredient... from) {
+        grow(output, name, ModTags.Fluids.BRINE, crystal, brine, ticks, from);
+    }
+
+    private static void grow(RecipeOutput output, String name, TagKey<Fluid> in, ItemStack crystal, int brine, int ticks, SizedIngredient... from) {
         chemical(output, ChemicalRecipe.Kind.GROWING, name, List.of(from),
-                List.of(SizedFluidIngredient.of(ModTags.Fluids.BRINE, brine)), List.of(crystal), List.of(), ticks);
+                List.of(SizedFluidIngredient.of(in, brine)), List.of(crystal), List.of(), ticks);
     }
 
     /**
@@ -534,7 +538,7 @@ public class ModRecipeProvider extends RecipeProvider {
     }
 
     /**
-     * The ores of ours, in the shape iron, copper and gold already have: ore or lump into two
+     * The ores of ours, in the shape iron, copper and gold already have: ore, lumps or a block of them into
      * dust in the crusher, lump or ingot into one with the hammer, lump, ore or dust into an
      * ingot in either furnace, nine to a block and back. Wolframite and bauxite get the block of
      * lumps and nothing else: nothing of ours smelts them before the Electric Blast Furnace
@@ -547,8 +551,7 @@ public class ModRecipeProvider extends RecipeProvider {
             String product = metal.product();
             Item dust = metal.dust().get();
             Item ingot = metal.ingot().get();
-            crushTag(output, name + "_ore", metal.ores(), dust, 2);
-            crushTag(output, "raw_" + name, metal.raws(), dust, 2);
+            crushMetal(output, name, metal.ores(), 2, metal.raws(), metal.rawStorage(), dust);
             hammer(output, product + "_dust_from_raw", metal.raws(), dust);
             hammer(output, product + "_dust_from_ingot", metal.ingots(), dust);
             packed(output, metal.ingots(), metal.block().get(), ingot, product + "_ingot");
@@ -717,6 +720,15 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('S', ModTags.Items.SILICON)
                 .define('C', ModItems.COPPER_HEATING_COIL.get())
                 .unlockedBy("has_constantan", has(ModTags.Items.INGOTS_CONSTANTAN))
+                .save(output);
+        // An electromagnet: the same copper wound round a block of iron.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.MAGNET_COIL.get(), 2)
+                .pattern("CCC")
+                .pattern("CIC")
+                .pattern("CCC")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('I', Tags.Items.STORAGE_BLOCKS_IRON)
+                .unlockedBy("has_iron_block", has(Tags.Items.STORAGE_BLOCKS_IRON))
                 .save(output);
         machine(output, ModItems.ELECTRIC_BLAST_FURNACE.get(), " C ", "BFB", " C ")
                 .define('C', ModItems.COPPER_HEATING_COIL.get())
@@ -1014,8 +1026,9 @@ public class ModRecipeProvider extends RecipeProvider {
                 .requires(ModItems.QUARK_GLUE.get())
                 .unlockedBy("has_quark_glue", has(ModItems.QUARK_GLUE.get()))
                 .save(output);
-        // Magnets and casing, what its base is made of, round the metal that made the hole.
-        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.CONTAINMENT_CELL.get())
+        // A cell is every part that stands in the world afterwards: eight projectors, magnets round the metal that made the hole, two to a side
+        // of the base; in each side its three hatches; and the four sides round the metal.
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.CONTAINMENT_PROJECTOR.get(), 2)
                 .pattern("MXM")
                 .pattern("XDX")
                 .pattern("MXM")
@@ -1023,6 +1036,25 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
                 .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
                 .unlockedBy("has_darmstadtium", has(ModTags.Items.INGOTS_DARMSTADTIUM))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.CONTAINMENT_BASE.get())
+                .pattern("PXP")
+                .pattern("XXX")
+                .pattern("ERI")
+                .define('P', ModItems.CONTAINMENT_PROJECTOR.get())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('E', ModItems.ENERGY_INPUT_HATCH.get())
+                .define('R', ModItems.REDSTONE_HATCH.get())
+                .define('I', ModItems.ITEM_INPUT_HATCH.get())
+                .unlockedBy("has_projector", has(ModItems.CONTAINMENT_PROJECTOR.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.CONTAINMENT_CELL.get())
+                .pattern(" B ")
+                .pattern("BDB")
+                .pattern(" B ")
+                .define('B', ModItems.CONTAINMENT_BASE.get())
+                .define('D', ModTags.Items.STORAGE_BLOCKS_DARMSTADTIUM)
+                .unlockedBy("has_base", has(ModItems.CONTAINMENT_BASE.get()))
                 .save(output);
         // Its plate for the heat, Polymer for the piping: the tap opens with the plants.
         machine(output, ModItems.GEOTHERMAL_TAP.get(), " G ", "CFC", " G ")
@@ -1671,6 +1703,16 @@ public class ModRecipeProvider extends RecipeProvider {
     }
 
 
+    /**
+     * A metal's ore as it is mined whole, and what it drops: three lumps, or a block of nine, which comes to the same. Lumps
+     * and blocks take as long for every two dust as an ore does in all, so nobody has to pack them to be quicker.
+     */
+    private static void crushMetal(RecipeOutput output, String name, TagKey<Item> ores, int ofAnOre, TagKey<Item> raws, TagKey<Item> rawBlocks, ItemLike dust) {
+        crush(output, name + "_ore", Ingredient.of(ores), 1, new ItemStack(dust, ofAnOre), 0, true);
+        crush(output, "raw_" + name, Ingredient.of(raws), 3, new ItemStack(dust, 4), 200, true);
+        crush(output, "raw_" + name + "_block", Ingredient.of(rawBlocks), 1, new ItemStack(dust, 12), 600, true);
+    }
+
     private static void crushTag(RecipeOutput output, String name, TagKey<Item> ore, ItemLike result, int count) {
         crush(output, name, Ingredient.of(ore), 1, new ItemStack(result, count), 0);
     }
@@ -1681,9 +1723,13 @@ public class ModRecipeProvider extends RecipeProvider {
                               int inputCount,
                               ItemStack result,
                               int ticks) {
+        crush(output, name, input, inputCount, result, ticks, false);
+    }
+
+    private static void crush(RecipeOutput output, String name, Ingredient input, int inputCount, ItemStack result, int ticks, boolean ore) {
         output.accept(
                 ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "crushing/" + name),
-                new CrushingRecipe(input, inputCount, result, ticks),
+                new CrushingRecipe(input, inputCount, result, ticks, ore),
                 null);
     }
 }

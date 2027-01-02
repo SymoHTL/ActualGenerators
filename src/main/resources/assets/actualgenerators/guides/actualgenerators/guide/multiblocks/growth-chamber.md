@@ -47,7 +47,8 @@ The Growth Chamber grows crystals such as Nether Quartz, Amethyst Shards, <ItemL
 <Recipes type="growing" />
 
 <ItemLink id="lonsdaleite" /> requires Corium. All other recipes require Thermal Brine from the
-[Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md).
+[Geothermal Fissure Tap](../generators/geothermal-fissure-tap.md). Brine of other mods does not work for Diamonds, Emeralds
+and Lapis Lazuli.
 
 <ItemLink id="scintillator_crystal" />s are for the [Particle Collider](particle-collider.md), Ultimate Tier Upgrades and
 Ultimate hatches.

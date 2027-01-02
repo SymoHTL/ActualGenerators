@@ -60,7 +60,7 @@ public final class RecipeLoopTests {
      * fell to nought before the last round, and what is worth nought is at rest.
      */
     private static final double WORTH_NOTHING = 1e-60;
-    /** A tuned crusher's extra at its dearest: one more item for every operation, the most the config can be set to. */
+    /** A tuned crusher's extra at its dearest: one more item for every operation, the most the config can be set to. An ore has none. */
     private static final double CRUSHER_EXTRA = 1;
 
     private RecipeLoopTests() {
@@ -112,11 +112,12 @@ public final class RecipeLoopTests {
     }
 
     /**
-     * Corium is made of our own brine alone. Another mod's comes out of a pond, and the Geothermal Fissure Tap was for nothing. Every
-     * recipe on the way to Corium that would take our brine asks for our own tag, and every other recipe with brine in it takes any mod's.
+     * Corium is made of our own brine alone, and so are the gems that are grown in it. Another mod's comes out of a pond, and the
+     * Geothermal Fissure Tap was for nothing. Every recipe on the way to Corium that would take our brine, and every one that makes a
+     * diamond, an emerald or lapis lazuli, asks for our own tag, and every other recipe with brine in it takes any mod's.
      */
     @GameTest(template = EMPTY)
-    public static void coriumIsMadeOfOurOwnBrineAlone(GameTestHelper helper) {
+    public static void coriumAndGemsAreMadeOfOurOwnBrineAlone(GameTestHelper helper) {
         List<RecipeHolder<ChemicalRecipe>> recipes = new ArrayList<>();
         ModRecipes.CHEMICAL.values().forEach(kind -> recipes.addAll(helper.getLevel().getRecipeManager().getAllRecipesFor(kind.get())));
         Set<Fluid> onTheWay = new HashSet<>(Set.of(ModFluids.CORIUM.get()));
@@ -136,6 +137,8 @@ public final class RecipeLoopTests {
             }
         }
         FluidStack brine = new FluidStack(ModFluids.THERMAL_BRINE.source().get(), 1);
+        List<Item> gems = List.of(Items.DIAMOND, Items.EMERALD, Items.LAPIS_LAZULI);
+        Set<Item> grown = new HashSet<>();
         List<String> wrong = new ArrayList<>();
         int own = 0;
         int any = 0;
@@ -144,16 +147,19 @@ public final class RecipeLoopTests {
                 if (!ingredient.ingredient().test(brine)) {
                     continue;
                 }
-                boolean ownWanted = toCorium.contains(holder);
+                boolean ownWanted = toCorium.contains(holder)
+                        || holder.value().results().stream().anyMatch(stack -> gems.stream().anyMatch(stack::is));
                 TagKey<Fluid> wanted = ownWanted ? ModTags.Fluids.THERMAL_BRINE : ModTags.Fluids.BRINE;
                 if (!(ingredient.ingredient() instanceof TagFluidIngredient tag) || !tag.tag().equals(wanted)) {
                     wrong.add(holder.id() + " takes " + ingredient.ingredient() + " and not #" + wanted.location());
                 }
+                holder.value().results().stream().map(ItemStack::getItem).filter(gems::contains).forEach(grown::add);
                 own += ownWanted ? 1 : 0;
                 any += ownWanted ? 0 : 1;
             }
         }
-        helper.assertTrue(own > 0 && any > 0, "recipes with brine: " + own + " on the way to Corium and " + any + " beside it");
+        helper.assertTrue(own > 0 && any > 0, "recipes with brine: " + own + " of our own and " + any + " of any");
+        helper.assertValueEqual(grown.size(), gems.size(), "the rig: gems grown in brine, " + grown);
         helper.assertTrue(wrong.isEmpty(), "brine asked for by the wrong name: " + wrong);
         helper.succeed();
     }
@@ -230,7 +236,7 @@ public final class RecipeLoopTests {
                 lot.fluidResults().forEach(result -> out.merge(still(result.getFluid()), (double) result.getAmount(), Double::sum));
             } else if (recipe instanceof CrushingRecipe crushing) {
                 take(in, out, crushing.input(), crushing.inputCount());
-                make(out, crushing.result(), crushing.result().getCount() + CRUSHER_EXTRA);
+                make(out, crushing.result(), crushing.result().getCount() + (crushing.ore() ? 0 : CRUSHER_EXTRA));
             } else if (recipe instanceof AbstractCookingRecipe || recipe instanceof StonecutterRecipe
                     || recipe instanceof CraftingRecipe && !recipe.isSpecial()) {
                 for (Ingredient ingredient : recipe.getIngredients()) {

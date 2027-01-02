@@ -33,7 +33,7 @@ item_sections:
     lead_block, nickel_block, silver_block, aluminum_block, tungsten_block]
   dusts: [iron_dust, copper_dust, gold_dust, lead_dust, nickel_dust, silver_dust, aluminum_dust, tungsten_dust,
     coal_dust, calcite_dust, calcite_blend]
-translated_from: "4ca6891e"
+translated_from: "e794cff0"
 ---
 
 # Metalle und Stäube
@@ -86,7 +86,8 @@ Neun Barren ergeben einen Block, und ein Block ergibt neun Barren.
   <ItemIcon id="calcite_blend" />
 </ItemGrid>
 
-Der <ItemLink id="resonance_crusher" /> macht aus 1 Erz oder Rohmetall 2 Staub. In der Werkbank macht ein
+Der <ItemLink id="resonance_crusher" /> macht aus 3 Rohmetallen 4 Staub. Aus Kupfererz macht er 5 Staub, aus
+jedem anderen Metallerz 2 Staub. In der Werkbank macht ein
 <ItemLink id="hammer" /> aus 1 Barren oder Rohmetall 1 Staub. Bei Rohkupfer und Rohgold funktioniert das nicht.
 
 Eisen-, Kupfer-, Gold-, Blei-, Nickel- und Silberstaub schmilzt du in einem normalen Ofen. Aluminium- und Wolframstaub

@@ -106,6 +106,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.logic_pad", "Logik-Pad");
         add("block.actualgenerators.logic_pad.face", "Pad %s");
         add("block.actualgenerators.machine_casing", "Maschinengehäuse");
+        add("block.actualgenerators.magnet_coil", "Magnetspule");
         add("block.actualgenerators.netherite_energy_input_hatch", "Netherit-Energie-Eingabeluke");
         add("block.actualgenerators.netherite_energy_output_hatch", "Netherit-Energie-Ausgabeluke");
         add("block.actualgenerators.netherite_fluid_input_hatch", "Netherit-Fluid-Eingabeluke");
@@ -227,8 +228,10 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.arc_pylon.drink", "Leere Hand: %s Erfahrungspunkte nehmen");
         add("gui.actualgenerators.arc_pylon.drink.one", "Leere Hand: %s Erfahrungspunkt nehmen");
         add("gui.actualgenerators.crusher.calibrating", "Kalibrierung: %s Hz");
-        add("gui.actualgenerators.crusher.calibrating.hint", "Der erste Lauf mit einem neuen Material mahlt ein Erz, dauert länger und gibt keinen Bonus");
+        add("gui.actualgenerators.crusher.calibrating.hint", "Der erste Lauf mit einem neuen Material macht das Rezept nur einmal, dauert länger und gibt keinen Bonus");
         add("gui.actualgenerators.crusher.tuned", "Abgestimmt: %s Hz");
+        add("gui.actualgenerators.crusher.tuned.ore", "Abgestimmt: Ein Erz braucht %s%% weniger Zeit und FE");
+        add("gui.actualgenerators.crusher.tuned.other", "Abgestimmt: %s%% Chance auf je ein Item mehr");
         add("gui.actualgenerators.crusher.preview.label", "Größe %s · %s · %s auf einmal");
         add("message.actualgenerators.crusher.handed_back", "Du hast die Items des alten Resonanzbrechers zurück");
         add("gui.actualgenerators.cycle.hint", "Klick: weiter · Rechtsklick: zurück");
@@ -873,6 +876,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.crate", "Kiste");
         add("gui.actualgenerators.multiblock.either", "%s oder %s");
         add("message.actualgenerators.hatch.not_here", "%s: Hier passt keine Luke");
+        add("message.actualgenerators.hatch.built_in", "Alle Luken sind schon eingebaut.");
         add("message.actualgenerators.hatch.not_this_kind", "Passt hier nicht: %s");
         add("message.actualgenerators.crate.empty", "Leer");
         add("message.actualgenerators.crate.no_filled_ones", "Eine Kiste mit Inhalt passt in keine Kiste");
@@ -1873,6 +1877,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.containment_base", "Eindämmungssockel");
         add("block.actualgenerators.containment_projector", "Eindämmungsprojektor");
         add("block.actualgenerators.containment_field", "Kraftfeld");
+        add("item.actualgenerators.containment_projector", "Eindämmungsprojektor");
+        add("item.actualgenerators.containment_base", "Eindämmungssockel");
         add("item.actualgenerators.containment_cell.hint", "Schließt sich um ein Schwarzes Loch und hält es fest. Benutze sie, während du eines ansiehst.");
         add("message.actualgenerators.containment_cell.no_hole", "Kein Schwarzes Loch in Sicht.");
         add("message.actualgenerators.containment_cell.already", "Eine andere Zelle schließt sich gerade darum.");

@@ -26,6 +26,7 @@ field CrateContents item
 field CrateContents shown
 field CrushingRecipe count
 field CrushingRecipe ingredient
+field CrushingRecipe ore
 field CrushingRecipe result
 field CrushingRecipe ticks
 field FilterContents blacklist
@@ -116,6 +117,7 @@ key ChemicalPlantBlockEntity PendingFluids
 key ChemicalPlantBlockEntity Progress
 key ChemicalPlantBlockEntity RateDown
 key ChemicalPlantBlockEntity RateUp
+key ContainmentCellBlockEntity Emitted
 key ContainmentCellBlockEntity Hole
 key ContainmentCellBlockEntity HoleOwner
 key ContainmentCellBlockEntity Strain

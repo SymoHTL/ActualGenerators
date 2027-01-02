@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.hole.CellShape;
 import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
@@ -34,12 +35,10 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
@@ -458,16 +457,12 @@ public final class OwnPassTests {
     public static void containmentCellRunsOnItsOwnPass(GameTestHelper helper) {
         HoleRigs.Place place = HoleRigs.Place.at(helper, -84_000, -84_400);
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-own-pass");
-        player.setGameMode(GameType.SURVIVAL);
         HoleRigs.close(helper, place, 40, Direction.NORTH);
-        BlockPos hatch = place.middle().offset(1, -2, -2);
+        BlockPos hatch = CellShape.food(place.middle(), Direction.NORTH);
         ForeignInventories.DeepSlots store = source(new ItemStack(Items.DIRT));
         long[] drawn = new long[1];
         helper.startSequence()
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
-                    helper.assertTrue(HoleRigs.letIn(player, hatch,
-                            new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction(), "the rig: a hatch goes in");
                     // Not relativePos: the game's own turns the place round the test and is no way back.
                     ForeignInventories.install(helper, hatch.north().subtract(helper.absolutePos(BlockPos.ZERO)), store);
                     ((HatchBlockEntity) level.getBlockEntity(hatch)).setAuto(true);

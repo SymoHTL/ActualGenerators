@@ -189,6 +189,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue CRUSHER_TICKS;
     public static final ModConfigSpec.IntValue CRUSHER_CALIBRATION_MULTIPLIER;
     public static final ModConfigSpec.IntValue CRUSHER_BONUS_PERMILLE;
+    public static final ModConfigSpec.IntValue CRUSHER_ORE_SAVING_PERMILLE;
     public static final ModConfigSpec.LongValue CRUSHER_CAPACITY;
     public static final ModConfigSpec.LongValue CRUSHER_CAPACITY_PER_OPERATION;
     public static final ModConfigSpec.IntValue CRUSHER_TRANSFER;
@@ -486,7 +487,9 @@ public final class ServerConfig {
                 "This is what decides the value of the copper rather than the rate: at the defaults",
                 "one stage is worth 33 x 1200 = 39,600 FE, and a block taken all the way from fresh",
                 "to oxidized is worth three stages, 118,800 FE. Running the cell hot cuts that yield",
-                "-- speed pays sublinearly for generators -- so patience is the efficient play.");
+                "-- speed pays sublinearly for generators -- so patience is the efficient play.",
+                "That is a full block. One made of less copper takes its share of the time and pays",
+                "as much less, by the cheapest recipe there is for it: a quarter for Cut Copper.");
         CORROSION_CELL_TICKS_PER_STAGE = BUILDER.defineInRange("ticksPerStage", 1200, 1, 72000);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");
@@ -1058,15 +1061,22 @@ public final class ServerConfig {
         BUILDER.comment(
                 "How much longer the first run on an unfamiliar material takes.",
                 "That run is the calibration: the crusher is working out what frequency the material",
-                "rings at. It pays no bonus, and it happens exactly once per material -- after that",
+                "rings at. It gives nothing extra, and it happens exactly once per material -- after that",
                 "the frequency is written down, and a Config Card copies it to the next crusher.");
         CRUSHER_CALIBRATION_MULTIPLIER = BUILDER.defineInRange("calibrationMultiplier", 4, 1, 64);
 
         BUILDER.comment(
                 "Permille chance, per item crushed, of shaking an extra one loose once tuned.",
-                "This is what calibrating buys: at 250 a tuned crusher averages a quarter more than",
-                "an untuned one. 0 makes tuning worth only the time it saves.");
+                "This is what calibrating buys for everything that is no ore: at 250 a tuned crusher",
+                "makes an extra item from every fourth. 0 makes tuning worth only the time it saves.",
+                "Ores, raw ore and blocks of raw ore get tunedOreSavingPermille instead.");
         CRUSHER_BONUS_PERMILLE = BUILDER.defineInRange("tunedBonusPermille", 250, 0, 1000);
+
+        BUILDER.comment(
+                "Permille of its time, and so of its FE, that a tuned crusher saves on an ore, on raw ore",
+                "and on a block of raw ore: every crushing recipe with \"ore\": true. Those give no extra",
+                "item. At 250 a tuned crusher needs a quarter less for each.");
+        CRUSHER_ORE_SAVING_PERMILLE = BUILDER.defineInRange("tunedOreSavingPermille", 250, 0, 900);
 
         BUILDER.comment(
                 "Internal FE buffer for every ore of a batch (9, 45 or 175 by size), before energy upgrades",

@@ -1,16 +1,16 @@
 ---
 navigation:
-  title: Erze verdoppeln
+  title: Mehr Barren aus Erzen
   parent: tutorials/index.md
   icon: minecraft:iron_ore
   position: 130
-translated_from: "d3da22f7"
+translated_from: "37d9d3ca"
 ---
 
-# Erze verdoppeln
+# Mehr Barren aus Erzen
 
-Ein Resonanzbrecher macht aus den meisten Erzen jeweils 2 Staub. Ein Ofen schmilzt jeden Staub zu einem Barren. So bekommst
-du doppelt so viele Barren. Diese Anlage braucht weder Rohre noch Logik-Pads.
+Ein Resonanzbrecher macht aus 3 Rohmetallen 4 Staub. Die meisten Erze, die du mit Behutsamkeit abgebaut hast, ergeben 2
+Staub. Ein Ofen schmilzt jeden Staub zu einem Barren. Diese Anlage braucht weder Rohre noch Logik-Pads.
 
 Du brauchst:
 
@@ -52,13 +52,13 @@ Du brauchst:
 6. Ersetze einen der oberen Blöcke durch die Item-Eingabeluke.
 7. Lege Brennstoff in den Ofen und Erze in die Item-Eingabeluke.
 
-Beim ersten Erz jedes Materials kalibriert sich der Brecher. Das dauert länger. Danach liefert jedes Erz mit
-<Number of="resonance_crusher.tunedBonusPermille / 10" />% Wahrscheinlichkeit einen zusätzlichen Staub.
+Beim ersten Erz jedes Materials kalibriert sich der Brecher. Das dauert länger. Danach braucht dieses Erz
+<Number of="resonance_crusher.tunedOreSavingPermille / 10" unit="%" /> weniger Zeit und Energie.
 
 ## Schneller schmelzen
 
 Der kleinste Brecher stellt genug Staub für etwa
-<Number of="floor(9 * 2 * 200 / resonance_crusher.ticksPerOperation)" /> Öfen her. Mit Logik-Pads kannst du
+<Number of="floor(9 * 2 * 200 * 1000 / resonance_crusher.ticksPerOperation / (1000 - resonance_crusher.tunedOreSavingPermille))" /> Öfen her. Mit Logik-Pads kannst du
 [mehrere Öfen versorgen](supplying-furnaces.md).
 
 Wolframstaub und Aluminiumstaub schmelzen nicht in einem normalen Ofen. Benutze dafür einen

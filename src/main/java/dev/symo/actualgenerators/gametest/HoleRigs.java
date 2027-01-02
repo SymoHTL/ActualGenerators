@@ -183,10 +183,10 @@ final class HoleRigs {
         return cell(level, place, front).isFormed() ? null : "all its blocks are there and it does not stand";
     }
 
-    /** Used while sneaking on a block of a wall, as a hatch is let into one. */
-    static InteractionResult letIn(ServerPlayer player, BlockPos pos, ItemStack hatch) {
+    /** Used on a block of a wall before the block hears of it; while sneaking, as a hatch is let into one. */
+    static InteractionResult use(ServerPlayer player, BlockPos pos, ItemStack hatch, boolean sneaking) {
         player.setItemInHand(InteractionHand.MAIN_HAND, hatch);
-        player.setShiftKeyDown(true);
+        player.setShiftKeyDown(sneaking);
         player.moveTo(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() - 1.5, 0, 0);
         return hatch.getItem().onItemUseFirst(hatch, new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(pos.getCenter(), Direction.NORTH, pos, false)));

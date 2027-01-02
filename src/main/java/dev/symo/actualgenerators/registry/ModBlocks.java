@@ -429,6 +429,12 @@ public final class ModBlocks {
                     () -> ServerConfig.valueOr(ServerConfig.EBF_CONSTANTAN_COIL_HEAT, 3)),
             shell());
 
+    /** What keeps a Resonance Crusher's fork swinging: an electromagnet, copper wound round an iron core. It has no heat and is no heating coil. */
+    public static final DeferredBlock<MultiblockCasingBlock> MAGNET_COIL = BLOCKS.registerBlock(
+            "magnet_coil",
+            MultiblockCasingBlock::new,
+            shell());
+
     /** Steel, silicon, aluminium and tungsten on FE: the controller of casing, brick and heating coils. */
     public static final DeferredBlock<ElectricBlastFurnaceBlock> ELECTRIC_BLAST_FURNACE = BLOCKS.registerBlock(
             "electric_blast_furnace",

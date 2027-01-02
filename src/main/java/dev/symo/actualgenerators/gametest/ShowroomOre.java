@@ -48,7 +48,7 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
 
     private static final BlockPos DUG = new BlockPos(18, 2, 7);
     /** What the chest holds of raw gold: few enough to follow through the whole chain. */
-    static final int RAW_GOLD = 16;
+    static final int RAW_GOLD = 18;
 
     private static final BlockPos TO_GRAVEL = new BlockPos(22, 2, 7);
     private static final BlockPos TO_SAND = new BlockPos(26, 2, 7);
@@ -104,7 +104,7 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
         sign(2, 4, "Stone field:", "lava on water,", "a Block Shifter", "> Warehouse");
         sign(19, 4, "Dug before:", "ore, coal, clay", "calcite blend", "> Warehouse");
         sign(22, 4, "Crushers:", "cobblestone", "> gravel", "> sand");
-        sign(27, 4, "Crusher:", "every raw ore", "> 2 dust", "");
+        sign(27, 4, "Crusher:", "3 raw ore", "> 4 dust", "");
         sign(24, 10, "Blast furnaces:", "dust > ingot", "coal comes by", "a pad behind");
         sign(33, 4, "Steel:", "iron dust and", "calcite blend", "> Warehouse");
         sign(33, 11, "Pump: water", "> Stratum Tank", "", "");
@@ -269,7 +269,7 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
             watch.see(new ItemStack(item).getHoverName().getString() + " of the Ore Works in the Depot", store.stored(item) > 0, now);
         }
         long gold = store.stored(Items.GOLD_INGOT);
-        watch.see("two gold ingots in the Depot for each of the " + RAW_GOLD + " raw gold in the chest", gold >= 2 * RAW_GOLD, now,
+        watch.see("four gold ingots in the Depot for every three of the " + RAW_GOLD + " raw gold in the chest", gold >= RAW_GOLD / 3 * 4, now,
                 "there are " + gold);
     }
 

@@ -29,11 +29,14 @@ All types start with `actualgenerators:`. A machine never runs a recipe with an 
   "ingredient": { "tag": "c:ores/tin" },
   "count": 1,
   "result": { "id": "mymod:tin_dust", "count": 2 },
-  "ticks": 100
+  "ticks": 100,
+  "ore": true
 }
 ```
 
-`count` and `ticks` are optional. Without `ticks`, the recipe uses `resonance_crusher.ticksPerOperation` from the config.
+`count`, `ticks` and `ore` are optional. Without `ticks`, the recipe uses `resonance_crusher.ticksPerOperation` from the config.
+
+Set `ore` to `true` for ores. A calibrated crusher then takes less time and energy for the recipe and gives no extra results.
 
 ## All Other Types
 

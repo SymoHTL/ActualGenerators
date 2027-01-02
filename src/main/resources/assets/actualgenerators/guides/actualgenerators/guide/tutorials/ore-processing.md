@@ -1,15 +1,15 @@
 ---
 navigation:
-  title: Doubling Your Ores
+  title: More Ingots from Ores
   parent: tutorials/index.md
   icon: minecraft:iron_ore
   position: 130
 ---
 
-# Doubling Your Ores
+# More Ingots from Ores
 
-A Resonance Crusher turns most ores into two dusts. A furnace smelts each dust into an ingot, so you get twice as many
-ingots. This setup needs no pipes and no Logic Pads.
+A Resonance Crusher turns 3 raw metals into 4 dusts. Most ores that you mined with Silk Touch give 2 dusts. A furnace
+smelts each dust into an ingot. This setup needs no pipes and no Logic Pads.
 
 You need:
 
@@ -51,13 +51,13 @@ You need:
 6. Replace one of the upper blocks with the Item Input Hatch.
 7. Put fuel into the furnace and ores into the Item Input Hatch.
 
-The crusher calibrates the first ore of each material, which takes longer. After that, each ore has a
-<Number of="resonance_crusher.tunedBonusPermille / 10" />% chance to give an extra dust.
+The crusher calibrates the first ore of each material, which takes longer. After that, this ore takes
+<Number of="resonance_crusher.tunedOreSavingPermille / 10" unit="%" /> less time and energy.
 
 ## Faster Smelting
 
 The smallest crusher makes enough dust for about
-<Number of="floor(9 * 2 * 200 / resonance_crusher.ticksPerOperation)" /> furnaces. Use Logic Pads to
+<Number of="floor(9 * 2 * 200 * 1000 / resonance_crusher.ticksPerOperation / (1000 - resonance_crusher.tunedOreSavingPermille))" /> furnaces. Use Logic Pads to
 [supply several furnaces](supplying-furnaces.md).
 
 Tungsten and Aluminum Dust do not smelt in a normal furnace. Use an

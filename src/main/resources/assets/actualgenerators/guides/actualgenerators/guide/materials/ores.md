@@ -97,8 +97,8 @@ Ores only generate in new chunks. In an existing world, travel to an area you ha
 Ores drop their raw metal, and Rock Salt drops <ItemLink id="salt" />. Fortune increases the amount. With Silk Touch,
 you get the block itself.
 
-The <ItemLink id="resonance_crusher" /> makes 2 dusts from each ore or raw metal. It also makes 2 Salt from each block
-of Rock Salt.
+The <ItemLink id="resonance_crusher" /> makes 4 dusts from 3 raw metals. It makes 5 dusts from Copper Ore and 2 dusts from
+every other metal ore. It also makes 2 Salt from each block of Rock Salt.
 
 The <ItemLink id="refinery" /> can also make Salt from water.
 
@@ -107,5 +107,5 @@ Nine raw metals make a block, and nine Salt make a Block of Salt.
 ## See also
 
 - [Metals and Dusts](metals.md)
-- [Doubling Your Ores](../tutorials/ore-processing.md)
+- [More Ingots from Ores](../tutorials/ore-processing.md)
 - [Drilling Rig](../multiblocks/drilling-rig.md)
