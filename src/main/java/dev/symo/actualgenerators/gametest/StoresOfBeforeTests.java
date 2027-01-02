@@ -143,7 +143,14 @@ public final class StoresOfBeforeTests {
                     Map<String, Long> held = new TreeMap<>();
                     CompoundTag holds = one.getCompound(StandingStores.HOLDS);
                     holds.getAllKeys().forEach(key -> held.put(key, holds.getLong(key)));
-                    helper.assertValueEqual(out, held, "everything," + when);
+                    // Another mod may have a smaller form of it than the file's: both are counted in the smallest there is here.
+                    Map<String, Long> smallest = new TreeMap<>();
+                    held.forEach((key, count) -> {
+                        ItemStack written = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(key)));
+                        ItemFamily kind = ItemFamily.of(helper.getLevel(), written);
+                        smallest.merge(BuiltInRegistries.ITEM.getKey(kind.forms().getFirst().getItem()).toString(), count * kind.unit(kind.formOf(written)), Long::sum);
+                    });
+                    helper.assertValueEqual(out, smallest, "everything," + when);
                     helper.assertTrue(pieces.containsKey(Items.IRON_INGOT) && !pieces.containsKey(Items.IRON_BLOCK), "iron comes as ingots," + when + ": " + pieces);
                     helper.assertValueEqual(pieces.getOrDefault(Items.IRON_NUGGET, 0), (int) (held.get("minecraft:iron_nugget") % 9),
                             "nuggets that make no whole ingot," + when);

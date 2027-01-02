@@ -1941,7 +1941,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("death.attack.actualgenerators.black_hole.player", "%1$s wurde im Kampf mit %2$s von einem Schwarzen Loch verschlungen");
         add("message.actualgenerators.black_hole.another", "Das Schwarze Loch bei %s ist zu nah.");
         add("message.actualgenerators.black_hole.protected", "Der geschützte Ort bei %s ist zu nah.");
-        add("message.actualgenerators.black_hole.fell_in", "Es hat zu schnell zu viel verschlungen und ist weg.");
+        add("message.actualgenerators.black_hole.fell_in", "Das Schwarze Loch hat zu viel auf einmal verschlungen und ist zusammengebrochen.");
         add("message.actualgenerators.black_hole.faded", "Das Schwarze Loch wurde zu klein und ist verblasst.");
         add("item.actualgenerators.exotic_matter", "Exotische Materie");
         add("block.actualgenerators.containment_cell", "Eindämmungszelle");

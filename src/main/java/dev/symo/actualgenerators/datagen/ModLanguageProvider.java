@@ -76,7 +76,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("death.attack.actualgenerators.black_hole.player", "%1$s was eaten by a black hole while fighting %2$s");
         add("message.actualgenerators.black_hole.another", "The black hole at %s is too near.");
         add("message.actualgenerators.black_hole.protected", "The protected place at %s is too near.");
-        add("message.actualgenerators.black_hole.fell_in", "It ate too much too fast. The black hole is gone.");
+        add("message.actualgenerators.black_hole.fell_in", "The black hole swallowed too much at once and collapsed.");
         add("message.actualgenerators.black_hole.faded", "The black hole got too small and faded away.");
         add(ModItems.EXOTIC_MATTER.get(), "Exotic Matter");
         add(ModBlocks.CONTAINMENT_CELL.get(), "Containment Cell");

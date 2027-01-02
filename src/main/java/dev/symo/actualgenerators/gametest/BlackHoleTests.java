@@ -387,9 +387,13 @@ public final class BlackHoleTests {
                     NeoForge.EVENT_BUS.unregister(counter);
                     ObfuscationReflectionHelper.setPrivateValue(BlockBehaviour.class, Blocks.SLIME_BLOCK, glued, "explosionResistance");
                     helper.assertTrue(level.getBlockState(blastProof).is(Blocks.SLIME_BLOCK), "a hole ate a block as hard to blow up as bedrock");
+                    List<String> gone = new ArrayList<>();
                     for (int at = 0; at < meant.size(); at++) {
-                        helper.assertTrue(level.getBlockState(places.get(at)).is(meant.get(at)), "a hole ate " + BuiltInRegistries.BLOCK.getKey(meant.get(at)));
+                        if (!level.getBlockState(places.get(at)).is(meant.get(at))) {
+                            gone.add(BuiltInRegistries.BLOCK.getKey(meant.get(at)) + ", and there is " + level.getBlockState(places.get(at)));
+                        }
                     }
+                    helper.assertTrue(gone.isEmpty(), "a hole ate " + gone);
                     for (int at = 0; at < obsidian; at++) {
                         helper.assertTrue(level.getBlockState(places.get(meant.size() + at)).isAir(), "obsidian is no harder to eat than stone, and it stands");
                     }

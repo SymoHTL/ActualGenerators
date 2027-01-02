@@ -1980,7 +1980,7 @@
   "message.actualgenerators.add_on.spare": "%s: Dieser Speicher hat schon eine",
   "message.actualgenerators.black_hole.another": "Das Schwarze Loch bei %s ist zu nah.",
   "message.actualgenerators.black_hole.faded": "Das Schwarze Loch wurde zu klein und ist verblasst.",
-  "message.actualgenerators.black_hole.fell_in": "Es hat zu schnell zu viel verschlungen und ist weg.",
+  "message.actualgenerators.black_hole.fell_in": "Das Schwarze Loch hat zu viel auf einmal verschlungen und ist zusammengebrochen.",
   "message.actualgenerators.black_hole.protected": "Der geschützte Ort bei %s ist zu nah.",
   "message.actualgenerators.break.gone": "Etwas anderes war schneller",
   "message.actualgenerators.build.already": "Daran wird schon gebaut",

@@ -1980,7 +1980,7 @@
   "message.actualgenerators.add_on.spare": "%s: this storage already has one",
   "message.actualgenerators.black_hole.another": "The black hole at %s is too near.",
   "message.actualgenerators.black_hole.faded": "The black hole got too small and faded away.",
-  "message.actualgenerators.black_hole.fell_in": "It ate too much too fast. The black hole is gone.",
+  "message.actualgenerators.black_hole.fell_in": "The black hole swallowed too much at once and collapsed.",
   "message.actualgenerators.black_hole.protected": "The protected place at %s is too near.",
   "message.actualgenerators.break.gone": "Something else took it first",
   "message.actualgenerators.build.already": "It is being built already",
