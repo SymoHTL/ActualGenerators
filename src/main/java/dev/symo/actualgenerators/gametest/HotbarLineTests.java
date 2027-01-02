@@ -24,6 +24,7 @@ import dev.symo.actualgenerators.menu.PadAreaWindowText;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
@@ -95,6 +96,7 @@ public class HotbarLineTests {
             Map.entry("message.actualgenerators.hatch.not_here", List.of(CONTROLLER)),
             Map.entry("message.actualgenerators.hatch.not_this_kind", List.of(HATCH)),
             Map.entry("message.actualgenerators.crate.holds", List.of(items(item -> true))),
+            Map.entry("message.actualgenerators.add_on.spare", List.of(() -> Arrays.stream(StoreAddOn.values()).map(StoreAddOn::title))),
             Map.entry("item.actualgenerators.tier_upgrade.lower", List.of(TIER)),
             Map.entry("item.actualgenerators.tier_upgrade.installed", List.of(TIER)),
             Map.entry("item.actualgenerators.tier_upgrade.installed.label", List.of(TIER)),
@@ -148,7 +150,12 @@ public class HotbarLineTests {
                 .filter(kind -> kind.forms().size() > 1 && kind.forms().stream().allMatch(HotbarLineTests::isOurs)).distinct().toList();
         helper.assertTrue(kinds.stream().anyMatch(kind -> kind.forms().size() == 3) && kinds.stream().anyMatch(kind -> kind.forms().size() == 2),
                 "kinds of two and of three forms among " + kinds.size());
-        kinds.forEach(kind -> said.add(CrateBlockEntity.takesOnly(kind)));
+        for (ItemFamily kind : kinds) {
+            said.add(CrateBlockEntity.takesOnly(kind));
+            // As many small ones beside the large ones as a Crate can have that was counted in them: one less than make another.
+            said.add(Component.translatable("message.actualgenerators.crate.holds_odd", kind.forms().get(kind.main()).getHoverName(),
+                    Numbers.sent(65_536), Numbers.sent(8), kind.forms().getFirst().getHoverName()));
+        }
         int many = 88_888;
         said.add(ConfigCardItem.overTheHotbar(ConfigCardItem.pasted(new PadSnapshot.Applied(many, many, many, false), many, many)));
         // One paste goes over 256 pads and says so where there are more.

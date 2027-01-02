@@ -29,6 +29,7 @@ import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.FluxRackBlock;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.StoreAddOnBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
@@ -154,6 +155,12 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrateBlockEntity>> CRATE =
             BLOCK_ENTITIES.register(CrateBlock.SURFACE,
                     () -> BlockEntityType.Builder.of(CrateBlockEntity::new, ModBlocks.CRATE.get()).build(null));
+
+    /** One type for the add-ons of a store, as for the hatches: the block says which. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StoreAddOnBlockEntity>> STORE_ADD_ON =
+            BLOCK_ENTITIES.register("store_add_on",
+                    () -> BlockEntityType.Builder.of(StoreAddOnBlockEntity::new,
+                            ModBlocks.STORE_ADD_ONS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
 
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>

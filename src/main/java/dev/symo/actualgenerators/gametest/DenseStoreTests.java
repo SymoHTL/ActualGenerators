@@ -29,6 +29,7 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import io.netty.buffer.Unpooled;
@@ -310,7 +311,7 @@ public final class DenseStoreTests {
     /** The same of a Depot of the largest size with a Tungsten ring: four and a half billion ingots go in and come out one for one. */
     @GameTest(template = FIELD, timeoutTicks = 200)
     public static void aDepotCountsPastAnIntAndGivesExactly(GameTestHelper helper) {
-        StoreRigs.Store rig = ofEmptyCrates(helper, StoreRigs.depot(helper, CORNER, 9).with(StorageRing.TUNGSTEN));
+        StoreRigs.Store rig = ofEmptyCrates(helper, StoreRigs.depot(helper, CORNER, 9).with(StorageRing.TUNGSTEN).with(StoreAddOn.COMPRESSION));
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     DepotStock stock = rig.depot().stock();

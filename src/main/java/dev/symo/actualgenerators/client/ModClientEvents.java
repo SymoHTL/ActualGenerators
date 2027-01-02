@@ -139,6 +139,9 @@ public final class ModClientEvents {
         event.register(ModMenus.STRATUM_TANK.get(), StratumTankScreen::new);
         event.register(ModMenus.FLUX_VAULT.get(), FluxVaultScreen::new);
         event.register(ModMenus.DEPOT.get(), DepotScreen::new);
+        event.register(ModMenus.COMPRESSION_ADD_ON.get(), CompressionAddOnScreen::new);
+        event.register(ModMenus.VOID_ADD_ON.get(), VoidAddOnScreen::new);
+        event.register(ModMenus.CRAFTING_ADD_ON.get(), CraftingAddOnScreen::new);
         event.register(ModMenus.CRYSTAL_CHARGER.get(), CrystalChargerScreen::new);
         event.register(ModMenus.FLUX_COUPLER.get(), FluxCouplerScreen::new);
         event.register(ModMenus.GEAR.get(), GearScreen::new);

@@ -1,29 +1,20 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.menu.DepotMenu;
-import dev.symo.actualgenerators.menu.DepotMenu.Cell;
-import dev.symo.actualgenerators.menu.DepotMenu.Take;
-import dev.symo.actualgenerators.menu.MachineLayout;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.ChatFormatting;
+import dev.symo.actualgenerators.menu.Turn;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
-/** Everything in the Depot's Crates as one list of slots, a box to search it and a bar to scroll it. */
+import java.util.List;
+import java.util.stream.Stream;
+
+/** Everything in the Depot's Crates as one list of slots ({@link DepotListView}). */
 public class DepotScreen extends StoreScreen<DepotMenu> {
-
-    private @Nullable EditBox search;
-    /** The first row of the list that is shown. */
-    private int first;
+    private final DepotListView list = new DepotListView(this, menu, mouse, this::pressButton, true);
 
     public DepotScreen(DepotMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -32,160 +23,56 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
     @Override
     protected void init() {
         super.init();
-        String typed = search == null ? "" : search.getValue();
-        MachineLayout.Box box = DepotMenu.SEARCH;
-        Component name = Component.translatable("gui.actualgenerators.depot.search");
-        search = new TextBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9, name, name);
-        search.setMaxLength(64);
-        search.setValue(typed);
-        search.setResponder(text -> first = 0);
-        search.visible = menu.formed();
-        addRenderableWidget(search);
+        addRenderableWidget(list.searchBox(font));
+        list.show(menu.formed());
     }
 
     /** The box is there only with the list: before the Depot stands its place is the readout's. */
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (search != null && search.visible != menu.formed()) {
-            search.visible = menu.formed();
-            search.setFocused(false);
-        }
-    }
-
-    private List<Cell> cells() {
-        return menu.cells(search == null ? "" : search.getValue());
-    }
-
-    private static int lines(List<Cell> cells) {
-        return Math.ceilDiv(cells.size(), DepotMenu.COLUMNS);
-    }
-
-    private static int lastFirst(List<Cell> cells) {
-        return Math.max(0, lines(cells) - DepotMenu.ROWS);
+        list.show(menu.formed());
     }
 
     @Override
     protected void renderStore(GuiGraphics graphics, int mouseX, int mouseY) {
-        Chrome.typingGround(graphics, leftPos, topPos, DepotMenu.SEARCH);
-        List<Cell> cells = cells();
-        first = Math.clamp(first, 0, lastFirst(cells));
-        mouse.scrollbar(graphics, leftPos, topPos, DepotMenu.SCROLL, first, lines(cells), DepotMenu.ROWS, to -> first = to);
-        for (int index = 0; index < DepotMenu.COLUMNS * DepotMenu.ROWS; index++) {
-            MachineLayout.Box slot = DepotMenu.cellBox(index);
-            int x = leftPos + slot.x() + 1;
-            int y = topPos + slot.y() + 1;
-            Chrome.slotFrame(graphics, x, y);
-            int at = first * DepotMenu.COLUMNS + index;
-            if (at < cells.size()) {
-                Cell cell = cells.get(at);
-                // As a pile where there is one: a charge's bar then stands over the number.
-                ItemStack shown = StackedBar.pile(cell.stack(), cell.count());
-                graphics.renderItem(shown, x, y);
-                graphics.renderItemDecorations(font, shown, x, y, "");
-                if (cell.count() > 1) {
-                    Chrome.drawCount(graphics, Numbers.compact(cell.count()), x, y);
-                }
-            }
-            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, slot)) {
-                lightUp(graphics, x, y);
-            }
-        }
+        list.draw(graphics, font, mouseX, mouseY);
     }
 
-    private @Nullable Cell cellAt(double mouseX, double mouseY) {
-        int index = indexAt(mouseX, mouseY);
-        if (index < 0) {
-            return null;
-        }
-        List<Cell> cells = cells();
-        int at = first * DepotMenu.COLUMNS + index;
-        return at < cells.size() ? cells.get(at) : null;
-    }
-
-    private int indexAt(double mouseX, double mouseY) {
-        for (int index = 0; menu.formed() && index < DepotMenu.COLUMNS * DepotMenu.ROWS; index++) {
-            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, DepotMenu.cellBox(index))) {
-                return index;
-            }
-        }
-        return -1;
+    /** With the list's cells while they are turned to what pipes see. */
+    @Override
+    protected List<Turn> turns() {
+        List<Turn> cells = isCovered() ? List.of() : list.turns();
+        return cells.isEmpty() ? super.turns() : Stream.concat(cells.stream(), super.turns().stream()).toList();
     }
 
     @Override
     public @Nullable ItemStack itemAt(double mouseX, double mouseY) {
-        Cell cell = cellAt(mouseX, mouseY);
-        return cell == null ? null : cell.stack();
+        return list.itemAt(mouseX, mouseY);
     }
 
     @Override
     public Rect2i areaAt(double mouseX, double mouseY) {
-        return inFrame(DepotMenu.cellBox(Math.max(0, indexAt(mouseX, mouseY))));
+        return list.areaAt(mouseX, mouseY);
     }
 
     @Override
-    protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (!menu.getCarried().isEmpty() && menu.refused() != DepotMenu.Refusal.NONE && indexAt(mouseX, mouseY) >= 0) {
-            Chrome.tooltip(graphics, font, List.of(menu.refused().line().copy().withStyle(ChatFormatting.RED)), mouseX, mouseY);
-            return true;
-        }
-        Cell cell = cellAt(mouseX, mouseY);
-        if (cell == null || !menu.getCarried().isEmpty()) {
-            return renderTogetherTooltip(graphics, mouseX, mouseY);
-        }
-        List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, cell.stack()));
-        lines.add(Component.translatable("gui.actualgenerators.depot.count", formatNumber(cell.count())).withStyle(ChatFormatting.GRAY));
-        graphics.renderTooltip(font, lines, cell.stack().getTooltipImage(), cell.stack(), mouseX, mouseY);
-        return true;
+    protected boolean renderStoreTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        return list.tooltip(graphics, font, mouseX, mouseY);
     }
 
-    // ------------------------------------------------------------------ input
-
     @Override
-    protected boolean clickFormed(double mouseX, double mouseY, int button) {
-        if (search != null) {
-            boolean over = Chrome.isOver(mouseX, mouseY, leftPos, topPos, DepotMenu.SEARCH);
-            if (over && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                search.setValue("");
-            }
-            search.setFocused(over);
-            setFocused(over ? search : null);
-            if (over) {
-                search.mouseClicked(mouseX, mouseY, button);
-                return true;
-            }
-        }
-        if (indexAt(mouseX, mouseY) < 0 || button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            return false;
-        }
-        boolean right = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
-        if (!menu.getCarried().isEmpty()) {
-            pressButton(right ? DepotMenu.BUTTON_PUT_ONE : DepotMenu.BUTTON_PUT);
-            return true;
-        }
-        Cell cell = cellAt(mouseX, mouseY);
-        if (cell != null) {
-            pressButton(DepotMenu.takeButton(cell, hasShiftDown() ? Take.INTO_INVENTORY : right ? Take.HALF : Take.STACK));
-        }
-        return true;
+    protected boolean clickStore(double mouseX, double mouseY, int button) {
+        return list.click(mouseX, mouseY, button);
     }
 
     @Override
     protected boolean scrolled(double mouseX, double mouseY, double by) {
-        if (menu.formed() && (indexAt(mouseX, mouseY) >= 0 || Chrome.isOver(mouseX, mouseY, leftPos, topPos, DepotMenu.SCROLL))) {
-            first = Math.clamp(first - (int) Math.signum(by), 0, lastFirst(cells()));
-            return true;
-        }
-        return super.scrolled(mouseX, mouseY, by);
+        return list.scroll(mouseX, mouseY, by) || super.scrolled(mouseX, mouseY, by);
     }
 
-    /** While somebody types in the search every key is its own, the inventory key included; Escape still closes. */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (search != null && search.isFocused() && keyCode != GLFW.GLFW_KEY_ESCAPE) {
-            search.keyPressed(keyCode, scanCode, modifiers);
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return list.key(keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers);
     }
 }

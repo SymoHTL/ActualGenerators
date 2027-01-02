@@ -4,9 +4,11 @@ import dev.symo.actualgenerators.logistics.LinkedSystems;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.logistics.WholePush;
+import dev.symo.actualgenerators.storage.StoreReaders;
 import com.refinedmods.refinedstorage.api.core.Action;
 import com.refinedmods.refinedstorage.api.network.Network;
 import com.refinedmods.refinedstorage.api.network.autocrafting.PatternProviderExternalPatternSink;
+import com.refinedmods.refinedstorage.api.network.impl.node.externalstorage.ExternalStorageNetworkNode;
 import com.refinedmods.refinedstorage.api.network.impl.node.iface.InterfaceNetworkNode;
 import com.refinedmods.refinedstorage.api.network.node.container.NetworkNodeContainer;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
@@ -35,7 +37,7 @@ import java.util.function.Supplier;
 
 /**
  * A Refined Storage network behind an Interface of it, its Autocrafter beside a pad ({@link PadPatternSink}), and a Config Card
- * that is linked to one ({@link NetworkCardLinks}): a pad puts into the network's storage, by its
+ * that is linked to one ({@link NetworkCardLinks}), and a store of ours told of in longs ({@link StoreBeyondInts}): a pad puts into the network's storage, by its
  * priorities and filters, and not into the Interface's slots. Loaded only behind
  * {@code ModList.isLoaded("refinedstorage")}, and nothing outside this package names a class of that mod
  * (gate {@code checkJarShipsOnlyTheMod}).
@@ -48,6 +50,8 @@ public final class RefinedStorageCompat implements SystemStores.Source {
         // Theirs first: a version without it is left out whole, and not after half of ours has been told.
         RefinedStorageApi.INSTANCE.addPatternProviderExternalPatternSinkFactory(PadPatternSink::new);
         WholePush.handsOverWhole(PatternProviderExternalPatternSink.class::isInstance);
+        RefinedStorageApi.INSTANCE.addExternalStorageProviderFactory(StoreBeyondInts::new);
+        StoreReaders.tell(RefinedStorageCompat::lookAgain);
         SystemStores.ask(new RefinedStorageCompat());
         LinkedSystems.ask(new NetworkCardLinks());
     }
@@ -71,6 +75,18 @@ public final class RefinedStorageCompat implements SystemStores.Source {
                 return found;
             }
         };
+    }
+
+    /** An External Storage reads what it faces every five to forty of its ticks, and keeps it until then. */
+    private static void lookAgain(ServerLevel level, BlockPos beside) {
+        NetworkNodeContainerProvider here = level.getCapability(RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(), beside, null);
+        if (here != null) {
+            for (InWorldNetworkNodeContainer container : here.getContainers()) {
+                if (((NetworkNodeContainer) container).getNode() instanceof ExternalStorageNetworkNode reader) {
+                    reader.detectChanges();
+                }
+            }
+        }
     }
 
     private static @Nullable InterfaceNetworkNode interfaceIn(NetworkNodeContainerProvider provider) {

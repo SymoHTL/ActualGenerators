@@ -8,11 +8,13 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.ContainmentCellMenu;
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.Shortfall;
+import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.LayeredTank;
@@ -25,11 +27,14 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -219,6 +224,7 @@ public final class MachineSummary {
         if (data.contains(KEY_HOLE)) {
             lines.add(new Line(ContainmentCellMenu.sizeLine(data.getInt(KEY_HOLE))));
             lines.add(new Line(ContainmentCellMenu.signalLine(data.getInt(KEY_HOLE_SIGNAL))));
+            lines.add(new Line(ContainmentCellMenu.feedingLine()));
         }
         if (data.contains(KEY_FORMED)) {
             lines.add(box(data));
@@ -317,6 +323,30 @@ public final class MachineSummary {
             }
         }
         return fills.isEmpty() ? List.of(new Fill(FluidLayer.EMPTY, tank.room())) : fills;
+    }
+
+    /** A kind of a Depot, as many as its slot says, and how many there really are. */
+    public record Stock(ItemStack kind, long count) {
+    }
+
+    /** A look at a store shows so many kinds of it: as many as the mod that draws them shows of any inventory. */
+    private static final int MOST_KINDS_SHOWN = 54;
+
+    /**
+     * What a look shows of the Depot behind it, what there is most of first: at its controller every kind, at an item hatch those the
+     * hatch shows. Null for any other block, whose slots count in ints and say so themselves.
+     */
+    public static @Nullable List<Stock> stocksOf(@Nullable Object looked) {
+        HatchBlockEntity hatch = looked instanceof HatchBlockEntity at && at.isBareDoor() ? at : null;
+        IItemHandler door = hatch != null ? hatch.itemsForSide(null)
+                : looked instanceof DepotBlockEntity store ? store.itemsForSide(null) : null;
+        if (!(door instanceof StoreDoor.Items store)) {
+            return null;
+        }
+        List<Stock> stocks = new ArrayList<>();
+        store.eachKind((kind, count) -> stocks.add(new Stock(kind.copy(), count)));
+        stocks.sort(Comparator.comparingLong(Stock::count).reversed());
+        return stocks.size() > MOST_KINDS_SHOWN ? stocks.subList(0, MOST_KINDS_SHOWN) : stocks;
     }
 
     private static int percent(double fraction) {

@@ -6,7 +6,7 @@ navigation:
   position: 40
 item_ids:
   - actualgenerators:depot
-translated_from: "066ad637"
+translated_from: "4f8b3018"
 ---
 
 # Depot
@@ -60,13 +60,14 @@ Mod ein, um nur ihre Items zu sehen.
 - Halte Umschalt gedrückt und klicke auf ein Item, um einen Stapel in dein Inventar zu verschieben.
 - Klicke mit einem Item auf die Liste, um es einzulagern.
 
-## Barren, Blöcke und Klumpen
+## Erweiterungen
 
-Ein Barren, sein Block und seine Klumpen zählen als eine Art von Item. Du kannst zum Beispiel Eisenblöcke einlagern und
-Eisenklumpen herausnehmen.
+[Lager-Erweiterungen](add-ons.md) sind Blöcke in der obersten oder untersten Ebene, die dem Depot eine neue Funktion
+geben:
 
-Ausgabeluken, Rohre und Logik-Pads entnehmen Barren. Wenn du Blöcke oder Klumpen willst, lege einen
-[Filter](../logic-pads/filters.md) dafür in die Item-Ausgabeluke.
+- Die [Kompressions-Erweiterung](compression-add-on.md) zählt Klumpen, Barren und Blöcke eines Metalls als eine Sorte.
+- Die [Vernichter-Erweiterung](void-add-on.md) vernichtet ankommende Items, für die kein Platz mehr ist.
+- Mit der [Werkbank-Erweiterung](crafting-add-on.md) stellst du Dinge aus den Items im Depot her.
 
 ## Problemlösung
 
@@ -83,4 +84,5 @@ Ausgabeluken, Rohre und Logik-Pads entnehmen Barren. Wenn du Blöcke oder Klumpe
 
 - [Kiste](crate.md)
 - [Speicherringe](storage-rings.md)
+- [Lager-Erweiterungen](add-ons.md)
 - [Lager](index.md)

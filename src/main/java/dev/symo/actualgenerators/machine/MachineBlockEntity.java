@@ -1649,6 +1649,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return mode.isActive() ? new SidedFluidHandler(tank, mode, this::isRemoved) : null;
     }
 
+    /** Runs what somebody puts in by hand, or what was in the block already: a store destroys none of that. */
+    public void byHand(Runnable moves) {
+        moves.run();
+    }
+
     /**
      * What every opening of this machine's window tells the client, whoever opens it: a click, another window, or the
      * game itself for a spectator, who never gets to the block's own click.

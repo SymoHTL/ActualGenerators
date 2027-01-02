@@ -10,23 +10,33 @@ import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.storage.ShownForms;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
+import java.util.Map;
 
 import static dev.symo.actualgenerators.gametest.CompatTests.call;
 import static dev.symo.actualgenerators.gametest.CompatTests.held;
@@ -112,7 +122,7 @@ public final class SystemStoreCompatTests {
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = "arena")
     public static void whatAStorageBusReadsCountsAMetalInADepotOnce(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(3, 1, 3), 5);
+        StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(3, 1, 3), 5).with(StoreAddOn.COMPRESSION);
         StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 20);
         rig.lay(HatchKind.ITEM);
         String storage = "appeng.api.storage.MEStorage";
@@ -130,6 +140,148 @@ public final class SystemStoreCompatTests {
                     helper.assertValueEqual(call(storage, bus, "extract", key(Items.IRON_INGOT), 100L, really, nobody), 38L, "ingots it takes out");
                 })
                 .thenSucceed();
+    }
+
+    /** So many pieces that no slot can say it. */
+    private static final long BEYOND_AN_INT = 2L * Integer.MAX_VALUE + 30;
+
+    private static void fillBeyondAnInt(GameTestHelper helper, StoreRigs.Store rig) {
+        for (int count : new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, 30}) {
+            helper.assertValueEqual(rig.depot().stock().insert(new ItemStack(Items.COBBLESTONE), count, false), count, "the rig: cobblestone that went in");
+        }
+        helper.assertValueEqual(rig.depot().stock().insert(new ItemStack(Items.DIRT), 64, false), 64, "the rig: dirt that went in");
+    }
+
+    private static StoreRigs.Store aDepotWithRoomBeyondAnInt(GameTestHelper helper, BlockPos corner) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, corner, 5).with(StorageRing.EXOTIC_MATTER);
+        rig.inside().forEach(pos -> StoreRigs.crate(helper, pos.immutable(), ItemStack.EMPTY, 0));
+        return rig.lay(HatchKind.ITEM);
+    }
+
+    /** What an ME system is told of a Depot by the storage it asks a block for before its slots: the whole number, in, out and counted. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 200)
+    public static void anMeSystemIsToldTheWholeNumberInADepot(GameTestHelper helper) {
+        StoreRigs.Store rig = aDepotWithRoomBeyondAnInt(helper, new BlockPos(3, 1, 3));
+        String storage = "appeng.api.storage.MEStorage";
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    fillBeyondAnInt(helper, rig);
+                    Object store = ownStorageAt(helper, rig.controllerPos(), Direction.NORTH);
+                    helper.assertTrue(store != null, "the front of a Depot has a storage of its own for an ME system");
+                    Object counted = call(storage, store, "getAvailableStacks");
+                    helper.assertValueEqual(call("appeng.api.stacks.KeyCounter", counted, "size"), 2, "kinds of thing it is told of");
+                    helper.assertValueEqual(call("appeng.api.stacks.KeyCounter", counted, "get", key(Items.COBBLESTONE)), BEYOND_AN_INT, "cobblestone it is told of");
+                    helper.assertValueEqual(call("appeng.api.stacks.KeyCounter", counted, "get", key(Items.DIRT)), 64L, "dirt it is told of");
+                    Object really = CompatTests.ae2Enum("appeng.api.config.Actionable", "MODULATE");
+                    helper.assertValueEqual(call(storage, store, "extract", key(Items.COBBLESTONE), BEYOND_AN_INT - 5, really, CompatTests.nobody()), BEYOND_AN_INT - 5,
+                            "cobblestone it takes at once");
+                    helper.assertValueEqual(call(storage, store, "insert", key(Items.COBBLESTONE), 100L, really, CompatTests.nobody()), 100L, "cobblestone it puts in");
+                    helper.assertValueEqual(rig.depot().stock().held(new ItemStack(Items.COBBLESTONE)), 105L, "cobblestone in the Depot after both");
+                })
+                .thenSucceed();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static @Nullable Object ownStorageAt(GameTestHelper helper, BlockPos pos, Direction side) {
+        var asked = (BlockCapability<Object, Direction>) CompatTests.ae2Field("appeng.api.AECapabilities", "ME_STORAGE");
+        return helper.getLevel().getCapability(asked, helper.absolutePos(pos), side);
+    }
+
+    /** A Refined Storage network with an External Storage on the front of a Depot counts all that is in it, and what goes in on the other side too. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 600)
+    public static void aRefinedStorageNetworkCountsTheWholeNumberInADepot(GameTestHelper helper) {
+        StoreRigs.Store rig = aDepotWithRoomBeyondAnInt(helper, new BlockPos(3, 1, 7));
+        BlockPos face = rig.controllerPos().north(3);
+        withAnExternalStorage(helper, rig)
+                .thenExecute(() -> fillBeyondAnInt(helper, rig))
+                .thenExecuteAfter(100, () -> LogicPadTests.pad(helper, face.above(), Direction.DOWN))
+                .thenExecuteAfter(5, () -> {
+                    SystemStore system = LogicPadTests.face(helper, face.above(), Direction.DOWN).targetSystem();
+                    helper.assertTrue(system != null, "the rig: a storage system behind the pad on the interface");
+                    helper.assertValueEqual(system.held(new ItemStack(Items.COBBLESTONE)), BEYOND_AN_INT, "cobblestone the network counts in the Depot");
+                    helper.assertValueEqual(system.held(new ItemStack(Items.DIRT)), 64L, "dirt the network counts in the Depot");
+                    helper.assertValueEqual(rig.depot().stock().insert(new ItemStack(Items.COBBLESTONE), 70, false), 70, "the rig: cobblestone that went in by another door");
+                })
+                .thenExecuteAfter(100, () -> helper.assertValueEqual(LogicPadTests.face(helper, face.above(), Direction.DOWN).targetSystem().held(new ItemStack(Items.COBBLESTONE)),
+                        BEYOND_AN_INT + 70, "cobblestone the network counts once more went in by another door"))
+                .thenSucceed();
+    }
+
+    /** A hundred ingots in a Depot with a Compression Add-on, and its iron shown in a form. */
+    private static StoreRigs.Store aHundredIngots(GameTestHelper helper, BlockPos corner) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, corner, 5).with(StoreAddOn.COMPRESSION);
+        StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 100);
+        return rig.lay(HatchKind.ITEM);
+    }
+
+    private static void showAs(StoreRigs.Store rig, int form) {
+        rig.depot().showAs(rig.depot().stock().holdingOf(new ItemStack(Items.IRON_INGOT)).family(), form);
+    }
+
+    /** What is to be counted of a hundred ingots that are shown as nuggets, ingots, blocks or all of them: nuggets, ingots, blocks. */
+    private static final Map<Integer, List<Long>> OF_A_HUNDRED = Map.of(0, List.of(900L, 0L, 0L), 1, List.of(0L, 100L, 0L), 2, List.of(0L, 0L, 11L),
+            ShownForms.ALL, List.of(0L, 1L, 11L));
+    private static final List<Item> IRON = List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK);
+
+    /**
+     * An ME system sees a metal in the form that was chosen in the Depot's window, all of them as the digits of one number, and takes any form
+     * out whichever it sees: of the storage it is given and of a Storage Bus that reads the slots.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 200)
+    public static void anMeSystemSeesTheFormThatWasChosen(GameTestHelper helper) {
+        StoreRigs.Store rig = aHundredIngots(helper, new BlockPos(3, 1, 3));
+        String storage = "appeng.api.storage.MEStorage";
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            Object whole = ownStorageAt(helper, rig.controllerPos(), Direction.NORTH);
+            Object bySlots = call("appeng.me.storage.ExternalStorageFacade", null, "of",
+                    helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(rig.controllerPos()), Direction.NORTH));
+            Object simulate = CompatTests.ae2Enum("appeng.api.config.Actionable", "SIMULATE");
+            OF_A_HUNDRED.forEach((form, wanted) -> {
+                showAs(rig, form);
+                for (Object store : new Object[]{whole, bySlots}) {
+                    Object counted = call(storage, store, "getAvailableStacks");
+                    helper.assertValueEqual(IRON.stream().map(item -> call("appeng.api.stacks.KeyCounter", counted, "get", key(item))).toList(), wanted,
+                            "nuggets, ingots and blocks an ME system counts of iron shown as " + form);
+                }
+                helper.assertValueEqual(IRON.stream().map(item -> call(storage, whole, "extract", key(item), 5_000L, simulate, CompatTests.nobody())).toList(),
+                        List.of(900L, 100L, 11L), "nuggets, ingots and blocks it can take of iron shown as " + form);
+            });
+        }).thenSucceed();
+    }
+
+    /**
+     * A Refined Storage network counts the chosen form in the tick it was chosen, though an External Storage reads its block only now and then. Mutation:
+     * {@code DepotBlockEntity} tells nobody.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 600)
+    public static void aRefinedStorageNetworkSeesTheChosenFormAtOnce(GameTestHelper helper) {
+        StoreRigs.Store rig = aHundredIngots(helper, new BlockPos(3, 1, 7));
+        BlockPos face = rig.controllerPos().north(3);
+        withAnExternalStorage(helper, rig)
+                .thenExecuteAfter(100, () -> LogicPadTests.pad(helper, face.above(), Direction.DOWN))
+                .thenExecuteAfter(5, () -> OF_A_HUNDRED.forEach((form, wanted) -> {
+                    showAs(rig, form);
+                    SystemStore system = LogicPadTests.face(helper, face.above(), Direction.DOWN).targetSystem();
+                    helper.assertTrue(system != null, "the rig: a storage system behind the pad on the interface");
+                    helper.assertValueEqual(IRON.stream().map(item -> system.held(new ItemStack(item))).toList(), wanted,
+                            "nuggets, ingots and blocks the network counts of iron shown as " + form);
+                }))
+                .thenSucceed();
+    }
+
+    /** An interface, a controller and an External Storage in a row before the front of a store. */
+    private static GameTestSequence withAnExternalStorage(GameTestHelper helper, StoreRigs.Store rig) {
+        BlockPos external = rig.controllerPos().north();
+        return helper.startSequence()
+                .thenExecuteAfter(5, () -> place(helper, external.north(2), "refinedstorage:interface", Direction.NORTH))
+                .thenExecuteAfter(10, () -> place(helper, external.north(), "refinedstorage:creative_controller", Direction.SOUTH))
+                .thenExecuteAfter(10, () -> {
+                    place(helper, external, "refinedstorage:external_storage", Direction.SOUTH);
+                    BlockState laid = helper.getBlockState(external);
+                    EnumProperty<Direction> way = laid.getProperties().stream().filter(property -> property.getName().equals("direction")).map(property -> (EnumProperty<Direction>) property)
+                            .findFirst().orElseThrow(() -> new GameTestAssertException("the rig: an External Storage looks somewhere"));
+                    helper.setBlock(external, laid.setValue(way, Direction.SOUTH));
+                });
     }
 
     private static Object key(Item item) {

@@ -14,8 +14,7 @@ item_sections:
 
 # Containment Cell
 
-The Containment Cell holds a [black hole](black-hole.md) in a force field. It is a single item that builds the whole
-structure for you.
+The Containment Cell holds a [black hole](black-hole.md) in a force field. One item builds the whole structure.
 
 <GameScene zoom="4" interactive={true}>
   <ImportStructure src="../structures/containment_cell.snbt" />
@@ -42,11 +41,10 @@ structure for you.
 
 ## Placing the Cell
 
-Right-click a loose black hole with the Containment Cell. The cell builds itself around the black hole in 40 ticks. Blocks
-in its way are broken and drop in front of it.
+Right-click a loose black hole with the Containment Cell. It builds itself in 40 ticks. Blocks in its way are broken and
+drop in front of it.
 
-The black hole must not be larger than <Number of="black_hole.cellHoldsAtMost" unit="%" />. If a block cannot be removed,
-a message shows which one.
+The black hole must not be larger than <Number of="black_hole.cellHoldsAtMost" unit="%" />.
 
 ## Hatches
 
@@ -63,8 +61,10 @@ The cell uses energy whenever its chunk is loaded.
 ## Feeding the Black Hole
 
 Items, arrows and pebbles pass through the force field. Players and mobs do not. Drop items into the cell, or insert them
-into an Item Input Hatch. With **Auto-input**, the hatch pulls items from the container next to it. The hatches stop when
-the black hole reaches <Number of="black_hole.cellFedUpTo" unit="%" />.
+into an Item Input Hatch.
+
+**The hatches never stop by themselves.** They feed the black hole as long as they get items, until it is too large and
+breaks out. Stop the supply in time. The redstone signal shows how large the black hole is.
 
 ## How the Black Hole Breaks Out
 

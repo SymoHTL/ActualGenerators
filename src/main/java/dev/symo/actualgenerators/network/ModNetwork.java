@@ -73,6 +73,9 @@ public final class ModNetwork {
         registrar.playToClient(WorkLightPayload.TYPE, WorkLightPayload.STREAM_CODEC, WorkLightPayload::handle);
         registrar.playToClient(TankFluidsPayload.TYPE, TankFluidsPayload.STREAM_CODEC, TankFluidsPayload::handle);
         registrar.playToClient(DepotListPayload.TYPE, DepotListPayload.STREAM_CODEC, DepotListPayload::handle);
+        registrar.playToClient(CraftingGridPayload.TYPE, CraftingGridPayload.STREAM_CODEC, CraftingGridPayload::handle);
+        registrar.playToServer(CraftingRecipePayload.TYPE, CraftingRecipePayload.STREAM_CODEC, CraftingRecipePayload::handle);
+        registrar.playToServer(SetKeepPayload.TYPE, SetKeepPayload.STREAM_CODEC, SetKeepPayload::handle);
         registrar.playToServer(WindowBackPayload.TYPE, WindowBackPayload.STREAM_CODEC, WindowBackPayload::handle);
         registrar.playToClient(WindowLeadsBackPayload.TYPE, WindowLeadsBackPayload.STREAM_CODEC, WindowLeadsBackPayload::handle);
         registrar.playToClient(InventoryNewsPayload.TYPE, InventoryNewsPayload.STREAM_CODEC, InventoryNewsPayload::handle);

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.WindowLeadsBackPayload;
+import dev.symo.actualgenerators.storage.StoreAddOnBlockEntity;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,6 +65,20 @@ public final class Windows {
         return opened(player, opens, new Way(again, WAYS.get(player.containerMenu)));
     }
 
+    /** Opens a window in the place of the one the player has open, with the way back that one has: two add-ons of one store. */
+    static void openBeside(ServerPlayer player, Consumer<ServerPlayer> opens) {
+        opened(player, opens, WAYS.get(player.containerMenu));
+    }
+
+    /** One window back; one that was opened out of none opens another, which leads back to it. */
+    static void backOr(ServerPlayer player, Consumer<ServerPlayer> again, Consumer<ServerPlayer> opens) {
+        if (WAYS.containsKey(player.containerMenu)) {
+            back(player);
+        } else {
+            openFrom(player, again, opens);
+        }
+    }
+
     /** One window back; closes one that was opened out of none. */
     public static void back(ServerPlayer player) {
         Way way = WAYS.get(player.containerMenu);
@@ -95,6 +110,15 @@ public final class Windows {
         return player -> {
             if (machine instanceof MenuProvider provider && !machine.isRemoved() && machine.mayBeSetBy(player)) {
                 open(player, provider);
+            }
+        };
+    }
+
+    /** The same for an add-on, as long as a store counts it. Whoever may touch the block may set it. */
+    static Consumer<ServerPlayer> of(StoreAddOnBlockEntity addOn) {
+        return player -> {
+            if (!addOn.isRemoved() && addOn.store() != null) {
+                open(player, addOn);
             }
         };
     }

@@ -205,6 +205,16 @@ public final class Icons {
             ".............",
             ".............");
 
+    /** The same for a key of twelve: what others see. */
+    public static final Icon SMALL_EYE = new Icon("a small eye",
+            "...####...",
+            ".##....##.",
+            "#...##...#",
+            "#..#++#..#",
+            "#...##...#",
+            ".##....##.",
+            "...####...");
+
     /** An arrow out of a box: opens the window of the thing on the row. */
     public static final Icon OPEN = new Icon("an arrow out of a box",
             ".......######",
@@ -939,6 +949,54 @@ public final class Icons {
             "...####......",
             "...##........",
             ".............");
+
+    /** Two arrows that press on one plate: several forms of one thing as one number. */
+    public static final Icon COMPRESSION = new Icon("two arrows that press on a plate",
+            ".....###.....",
+            ".....###.....",
+            "...#######...",
+            "....#####....",
+            ".....###.....",
+            "......#......",
+            "+++++++++++++",
+            "......#......",
+            ".....###.....",
+            "....#####....",
+            "...#######...",
+            ".....###.....",
+            ".....###.....");
+
+    /** A thing that falls into a hole: what comes in and is destroyed. */
+    public static final Icon VOID = new Icon("a thing over a hole",
+            ".............",
+            "....#####....",
+            "....#+++#....",
+            "....#+++#....",
+            "....#####....",
+            ".............",
+            "......#......",
+            "...#######...",
+            ".##...#...##.",
+            "#...........#",
+            "#...........#",
+            ".##.......##.",
+            "...#######...");
+
+    /** Three by three cells: a crafting grid. */
+    public static final Icon CRAFTING = new Icon("a crafting grid",
+            "#############",
+            "#+++#...#+++#",
+            "#+++#...#+++#",
+            "#+++#...#+++#",
+            "#############",
+            "#...#+++#...#",
+            "#...#+++#...#",
+            "#...#+++#...#",
+            "#############",
+            "#+++#...#+++#",
+            "#+++#...#+++#",
+            "#+++#...#+++#",
+            "#############");
 
     /** An open book: the guide. */
     public static final Icon GUIDE = new Icon("an open book",

@@ -96,10 +96,10 @@ final class HoleGrip {
      * What is so near that it falls in: a thing is gone and counts for as many as it is, whoever lives is hurt and dies of it.
      *
      * @param within how near to the middle something has to get, in blocks
-     * @return how many things it ate
      */
-    static int eatWhatTouches(ServerLevel level, @Nullable Entity self, Vec3 middle, double within) {
-        int eaten = 0;
+    static Meal eatWhatTouches(ServerLevel level, @Nullable Entity self, Vec3 middle, double within) {
+        int fell = 0;
+        int thrown = 0;
         for (Entity entity : level.getEntities(self, AABB.ofSize(middle, FLIES_AT_MOST, FLIES_AT_MOST, FLIES_AT_MOST), HoleFare::isFood)) {
             if (entity.getBoundingBox().distanceToSqr(middle) > within * within && !flewThrough(entity, middle, within)) {
                 continue;
@@ -114,7 +114,11 @@ final class HoleGrip {
                 }
                 continue;
             }
-            eaten += entity instanceof ItemEntity item ? item.getItem().getCount() : 1;
+            if (entity instanceof FallingBlockEntity) {
+                fell++;
+            } else {
+                thrown += entity instanceof ItemEntity item ? item.getItem().getCount() : 1;
+            }
             AABB before = eating;
             eating = entity.getBoundingBox().inflate(1);
             try {
@@ -124,7 +128,19 @@ final class HoleGrip {
                 eating = before;
             }
         }
-        return eaten;
+        return new Meal(fell, thrown);
+    }
+
+    /**
+     * What came to a hole in one tick.
+     *
+     * @param fell   sand, gravel and the like, which come down by themselves once the hole has eaten what held them
+     * @param thrown everything else
+     */
+    record Meal(int fell, int thrown) {
+        int all() {
+            return fell + thrown;
+        }
     }
 
     /** An arrow is on one side of it in one tick and on the other in the next. */

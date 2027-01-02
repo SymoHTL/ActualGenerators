@@ -162,6 +162,7 @@ public final class StatisticsWindowText {
             case StatisticsMenu.STANDING -> standing < 0 ? tr("standing.looking") : standing == 0 ? tr("standing.none")
                     : Component.translatable(Counted.key(KEY + "standing", standing), Numbers.grouped(standing));
             case StatisticsMenu.OTHERS_IN, StatisticsMenu.OTHERS_OUT -> tr("others");
+            case StatisticsMenu.DESTROYED -> tr("destroyed");
             default -> Component.empty();
         };
     }
@@ -240,6 +241,9 @@ public final class StatisticsWindowText {
             }
             if (row.id() == StatisticsMenu.OTHERS_IN || row.id() == StatisticsMenu.OTHERS_OUT) {
                 lines.add(tr("others.tip").withStyle(ChatFormatting.GRAY));
+            }
+            if (row.id() == StatisticsMenu.DESTROYED) {
+                lines.add(tr("destroyed.tip").withStyle(ChatFormatting.GRAY));
             }
             lines.add(tr(row.isPicked() ? "row.off" : "row.on").withStyle(ChatFormatting.GRAY));
         }

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
+import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
@@ -111,7 +112,7 @@ public final class HeldHandlerTests {
             helper.assertValueEqual(rig.depot().stock().items(), 40L, "ingots the Depot counts");
             helper.assertTrue(before.extractItem(0, 5, false).isEmpty(), "an ingot came out of a Crate inside a Depot, past the Depot");
             helper.assertValueEqual(before.insertItem(0, new ItemStack(Items.IRON_INGOT, 5), false).getCount(), 5, "ingots a Crate inside a Depot hands back");
-            helper.assertValueEqual(crate.count(), 40L * 9, "nuggets' worth of iron in the Crate");
+            helper.assertValueEqual(crate.count(), 40L, "ingots in the Crate");
             helper.assertTrue(told[0] > 0, "a pipe was not told that the Crate's door is shut");
             helper.assertTrue(pipe.getCapability() == null, "a pipe still has a door to a Crate inside a Depot");
             told[0] = 0;
@@ -481,22 +482,28 @@ public final class HeldHandlerTests {
                 moved[0] += (out > 0 ? 1 : 0) + (in > 0 ? 1 : 0);
             });
             power.forEach((side, store) -> {
-                long had = store.getEnergyStored();
+                long had = held(store);
                 int promised = store.extractEnergy(all, true);
                 int out = store.extractEnergy(all, false);
-                long has = store.getEnergyStored();
+                long has = held(store);
                 if (promised != out || had - has != out) {
                     wrong.add(side + " held " + had + " FE, promised " + promised + ", gave " + out + " and holds " + has);
                 }
                 int room = store.receiveEnergy(all, true);
                 int in = store.receiveEnergy(all, false);
-                long now = store.getEnergyStored();
+                long now = held(store);
                 if (room != in || now - has != in) {
                     wrong.add(side + " held " + has + " FE, promised room for " + room + ", took " + in + " and holds " + now);
                 }
                 moved[0] += (out > 0 ? 1 : 0) + (in > 0 ? 1 : 0);
             });
             return wrong;
+        }
+
+        /** One that holds more than an int can say tells how full it is instead, on a scale: of ours the FE themselves are counted. */
+        private static long held(IEnergyStorage store) {
+            IEnergyStorage behind = store instanceof SidedEnergyWrapper door ? door.delegate() : store;
+            return behind instanceof MachineEnergyStorage ours ? ours.stored() : store.getEnergyStored();
         }
 
         private static long held(IFluidHandler tank) {

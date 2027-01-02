@@ -7,6 +7,8 @@ import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.menu.AddOnTabs;
+import dev.symo.actualgenerators.menu.CraftingAddOnMenu;
 import dev.symo.actualgenerators.menu.DepotMenu;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -16,12 +18,15 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.network.Costly;
+import dev.symo.actualgenerators.network.CraftingRecipePayload;
 import dev.symo.actualgenerators.network.DepotListPayload;
 import dev.symo.actualgenerators.network.OverviewLivePayload;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.network.StatisticsPayload;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.CraftingGrids;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -29,6 +34,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -39,6 +45,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.handling.ServerPayloadContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -284,6 +291,89 @@ public final class PressStormTests {
                         click(player, DepotMenu.BUTTON_PUT_ONE);
                     }
                     helper.assertTrue(lists.getAsInt() - before <= 2, "thirty more presses sent " + (lists.getAsInt() - before - 1) + " more lists");
+                    player.closeContainer();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The presses of the crafting page: a craft, a recipe out of a recipe viewer, another result and another tab are worked out a few
+     * times a tick. Mutation: the page does not ask {@link Costly} before a craft.
+     */
+    @GameTest(template = "arena", timeoutTicks = 200)
+    public static void aStormAtTheCraftingAddOnCraftsAFewTimes(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(1, 1, 1), 5).with(StoreAddOn.values());
+        StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.OAK_PLANKS), 5_000);
+        rig.lay(HatchKind.ITEM);
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-crafts");
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(rig.controllerPos().north())));
+        int[] counted = new int[2];
+        ResourceLocation stick = ResourceLocation.withDefaultNamespace("stick");
+        ResourceLocation button = ResourceLocation.withDefaultNamespace("oak_button");
+        Runnable open = () -> {
+            player.getInventory().clearContent();
+            Windows.open(player, rig.addOn(StoreAddOn.CRAFTING));
+            CraftingGrids.of(player, rig.depot()).mark(helper.getLevel().getRecipeManager().byKey(stick).orElseThrow());
+        };
+        List<Storm> storms = new ArrayList<>();
+        storms.add(new Storm("a craft", open, press -> click(player, CraftingAddOnMenu.BUTTON_CRAFT), () -> player.getInventory().countItem(Items.STICK) / 4));
+        storms.add(new Storm("a stack of them", open, press -> {
+            player.getInventory().clearContent();
+            click(player, CraftingAddOnMenu.BUTTON_CRAFT_A_STACK);
+            counted[0] += player.getInventory().isEmpty() ? 0 : 1;
+        }, () -> counted[0]));
+        IntSupplier marks = () -> CraftingGrids.of(player, rig.depot()).changes();
+        storms.add(new Storm("another result", open, press -> click(player, CraftingAddOnMenu.BUTTON_RESULT), marks));
+        storms.add(new Storm("a recipe of a recipe viewer", open, press -> CraftingRecipePayload.handle(new CraftingRecipePayload(player.containerMenu.containerId,
+                press % 2 == 0 ? button : stick), new ServerPayloadContext(player.connection, CraftingRecipePayload.TYPE.id())), marks));
+        storms.add(new Storm("another tab", open, press -> {
+            AbstractContainerMenu before = player.containerMenu;
+            click(player, AddOnTabs.button(press % 2 == 0 ? StoreAddOn.VOID : StoreAddOn.CRAFTING));
+            counted[1] += player.containerMenu == before ? 0 : 1;
+        }, () -> counted[1]));
+        List<String> wrong = new ArrayList<>();
+        var steps = helper.startSequence().thenIdle(5);
+        for (Storm storm : storms) {
+            steps.thenExecuteAfter(2, storm.open).thenExecuteAfter(2, () -> {
+                int before = storm.reached.getAsInt();
+                for (int press = 0; press < PRESSES; press++) {
+                    storm.press.accept(press);
+                }
+                int times = storm.reached.getAsInt() - before;
+                if (times > Costly.A_TICK || times < 1) {
+                    wrong.add(storm.what + ": " + times);
+                }
+            });
+        }
+        steps.thenExecute(() -> {
+            player.closeContainer();
+            helper.assertTrue(wrong.isEmpty(), PRESSES + " presses in a tick are to be answered 1 to " + Costly.A_TICK + " times: " + wrong);
+        }).thenSucceed();
+    }
+
+    /**
+     * Another form for what pipes see of a metal is written down, lays the slots anew and has the storage systems at the doors look again.
+     * Mutation: {@code DepotMenu} does not ask {@link Costly} before it.
+     */
+    @GameTest(template = "arena", timeoutTicks = 200)
+    public static void aStormOnTheFormPipesSeeTurnsItAFewTimes(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(1, 1, 1), 5).with(StoreAddOn.COMPRESSION);
+        StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 100);
+        rig.lay(HatchKind.ITEM);
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-show-as-storm");
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(rig.controllerPos().north())));
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    LogicPadTests.rightClick(helper, player, rig.controllerPos(), false);
+                    player.containerMenu.broadcastChanges();
+                })
+                .thenExecuteAfter(2, () -> {
+                    int before = rig.depot().changes();
+                    for (int press = 0; press < PRESSES; press++) {
+                        click(player, DepotMenu.BUTTON_SHOW_AS);
+                    }
+                    int times = rig.depot().changes() - before;
+                    helper.assertTrue(times >= 1 && times <= Costly.A_TICK, PRESSES + " presses in a tick are to be answered 1 to " + Costly.A_TICK + " times: " + times);
                     player.closeContainer();
                 })
                 .thenSucceed();

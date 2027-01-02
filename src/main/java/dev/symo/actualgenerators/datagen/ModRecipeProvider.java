@@ -19,6 +19,7 @@ import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModTags;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.HolderLookup;
@@ -442,6 +443,33 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('E', ModItems.EXOTIC_MATTER.get())
                 .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
                 .save(output);
+    }
+
+    /**
+     * What a store is taught: the wall it is let into and what does the same on a workbench. Presses for Compression, lava
+     * in obsidian for Void, a table and a chest for Crafting. All of it is there when the first Depot is.
+     */
+    private void addOns(RecipeOutput output) {
+        machine(output, addOn(StoreAddOn.COMPRESSION), " P ", "SFS", " P ")
+                .define('P', Blocks.PISTON)
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, addOn(StoreAddOn.VOID), " L ", "OFO", " O ")
+                .define('L', Items.LAVA_BUCKET)
+                .define('O', Tags.Items.OBSIDIANS)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, addOn(StoreAddOn.CRAFTING), " T ", "SFS", " C ")
+                .define('T', Blocks.CRAFTING_TABLE)
+                .define('C', Tags.Items.CHESTS_WOODEN)
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+    }
+
+    private static ItemLike addOn(StoreAddOn kind) {
+        return ModItems.STORE_ADD_ONS.get(kind).get();
     }
 
     private static ItemLike ring(StorageRing grade) {
@@ -1146,6 +1174,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_casing", hasCasing())
                 .save(keepingWhatAHatchCarries(output));
         storageRings(output);
+        addOns(output);
 
         // The four that work in a box of the world: what each does
         // with a block, said by the vanilla things that do it.

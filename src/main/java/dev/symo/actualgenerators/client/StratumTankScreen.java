@@ -65,7 +65,7 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
     }
 
     @Override
-    protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected boolean renderStoreTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         for (int row = 0; row < menu.rows(); row++) {
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, StratumTankMenu.rowBox(row))) {
                 FluidLayer fluid = menu.fluidAt(row);
@@ -83,11 +83,11 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
                     Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return true;
         }
-        return renderTogetherTooltip(graphics, mouseX, mouseY);
+        return false;
     }
 
     @Override
-    protected boolean clickFormed(double mouseX, double mouseY, int button) {
+    protected boolean clickStore(double mouseX, double mouseY, int button) {
         if (menu.getCarried().isEmpty()) {
             return false;
         }

@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
+import dev.symo.actualgenerators.menu.CraftingAddOnMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
@@ -40,6 +41,10 @@ import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.storage.CraftingGrid;
+import dev.symo.actualgenerators.storage.CraftingGrids;
+import dev.symo.actualgenerators.storage.DepotBlockEntity;
+import dev.symo.actualgenerators.storage.StoreAddOnBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -308,7 +313,7 @@ public final class WheelTests {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<ServerPlayer, Object> asked() {
+    static Map<ServerPlayer, Object> asked() {
         try {
             Field asked = Costly.class.getDeclaredField("ASKED");
             asked.setAccessible(true);
@@ -567,6 +572,14 @@ public final class WheelTests {
                 }
                 return turns;
             };
+            if (player.containerMenu instanceof CraftingAddOnMenu && entity instanceof StoreAddOnBlockEntity addOn) {
+                // Its switches are the player's own and not the block's.
+                open.state = () -> {
+                    DepotBlockEntity depot = (DepotBlockEntity) Objects.requireNonNull(addOn.store());
+                    CraftingGrid.Look look = CraftingGrids.of(player, depot).look(player, depot);
+                    return List.of(look.depotFirst(), look.intoInventory());
+                };
+            }
             if (entity instanceof MultiblockControllerBlockEntity controller && player.containerMenu instanceof TeslaArrayMenu) {
                 // Its seed mode is there once the array stands, and the window asks the block alone whether it does.
                 standing(controller, clicked);
@@ -580,6 +593,7 @@ public final class WheelTests {
         report(helper, "every block's window", found, ofBlocks(), Map.of("CorrosionCellMenu cycle", 13, "CorrosionCellMenu switch", 4,
                 "HatchMenu cycle", 12, "TeslaArrayMenu cycle", 1, "HarvesterMenu cycle", 7, "BlockShifterMenu cycle", 8, "LogicPadMenu cycle", 20,
                 "LogicPadMenu switch", 14, "LogicPadMenu number", 12, "BlockShifterMenu number", WorkArea.NUMBERS));
+        helper.assertValueEqual(found.turned.get("CraftingAddOnMenu cycle"), 2, "buttons that come round in the Crafting Add-on's window");
         helper.assertTrue(windows.size() > 20, "the walk opened the windows: " + windows.size());
         helper.succeed();
     }

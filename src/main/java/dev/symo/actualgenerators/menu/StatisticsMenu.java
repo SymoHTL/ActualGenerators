@@ -101,6 +101,8 @@ public class StatisticsMenu extends AbstractContainerMenu {
     public static final int STORED = -6;
     /** The head of the list of pads that stand still. It has no line. */
     public static final int STANDING = -7;
+    /** What a Void Add-on destroyed of all that came into a store. */
+    public static final int DESTROYED = -8;
     /** The pads that stand still, from here down: they have no line either. */
     public static final int STANDING_PADS = -100;
 

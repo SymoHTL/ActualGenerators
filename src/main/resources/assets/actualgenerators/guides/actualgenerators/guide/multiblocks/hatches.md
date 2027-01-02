@@ -78,6 +78,8 @@ hatches of the same kind, but each machine accepts only the kinds it uses.
 
 To turn an input hatch into an output hatch or back, put it in a crafting grid.
 
+Depots and Stratum Tanks also accept [Storage Add-ons](../storage/add-ons.md). You install them in the same way.
+
 If two multiblocks share a wall, a hatch in that wall works for only one of them. Give each machine its own hatches.
 
 ## Connecting Hatches

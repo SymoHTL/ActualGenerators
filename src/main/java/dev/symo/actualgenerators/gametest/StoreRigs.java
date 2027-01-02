@@ -4,28 +4,41 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
+import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
+import dev.symo.actualgenerators.storage.StoreAddOnBlockEntity;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
@@ -66,6 +79,23 @@ final class StoreRigs {
         /** The hatch in the floor's edge; what it opens to is east of it. */
         BlockPos floor() {
             return corner.offset(size - 1, 0, size / 2);
+        }
+
+        /** Where an add-on of a kind stands: the floor's far edge, one after another from the west corner. */
+        BlockPos addOnPos(StoreAddOn kind) {
+            return corner.offset(kind.ordinal(), 0, size - 1);
+        }
+
+        /** The same with these add-ons let into its floor; before its walls close round it, or after. */
+        Store with(StoreAddOn... kinds) {
+            for (StoreAddOn kind : kinds) {
+                helper.setBlock(addOnPos(kind), ModBlocks.STORE_ADD_ONS.get(kind).get());
+            }
+            return this;
+        }
+
+        StoreAddOnBlockEntity addOn(StoreAddOn kind) {
+            return EnergyBalanceTests.at(helper, addOnPos(kind), StoreAddOnBlockEntity.class);
         }
 
         /** A spot inside, counted from the lowest one of the near corner. */
@@ -150,6 +180,40 @@ final class StoreRigs {
         return new Store(helper, corner, ModBlocks.DEPOT.get(), size, null);
     }
 
+    /** A Depot of its controller alone that counts the add-on beside it: all an add-on's window asks for, where there is no room for walls. */
+    static DepotBlockEntity ofItselfAndThatAddOn(GameTestHelper helper, BlockPos controller, BlockPos addOn) {
+        helper.setBlock(controller, ModBlocks.DEPOT.get());
+        DepotBlockEntity depot = EnergyBalanceTests.at(helper, controller, DepotBlockEntity.class);
+        BlockPos at = depot.getBlockPos();
+        reads(depot, new MultiblockControllerBlockEntity.Structure(at, at, List.of(), List.of(), List.of(helper.absolutePos(addOn))));
+        return depot;
+    }
+
+    /**
+     * A Depot that stands counts the add-on that is let into it, or counts none: what comes of putting one in and taking it out, without
+     * the ticks in which the walls are looked at again. For a test that has recipes of its own for no longer than one tick.
+     */
+    static void countsItsAddOn(GameTestHelper helper, Store rig, StoreAddOn kind, boolean there) {
+        DepotBlockEntity depot = rig.depot();
+        var box = depot.structure();
+        reads(depot, new MultiblockControllerBlockEntity.Structure(box.min(), box.max(), box.hatches(), box.redstoneHatches(),
+                there ? List.of(helper.absolutePos(rig.addOnPos(kind))) : List.of()));
+        helper.assertValueEqual(depot.has(kind), there, "the rig: the Depot counts its " + kind + " Add-on");
+    }
+
+    private static void reads(DepotBlockEntity depot, MultiblockControllerBlockEntity.Structure box) {
+        try {
+            Field structure = MultiblockControllerBlockEntity.class.getDeclaredField("structure");
+            structure.setAccessible(true);
+            structure.set(depot, box);
+            Method read = StoreBlockEntity.class.getDeclaredMethod("readTheAddOns", ServerLevel.class, MultiblockControllerBlockEntity.Structure.class);
+            read.setAccessible(true);
+            read.invoke(depot, depot.getLevel(), box);
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("the rig: a Depot has no add-ons to read: " + e);
+        }
+    }
+
     /** A Crate with some of an item in it, put in as a hand or a pipe does. */
     static CrateBlockEntity crate(GameTestHelper helper, BlockPos pos, ItemStack kind, int count) {
         helper.setBlock(pos, ModBlocks.CRATE.get());
@@ -158,6 +222,50 @@ final class StoreRigs {
             helper.assertValueEqual(crate.insert(kind, count, false), count, "the rig: what goes into the Crate at " + pos);
         }
         return crate;
+    }
+
+    /** A Crate of ingots that has them as so many nuggets: how every Crate was saved before, and how one is that stood in a Depot with a Compression Add-on. */
+    static CrateBlockEntity countedInNuggets(GameTestHelper helper, BlockPos pos, long nuggets) {
+        CrateBlockEntity crate = crate(helper, pos, new ItemStack(Items.IRON_INGOT), 1);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag saved = crate.saveWithoutMetadata(registries);
+        saved.put("Item", OversizedStacks.write(new ItemStack(Items.IRON_NUGGET), registries));
+        saved.put("Main", OversizedStacks.write(new ItemStack(Items.IRON_INGOT), registries));
+        saved.putLong("Unit", 9);
+        saved.putLong("Count", nuggets);
+        crate.loadWithComponents(saved, registries);
+        return crate;
+    }
+
+    /** What is in a Crate, as a save says it: so many of an item, told in a form of which each is so many of them. */
+    static void holds(GameTestHelper helper, CrateBlockEntity crate, Item item, Item main, long unit, long count) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag saved = new CompoundTag();
+        if (count > 0) {
+            saved.put("Item", OversizedStacks.write(new ItemStack(item), registries));
+            saved.put("Main", OversizedStacks.write(new ItemStack(main), registries));
+            saved.putLong("Unit", unit);
+            saved.putLong("Count", count);
+        }
+        crate.loadWithComponents(saved, registries);
+    }
+
+    /** So many of an item, counted in the smallest form its kind has by the recipes of now: a block of iron is 81 nuggets. */
+    static long inSmallest(GameTestHelper helper, ItemStack item, long count) {
+        ItemFamily kind = ItemFamily.of(helper.getLevel(), item);
+        return count * kind.unit(kind.formOf(item));
+    }
+
+    /** The same of all there is in a Crate, whichever form it counts it in. */
+    static long inSmallest(GameTestHelper helper, CrateBlockEntity crate) {
+        ItemFamily kind = crate.family();
+        return kind == null ? 0 : inSmallest(helper, kind.forms().getFirst(), crate.count()) + inSmallest(helper, crate.oddOnes(), crate.odd());
+    }
+
+    /** And of a kind in a Depot. */
+    static long inSmallest(GameTestHelper helper, DepotStock.Holding holding) {
+        return inSmallest(helper, holding.family().forms().getFirst(), holding.count())
+                + (holding.odd() == 0 ? 0 : inSmallest(helper, holding.oddOnes(), holding.odd()));
     }
 
     /** A rack with its four cells full of the crystal of a rung, holding nothing. */

@@ -52,7 +52,7 @@ item_sections:
     netherite_fluid_output_hatch, ultimate_item_input_hatch, ultimate_item_output_hatch, ultimate_energy_input_hatch,
     ultimate_energy_output_hatch, ultimate_fluid_input_hatch, ultimate_fluid_output_hatch]
   redstone-hatch: [redstone_hatch]
-translated_from: "9697fcc5"
+translated_from: "5b232592"
 ---
 
 # Luken
@@ -76,6 +76,8 @@ Pfeil, Ausgabeluken einen orangefarbenen.
 
 Nimm eine Luke in die Hand, schleiche und klicke mit rechts auf ein Gehäuse. Die Luke ersetzt das Gehäuse. Du kannst
 mehrere Luken derselben Art einbauen. Jede Maschine nimmt aber nur die Arten an, die sie nutzt.
+
+Depots und Schichttanks nehmen auch [Lager-Erweiterungen](../storage/add-ons.md) an. Du baust sie genauso ein.
 
 Eine Eingabeluke wird zur Ausgabeluke, wenn du sie in eine Werkbank legst. Umgekehrt geht es genauso.
 

@@ -1192,7 +1192,8 @@ def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
     // The lines of a screen that ask for the right button, and what it does there besides turning a button.
     def rightClicks = [
             'AreaMachineScreen.java'  : [1, 'a bigger step'],
-            'DepotScreen.java'        : [3, 'clears the search, puts in one, takes half a stack'],
+            'DepotListView.java'      : [3, 'clears the search, puts in one, takes half a stack'],
+            'CraftingAddOnScreen.java': [3, 'clears a cell of the grid, and each the held button is drawn over'],
             'EnergyInjectorScreen.java': [1, 'leaves the box typed in'],
             'FilterScreen.java'       : [2, 'one of what the mouse holds, and leaves the box typed in'],
             'FluxVaultScreen.java'    : [2, 'puts in one, takes one out'],
@@ -1647,7 +1648,8 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
             if (file.name != 'HeldMouse.java' && text =~ /\bScrollTrack\b/) {
                 offenders << "${file.name}: a scrollbar of its own, not HeldMouse.scrollbar"
             }
-            if (text =~ /\bboolean\s+scrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(/) && !(file.name in noList + bases)) {
+            // The Depot's list and its bar are one piece that two windows show.
+            if (text =~ /\bboolean\s+scrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(|\bDepotListView\b/) && !(file.name in noList + bases)) {
                 offenders << "${file.name}: a list the wheel scrolls and no bar to pull"
             }
             // A number of the menu's comes once a tick, so a bar drawn from it alone moves in jerks.

@@ -904,7 +904,7 @@ public final class StatisticsWindowTests {
         long[] line = filled(5);
         for (int place = 0; place < StatisticsMenu.ROWS; place++) {
             for (int head : new int[] {StatisticsMenu.TOTAL_IN, StatisticsMenu.TOTAL_OUT, StatisticsMenu.ALL_PADS, StatisticsMenu.STORED,
-                    StatisticsMenu.OTHERS_IN, StatisticsMenu.OTHERS_OUT}) {
+                    StatisticsMenu.OTHERS_IN, StatisticsMenu.OTHERS_OUT, StatisticsMenu.DESTROYED}) {
                 Row row = new Row(head, place, 0, -1, line);
                 check.fits("the head " + head, StatisticsWindowText.rowName(row, null, -1));
                 known.accept(StatisticsWindowText.tooltip(menu, row, 1_234));

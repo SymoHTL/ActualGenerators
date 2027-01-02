@@ -103,6 +103,16 @@ public final class CellShape {
         throw new IllegalArgumentException("not in the edge of the base: " + pos.subtract(middle).toShortString());
     }
 
+    /**
+     * Whether a cell with this front stands with this block in the edge of its base. In one that was copied mirrored the energy hatch and the
+     * item hatch of a side have changed places.
+     */
+    public static boolean isEdge(BlockPos middle, Direction front, BlockPos pos, BlockState state) {
+        Direction side = state.hasProperty(HatchBlock.FACING) ? state.getValue(HatchBlock.FACING) : front;
+        BlockPos twin = pos.equals(power(middle, side)) ? food(middle, side) : pos.equals(food(middle, side)) ? power(middle, side) : pos;
+        return state.is(edge(middle, front, pos).getBlock()) || state.is(edge(middle, front, twin).getBlock());
+    }
+
     /** What a cell with this front has there; air for the room inside. */
     public static BlockState block(BlockPos middle, Direction front, BlockPos pos) {
         BlockPos min = min(middle);

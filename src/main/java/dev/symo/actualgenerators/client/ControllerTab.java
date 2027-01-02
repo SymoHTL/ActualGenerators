@@ -12,28 +12,27 @@ import java.util.List;
 
 /** The tab of a hatch's window that opens its controller's: the controller itself on an ear in its own colour. */
 final class ControllerTab {
-    private static final MachineLayout.Box TAB = HatchWindow.CONTROLLER_TAB;
-
     private ControllerTab() {
     }
 
     /** The ear, among the window's grounds. */
     static void drawGround(GuiGraphics graphics, int left, int top, HatchWindow menu, int mouseX, int mouseY) {
         if (menu.formed()) {
-            Chrome.bayEar(graphics, left, top, TAB, false, Accents.of(menu.controllerBlock()), isOver(menu, left, top, mouseX, mouseY));
+            Chrome.bayEar(graphics, left, top, menu.controllerTab(), false, Accents.of(menu.controllerBlock()), isOver(menu, left, top, mouseX, mouseY));
         }
     }
 
     /** The block on it: a picture, so after the grounds. */
     static void drawPicture(GuiGraphics graphics, int left, int top, HatchWindow menu) {
         if (menu.formed()) {
-            graphics.renderItem(new ItemStack(menu.controllerBlock()), left + TAB.x() + (TAB.width() - 16) / 2 - 1,
-                    top + TAB.y() + (TAB.height() - 16) / 2);
+            MachineLayout.Box tab = menu.controllerTab();
+            graphics.renderItem(new ItemStack(menu.controllerBlock()), left + tab.x() + (tab.width() - 16) / 2 - 1,
+                    top + tab.y() + (tab.height() - 16) / 2);
         }
     }
 
     static boolean isOver(HatchWindow menu, int left, int top, double mouseX, double mouseY) {
-        return menu.formed() && Chrome.isOver(mouseX, mouseY, left, top, TAB);
+        return menu.formed() && Chrome.isOver(mouseX, mouseY, left, top, menu.controllerTab());
     }
 
     static List<Component> tooltip(HatchWindow menu) {

@@ -114,6 +114,12 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
                 () -> ServerConfig.valueOr(ServerConfig.VAULT_MAX_SIZE, 9));
     }
 
+    /** It takes no add-on that could be told to keep anything. */
+    @Override
+    public long startsToKeep() {
+        return 1;
+    }
+
     @Override
     public Block shellCasing() {
         return ModBlocks.PRESSURE_CASING.get();

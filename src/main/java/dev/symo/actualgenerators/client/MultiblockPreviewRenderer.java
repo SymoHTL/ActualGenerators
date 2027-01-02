@@ -59,9 +59,9 @@ import java.util.Map;
  * What is already right is not drawn, so a structure being built empties its own picture as it
  * goes. The whole outline and a label sit over it.
  *
- * <p>With a hatch in either hand, every place a hatch may go wears a green frame: the shell of
- * every preview and of every standing structure the client knows, built or not, since a hatch
- * used on a casing takes its place ({@link dev.symo.actualgenerators.machine.multiblock.HatchBlockItem}).
+ * <p>With a hatch in either hand, or an add-on of a store, every place it may go wears a green frame: the shell of
+ * every preview and of every standing structure the client knows that takes it, built or not, since it
+ * takes the place of a casing it is used on ({@link dev.symo.actualgenerators.machine.multiblock.HatchBlockItem}).
  *
  * <p><b>Nothing here is worked out per frame.</b> The biggest Tesla Array is eight thousand ghost
  * blocks inside a box of fifty-seven thousand positions; walking that box and rendering that many

@@ -129,7 +129,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue CELL_ENERGY_PER_TICK;
     public static final ModConfigSpec.IntValue CELL_TICKS_HELD;
     public static final ModConfigSpec.DoubleValue CELL_HOLDS_AT_MOST;
-    public static final ModConfigSpec.DoubleValue CELL_FED_UP_TO;
     public static final ModConfigSpec.IntValue CELL_FED_PER_TICK;
     public static final ModConfigSpec.DoubleValue CELL_BREAKS_ABOVE;
     public static final ModConfigSpec.IntValue CELL_BREAK_TICKS;
@@ -890,10 +889,7 @@ public final class ServerConfig {
         BUILDER.comment("The largest black hole a Containment Cell can be put round, in per cent.");
         CELL_HOLDS_AT_MOST = BUILDER.defineInRange("cellHoldsAtMost", 80.0, 0.0, 100.0);
 
-        BUILDER.comment("An Item Hatch of a Containment Cell feeds its black hole up to this size, in per cent, and then no further.");
-        CELL_FED_UP_TO = BUILDER.defineInRange("cellFedUpTo", 80.0, 0.0, 100.0);
-
-        BUILDER.comment("How many items a tick the Item Hatches of a Containment Cell feed to it.");
+        BUILDER.comment("How many items a tick the Item Hatches of a Containment Cell feed to it. They never stop by themselves, however large it gets.");
         CELL_FED_PER_TICK = BUILDER.defineInRange("cellFedPerTick", 1, 1, 64);
 
         BUILDER.comment("A black hole larger than this, in per cent, breaks the force field of its cell.");

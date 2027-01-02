@@ -203,11 +203,11 @@ public final class MachineSurvey {
                     Entry entry = of(bill, change.pays(), supply);
                     int wanted = change.pays().getCount();
                     long got = supply.endless() ? wanted : Math.min(entry.left, wanted);
-                    entry.left -= got;
                     entry.asked += wanted;
                     entry.most = Math.max(entry.most, entry.asked);
                     whole &= got == wanted;
-                    came = got > 0;
+                    came = MachineFitting.isWorthIt(change, got);
+                    entry.left -= came ? got : 0;
                 }
                 if (came && !change.back().isEmpty()) {
                     Entry entry = of(bill, change.back(), supply);

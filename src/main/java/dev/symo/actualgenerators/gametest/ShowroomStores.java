@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -177,7 +178,7 @@ public final class ShowroomStores extends BenchStations.Station {
     }
 
     private void tank(GameTestHelper helper) {
-        StoreRigs.Store store = tankRig(helper);
+        StoreRigs.Store store = tankRig(helper).with(StoreAddOn.VOID);
         fill(helper, store, HatchSignal.ITEMS);
         List<FlowingFluid> fluids = List.of(Fluids.WATER, Fluids.LAVA, ModFluids.THERMAL_BRINE.source().get());
         for (int along = 0; along < fluids.size(); along++) {
@@ -195,7 +196,8 @@ public final class ShowroomStores extends BenchStations.Station {
     }
 
     private void depot(GameTestHelper helper) {
-        StoreRigs.Store store = depotRig(helper);
+        // Iron goes in as blocks and comes out as nuggets, which takes the Compression Add-on.
+        StoreRigs.Store store = depotRig(helper).with(StoreAddOn.values());
         for (BlockPos at : store.inside()) {
             helper.setBlock(at, ModBlocks.CRATE.get());
         }

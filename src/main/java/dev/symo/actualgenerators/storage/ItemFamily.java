@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -27,17 +29,23 @@ import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What a Crate counts as one kind: an item, or the nugget, the ingot and the block of one metal,
- * which are one number in it and can be taken out as any of the three.
+ * What a Crate counts as one kind: an item ({@link #alone}), or in a Depot with a Compression Add-on the nugget, the
+ * ingot, the block of one metal and whatever packs nine of those into one again, which are one number in it and can be taken
+ * out as any of them ({@link #of}).
  *
  * <p>Two items belong together when nine of one make the other AND the other gives nine back, by
  * the crafting recipes the world has: a mod's metal is a family the day its recipes are there. Where
  * nine make the other and nothing takes it apart again, the tags decide: an ingot and the storage block
  * of the same name are one metal all the same ({@link #sameByTags}; a pack's mod had written its own
  * recipe over the one that takes a copper block apart, and copper alone had no block). A
- * chain longer than three (a mod that packs cobblestone nine times over) is cut into threes from
- * its smallest up, and counted in that one: cobblestone, not what is packed out of it. An item that carries anything of its own (a name, an enchantment) is a kind
- * by itself.
+ * chain is as long as its recipes make it, a cobblestone and the nine sizes a mod packs it into, up to {@link #LONGEST}
+ * forms; what goes on above that is a kind of its own again. An item that carries anything of its own (a name, an enchantment)
+ * is a kind by itself.
+ *
+ * <p>Where two things are packed out of nine of the same (two mods with a compressed cobblestone each), one of them is the next
+ * form and the other a kind by itself with what is packed out of it: nothing is ever turned from one mod's into the other's.
+ * It is the item's own mod's, else the game's, else the one from which most steps go on, else the first by name ({@link #chains}):
+ * the same one after every start, whatever order the mods and the recipes came in.
  *
  * <p>Cost: one walk over the crafting recipes, the first time a Crate is asked something after the
  * recipes were loaded; a look in a table from then on.
@@ -45,7 +53,12 @@ import org.jetbrains.annotations.Nullable;
 public final class ItemFamily {
     /** How many of one form the next larger one is. */
     public static final int TO_ONE = 9;
-    private static final int LONGEST = 3;
+    /** The most forms of one kind: a nugget, its ingot, its block, and the block packed nine times over. */
+    public static final int LONGEST = 12;
+    /** How many of the smallest one of each form is. */
+    private static final long[] UNITS = LongStream.iterate(1, unit -> unit * TO_ONE).limit(LONGEST).toArray();
+    /** The same of the largest there can be. */
+    public static final long LARGEST_UNIT = UNITS[LONGEST - 1];
     /** The namespace of the tags the mods share. */
     private static final String COMMON = "c";
     /** How much of its main form a Crate holds is set in the config; everything counts in its smallest form. */
@@ -83,11 +96,12 @@ public final class ItemFamily {
 
     /** How many of the smallest form one of this form is. */
     public long unit(int form) {
-        long unit = 1;
-        for (int step = 0; step < form; step++) {
-            unit *= TO_ONE;
-        }
-        return unit;
+        return unitOf(form);
+    }
+
+    /** The same for a kind of which only its forms are known, as a window knows it. */
+    public static long unitOf(int form) {
+        return UNITS[form];
     }
 
     /** The form a Crate's size is told in, and the first a hopper gets: the ingot, not its nuggets, and the cobblestone, not what a mod packs out of it. */
@@ -159,6 +173,17 @@ public final class ItemFamily {
             return new ItemFamily(List.of(stack.copyWithCount(1)));
         }
         return families(level).computeIfAbsent(stack.getItem(), item -> new ItemFamily(List.of(new ItemStack(item))));
+    }
+
+    private static final Map<Item, ItemFamily> ALONE = new ConcurrentHashMap<>();
+
+    /**
+     * What a stack counts as where nothing counts several forms as one: a kind of its own, with no other form. The same
+     * object for the same item, whatever recipes there are.
+     */
+    public static ItemFamily alone(ItemStack stack) {
+        return stack.isComponentsPatchEmpty() ? ALONE.computeIfAbsent(stack.getItem(), item -> new ItemFamily(List.of(new ItemStack(item))))
+                : new ItemFamily(List.of(stack.copyWithCount(1)));
     }
 
     /** Whether a family read before is still what the recipes say. */
@@ -233,7 +258,18 @@ public final class ItemFamily {
         return item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(COMMON, tag)));
     }
 
-    /** Pairs that belong together, laid end to end and cut into threes; by name, so two servers agree. */
+    /** How many steps go on from here, as far as anybody counts. Asked only where two things are packed out of the same one. */
+    private static int goesOnFor(Item from, Map<Item, List<Item>> up, Map<Item, List<Item>> down, int most) {
+        int best = 0;
+        for (Item next : most <= 0 ? List.<Item>of() : up.getOrDefault(from, List.of())) {
+            if (next != from && (goesBack(down, from, next) || sameByTags(from, next))) {
+                best = Math.max(best, 1 + goesOnFor(next, up, down, most - 1));
+            }
+        }
+        return best;
+    }
+
+    /** Pairs that belong together, laid end to end; what is asked is the recipes and the names alone, so two servers agree. */
     private static Map<Item, ItemFamily> chains(Map<Item, List<Item>> up, Map<Item, List<Item>> down) {
         Map<Item, Item> larger = new HashMap<>();
         Map<Item, Item> smaller = new HashMap<>();
@@ -249,11 +285,11 @@ public final class ItemFamily {
                 String mod = BuiltInRegistries.ITEM.getKey(small).getNamespace();
                 up.get(small).stream()
                         .filter(large -> large != small && !smaller.containsKey(large) && belong.test(small, large))
-                        // Its own mod's block before the game's, and that before anybody else's.
+                        // Its own mod's block before the game's, and that before anybody else's; of theirs the one that goes on longest.
                         .min(Comparator.<Item>comparingInt(large -> {
                             ResourceLocation id = BuiltInRegistries.ITEM.getKey(large);
                             return id.getNamespace().equals(mod) ? 0 : id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) ? 1 : 2;
-                        }).thenComparing(byName))
+                        }).thenComparingInt(large -> -goesOnFor(large, up, down, LONGEST)).thenComparing(byName))
                         .ifPresent(large -> {
                             larger.put(small, large);
                             smaller.put(large, small);

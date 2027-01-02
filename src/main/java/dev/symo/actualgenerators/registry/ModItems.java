@@ -35,6 +35,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.storage.StorageRing;
 import dev.symo.actualgenerators.storage.StorageRingItem;
+import dev.symo.actualgenerators.storage.StoreAddOn;
+import dev.symo.actualgenerators.storage.StoreAddOnItem;
 import dev.symo.actualgenerators.storage.StoreItem;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BucketItem;
@@ -339,6 +341,15 @@ public final class ModItems {
         Map<StorageRing, DeferredItem<StorageRingItem>> all = new EnumMap<>(StorageRing.class);
         ModBlocks.STORAGE_RINGS.forEach((ring, block) ->
                 all.put(ring, ITEMS.registerItem(block.getId().getPath(), properties -> new StorageRingItem(block.get(), properties))));
+        return Collections.unmodifiableMap(all);
+    }
+
+    public static final Map<StoreAddOn, DeferredItem<StoreAddOnItem>> STORE_ADD_ONS = storeAddOns();
+
+    private static Map<StoreAddOn, DeferredItem<StoreAddOnItem>> storeAddOns() {
+        Map<StoreAddOn, DeferredItem<StoreAddOnItem>> all = new EnumMap<>(StoreAddOn.class);
+        ModBlocks.STORE_ADD_ONS.forEach((kind, block) ->
+                all.put(kind, ITEMS.registerItem(block.getId().getPath(), properties -> new StoreAddOnItem(block.get(), properties))));
         return Collections.unmodifiableMap(all);
     }
 

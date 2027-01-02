@@ -52,7 +52,11 @@ public final class Accents {
             Map.entry("fluid_output_hatch", 0xFF6FC3FF),
             Map.entry("energy_input_hatch", 0xFFFF6B5E),
             Map.entry("energy_output_hatch", 0xFFFF6B5E),
-            Map.entry("redstone_hatch", 0xFFE5534B));
+            Map.entry("redstone_hatch", 0xFFE5534B),
+            // What a store's floor and crown take beside hatches.
+            Map.entry("compression_add_on", 0xFF8FD0B0),
+            Map.entry("void_add_on", 0xFF8A78E8),
+            Map.entry("crafting_add_on", 0xFFC79A6A));
 
     private Accents() {
     }

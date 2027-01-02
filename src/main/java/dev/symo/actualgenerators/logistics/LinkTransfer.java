@@ -167,7 +167,7 @@ public final class LinkTransfer {
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
         }
-        source = opened(source);
+        source = opened(source, sender);
         int carried = 0;
         // Who has already said no to which item. A receiver that took none of an item is not
         // asked about it again in this send, whichever source slot offers it next: thirty slots
@@ -435,6 +435,7 @@ public final class LinkTransfer {
      * @return null where so many slots were looked at and there are more
      */
     static @Nullable Boolean offersItem(PadChannel sender, IItemHandler source, int slots) {
+        source = opened(source, sender);
         Stock stock = null;
         ItemStack kept = ItemStack.EMPTY;
         int to = Math.min(source.getSlots(), slots);
@@ -677,6 +678,11 @@ public final class LinkTransfer {
 
     private static IItemHandler opened(IItemHandler handler) {
         return handler instanceof StoreDoor.Items door ? door.opened() : handler;
+    }
+
+    /** As a send takes out of it: of a metal that is one kind in a Depot the form the pad's Filter asks for, whichever the Depot shows. */
+    private static IItemHandler opened(IItemHandler handler, PadChannel sender) {
+        return handler instanceof StoreDoor.Items door ? door.opened(stack -> sender.itemRule(stack, PadAction.OUT).passes()) : handler;
     }
 
     /** A store of ours has one slot for a kind, and says which ({@link #firstSlot}): there is no other stack to top up. */

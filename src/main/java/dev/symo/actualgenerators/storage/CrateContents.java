@@ -91,11 +91,16 @@ public record CrateContents(ItemStack item, long count, ItemStack shown, long ea
         return count / Math.max(1, each);
     }
 
+    /** How many of {@link #item} are beside them. */
+    public long odd() {
+        return count % Math.max(1, each);
+    }
+
     /** Stacks have no equals of their own, and two Crates that hold the same are to stack. */
     @Override
     public boolean equals(Object other) {
         return other instanceof CrateContents contents && count == contents.count
-                && ItemStack.isSameItemSameComponents(item, contents.item);
+                && ItemStack.isSameItemSameComponents(item, contents.item) && ItemStack.isSameItemSameComponents(shown, contents.shown);
     }
 
     @Override

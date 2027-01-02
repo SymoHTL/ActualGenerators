@@ -14,6 +14,10 @@ A hatch says what it is by three signs, and the first two work without their col
 The Redstone Hatch has neither way nor grade; what it wears is a heap of redstone dust. An add-on has
 neither as well, for nothing goes through it: the Collision Timer is a round clock in the collider's own light.
 
+An add-on of a store goes where a hatch goes and is no door: a flat case of graphite with a bolt in each
+corner, and behind its glass what it does. Two presses on a hot bar for Compression, rings round nothing
+for Void, and three by three cells for Crafting.
+
 In a standing wall a hatch or an add-on is only the door, with holes round it: the picture `_formed` lies on the
 plate of whichever wall it is let into, so that one door fits every casing.
 
@@ -143,7 +147,48 @@ ADD_ONS = {
     ])),
 }
 # What is let into a wall, by the end of its name.
-DOOR_NAMES = ("hatch", *ADD_ONS)
+DOOR_NAMES = ("hatch", "add_on", *ADD_ONS)
+
+
+# A store's add-ons: one case, and in it what each of them does.
+CASE = pixel_map([
+    "................",
+    "................",
+    "...eeeeeeeeee...",
+    "..ebbbbbbbbbbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebkkkkkkkkbc..",
+    "..ebbbbbbbbbbc..",
+    "...cccccccccc...",
+    "................",
+    "................",
+])
+BOLTS = [(3, 3), (12, 3), (3, 12), (12, 12)]
+STORE_ADD_ONS = dict(zip((("compression", "green"), ("void", "violet"), ("crafting", "orange")), columns("""
+    kyyyyyyk kkyyyykk yykyykyy
+    kkyyyykk kykkkkyk yxkyxkyx
+    kkkyykkk ykkwwkkx kkkkkkkk
+    zzzzzzzz ykwkkwkx yykzzkyy
+    wwwwwwww ykwkkwkx yxkzykyx
+    kkkxxkkk ykkwwkkx kkkkkkkk
+    kkxxxxkk kxkkkkxk yykyykyy
+    kxxxxxxk kkxxxxkk yxkyxkyx
+    """), strict=True))
+
+
+def add_ons(textures):
+    for suffix, shell in (("", HATCH), ("_formed", NOTHING)):
+        for (kind, hue), does in STORE_ADD_ONS.items():
+            rows = lay(lay(shell, CASE), does, 4, 4)
+            for x, y in BOLTS:
+                rows = lay(rows, ["t"], x, y)
+            add(textures, f"{kind}_add_on{suffix}", *(paint(rows, light(hue, work)) for work in (False, True)))
 
 
 def hatch(kind, way, grade, shell):
@@ -273,6 +318,7 @@ def everything():
     """name -> image, all of them."""
     textures = {}
     hatches(textures)
+    add_ons(textures)
     for name, rows in zip(SIGN_NAMES, SIGNS, strict=True):
         textures[f"hatch_marker_{name}"] = paint(rows, {"P": IN, "Q": OUT})
     for fill, rows in enumerate(CONTENTS):
@@ -399,6 +445,8 @@ CASES = [
     ("an add-on over the wall's edge", "collision_timer_formed covers the edge of the wall", dot("collision_timer_formed", 8, 1, "b")),
     ("an add-on that does not show it works", "nothing on collision_timer shows", lambda textures: textures.pop("collision_timer_glow") and None),
     ("a hole in a door", "a hole in the door", dot("energy_input_hatch_formed", 8, 9, CLEAR)),
+    ("an add-on that does not show it works", "void_add_on_formed shows that it works", lambda textures: textures.pop("void_add_on_formed_glow") and None),
+    ("an add-on over the wall's edge", "crafting_add_on_formed covers the edge of the wall", dot("crafting_add_on_formed", 1, 8, "b")),
     ("a sign on the door", "lies on the door", dot("hatch_marker_both", 2, 2, "5")),
     ("a full Crate's own edge", "crate_3 has an edge of its own", dot("crate_3", 0, 5, "b")),
     ("a Crate that shows no more", "shows no more than the one before", one_box),

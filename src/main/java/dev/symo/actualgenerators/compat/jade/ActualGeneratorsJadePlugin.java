@@ -7,6 +7,8 @@ import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.storage.StoreAddOnBlock;
+import dev.symo.actualgenerators.storage.StoreAddOnBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,9 +37,11 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(MachineStatusProvider.INSTANCE, MachineBlockEntity.class);
         registration.registerBlockDataProvider(HatchStatusProvider.INSTANCE, HatchBlockEntity.class);
         registration.registerBlockDataProvider(LogicPadStatusProvider.INSTANCE, LogicPadBlockEntity.class);
+        registration.registerBlockDataProvider(AddOnStatusProvider.INSTANCE, StoreAddOnBlockEntity.class);
         // Hatches are machines now, so the one registration covers them; a second would draw the bar twice.
         registration.registerEnergyStorage(MachineEnergyView.INSTANCE, MachineBlockEntity.class);
         registration.registerFluidStorage(TankFluidView.INSTANCE, MachineBlockEntity.class);
+        registration.registerItemStorage(DepotItemView.INSTANCE, MachineBlockEntity.class);
     }
 
     @Override
@@ -46,8 +50,10 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(HatchStatusProvider.INSTANCE, HatchBlock.class);
         registration.registerBlockComponent(LogicPadStatusProvider.INSTANCE, LogicPadBlock.class);
         registration.registerEntityComponent(BlackHoleProvider.INSTANCE, BlackHoleEntity.class);
+        registration.registerBlockComponent(AddOnStatusProvider.INSTANCE, StoreAddOnBlock.class);
         registration.registerEnergyStorageClient(MachineEnergyView.INSTANCE);
         registration.registerFluidStorageClient(TankFluidView.INSTANCE);
+        registration.registerItemStorageClient(DepotItemView.INSTANCE);
         // The upper half of a machine two blocks tall has nothing to say of its own.
         registration.addRayTraceCallback((hit, accessor, original) -> accessor instanceof BlockAccessor block
                 ? atItsMainBlock(registration, block) : accessor);

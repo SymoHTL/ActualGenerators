@@ -3,7 +3,7 @@ navigation:
   title: Lager
   icon: actualgenerators:depot
   position: 80
-translated_from: "9a6c0279"
+translated_from: "93b00135"
 ---
 
 # Lager
@@ -28,6 +28,7 @@ Der Fluxtresor, der Schichttank und das Depot sind Multiblöcke. Für alle drei 
 - Sie benötigen keinen Strom, und ihr Inhalt wird mit der Zeit nicht weniger.
 - Größere Lager fassen viel mehr pro Block.
 - [Speicherringe](storage-rings.md) in den Wänden vervielfachen das Fassungsvermögen.
+- [Lager-Erweiterungen](add-ons.md) geben einem Schichttank oder einem Depot neue Funktionen.
 - Luken können nur Blöcke in der obersten und der untersten Ebene ersetzen.
 - Luken aller Stufen sind gleich schnell.
 - Die Vorderseite des Controllers ist Eingang und Ausgang zugleich. Dort kannst du ein Rohr, ein
@@ -38,6 +39,7 @@ Der Fluxtresor, der Schichttank und das Depot sind Multiblöcke. Für alle drei 
 ## Siehe auch
 
 - [Speicherringe](storage-rings.md)
+- [Lager-Erweiterungen](add-ons.md)
 - [Multiblöcke bauen](../multiblocks/building.md)
 - [Luken](../multiblocks/hatches.md)
 - [Einen Raum voller Maschinen versorgen](../tutorials/powering-machines.md)

@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -17,7 +18,9 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.KeepsContents;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -156,10 +159,53 @@ public final class NothingIsLostTests {
 
     /**
      * With the rule that blocks drop nothing a full one still comes out whole, whoever takes it down and with whatever: in creative, with a bare hand,
-     * with a pickaxe. And the odd nuggets of a Crate whose recipes went with a pack lie in front of it.
+     * with a pickaxe. And the odd nuggets of a Crate whose recipes went with a pack stay in it, or lie in front of it once a Depot with a
+     * Compression Add-on counts it as one thing.
      */
     @GameTest(template = PLATFORM, batch = "blocks_drop_nothing")
     public static void aFullStoreIsKeptWhereBlocksDropNothing(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, AT.north().west(), 3).with(StoreAddOn.COMPRESSION);
+        helper.startSequence()
+                .thenExecute(() -> noneOfThemIsLostWhereBlocksDropNothing(helper))
+                .thenExecute(() -> {
+                    StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+                    rig.lay(HatchKind.ITEM);
+                })
+                .thenExecuteAfter(30, () -> {
+                    helper.assertTrue(rig.depot().stock().compresses(), "the rig: the Depot has its add-on");
+                    GameRules.BooleanValue rule = helper.getLevel().getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS);
+                    boolean was = rule.get();
+                    try {
+                        rule.set(false, helper.getLevel().getServer());
+                        CrateBlockEntity crate = oddSticks(helper, rig.inside(0, 0, 0));
+                        helper.assertValueEqual(StoreRigs.inSmallest(helper, crate), 45L, "planks in a Crate that is one of a Depot and had 183 sticks' worth of them");
+                        helper.assertValueEqual(sticks(helper, rig.inside(0, 0, 0)), 3, "of the odd sticks lie there, with the rule that blocks drop nothing");
+                    } finally {
+                        rule.set(was, helper.getLevel().getServer());
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** Sticks and planks, four to one: as iron would be without its recipes. */
+    private static CrateBlockEntity oddSticks(GameTestHelper helper, BlockPos at) {
+        CrateBlockEntity crate = EnergyBalanceTests.at(helper, at, CrateBlockEntity.class);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag saved = crate.saveWithFullMetadata(registries);
+        saved.put("Item", new ItemStack(Items.STICK).save(registries));
+        saved.put("Main", new ItemStack(Items.OAK_PLANKS).save(registries));
+        saved.putLong("Unit", 4);
+        saved.putLong("Count", 183);
+        crate.loadWithComponents(saved, registries);
+        crate.family();
+        return crate;
+    }
+
+    private static int sticks(GameTestHelper helper, BlockPos at) {
+        return lying(helper.getLevel(), helper.absolutePos(at)).stream().filter(stack -> stack.is(Items.STICK)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    private static void noneOfThemIsLostWhereBlocksDropNothing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(AT);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
@@ -183,23 +229,18 @@ public final class NothingIsLostTests {
                     }
                 }
             }
-            CrateBlockEntity crate = StoreRigs.crate(helper, AT, new ItemStack(Items.IRON_INGOT), 20);
-            CompoundTag saved = crate.saveWithFullMetadata(level.registryAccess());
-            // Sticks and planks: as iron would be without its recipes.
-            saved.put("Item", new ItemStack(Items.STICK).save(level.registryAccess()));
-            saved.put("Main", new ItemStack(Items.OAK_PLANKS).save(level.registryAccess()));
-            saved.putLong("Count", 183);
-            crate.loadWithComponents(saved, level.registryAccess());
-            crate.family();
-            int odd = lying(level, at).stream().filter(stack -> stack.is(Items.STICK)).mapToInt(ItemStack::getCount).sum();
-            if (odd != 3) {
-                wrong.add(odd + " of the 3 odd ones of a Crate whose recipes are gone lie there");
+            StoreRigs.crate(helper, AT, new ItemStack(Items.IRON_INGOT), 20);
+            CrateBlockEntity crate = oddSticks(helper, AT);
+            int fell = sticks(helper, AT);
+            if (crate.odd() != 3 || fell != 0) {
+                wrong.add(crate.odd() + " of the 3 odd ones of a Crate whose recipes are gone are in it and " + fell + " lie there");
             }
         } finally {
             rule.set(was, level.getServer());
         }
+        helper.setBlock(AT, Blocks.AIR);
+        lying(level, at);
         helper.assertTrue(wrong.isEmpty(), "with the rule that blocks drop nothing: " + String.join("; ", wrong));
-        helper.succeed();
     }
 
     /** What lies where a block was, taken away. */

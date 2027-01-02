@@ -6,6 +6,8 @@ import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -82,12 +84,12 @@ public final class StandingStores {
         }
     }
 
-    /** A 9 wide vault full of charge, a 5 wide tank full of two fluids, and a 5 wide Depot with Crates filled to the top. */
+    /** A 9 wide vault full of charge, a 5 wide tank full of two fluids, and a 5 wide Depot with Crates filled to the top, with the add-ons each takes. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = "field", timeoutTicks = 200)
     public static void threeStoresAreWrittenDown(GameTestHelper helper) {
         StoreRigs.Store vault = StoreRigs.vault(helper, VAULT, 9);
-        StoreRigs.Store tank = StoreRigs.tank(helper, TANK, 5);
-        StoreRigs.Store depot = StoreRigs.depot(helper, DEPOT, 5);
+        StoreRigs.Store tank = StoreRigs.tank(helper, TANK, 5).with(StoreAddOn.VOID);
+        StoreRigs.Store depot = StoreRigs.depot(helper, DEPOT, 5).with(StoreAddOn.values());
         vault.inside().forEach(rack -> StoreRigs.rack(helper, rack.immutable(), 0));
         depot.inside().forEach(crate -> StoreRigs.crate(helper, crate.immutable(), ItemStack.EMPTY, 0));
         vault.lay(HatchKind.ENERGY);
@@ -116,7 +118,8 @@ public final class StandingStores {
         helper.assertValueEqual(depot.depot().stock().insert(new ItemStack(item), count, false), count, "the rig: " + item + " that went in");
     }
 
-    private static void write(GameTestHelper helper, StoreRigs.Store... stores) {
+    /** Stores as they stand, each as {@link #stand} takes it. */
+    static ListTag written(GameTestHelper helper, StoreRigs.Store... stores) {
         ServerLevel level = helper.getLevel();
         ListTag all = new ListTag();
         for (StoreRigs.Store store : stores) {
@@ -133,9 +136,13 @@ public final class StandingStores {
             one.put(HOLDS, holds);
             all.add(one);
         }
+        return all;
+    }
+
+    private static void write(GameTestHelper helper, StoreRigs.Store... stores) {
         CompoundTag whole = new CompoundTag();
         NbtUtils.addCurrentDataVersion(whole);
-        whole.put(STORES, all);
+        whole.put(STORES, written(helper, stores));
         Path samples = Path.of(FILE);
         Path file = samples.resolveSibling(FOLDER).resolve(samples.getFileName());
         try {
@@ -158,7 +165,10 @@ public final class StandingStores {
             }
             case DepotBlockEntity depot -> {
                 for (DepotStock.Holding holding : depot.stock().holdings()) {
-                    holds.merge(BuiltInRegistries.ITEM.getKey(holding.family().forms().getFirst().getItem()).toString(), holding.count(), Long::sum);
+                    // Whether it counts the forms of a metal as one or not, here they are.
+                    ItemFamily kind = ItemFamily.of((ServerLevel) depot.getLevel(), holding.family().forms().getFirst());
+                    String smallest = BuiltInRegistries.ITEM.getKey(kind.forms().getFirst().getItem()).toString();
+                    holds.merge(smallest, holding.count() * kind.unit(kind.formOf(holding.family().forms().getFirst())) + holding.odd(), Long::sum);
                 }
             }
             default -> throw new GameTestAssertException("the rig: " + store + " is no store it knows");
@@ -206,15 +216,17 @@ public final class StandingStores {
         return NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), palette.getCompound(block.getInt("state")));
     }
 
-    /** The places in a store's save: its box and its hatches in the controller's, the controller in a hatch's. */
+    /** The places in a store's save: its box, its hatches and its add-ons in the controller's, the controller in a hatch's and the store in an add-on's. */
     private static void move(CompoundTag saved, BlockPos by) {
         for (String key : saved.getAllKeys().toArray(String[]::new)) {
             Tag tag = saved.get(key);
             if (key.equals("Structure") && tag instanceof CompoundTag box) {
                 move(box, by);
-            } else if (tag instanceof LongTag place && Set.of("Controller", "Min", "Max").contains(key)) {
+            } else if (key.equals("AddOnsAtWork") && tag instanceof CompoundTag places) {
+                places.getAllKeys().forEach(kind -> places.putLong(kind, BlockPos.of(places.getLong(kind)).offset(by).asLong()));
+            } else if (tag instanceof LongTag place && Set.of("Controller", "Store", "Min", "Max").contains(key)) {
                 saved.putLong(key, BlockPos.of(place.getAsLong()).offset(by).asLong());
-            } else if (tag instanceof LongArrayTag places && Set.of("Hatches", "Redstone", "Opened", "HalfDown", "LastFloor").contains(key)) {
+            } else if (tag instanceof LongArrayTag places && Set.of("Hatches", "Redstone", "AddOns", "Opened", "HalfDown", "LastFloor").contains(key)) {
                 saved.putLongArray(key, Arrays.stream(places.getAsLongArray()).map(place -> BlockPos.of(place).offset(by).asLong()).toArray());
             }
         }

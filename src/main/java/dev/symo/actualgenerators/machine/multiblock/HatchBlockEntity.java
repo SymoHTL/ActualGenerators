@@ -401,6 +401,17 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         };
     }
 
+    /** A bucket poured into a store's hatch goes into the store. */
+    @Override
+    public void byHand(Runnable moves) {
+        MultiblockControllerBlockEntity controller = controller();
+        if (controller == null) {
+            super.byHand(moves);
+        } else {
+            controller.byHand(moves);
+        }
+    }
+
     /**
      * What lies in a hatch that became a store's goes into the store, as far as it has room: from
      * before the store stood, or from a hand that still had the hatch's window open.
@@ -409,16 +420,22 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         if (handingOver || level == null || level.isClientSide) {
             return;
         }
+        MultiblockControllerBlockEntity controller = controller();
+        if (controller == null) {
+            return;
+        }
         handingOver = true;
         try {
-            IItemHandler items = kind() == HatchKind.ITEM && !Movers.isEmpty(this.items) ? storeItems() : null;
-            if (items != null) {
-                Movers.pushItems(this.items, items);
-            }
-            IFluidHandler fluids = tank.isEmpty() ? null : storeFluids();
-            if (fluids != null) {
-                Movers.moveFluid(tank, fluids, true);
-            }
+            controller.byHand(() -> {
+                IItemHandler items = kind() == HatchKind.ITEM && !Movers.isEmpty(this.items) ? storeItems() : null;
+                if (items != null) {
+                    Movers.pushItems(this.items, items);
+                }
+                IFluidHandler fluids = tank.isEmpty() ? null : storeFluids();
+                if (fluids != null) {
+                    Movers.moveFluid(tank, fluids, true);
+                }
+            });
         } finally {
             handingOver = false;
         }
@@ -800,7 +817,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         super.onCard(card);
         if (kind() == HatchKind.REDSTONE) {
             card.setting(CardPart.REDSTONE, "signal", () -> mode.name(), name -> {
-                for (HatchSignal signal : HatchSignal.values()) {
+                MultiblockControllerBlockEntity controller = controller();
+                // What the machine whose wall this is never says would leave the hatch dead: it stays at what it is.
+                for (HatchSignal signal : controller == null ? List.of(HatchSignal.values()) : RedstoneHatchMenu.modes(controller.getBlockState().getBlock(), mode)) {
                     if (signal.name().equals(name)) {
                         setMode(signal);
                     }

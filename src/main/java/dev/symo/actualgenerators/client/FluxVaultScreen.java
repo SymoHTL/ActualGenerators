@@ -82,7 +82,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     }
 
     @Override
-    protected boolean clickFormed(double mouseX, double mouseY, int button) {
+    protected boolean clickStore(double mouseX, double mouseY, int button) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             return false;
         }
@@ -108,12 +108,9 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     }
 
     @Override
-    protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected boolean renderStoreTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, FluxVaultMenu.BAR_FILL)) {
             Chrome.tooltip(graphics, font, menu.chargeTooltip(), mouseX, mouseY);
-            return true;
-        }
-        if (renderTogetherTooltip(graphics, mouseX, mouseY)) {
             return true;
         }
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, FluxVaultMenu.PUT_ALL)) {

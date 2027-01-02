@@ -42,6 +42,8 @@ import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StoreAddOn;
+import dev.symo.actualgenerators.storage.StoreAddOnBlockEntity;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.hole.CellShape;
@@ -1256,6 +1258,8 @@ public final class BenchStations {
     private static final class Stored extends Station {
         private static final int DOORS = 8;
         private static final int BEST_RUNG = 4;
+        /** More of one kind than any store holds. */
+        private static final long NEVER_REACHED = 1_000_000_000_000L;
         private final HatchKind kind;
         /** What stands at each hatch: refilled or emptied every tick, and how much that was. */
         private final List<LongSupplier> doors = new ArrayList<>();
@@ -1297,6 +1301,16 @@ public final class BenchStations {
             };
             rig = store;
             List<ItemStack> items = kind == HatchKind.ITEM ? kinds(helper) : List.of();
+            if (kind == HatchKind.ITEM) {
+                store.with(StoreAddOn.COMPRESSION, StoreAddOn.CRAFTING);
+            }
+            if (kind != HatchKind.ENERGY) {
+                // Asked at every stack that comes in, and never with anything to destroy.
+                StoreAddOnBlockEntity voids = store.with(StoreAddOn.VOID).addOn(StoreAddOn.VOID);
+                voids.filter().setStackInSlot(0, kind == HatchKind.FLUID ? StoreRigs.only(new FluidStack(FLUIDS.get().getFirst(), 1)) : StoreRigs.only(items.getFirst()));
+                voids.setAbove(true);
+                voids.setKeep(NEVER_REACHED);
+            }
             int spot = 0;
             for (BlockPos at : store.inside()) {
                 if (kind == HatchKind.ENERGY) {
@@ -1431,7 +1445,7 @@ public final class BenchStations {
                 default -> {
                     DepotStock stock = store.depot().stock();
                     for (ItemStack item : kinds(helper()).subList(0, DOORS)) {
-                        DepotStock.Holding holding = stock.holding(ItemFamily.of(helper().getLevel(), item));
+                        DepotStock.Holding holding = stock.holdingOf(item);
                         long over = (holding == null ? 0 : holding.count()) - half();
                         if (over > 0) {
                             stock.extract(holding, 0, (int) over, false);

@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.storage;
 
-import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.CountedItems;
@@ -29,14 +28,19 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What is in a Crate: a kind of item ({@link ItemFamily}) and how many, counted in its smallest
- * form. It holds 65,536 of the main one, ingots for a metal, and forgets its kind when the last is
- * taken. In a Depot that stands it holds more, the more Crates there are ({@link #standsWith}). Broken, it
+ * What is in a Crate: a kind of item ({@link ItemFamily}) and how many. It holds 65,536 of it, and forgets its
+ * kind when the last is taken. In a Depot that stands it holds more, the more Crates there are ({@link #standsWith}). Broken, it
  * keeps everything on its item. One that holds more than it has room for now, because it came out of a
  * Depot or the Depot got smaller, keeps all of it and takes nothing in until it is below again.
  *
- * <p>Every way in and out is {@link #insert} and {@link #extract}; a Depot round it counts along
- * and works its Crates through the same two.
+ * <p>In a Depot with a Compression Add-on the nugget, the ingot and the block of a metal are one kind, and its number is kept in the
+ * smallest of them ({@link #packs}). Without one an item is a kind of its own. What was counted in nuggets before is shown in
+ * ingots then, and its number stays as it is: the few nuggets that make no whole one are {@link #odd}, nobody gets at them
+ * before the last ingot is out, and from then on they are what is in it. One that is so full of something packed nine times over
+ * that no number holds it in the smallest stays a kind by itself until less is in it ({@link #tooMany}).
+ *
+ * <p>Every way in and out is {@link #insert} and {@link #extract}; a Depot round it counts along, and puts in and takes out by
+ * the smallest form ({@link #add}, {@link #take}): one of a large form may be more than any one Crate has room for.
  */
 public class CrateBlockEntity extends BlockEntity {
     private static final String KEY_ITEM = "Item";
@@ -50,18 +54,31 @@ public class CrateBlockEntity extends BlockEntity {
      */
     static final long MOST = Long.MAX_VALUE / (StoreBlockEntity.LONGEST_INSIDE + 1);
 
+    /** Smaller ones that lie on the floor in front of it at the most, where the recipes that made them one are gone. */
+    private static final long MOST_LAID_OUT = ItemFamily.TO_ONE * ItemFamily.TO_ONE;
+
     /** One of the smallest form of what is in it; empty for an empty Crate. */
     private ItemStack item = ItemStack.EMPTY;
+    /** So many of {@link #item}. */
     private long count;
-    /** The form its size is told in, the ingot of a metal, and how many of {@link #item} one of it was by the recipes it was counted by. */
+    /**
+     * The form its size is told in, the ingot of a metal, and how many of {@link #item} one of it was by the recipes it was counted by.
+     * Empty where a save does not say: the recipes do.
+     */
     private ItemStack main = ItemStack.EMPTY;
     private long unit = 1;
 
+    /** Whether the forms of a metal are one kind in it: what the Depot round it says, and never on its own. */
+    @NotSaved("set again by the Depot's next look at its inside")
+    private boolean packs;
     /** What {@link #item} belongs to by the recipes read last; null until somebody asks. */
     @NotSaved("found again by what is in it and the recipes there are")
     private @Nullable ItemFamily family;
     @NotSaved("the recipes the family was found by: a reload asks again")
     private @Nullable Object familyOf;
+    /** Whether there are more in it than a number holds in the smallest form there is: it is a Crate of what it is counted in then. */
+    @NotSaved("found with the family")
+    private boolean tooMany;
     /** The Depot that counts this one, told when it goes. */
     @NotSaved("set again by the Depot's next look at its inside")
     private @Nullable DepotStock counted;
@@ -88,16 +105,45 @@ public class CrateBlockEntity extends BlockEntity {
         }
         if (family == null || !ItemFamily.isCurrent(server, familyOf)) {
             familyOf = server.getRecipeManager();
-            family = ItemFamily.of(server, item);
-            if (!main.isEmpty() && family.formOf(main) < 0) {
-                family = countInMain(server);
-            }
-            int form = Math.max(0, family.formOf(item));
-            count = LongMath.saturatedMultiply(count, family.unit(form));
-            item = family.forms().getFirst();
-            isCountedBy(family);
+            tooMany = false;
+            family = packs ? asOneKind(server) : asItself(server);
         }
         return family;
+    }
+
+    /** All forms of a metal: the number is brought into the smallest there is now. */
+    private ItemFamily asOneKind(ServerLevel server) {
+        ItemFamily kind = ItemFamily.of(server, item);
+        if (!main.isEmpty() && kind.formOf(main) < 0) {
+            kind = countInMain(server);
+        }
+        long each = kind.unit(Math.max(0, kind.formOf(item)));
+        if (count > Long.MAX_VALUE / each) {
+            tooMany = true;
+            return ItemFamily.alone(item);
+        }
+        count *= each;
+        item = kind.forms().getFirst();
+        isCountedBy(kind);
+        return kind;
+    }
+
+    /** The one form people work with, or the smallest once there is no whole one of that; the number stays as it is. */
+    private ItemFamily asItself(ServerLevel server) {
+        if (main.isEmpty()) {
+            ItemFamily kind = ItemFamily.of(server, item);
+            int form = Math.max(0, kind.formOf(item));
+            int shown = Math.max(form, kind.main());
+            main = kind.forms().get(shown);
+            unit = kind.unit(shown) / kind.unit(form);
+            setChanged();
+        }
+        if (count < unit) {
+            main = item;
+            unit = 1;
+            setChanged();
+        }
+        return ItemFamily.alone(main);
     }
 
     /**
@@ -107,7 +153,7 @@ public class CrateBlockEntity extends BlockEntity {
      */
     private ItemFamily countInMain(ServerLevel server) {
         long odd = count % unit;
-        if (count >= unit) {
+        if (count >= unit && unit <= MOST_LAID_OUT) {
             if (odd > 0) {
                 MachineBlockEntity.spill(server, worldPosition, item.copyWithCount((int) odd));
             }
@@ -127,9 +173,25 @@ public class CrateBlockEntity extends BlockEntity {
         unit = kind.unit(kind.main());
     }
 
-    /** How many of the smallest form are in it. */
+    /** How many of {@link #item} one of the smallest form of its {@link #family} is. */
+    private long each() {
+        return packs ? 1 : unit;
+    }
+
+    /** How many of the smallest form of its kind are in it. */
     public long count() {
-        return count;
+        family();
+        return count / each();
+    }
+
+    /** How many lie in it that make no whole one of what it is told in, and {@link #oddOnes what} they are. */
+    public long odd() {
+        family();
+        return count % each();
+    }
+
+    public ItemStack oddOnes() {
+        return item;
     }
 
     /** How many of the smallest form of a kind fit into one Crate that stands on its own. */
@@ -154,8 +216,13 @@ public class CrateBlockEntity extends BlockEntity {
         return StoreBlockEntity.dense(ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536), factor, most);
     }
 
-    void countedBy(@Nullable DepotStock depot) {
+    /** @param packs whether that Depot counts the forms of a metal as one */
+    void countedBy(@Nullable DepotStock depot, boolean packs) {
         counted = depot;
+        if (this.packs != packs) {
+            this.packs = packs;
+            family = null;
+        }
     }
 
     /** The Depot round it says how many times as much as on its own it holds; 1 for a Crate that stands alone again. */
@@ -173,25 +240,40 @@ public class CrateBlockEntity extends BlockEntity {
             // A full Crate in a Crate in a Crate has no end, and every one of them is saved with the last.
             return 0;
         }
-        ItemFamily kind = isEmpty() ? ItemFamily.of(server, stack) : family();
+        ItemFamily kind = !isEmpty() ? family() : packs ? ItemFamily.of(server, stack) : ItemFamily.alone(stack);
         int form = kind == null ? -1 : kind.formOf(stack);
         if (form < 0) {
             return 0;
         }
         long unit = kind.unit(form);
-        int fits = (int) Math.clamp((capacityFor(kind, factor) - count) / unit, 0, amount);
+        int fits = (int) Math.clamp((capacityFor(kind, factor) - count()) / unit, 0, amount);
         if (fits > 0 && !simulate) {
-            if (isEmpty()) {
-                count = 0;
-                item = kind.forms().getFirst();
-                family = kind;
-                familyOf = server.getRecipeManager();
-                isCountedBy(kind);
-            }
-            count += fits * unit;
-            changed();
+            put(server, kind, fits * unit);
         }
         return fits;
+    }
+
+    /** Puts so many of the smallest form of its kind in, or of any while it is empty, as far as there is room; how many that are. */
+    long add(ItemFamily kind, long pieces) {
+        long fits = Math.clamp(capacityFor(kind, factor) - count(), 0, pieces);
+        if (fits > 0 && level instanceof ServerLevel server) {
+            put(server, kind, fits);
+            return fits;
+        }
+        return 0;
+    }
+
+    private void put(ServerLevel server, ItemFamily kind, long pieces) {
+        if (isEmpty()) {
+            count = 0;
+            item = kind.forms().getFirst();
+            family = kind;
+            familyOf = server.getRecipeManager();
+            tooMany = false;
+            isCountedBy(kind);
+        }
+        count += pieces * each();
+        changed();
     }
 
     /** Takes as many of one form out as there are, up to {@code amount}; how many that are. */
@@ -201,15 +283,30 @@ public class CrateBlockEntity extends BlockEntity {
             return 0;
         }
         long unit = kind.unit(form);
-        int taken = (int) Math.min(amount, count / unit);
+        int taken = (int) Math.min(amount, count() / unit);
         if (taken > 0 && !simulate) {
-            count -= taken * unit;
-            if (count == 0) {
-                item = ItemStack.EMPTY;
-                family = null;
-            }
-            changed();
+            take(taken * unit);
         }
+        return taken;
+    }
+
+    /** Takes so many of the smallest form of its kind out, or all there are; how many that are. */
+    long take(long pieces) {
+        long taken = Math.min(pieces, count());
+        if (taken <= 0) {
+            return 0;
+        }
+        count -= taken * each();
+        if (count == 0) {
+            item = ItemStack.EMPTY;
+            main = ItemStack.EMPTY;
+            unit = 1;
+        }
+        if (count < each() || tooMany) {
+            // Empty, or only odd ones are left, or there may be few enough now: what it is a Crate of is another thing from here on.
+            family = null;
+        }
+        changed();
         return taken;
     }
 
@@ -231,7 +328,7 @@ public class CrateBlockEntity extends BlockEntity {
             return;
         }
         ItemFamily kind = family();
-        int fill = kind == null ? 0 : (int) Math.clamp(Math.ceil(count * (double) FULLEST / capacityFor(kind, factor)), 1, FULLEST);
+        int fill = kind == null ? 0 : (int) Math.clamp(Math.ceil(count() * (double) FULLEST / capacityFor(kind, factor)), 1, FULLEST);
         if (state.getValue(CrateBlock.FILL) != fill) {
             level.setBlock(worldPosition, state.setValue(CrateBlock.FILL, fill), Block.UPDATE_CLIENTS);
         }
@@ -288,8 +385,10 @@ public class CrateBlockEntity extends BlockEntity {
             return Component.translatable("message.actualgenerators.crate.empty");
         }
         long unit = kind.unit(kind.main());
-        return Component.translatable("message.actualgenerators.crate.holds", kind.forms().get(kind.main()).getHoverName(),
-                Numbers.sent(count / unit), Numbers.sent(capacityFor(kind, factor) / unit));
+        Component name = kind.forms().get(kind.main()).getHoverName();
+        return odd() == 0
+                ? Component.translatable("message.actualgenerators.crate.holds", name, Numbers.sent(count() / unit), Numbers.sent(capacityFor(kind, factor) / unit))
+                : Component.translatable("message.actualgenerators.crate.holds_odd", name, Numbers.sent(count() / unit), Numbers.sent(odd()), oddOnes().getHoverName());
     }
 
     // ------------------------------------------------------------------ the drawer
@@ -347,14 +446,14 @@ public class CrateBlockEntity extends BlockEntity {
                 return ItemStack.EMPTY;
             }
             long unit = kind.unit(form);
-            return kind.forms().get(form).copyWithCount(IntDoor.held(count / unit, Math.max(0, capacityFor(kind, factor) - count) / unit));
+            return kind.forms().get(form).copyWithCount(IntDoor.held(count() / unit, Math.max(0, capacityFor(kind, factor) - count()) / unit));
         }
 
         @Override
         public long held(ItemStack what) {
             ItemFamily kind = family();
             int form = kind == null ? -1 : kind.formOf(what);
-            return form < 0 ? 0 : count / kind.unit(form);
+            return form < 0 ? 0 : count() / kind.unit(form);
         }
 
         @Override
@@ -383,7 +482,7 @@ public class CrateBlockEntity extends BlockEntity {
             ItemFamily kind = family();
             // One out of a Depot may hold more than it has room for, and no slot shows more than its limit.
             return kind == null || slot != 0 ? (int) itemsFor(factor, Integer.MAX_VALUE)
-                    : (int) Math.min(Integer.MAX_VALUE, Math.max(count, capacityFor(kind, factor)) / kind.unit(kind.main()));
+                    : (int) Math.min(Integer.MAX_VALUE, Math.max(count(), capacityFor(kind, factor)) / kind.unit(kind.main()));
         }
 
         @Override
@@ -405,7 +504,7 @@ public class CrateBlockEntity extends BlockEntity {
         if (!isEmpty()) {
             ItemFamily kind = family();
             components.set(ModDataComponents.CRATE.get(), kind == null ? new CrateContents(item.copy(), count, item.copy(), 1)
-                    : new CrateContents(item.copy(), count, kind.forms().get(kind.main()).copy(), kind.unit(kind.main())));
+                    : new CrateContents(item.copy(), count, main.copy(), unit));
         }
     }
 
@@ -417,7 +516,7 @@ public class CrateBlockEntity extends BlockEntity {
             item = contents.item().copyWithCount(1);
             count = contents.count();
             main = contents.shown().copyWithCount(1);
-            unit = Math.max(1, contents.each());
+            unit = Math.clamp(contents.each(), 1, ItemFamily.LARGEST_UNIT);
             family = null;
             changed();
             if (level != null) {
@@ -440,9 +539,12 @@ public class CrateBlockEntity extends BlockEntity {
         if (!isEmpty()) {
             tag.put(KEY_ITEM, OversizedStacks.write(item, registries));
             tag.putLong(KEY_COUNT, count);
-            if (unit > 1) {
-                tag.put(KEY_MAIN, OversizedStacks.write(main, registries));
+            if (!main.isEmpty()) {
+                // With the number alone its one form is the smallest itself: what a stack holds is not written twice.
                 tag.putLong(KEY_UNIT, unit);
+                if (!ItemStack.isSameItemSameComponents(main, item)) {
+                    tag.put(KEY_MAIN, OversizedStacks.write(main, registries));
+                }
             }
         }
     }
@@ -452,8 +554,8 @@ public class CrateBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         item = tag.contains(KEY_ITEM) ? OversizedStacks.read(tag.getCompound(KEY_ITEM), registries) : ItemStack.EMPTY;
         count = Math.max(0, tag.getLong(KEY_COUNT));
-        main = tag.contains(KEY_MAIN) ? OversizedStacks.read(tag.getCompound(KEY_MAIN), registries) : ItemStack.EMPTY;
-        unit = Math.max(1, tag.getLong(KEY_UNIT));
+        main = tag.contains(KEY_MAIN) ? OversizedStacks.read(tag.getCompound(KEY_MAIN), registries) : tag.contains(KEY_UNIT) ? item : ItemStack.EMPTY;
+        unit = Math.clamp(tag.getLong(KEY_UNIT), 1, ItemFamily.LARGEST_UNIT);
         if (item.isEmpty()) {
             // The nugget it was counted in left with its mod, and the ingots that were put in are still there.
             item = main;
@@ -473,7 +575,7 @@ public class CrateBlockEntity extends BlockEntity {
         super.setRemoved();
         if (counted != null) {
             counted.forget();
-            counted = null;
+            countedBy(null, false);
         }
     }
 }

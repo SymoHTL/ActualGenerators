@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.FrontAndTop;
@@ -79,12 +80,12 @@ public final class GameMoverTests {
         });
     }
 
-    /** At a Depot and a Crate, where one slot stands for a metal in all its forms: each form goes in, and an ingot comes out. */
+    /** At a Crate, and at a Depot with a Compression Add-on, where one slot stands for a metal in all its forms: each form goes in, and an ingot comes out. */
     @GameTest(template = "field", timeoutTicks = 400)
     public static void theGamesOwnMoversReachAStoreInEveryForm(GameTestHelper helper) {
         BlockPos crate = new BlockPos(2, 3, 2);
         StoreRigs.crate(helper, crate, new ItemStack(Items.IRON_INGOT), 500);
-        StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(9, 4, 9), 5);
+        StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(9, 4, 9), 5).with(StoreAddOn.COMPRESSION);
         StoreRigs.crate(helper, depot.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 500);
         StoreRigs.crate(helper, depot.inside(1, 0, 0), new ItemStack(Items.DIRT), 500);
         StoreRigs.crate(helper, depot.inside(2, 0, 0), ItemStack.EMPTY, 0);
@@ -95,7 +96,7 @@ public final class GameMoverTests {
             Map<String, Integer> moved = new TreeMap<>();
             for (Item item : List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK, Items.DIRT, Items.GOLD_NUGGET, Items.GOLD_BLOCK)) {
                 for (Mover mover : Mover.values()) {
-                    if (item != Items.DIRT && !BuiltInRegistries.ITEM.getKey(item).getPath().startsWith("gold")) {
+                    if (item == Items.IRON_INGOT) {
                         put(helper, mover, crate, Direction.UP, new ItemStack(item), "Crate", wrong, moved);
                     }
                     put(helper, mover, depot.controllerPos(), Direction.NORTH, new ItemStack(item), "Depot", wrong, moved);
@@ -107,7 +108,7 @@ public final class GameMoverTests {
             ActualGenerators.LOGGER.info("[movers] stores {}", moved);
             wrong.forEach(what -> ActualGenerators.LOGGER.info("[movers] {}", what));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " movers of the game go wrong at a store: " + wrong.stream().limit(12).toList());
-            helper.assertTrue(moved.values().stream().mapToInt(Integer::intValue).sum() >= 46, "the rig: moved at a store: " + moved);
+            helper.assertTrue(moved.values().stream().mapToInt(Integer::intValue).sum() >= 40, "the rig: moved at a store: " + moved);
         }).thenSucceed();
     }
 

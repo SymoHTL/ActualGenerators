@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.network.CraftingRecipePayload;
+import dev.symo.actualgenerators.network.SetKeepPayload;
 import dev.symo.actualgenerators.network.WindowBackPayload;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
@@ -258,6 +260,10 @@ public final class RandomPayloadTests {
                             ApplyPadConfigPayload::handle),
                     new Sent<>(OpenGearPayload.TYPE, OpenGearPayload::new, OpenGearPayload::handle),
                     new Sent<>(SetChannelNamePayload.TYPE, () -> new SetChannelNamePayload(window(), number(), text(64)), SetChannelNamePayload::handle),
+                    // Nothing here has a window for these two: StoreAddOnTests and CraftingAddOnTests send them into their own.
+                    new Sent<>(SetKeepPayload.TYPE, () -> new SetKeepPayload(window(), large()), SetKeepPayload::handle),
+                    new Sent<>(CraftingRecipePayload.TYPE, () -> new CraftingRecipePayload(window(), ResourceLocation.withDefaultNamespace("chest")),
+                            CraftingRecipePayload::handle),
                     new Sent<>(WindowBackPayload.TYPE, () -> new WindowBackPayload(window()), WindowBackPayload::handle));
         }
 

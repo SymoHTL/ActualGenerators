@@ -25,11 +25,9 @@ import org.jetbrains.annotations.Nullable;
  * it has the preview row every controller has, and says what the size on the steppers would hold.
  *
  * <p>What it holds is a list, which no container data carries: a store that changed sends it to
- * whoever has the window open, at most every {@link #SEND_EVERY} ticks, and at once after a click.
+ * whoever has the window open ({@link SentWhenChanged}).
  */
-public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockControllerMenu<T> {
-    /** The least time between two lists to one open window. */
-    private static final int SEND_EVERY = 10;
+public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockControllerMenu<T> implements AddOnTabs {
     /** Ticks a look at what goes round the walls of a picked size is good for. */
     private static final int ROUND_KEPT = 20;
 
@@ -37,14 +35,13 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     public static final int DATA_RINGS = MULTIBLOCK_DATA_SIZE + 1;
     public static final int DATA_WEAKEST = MULTIBLOCK_DATA_SIZE + 2;
     public static final int DATA_BAND = MULTIBLOCK_DATA_SIZE + 3;
+    /** The kinds of add-ons it has, a bit each. */
+    private static final int DATA_ADD_ONS = MULTIBLOCK_DATA_SIZE + 4;
     /** From here on are the values one store alone has. */
-    public static final int STORE_DATA_SIZE = MULTIBLOCK_DATA_SIZE + 4;
+    public static final int STORE_DATA_SIZE = MULTIBLOCK_DATA_SIZE + 5;
 
     private final Player viewer;
-    private boolean sent;
-    private int sentChange;
-    private long sentAt;
-    private boolean soon;
+    private final SentWhenChanged sent = new SentWhenChanged();
     private Round round = Round.NONE;
     private int roundFor;
     private long roundUntil;
@@ -206,6 +203,7 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
                 case DATA_RINGS -> machine.rings();
                 case DATA_WEAKEST -> machine.weakestRings();
                 case DATA_BAND -> StoreBlockEntity.bandLength(machine.standingSize(Extent.WIDTH));
+                case DATA_ADD_ONS -> machine.isFormed() ? AddOnTabs.bitsOf(machine) : 0;
                 default -> store(index);
             };
         }
@@ -228,6 +226,7 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
         List<MachineLayout.Box> chrome = new ArrayList<>(super.extraChrome());
         chrome.addAll(storeChrome());
         chrome.add(statisticsTab());
+        addOns().forEach(kind -> chrome.add(addOnTab(kind)));
         for (PadWindowText.Line line : storeLines()) {
             chrome.add(line.box());
         }
@@ -246,6 +245,25 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
         return MachineLayout.STATISTICS_TAB_UNDER_TWO;
     }
 
+    // ------------------------------------------------------------------ its add-ons
+
+    @Override
+    public final int addOnBits() {
+        return data.get(DATA_ADD_ONS);
+    }
+
+    /** Under the statistics. */
+    @Override
+    public final MachineLayout.Box firstAddOnTab() {
+        return statisticsTab().down(TAB_PITCH);
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        return AddOnTabs.press(player, machine, id, (server, opens) -> Windows.openFrom(server, Windows.of(machine), opens))
+                || super.clickMenuButton(player, id);
+    }
+
     // ------------------------------------------------------------------ the list
 
     /** A number that is another one after every change of the list. */
@@ -259,22 +277,13 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
 
     /** The list goes with the next look, or with the next tick's where one went in this: a click shows what it did. */
     protected final void sendSoon() {
-        soon = true;
+        sent.soon();
     }
 
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        if (!(viewer instanceof ServerPlayer player) || !formed()) {
-            return;
-        }
-        long now = CarriedClock.now(player);
-        int change = changes();
-        if (!sent || change != sentChange && (soon ? now != sentAt : now - sentAt >= SEND_EVERY)) {
-            sent = true;
-            soon = false;
-            sentChange = change;
-            sentAt = now;
+        if (viewer instanceof ServerPlayer player && formed() && sent.isDue(CarriedClock.now(player), changes())) {
             send(player);
         }
     }

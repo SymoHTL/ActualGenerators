@@ -15,7 +15,6 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
-import dev.symo.actualgenerators.storage.ItemFamily;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
@@ -114,7 +113,7 @@ public final class AfterAPackChangedTests {
         back.runPostLoad();
         helper.assertTrue(back.getBlockState(gone).isAir(), "air where the machine was that is gone, and there is " + back.getBlockState(gone));
         helper.assertTrue(back.getBlockEntities().get(gone) == null, "nothing of it is left: " + back.getBlockEntities().get(gone));
-        helper.assertTrue(back.getBlockEntities().get(helper.absolutePos(spots.get(1))) instanceof CrateBlockEntity kept && nuggets(kept) == nuggets(crate) && nuggets(kept) == 180,
+        helper.assertTrue(back.getBlockEntities().get(helper.absolutePos(spots.get(1))) instanceof CrateBlockEntity kept && StoreRigs.inSmallest(helper, kept) == StoreRigs.inSmallest(helper, crate) && StoreRigs.inSmallest(helper, kept) == 180,
                 "the Crate beside it has its 20 ingots");
         helper.assertTrue(back.getBlockEntities().get(helper.absolutePos(spots.get(2))) instanceof MachineBlockEntity kept && kept.energyStorage().stored() == 777,
                 "the charger beside it has its 777 FE");
@@ -136,14 +135,8 @@ public final class AfterAPackChangedTests {
         }
     }
 
-    /** What is in a Crate, counted in nuggets: they and the ingots of the game are one family. */
-    private static long nuggets(CrateBlockEntity crate) {
-        ItemFamily family = crate.family();
-        return family == null ? 0 : family.forms().getFirst().is(Items.IRON_NUGGET) ? crate.count() : -1;
-    }
-
     /**
-     * A Crate counts in nuggets and remembers the ingots it was given, and each may be the item of a mod that leaves the pack.
+     * A Crate that stood in a Depot with a Compression Add-on counts in nuggets and remembers the ingots it was given, and each may be the item of a mod that leaves the pack.
      * What is still in the game is still in the Crate, in one that stands and in one that is carried.
      */
     @GameTest(template = PLATFORM)
@@ -153,10 +146,10 @@ public final class AfterAPackChangedTests {
         List<String> wrong = new ArrayList<>();
         for (List<Item> gone : List.of(List.<Item>of(), List.of(Items.IRON_NUGGET), List.of(Items.IRON_INGOT), List.of(Items.IRON_NUGGET, Items.IRON_INGOT))) {
             long left = gone.size() == 2 ? 0 : 180;
-            CrateBlockEntity crate = StoreRigs.crate(helper, SPOT, new ItemStack(Items.IRON_INGOT), 20);
+            CrateBlockEntity crate = StoreRigs.countedInNuggets(helper, SPOT, 180);
             CompoundTag carried = (CompoundTag) MultiblockControllerBlockEntity.asItem(helper.getBlockState(SPOT), crate).save(registries);
             Saves.reload(helper, SPOT, saved -> without(saved, gone));
-            long stands = nuggets(EnergyBalanceTests.at(helper, SPOT, CrateBlockEntity.class));
+            long stands = StoreRigs.inSmallest(helper, EnergyBalanceTests.at(helper, SPOT, CrateBlockEntity.class));
             if (stands != left) {
                 wrong.add("one that stands has " + stands + " nuggets of " + left + " without " + gone);
             }
@@ -174,7 +167,7 @@ public final class AfterAPackChangedTests {
             }
             player.setItemInHand(InteractionHand.MAIN_HAND, item);
             LogicPadTests.rightClick(helper, player, SPOT.below(), false);
-            long set = nuggets(EnergyBalanceTests.at(helper, SPOT, CrateBlockEntity.class));
+            long set = StoreRigs.inSmallest(helper, EnergyBalanceTests.at(helper, SPOT, CrateBlockEntity.class));
             if (set != left) {
                 wrong.add("one that was carried has " + set + " nuggets of " + left + " without " + gone);
             }

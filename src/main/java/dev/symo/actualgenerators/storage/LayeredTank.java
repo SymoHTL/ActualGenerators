@@ -8,7 +8,9 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidStackLinkedSet;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +21,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.ObjIntConsumer;
+import java.util.function.Supplier;
 
 /**
  * One tank with several fluids in it, which share its room: the heaviest lies lowest, and every
@@ -46,6 +49,12 @@ public final class LayeredTank implements StoreDoor.Fluids {
     private final List<FluidStack> shown = new ArrayList<>();
     @NotSaved("a counter for open windows: starts again with the world")
     private int changes;
+    /** What is destroyed of what comes in now; the block hands both over in its constructor. */
+    @NotSaved("the block hands it over in its constructor")
+    private Supplier<@Nullable Surplus> surplus = () -> null;
+    @NotSaved("the block hands it over in its constructor")
+    private ObjIntConsumer<FluidStack> onDestroyed = (fluid, amount) -> {
+    };
 
     public LayeredTank(LongSupplier capacity, IntSupplier kinds, Runnable onChanged) {
         this(capacity, kinds, onChanged, (fluid, amount) -> {
@@ -63,6 +72,28 @@ public final class LayeredTank implements StoreDoor.Fluids {
     /** Whether the block this belongs to is gone: its fluids left on its item, so nobody who still holds this gets any of them. */
     void isOverOnce(BooleanSupplier gone) {
         over = gone;
+    }
+
+    /** @param onDestroyed told of every fluid that came in and was destroyed */
+    void destroys(Supplier<@Nullable Surplus> surplus, ObjIntConsumer<FluidStack> onDestroyed) {
+        this.surplus = surplus;
+        this.onDestroyed = onDestroyed;
+    }
+
+    /** What is destroyed of this fluid, of which there is some already; null for nothing. */
+    private @Nullable Surplus surplusOf(FluidStack fluid) {
+        Surplus now = surplus.get();
+        return now != null && now.lets(fluid) ? now : null;
+    }
+
+    /** The room a layer tells of: whoever looks for some before he sends anything finds it where more is destroyed. */
+    private long roomToldFor(FluidLayer layer) {
+        long room = room();
+        if (room >= IntDoor.SPARE) {
+            return room;
+        }
+        Surplus now = surplusOf(layer.fluid());
+        return now != null && now.takesAll(layer.amount(), 1) ? IntDoor.SPARE : room;
     }
 
     /** What is in it, the heaviest first. */
@@ -130,23 +161,29 @@ public final class LayeredTank implements StoreDoor.Fluids {
     @Override
     public Trial<FluidStack> trial() {
         return new Trial<>() {
-            private final List<FluidStack> begun = new ArrayList<>();
+            /** What would go in beside what is there, by fluid. */
+            private final Object2LongOpenCustomHashMap<FluidStack> added = new Object2LongOpenCustomHashMap<>(FluidStackLinkedSet.TYPE_AND_COMPONENTS);
+            private int begun;
             private long left = room();
 
             @Override
             public int put(FluidStack fluid, int amount) {
-                int put = (int) Math.min(amount, left);
-                if (put <= 0) {
+                if (fluid.isEmpty() || amount <= 0) {
                     return 0;
                 }
-                if (find(fluid) < 0 && begun.stream().noneMatch(other -> FluidStack.isSameFluidSameComponents(other, fluid))) {
-                    if (layers.size() + begun.size() >= kinds.getAsInt()) {
-                        return 0;
-                    }
-                    begun.add(fluid);
+                long held = amountOf(fluid) + added.getLong(fluid);
+                if (held == 0 && layers.size() + begun >= kinds.getAsInt()) {
+                    return 0;
                 }
-                left -= put;
-                return put;
+                Surplus rule = held == 0 ? null : surplusOf(fluid);
+                int wanted = rule == null ? amount : rule.wants(held, 1, 1, amount);
+                int put = (int) Math.min(wanted, left);
+                if (put > 0) {
+                    begun += held == 0 ? 1 : 0;
+                    added.addTo(fluid.copyWithAmount(1), put);
+                    left -= put;
+                }
+                return put + (rule == null ? 0 : rule.destroys(amount, wanted, put));
             }
         };
     }
@@ -154,6 +191,31 @@ public final class LayeredTank implements StoreDoor.Fluids {
     @Override
     public boolean isFor(FluidStack fluid) {
         return true;
+    }
+
+    @Override
+    public boolean gives() {
+        return true;
+    }
+
+    @Override
+    public long held(FluidStack what) {
+        return amountOf(what);
+    }
+
+    /** As often as it takes: what goes in and out is counted in ints. */
+    @Override
+    public long take(FluidStack kind, long amount, boolean simulate) {
+        long wanted = over.getAsBoolean() ? 0 : Math.clamp(amount, 0, amountOf(kind));
+        long left = simulate ? 0 : wanted;
+        while (left > 0) {
+            int drained = drain(kind.copyWithAmount((int) Math.min(Integer.MAX_VALUE, left)), FluidAction.EXECUTE).getAmount();
+            if (drained <= 0) {
+                break;
+            }
+            left -= drained;
+        }
+        return wanted - left;
     }
 
     @Override
@@ -170,8 +232,8 @@ public final class LayeredTank implements StoreDoor.Fluids {
         return tank >= 0 && tank < layers.size() ? layers.get(tank) : null;
     }
 
-    private int told(long amount) {
-        return IntDoor.fits(amount) ? (int) amount : IntDoor.held(amount, room());
+    private int told(FluidLayer layer) {
+        return IntDoor.fits(layer.amount()) ? (int) layer.amount() : IntDoor.held(layer.amount(), roomToldFor(layer));
     }
 
     /** The very same stack every time, its amount brought up to date: whoever asks every tick makes none anew. */
@@ -182,14 +244,14 @@ public final class LayeredTank implements StoreDoor.Fluids {
             return FluidStack.EMPTY;
         }
         FluidStack stack = shown.get(tank);
-        stack.setAmount(told(layer.amount()));
+        stack.setAmount(told(layer));
         return stack;
     }
 
     @Override
     public int getTankCapacity(int tank) {
         FluidLayer layer = layer(tank);
-        return IntDoor.most(layer == null ? 0 : layer.amount(), room());
+        return layer == null ? IntDoor.most(0, room()) : IntDoor.most(layer.amount(), roomToldFor(layer));
     }
 
     @Override
@@ -207,19 +269,27 @@ public final class LayeredTank implements StoreDoor.Fluids {
         if (found < 0 && layers.size() >= kinds.getAsInt()) {
             return 0;
         }
-        int filled = (int) Math.min(resource.getAmount(), room());
-        if (filled <= 0 || action.simulate()) {
-            return Math.max(0, filled);
+        Surplus rule = found < 0 ? null : surplusOf(resource);
+        int wanted = rule == null ? resource.getAmount() : rule.wants(layers.get(found).amount(), 1, 1, resource.getAmount());
+        int filled = (int) Math.min(wanted, room());
+        int destroyed = rule == null ? 0 : rule.destroys(resource.getAmount(), wanted, filled);
+        if (action.simulate()) {
+            return filled + destroyed;
         }
-        if (found < 0) {
-            add(FluidLayer.of(resource.copyWithAmount(filled)));
-        } else {
-            FluidLayer layer = layers.get(found);
-            layers.set(found, layer.with(layer.amount() + filled));
+        if (filled > 0) {
+            if (found < 0) {
+                add(FluidLayer.of(resource.copyWithAmount(filled)));
+            } else {
+                FluidLayer layer = layers.get(found);
+                layers.set(found, layer.with(layer.amount() + filled));
+            }
+            changed();
+            onMoved.accept(resource, filled);
         }
-        changed();
-        onMoved.accept(resource, filled);
-        return filled;
+        if (destroyed > 0) {
+            onDestroyed.accept(resource, destroyed);
+        }
+        return filled + destroyed;
     }
 
     @Override
@@ -264,13 +334,14 @@ public final class LayeredTank implements StoreDoor.Fluids {
 
             @Override
             public FluidStack getFluidInTank(int tank) {
-                long amount = amountOf(kind);
-                return amount == 0 ? FluidStack.EMPTY : kind.copyWithAmount(told(amount));
+                FluidLayer layer = layer(find(kind));
+                return layer == null ? FluidStack.EMPTY : kind.copyWithAmount(told(layer));
             }
 
             @Override
             public int getTankCapacity(int tank) {
-                return IntDoor.most(amountOf(kind), room());
+                FluidLayer layer = layer(find(kind));
+                return layer == null ? IntDoor.most(0, room()) : IntDoor.most(layer.amount(), roomToldFor(layer));
             }
 
             @Override

@@ -125,8 +125,7 @@ final class MachineFitting {
             more = supply.take(change.pays(), change.pays().getCount() - came.getCount());
             came.grow(more.getCount());
         }
-        if (came.is(change.back().getItem()) && came.getCount() < change.back().getCount()) {
-            // The same upgrade under another name, and fewer of it than there are.
+        if (!isWorthIt(change, came.getCount())) {
             supply.giveBack(came);
             return false;
         }
@@ -136,6 +135,11 @@ final class MachineFitting {
             supply.giveBack(change.handler().insertItem(slot, came, false));
         }
         return whole;
+    }
+
+    /** Whether the old one leaves for so many of the new: for none it stays, and for fewer of the same upgrade, which then goes by another name. */
+    static boolean isWorthIt(Change change, long came) {
+        return came > 0 && !(change.pays().is(change.back().getItem()) && came < change.back().getCount());
     }
 
     private static void out(Change change, PadSupply supply) {

@@ -84,6 +84,9 @@ public final class CarriedTooltip {
             CrateContents contents = stack.get(ModDataComponents.CRATE.get());
             lines.add(Component.translatable("item.actualgenerators.holds_items",
                     Numbers.grouped(contents.shownCount()), contents.shown().getHoverName()));
+            if (contents.odd() > 0) {
+                lines.add(Component.translatable("gui.actualgenerators.depot.odd", Numbers.grouped(contents.odd()), contents.item().getHoverName()));
+            }
         }
         return lines;
     }

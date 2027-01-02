@@ -44,6 +44,8 @@ import dev.symo.actualgenerators.storage.FluxRackBlock;
 import dev.symo.actualgenerators.storage.FluxVaultBlock;
 import dev.symo.actualgenerators.storage.StorageRing;
 import dev.symo.actualgenerators.storage.StorageRingBlock;
+import dev.symo.actualgenerators.storage.StoreAddOn;
+import dev.symo.actualgenerators.storage.StoreAddOnBlock;
 import dev.symo.actualgenerators.storage.StratumTankBlock;
 import dev.symo.actualgenerators.storage.SurgeBankBlock;
 import dev.symo.actualgenerators.world.ArcPylonBlock;
@@ -407,6 +409,17 @@ public final class ModBlocks {
         Map<StorageRing, DeferredBlock<StorageRingBlock>> all = new EnumMap<>(StorageRing.class);
         for (StorageRing ring : StorageRing.values()) {
             all.put(ring, BLOCKS.registerBlock(ring.getSerializedName() + "_storage_ring", properties -> new StorageRingBlock(properties, ring), shell()));
+        }
+        return Collections.unmodifiableMap(all);
+    }
+
+    /** What a store is taught: one connected block of each kind in its floor or its crown. */
+    public static final Map<StoreAddOn, DeferredBlock<StoreAddOnBlock>> STORE_ADD_ONS = storeAddOns();
+
+    private static Map<StoreAddOn, DeferredBlock<StoreAddOnBlock>> storeAddOns() {
+        Map<StoreAddOn, DeferredBlock<StoreAddOnBlock>> all = new EnumMap<>(StoreAddOn.class);
+        for (StoreAddOn kind : StoreAddOn.values()) {
+            all.put(kind, BLOCKS.registerBlock(kind.id(), properties -> new StoreAddOnBlock(properties, kind), shell()));
         }
         return Collections.unmodifiableMap(all);
     }

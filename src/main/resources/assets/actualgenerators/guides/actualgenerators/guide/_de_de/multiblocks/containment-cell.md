@@ -10,13 +10,13 @@ item_ids:
   - actualgenerators:containment_projector
 item_sections:
   crafting: [containment_base, containment_projector]
-translated_from: "4a333e24"
+translated_from: "52e0f310"
 ---
 
 # Eindämmungszelle
 
-Die Eindämmungszelle hält ein [Schwarzes Loch](black-hole.md) in einem Kraftfeld fest. Sie ist ein einzelnes Item, das
-die ganze Struktur für dich baut.
+Die Eindämmungszelle hält ein [Schwarzes Loch](black-hole.md) in einem Kraftfeld fest. Ein einziges Item
+baut die ganze Struktur.
 
 <GameScene zoom="4" interactive={true}>
   <ImportStructure src="../structures/containment_cell.snbt" />
@@ -43,11 +43,10 @@ die ganze Struktur für dich baut.
 
 ## Die Zelle aufstellen
 
-Klicke mit der Eindämmungszelle rechts auf ein freies Schwarzes Loch. Die Zelle baut sich in 40
-Ticks um das Schwarze Loch herum auf. Blöcke im Weg werden abgebaut und fallen vor der Zelle auf den Boden.
+Klicke mit der Eindämmungszelle rechts auf ein freies Schwarzes Loch. Sie baut sich in 40
+Ticks auf. Blöcke im Weg werden abgebaut und fallen vor der Zelle auf den Boden.
 
-Das Schwarze Loch darf nicht größer als <Number of="black_hole.cellHoldsAtMost" unit="%" /> sein. Lässt sich ein Block
-nicht entfernen, zeigt eine Meldung, welcher es ist.
+Das Schwarze Loch darf nicht größer als <Number of="black_hole.cellHoldsAtMost" unit="%" /> sein.
 
 ## Luken
 
@@ -65,9 +64,10 @@ Die Zelle verbraucht Energie, solange ihr Chunk geladen ist.
 ## Das Schwarze Loch füttern
 
 Items, Pfeile und Kiesel fliegen durch das Kraftfeld. Spieler und Kreaturen kommen nicht durch. Wirf Items in die Zelle
-oder leite sie in eine Item-Eingabeluke. Mit dem **Auto-Eingang** holt die Luke Items aus dem Behälter neben ihr. Die
-Luken stoppen, sobald das Schwarze Loch
-<Number of="black_hole.cellFedUpTo" unit="%" /> erreicht.
+oder leite sie in eine Item-Eingabeluke.
+
+**Die Luken stoppen nie von selbst.** Sie füttern das Schwarze Loch, solange sie Items bekommen, bis es zu groß ist und
+ausbricht. Stoppe den Nachschub rechtzeitig. Das Redstone-Signal zeigt, wie groß das Schwarze Loch ist.
 
 ## Wie das Schwarze Loch ausbricht
 

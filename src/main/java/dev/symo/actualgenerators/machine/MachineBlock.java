@@ -162,7 +162,9 @@ public abstract class MachineBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return ItemInteractionResult.SUCCESS;
         }
-        return FluidUtil.interactWithFluidHandler(player, hand, tank) ? ItemInteractionResult.CONSUME : null;
+        boolean[] poured = new boolean[1];
+        machine.byHand(() -> poured[0] = FluidUtil.interactWithFluidHandler(player, hand, tank));
+        return poured[0] ? ItemInteractionResult.CONSUME : null;
     }
 
     /**

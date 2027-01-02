@@ -31,7 +31,6 @@ config server black_hole.cellBreakTicks int
 config server black_hole.cellBreaksAbove double
 config server black_hole.cellEnergyPerTick long
 config server black_hole.cellFedPerTick int
-config server black_hole.cellFedUpTo double
 config server black_hole.cellHoldsAtMost double
 config server black_hole.cellTicksHeld int
 config server black_hole.damage int
@@ -351,6 +350,7 @@ minecraft:block actualgenerators:capacitance_cage
 minecraft:block actualgenerators:chemical_reactor
 minecraft:block actualgenerators:collision_timer
 minecraft:block actualgenerators:compressed_diamond
+minecraft:block actualgenerators:compression_add_on
 minecraft:block actualgenerators:constantan_heating_coil
 minecraft:block actualgenerators:containment_base
 minecraft:block actualgenerators:containment_cell
@@ -359,6 +359,7 @@ minecraft:block actualgenerators:containment_projector
 minecraft:block actualgenerators:copper_heating_coil
 minecraft:block actualgenerators:corium
 minecraft:block actualgenerators:corrosion_cell
+minecraft:block actualgenerators:crafting_add_on
 minecraft:block actualgenerators:crate
 minecraft:block actualgenerators:crude_blast_furnace
 minecraft:block actualgenerators:crystal_charger
@@ -468,6 +469,7 @@ minecraft:block actualgenerators:ultimate_fluid_input_hatch
 minecraft:block actualgenerators:ultimate_fluid_output_hatch
 minecraft:block actualgenerators:ultimate_item_input_hatch
 minecraft:block actualgenerators:ultimate_item_output_hatch
+minecraft:block actualgenerators:void_add_on
 minecraft:block actualgenerators:wolframite_ore
 minecraft:block_entity_type actualgenerators:arc_pylon
 minecraft:block_entity_type actualgenerators:block_shifter
@@ -497,6 +499,7 @@ minecraft:block_entity_type actualgenerators:pump
 minecraft:block_entity_type actualgenerators:refinery
 minecraft:block_entity_type actualgenerators:resonance_crusher
 minecraft:block_entity_type actualgenerators:spawner_siphon
+minecraft:block_entity_type actualgenerators:store_add_on
 minecraft:block_entity_type actualgenerators:stratum_tank
 minecraft:block_entity_type actualgenerators:surge_bank
 minecraft:block_entity_type actualgenerators:tesla_array
@@ -565,6 +568,7 @@ minecraft:item actualgenerators:coal_dust
 minecraft:item actualgenerators:collision_timer
 minecraft:item actualgenerators:compound_pebble
 minecraft:item actualgenerators:compressed_diamond
+minecraft:item actualgenerators:compression_add_on
 minecraft:item actualgenerators:config_card
 minecraft:item actualgenerators:constantan_heating_coil
 minecraft:item actualgenerators:constantan_ingot
@@ -575,6 +579,7 @@ minecraft:item actualgenerators:copper_dust
 minecraft:item actualgenerators:copper_heating_coil
 minecraft:item actualgenerators:corium_bucket
 minecraft:item actualgenerators:corrosion_cell
+minecraft:item actualgenerators:crafting_add_on
 minecraft:item actualgenerators:crate
 minecraft:item actualgenerators:crude_blast_furnace
 minecraft:item actualgenerators:crystal_charger
@@ -755,14 +760,17 @@ minecraft:item actualgenerators:ultimate_item_output_hatch
 minecraft:item actualgenerators:ultimate_tier_upgrade
 minecraft:item actualgenerators:unbound_link_card
 minecraft:item actualgenerators:uplink_module
+minecraft:item actualgenerators:void_add_on
 minecraft:item actualgenerators:wide_field_module
 minecraft:item actualgenerators:wolframite_ore
 minecraft:item actualgenerators:wrench
 minecraft:menu actualgenerators:arc_pylon
 minecraft:menu actualgenerators:block_shifter
 minecraft:menu actualgenerators:chemical_reactor
+minecraft:menu actualgenerators:compression_add_on
 minecraft:menu actualgenerators:containment_cell
 minecraft:menu actualgenerators:corrosion_cell
+minecraft:menu actualgenerators:crafting_add_on
 minecraft:menu actualgenerators:crude_blast_furnace
 minecraft:menu actualgenerators:crystal_charger
 minecraft:menu actualgenerators:depot
@@ -796,6 +804,7 @@ minecraft:menu actualgenerators:statistics
 minecraft:menu actualgenerators:stratum_tank
 minecraft:menu actualgenerators:surge_bank
 minecraft:menu actualgenerators:tesla_array
+minecraft:menu actualgenerators:void_add_on
 minecraft:recipe_serializer actualgenerators:blast_smelting
 minecraft:recipe_serializer actualgenerators:colliding
 minecraft:recipe_serializer actualgenerators:crushing
@@ -965,6 +974,8 @@ state actualgenerators:chemical_reactor formed=false
 state actualgenerators:chemical_reactor formed=true
 state actualgenerators:collision_timer formed=false
 state actualgenerators:collision_timer formed=true
+state actualgenerators:compression_add_on formed=false
+state actualgenerators:compression_add_on formed=true
 state actualgenerators:constantan_heating_coil formed=false
 state actualgenerators:constantan_heating_coil formed=true
 state actualgenerators:containment_base edge=false
@@ -1011,6 +1022,8 @@ state actualgenerators:corrosion_cell facing=east
 state actualgenerators:corrosion_cell facing=north
 state actualgenerators:corrosion_cell facing=south
 state actualgenerators:corrosion_cell facing=west
+state actualgenerators:crafting_add_on formed=false
+state actualgenerators:crafting_add_on formed=true
 state actualgenerators:crate fill=0
 state actualgenerators:crate fill=1
 state actualgenerators:crate fill=2
@@ -1512,6 +1525,8 @@ state actualgenerators:ultimate_item_output_hatch facing=south
 state actualgenerators:ultimate_item_output_hatch facing=west
 state actualgenerators:ultimate_item_output_hatch formed=false
 state actualgenerators:ultimate_item_output_hatch formed=true
+state actualgenerators:void_add_on formed=false
+state actualgenerators:void_add_on formed=true
 word logistics.FilterContents$Kind damaged
 word logistics.FilterContents$Kind enchanted
 word logistics.FilterContents$Kind exact
@@ -1545,3 +1560,6 @@ word storage.StorageRing darmstadtium
 word storage.StorageRing exotic_matter
 word storage.StorageRing steel
 word storage.StorageRing tungsten
+word storage.StoreAddOn compression
+word storage.StoreAddOn crafting
+word storage.StoreAddOn void

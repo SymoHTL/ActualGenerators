@@ -6,7 +6,7 @@ navigation:
   position: 30
 item_ids:
   - actualgenerators:stratum_tank
-translated_from: "9d73038e"
+translated_from: "54e6db3e"
 ---
 
 # Schichttank
@@ -56,6 +56,9 @@ wenn wieder Platz ist.
 
 Lege einen [Filter](../logic-pads/filters.md) in eine Fluid-Ausgabeluke, um festzulegen, welches Fluid sie ausgibt.
 
+Eine [Vernichter-Erweiterung](void-add-on.md) in der obersten oder untersten Ebene vernichtet ankommende Fluide, für die
+kein Platz mehr ist.
+
 Der Controller behält die Fluide, wenn du ihn abbaust. Setze ihn wieder hin und baue den Tank neu auf, um sie
 zurückzubekommen.
 
@@ -73,5 +76,6 @@ zurückzubekommen.
 ## Siehe auch
 
 - [Speicherringe](storage-rings.md)
+- [Lager-Erweiterungen](add-ons.md)
 - [Lager](index.md)
 - [Pumpe](../world/pump.md)

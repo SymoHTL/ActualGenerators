@@ -50,6 +50,17 @@ final class HatchDoors {
         }
 
         @Override
+        public boolean gives() {
+            return !takesIn();
+        }
+
+        @Override
+        public long take(ItemStack kind, long amount, boolean simulate) {
+            StoreItems store = takesIn() ? null : store();
+            return store == null || !hatch.lets(kind) ? 0 : store.take(kind, amount, simulate, hatch::lets);
+        }
+
+        @Override
         public @Nullable Object storeBehind() {
             return store();
         }
@@ -108,6 +119,12 @@ final class HatchDoors {
         }
 
         @Override
+        public long listed(int slot, Predicate<ItemStack> lets) {
+            StoreItems store = store();
+            return store == null ? 0 : store.listed(slot, stack -> (takesIn() || hatch.lets(stack)) && lets.test(stack));
+        }
+
+        @Override
         public long held(ItemStack what) {
             StoreItems store = store();
             return store == null || !takesIn() && !hatch.lets(what) ? 0 : store.held(what);
@@ -123,6 +140,13 @@ final class HatchDoors {
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             StoreItems store = takesIn() ? null : store();
             return store == null || amount <= 0 ? ItemStack.EMPTY : store.extractItem(slot, amount, simulate, hatch::lets);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate, Predicate<ItemStack> lets) {
+            StoreItems store = takesIn() ? null : store();
+            return store == null || amount <= 0 ? ItemStack.EMPTY
+                    : store.extractItem(slot, amount, simulate, stack -> hatch.lets(stack) && lets.test(stack));
         }
 
         @Override
@@ -170,6 +194,23 @@ final class HatchDoors {
 
         private boolean takesIn() {
             return hatch.direction() == HatchDirection.INPUT;
+        }
+
+        @Override
+        public boolean gives() {
+            return !takesIn();
+        }
+
+        @Override
+        public long held(FluidStack what) {
+            StoreDoor.Fluids store = store();
+            return store == null || !takesIn() && !hatch.lets(what) ? 0 : store.held(what);
+        }
+
+        @Override
+        public long take(FluidStack kind, long amount, boolean simulate) {
+            StoreDoor.Fluids store = takesIn() ? null : store();
+            return store == null || !hatch.lets(kind) ? 0 : store.take(kind, amount, simulate);
         }
 
         @Override

@@ -77,5 +77,6 @@ The last ring needs [Exotic Matter](../materials/exotic-matter.md), which comes 
 
 ## See also
 
+- [Storage Add-ons](add-ons.md)
 - [Storage](index.md)
 - [Resizing Multiblocks](../multiblocks/resizing.md)

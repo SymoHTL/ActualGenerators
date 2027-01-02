@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.menu.DepotList;
 import dev.symo.actualgenerators.menu.DepotMenu;
 import dev.symo.actualgenerators.menu.FluxVaultMenu;
 import dev.symo.actualgenerators.menu.MachineMenu;
@@ -34,6 +35,7 @@ import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.storage.TankLayers;
@@ -360,15 +362,16 @@ public class StoreTests {
         LogicPadTests.rightClick(helper, player, SPOT, false);
         helper.assertValueEqual(player.getMainHandItem().getCount(), 5, "dirt still in the hand: a Crate holds one kind");
         helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.crate.another_kind", "and the player is told so");
-        helper.assertValueEqual(crate.saysWhyNot(new ItemStack(Items.DIRT)).getString(), "This Crate takes only Iron Ingot, Block of Iron, Iron Nugget",
-                "with every form that does go in");
+        helper.assertValueEqual(crate.saysWhyNot(new ItemStack(Items.DIRT)).getString(), "This Crate takes only Iron Ingot", "with what does go in");
         IItemHandler pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(SPOT), Direction.UP);
-        helper.assertTrue(pipe != null && ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.IRON_BLOCK, 10), false).isEmpty(),
-                "a pipe puts ten blocks in");
-        helper.assertValueEqual(crate.count(), 40L * 9 + 10L * 81, "nuggets' worth of iron in it");
-        helper.assertValueEqual(seen(pipe), Map.of(Items.IRON_INGOT, 130), "what a pipe sees in it: the iron once, as ingots");
+        helper.assertTrue(pipe != null && ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.IRON_INGOT, 91), false).isEmpty(),
+                "a pipe puts ingots in");
+        for (Item form : List.of(Items.IRON_BLOCK, Items.IRON_NUGGET)) {
+            helper.assertValueEqual(ItemHandlerHelper.insertItemStacked(pipe, new ItemStack(form, 9), false).getCount(), 9, "of nine " + form + ", those a Crate of ingots does not take");
+        }
+        helper.assertValueEqual(crate.count(), 131L, "ingots in it");
+        helper.assertValueEqual(seen(pipe), Map.of(Items.IRON_INGOT, 131), "what a pipe sees in it");
         helper.assertValueEqual(taken(pipe, Items.IRON_INGOT, 1), 1, "ingots a pipe takes");
-        helper.assertTrue(ItemHandlerHelper.insertItemStacked(pipe, new ItemStack(Items.IRON_NUGGET, 9), false).isEmpty(), "nine nuggets go in for it");
         helper.assertTrue(helper.getBlockState(SPOT).getValue(CrateBlock.FILL) > 0, "its window shows something in it");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         LogicPadTests.rightClick(helper, player, SPOT, true);
@@ -445,12 +448,12 @@ public class StoreTests {
     }
 
     /**
-     * A metal is one amount in a Depot, and every door shows it once, as ingots: what counts the slots would else
-     * have the same iron three times. A Filter in the hatch gives another form.
+     * A metal is one amount in a Depot with a Compression Add-on, and every door shows it once, as ingots: what counts the slots would
+     * else have the same iron three times. A Filter in the hatch gives another form.
      */
     @GameTest(template = ARENA)
     public static void aDepotCountsAMetalAsOneAmount(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5).with(StoreAddOn.COMPRESSION);
         StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
         StoreRigs.crate(helper, rig.inside(2, 1, 2), new ItemStack(Items.DIRT), 7);
         rig.lay(HatchKind.ITEM);
@@ -498,7 +501,7 @@ public class StoreTests {
     /** The items are the Crates' own: no wall, no controller and no hatch takes one of them with it. */
     @GameTest(template = ARENA)
     public static void aDepotTakenDownLeavesItsItemsInTheCrates(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5).with(StoreAddOn.COMPRESSION);
         CrateBlockEntity iron = StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
         CrateBlockEntity dirt = StoreRigs.crate(helper, rig.inside(1, 0, 0), ItemStack.EMPTY, 0);
         helper.setBlock(rig.crown(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get());
@@ -516,7 +519,7 @@ public class StoreTests {
                     player.setItemInHand(InteractionHand.MAIN_HAND, controller);
                 })
                 .thenExecuteAfter(STANDS, () -> {
-                    helper.assertValueEqual(List.of(iron.count(), dirt.count()), List.of(900L, 300L), "what the two Crates hold with the controller gone");
+                    helper.assertValueEqual(List.of(iron.count(), dirt.count()), List.of(100L, 300L), "ingots and dirt the two Crates hold with the controller gone");
                     helper.assertTrue(iron.drawer() != null, "and each is a drawer again");
                     player.setYRot(0);
                     click(helper, player, rig.controllerPos().west(), Direction.EAST, 0.5, 0.5, true);
@@ -528,7 +531,7 @@ public class StoreTests {
     /** The Depot's window: a click puts the cursor's stack in, a cell gives a stack, half, or fills the bag. */
     @GameTest(template = ARENA)
     public static void aDepotsWindowPutsInAndTakesOut(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5).with(StoreAddOn.COMPRESSION);
         StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 200);
         StoreRigs.crate(helper, rig.inside(1, 0, 0), ItemStack.EMPTY, 0);
         rig.lay(HatchKind.ITEM);
@@ -568,25 +571,26 @@ public class StoreTests {
                     DepotStock.Holding iron = depot.stock().holdings().stream()
                             .filter(holding -> holding.family().formOf(new ItemStack(Items.IRON_INGOT)) >= 0).findFirst().orElseThrow();
                     DepotStock.Holding dirt = depot.stock().holdings().stream().filter(holding -> holding != iron).findFirst().orElseThrow();
-                    window.update(List.of(new DepotMenu.Row(0, iron.family().forms(), iron.count()), new DepotMenu.Row(1, dirt.family().forms(), dirt.count())));
-                    helper.assertValueEqual(names(window.cells("")), List.of("30 dirt", "200 iron_ingot", "22 iron_block", "1800 iron_nugget"),
+                    DepotList shown = window.list();
+                    shown.update(List.of(new DepotMenu.Row(0, iron.family().forms(), iron.count()), new DepotMenu.Row(1, dirt.family().forms(), dirt.count())));
+                    helper.assertValueEqual(names(shown.cells("")), List.of("30 dirt", "200 iron_ingot", "22 iron_block", "1800 iron_nugget"),
                             "the cells, by name, a metal's forms side by side");
-                    helper.assertValueEqual(names(window.cells("nugget")), List.of("1800 iron_nugget"), "those a search for \"nugget\" leaves");
-                    helper.assertTrue(window.cells("nugget") == window.cells("Nugget "), "a search is looked for anew every time it is asked, twice a frame");
-                    helper.assertValueEqual(window.cells("@minecraft").size(), 4, "those of the game itself");
-                    helper.assertValueEqual(window.cells("@create").size(), 0, "those of a mod that is not in there");
+                    helper.assertValueEqual(names(shown.cells("nugget")), List.of("1800 iron_nugget"), "those a search for \"nugget\" leaves");
+                    helper.assertTrue(shown.cells("nugget") == shown.cells("Nugget "), "a search is looked for anew every time it is asked, twice a frame");
+                    helper.assertValueEqual(shown.cells("@minecraft").size(), 4, "those of the game itself");
+                    helper.assertValueEqual(shown.cells("@create").size(), 0, "those of a mod that is not in there");
 
                     int ingots = -1;
                     for (int row = 0; row < 2 && ingots < 0; row++) {
-                        window.clickMenuButton(player, DepotMenu.takeButton(new DepotMenu.Cell(row, 1, ItemStack.EMPTY, 0), DepotMenu.Take.HALF));
+                        window.clickMenuButton(player, DepotList.takeButton(new DepotMenu.Cell(row, 1, ItemStack.EMPTY, 0), DepotMenu.Take.HALF));
                         ingots = window.getCarried().is(Items.IRON_INGOT) ? row : -1;
                     }
                     helper.assertTrue(ingots >= 0, "a right click on the ingots' cell takes some of them, but the cursor holds " + window.getCarried());
                     helper.assertValueEqual(window.getCarried().getCount(), 32, "half a stack");
                     DepotMenu.Cell cell = new DepotMenu.Cell(ingots, 1, ItemStack.EMPTY, 0);
-                    helper.assertTrue(!window.clickMenuButton(player, DepotMenu.takeButton(cell, DepotMenu.Take.STACK)), "a full cursor takes no more");
+                    helper.assertTrue(!window.clickMenuButton(player, DepotList.takeButton(cell, DepotMenu.Take.STACK)), "a full cursor takes no more");
                     window.setCarried(ItemStack.EMPTY);
-                    window.clickMenuButton(player, DepotMenu.takeButton(cell, DepotMenu.Take.INTO_INVENTORY));
+                    window.clickMenuButton(player, DepotList.takeButton(cell, DepotMenu.Take.INTO_INVENTORY));
                     helper.assertValueEqual(count(player, Items.IRON_INGOT), 64, "ingots a shift click brings into the bag");
                     helper.assertValueEqual(depot.stock().holding(iron.family()).count(), (200L - 32 - 64) * 9, "nuggets' worth of iron left");
                 })
@@ -985,7 +989,7 @@ public class StoreTests {
                         long iron = 0;
                         long stone = 0;
                         for (DepotStock.Holding holding : depot.stock().holdings()) {
-                            iron += holding.family().formOf(new ItemStack(Items.IRON_INGOT)) >= 0 ? holding.count() : 0;
+                            iron += holding.family().formOf(new ItemStack(Items.IRON_INGOT)) >= 0 ? StoreRigs.inSmallest(helper, holding) : 0;
                             stone += holding.family().formOf(new ItemStack(Items.COBBLESTONE)) >= 0 ? holding.count() : 0;
                         }
                         List<ItemStack> handedBack = new ArrayList<>(player.getInventory().items);
@@ -996,7 +1000,7 @@ public class StoreTests {
                         for (ItemStack stack : handedBack) {
                             var held = stack.get(ModDataComponents.CRATE.get());
                             if (held != null) {
-                                iron += held.item().is(Items.COBBLESTONE) ? 0 : held.count();
+                                iron += held.item().is(Items.COBBLESTONE) ? 0 : StoreRigs.inSmallest(helper, held.item(), held.count());
                                 stone += held.item().is(Items.COBBLESTONE) ? held.count() : 0;
                             }
                         }
@@ -1213,8 +1217,7 @@ public class StoreTests {
         families.values().stream().distinct().forEach(family -> shown.put(family.forms().get(family.main()).getItem(),
                 family.inOrder().stream().map(ItemStack::getItem).toList()));
         helper.assertValueEqual(shown, Map.of(
-                Items.DIRT, List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL),
-                Items.MYCELIUM, List.of(Items.MYCELIUM, Items.ROOTED_DIRT),
+                Items.DIRT, List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL, Items.MYCELIUM, Items.ROOTED_DIRT),
                 Items.IRON_INGOT, List.of(Items.IRON_INGOT, Items.IRON_BLOCK, Items.IRON_NUGGET),
                 Items.COPPER_INGOT, List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
                 Items.SHEARS, List.of(Items.SHEARS, Items.GOLD_NUGGET),
@@ -1235,23 +1238,36 @@ public class StoreTests {
 
     /**
      * A pack takes the recipe between a nugget and its ingot away: the Crate that counted both holds the
-     * ingots it was given, not nine times as many nuggets that nothing makes ingots of any more.
+     * ingots it was given, not nine times as many nuggets that nothing makes ingots of any more. On its own it keeps the
+     * odd ones beside them, in a Depot with a Compression Add-on they lie in front of it.
      */
-    @GameTest(template = PLATFORM)
+    @GameTest(template = ARENA)
     public static void aCrateHoldsWhatWasPutInWhenItsRecipesAreGone(GameTestHelper helper) {
-        CrateBlockEntity crate = StoreRigs.crate(helper, SPOT, new ItemStack(Items.IRON_INGOT), 20);
-        CompoundTag saved = crate.saveWithFullMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(saved.getLong("Count"), 180L, "the rig: nuggets in it");
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 3).with(StoreAddOn.COMPRESSION);
+        BlockPos within = rig.inside(0, 0, 0);
+        StoreRigs.crate(helper, within, ItemStack.EMPTY, 0);
+        rig.lay();
+        BlockPos alone = new BlockPos(8, 2, 8);
+        CompoundTag saved = StoreRigs.countedInNuggets(helper, alone, 183).saveWithFullMetadata(helper.getLevel().registryAccess());
         // Sticks and planks: as iron would be without its recipes.
         saved.put("Item", new ItemStack(Items.STICK).save(helper.getLevel().registryAccess()));
         saved.put("Main", new ItemStack(Items.OAK_PLANKS).save(helper.getLevel().registryAccess()));
-        saved.putLong("Count", 183);
-        crate.loadWithComponents(saved, helper.getLevel().registryAccess());
-        helper.assertValueEqual(crate.family().forms().getFirst().getItem(), Items.OAK_PLANKS, "what is in it");
-        helper.assertValueEqual(crate.count(), 20L, "and how many");
-        helper.assertValueEqual(helper.getEntities(EntityType.ITEM, SPOT, 3).stream().filter(item -> item.getItem().is(Items.STICK))
-                .mapToInt(item -> item.getItem().getCount()).sum(), 3, "the odd ones that make no whole one lie in front of it");
-        helper.succeed();
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    helper.assertTrue(rig.depot().stock().compresses(), "the rig: the Depot has its add-on");
+                    for (BlockPos pos : List.of(alone, within)) {
+                        CrateBlockEntity crate = EnergyBalanceTests.at(helper, pos, CrateBlockEntity.class);
+                        crate.loadWithComponents(saved.copy(), helper.getLevel().registryAccess());
+                        rig.depot().stock().items();
+                        String where = pos.equals(alone) ? " in one that stands alone" : " in one in a Depot";
+                        helper.assertValueEqual(crate.family().forms().getFirst().getItem(), Items.OAK_PLANKS, "what is" + where);
+                        helper.assertValueEqual(crate.count(), 20L, "how many are" + where);
+                        int lie = helper.getEntities(EntityType.ITEM, pos, 2).stream().filter(item -> item.getItem().is(Items.STICK))
+                                .mapToInt(item -> item.getItem().getCount()).sum();
+                        helper.assertValueEqual(lie + crate.odd(), 3L, "odd ones that make no whole one, lying before it and" + where);
+                    }
+                })
+                .thenSucceed();
     }
 
     /** Every pack is read again, and nobody's recipes changed: a Crate and a Depot hold what they held, and go on taking and giving. */
@@ -1259,22 +1275,21 @@ public class StoreTests {
     public static void aReloadLeavesACrateAndADepotAsTheyWere(GameTestHelper helper) {
         BlockPos alone = new BlockPos(12, 2, 2);
         CrateBlockEntity crate = StoreRigs.crate(helper, alone, new ItemStack(Items.GOLD_INGOT), 70);
-        StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(2, 2, 2), 5);
+        StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(2, 2, 2), 5).with(StoreAddOn.COMPRESSION);
         StoreRigs.crate(helper, depot.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 500);
         StoreRigs.crate(helper, depot.inside(1, 0, 0), new ItemStack(Items.DIRT), 40);
         depot.lay(HatchKind.ITEM);
         helper.startSequence().thenExecuteAfter(40, () -> {
             IItemHandler in = items(helper, depot.crown(), Direction.UP);
             helper.assertValueEqual(depot.depot().stock().items(), 540L, "the rig: items in the Depot");
-            helper.assertValueEqual(crate.count(), 630L, "the rig: nuggets in the Crate");
+            helper.assertValueEqual(crate.count(), 70L, "the rig: ingots in the Crate");
             for (int time = 1; time <= 3; time++) {
                 Reload.recipes(helper.getLevel());
                 helper.assertValueEqual(crate.family().forms().get(crate.family().main()).getItem(), Items.GOLD_INGOT, "what the Crate is counted in");
-                helper.assertValueEqual(crate.count(), 630L, "nuggets in the Crate after reload " + time);
+                helper.assertValueEqual(crate.count(), 70L, "ingots in the Crate after reload " + time);
                 helper.assertValueEqual(depot.depot().stock().items(), 540L, "items in the Depot after reload " + time);
                 helper.assertTrue(ItemHandlerHelper.insertItemStacked(in, new ItemStack(Items.IRON_INGOT, 64), false).isEmpty(), "64 ingots go in after it");
-                helper.assertValueEqual(depot.depot().stock().extract(depot.depot().stock().holding(ItemFamily.of(helper.getLevel(),
-                        new ItemStack(Items.IRON_INGOT))), 1, 64, false), 64, "and 64 come out");
+                helper.assertValueEqual(depot.depot().stock().take(new ItemStack(Items.IRON_INGOT), 64, false), 64L, "and 64 come out");
             }
         }).thenSucceed();
     }

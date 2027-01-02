@@ -21,6 +21,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlock;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -103,6 +104,7 @@ public class ModGuideStructureProvider implements DataProvider {
             write(output, "depot", store(ModBlocks.DEPOT.get(), HatchKind.ITEM, 0));
             write(output, "storage_rings", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID, 1));
             write(output, "containment_cell", cell());
+            write(output, "store_add_ons", withAddOns(store(ModBlocks.DEPOT.get(), HatchKind.ITEM, 0)));
         });
     }
 
@@ -257,6 +259,15 @@ public class ModGuideStructureProvider implements DataProvider {
             }
         }
         return structure;
+    }
+
+    /** The same with one add-on of each kind, all in the crown, where the picture looks. */
+    private static Structure withAddOns(Structure store) {
+        int far = STORE - 1;
+        store.put(1, far, 1, formed(ModBlocks.STORE_ADD_ONS.get(StoreAddOn.COMPRESSION).get()));
+        store.put(far - 1, far, 1, formed(ModBlocks.STORE_ADD_ONS.get(StoreAddOn.VOID).get()));
+        store.put(1, far, far - 1, formed(ModBlocks.STORE_ADD_ONS.get(StoreAddOn.CRAFTING).get()));
+        return store;
     }
 
     /**

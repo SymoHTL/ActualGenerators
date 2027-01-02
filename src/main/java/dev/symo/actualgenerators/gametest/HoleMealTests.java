@@ -21,6 +21,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
@@ -77,6 +78,32 @@ public final class HoleMealTests {
                     });
         }
         sequence.thenSucceed();
+    }
+
+    /** Sand that comes down once the hole has eaten what held it is nobody feeding it: a hole in a desert does not end by itself. */
+    @GameTest(template = EMPTY, timeoutTicks = 1000, batch = "hole_sand")
+    public static void sandThatFallsInDoesNotEndALargestHole(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Place place = Place.at(helper, -83_000, -80_300);
+        BlackHoleEntity hole = HoleRigs.born(helper, place, null);
+        hole.mass().resize(HoleMass.LARGEST);
+        GameTestSequence sequence = helper.startSequence();
+        int[] grains = {0};
+        for (int round = 0; round < 10; round++) {
+            sequence.thenExecuteAfter(4, () -> {
+                for (int grain = 0; grain < 40; grain++) {
+                    FallingBlockEntity sand = FallingBlockEntity.fall(level, BlockPos.containing(hole.middle()), Blocks.SAND.defaultBlockState());
+                    grains[0] += sand.isAddedToLevel() ? 1 : 0;
+                }
+            });
+        }
+        sequence.thenExecuteAfter(4, () -> {
+            helper.assertValueEqual(grains[0], 400, "the rig: grains that fell");
+            helper.assertFalse(hole.isRemoved(), "400 grains of sand that fell in ended it");
+            helper.assertValueEqual(level.getEntitiesOfClass(FallingBlockEntity.class, place.around(3)).size(), 0, "grains it has not eaten");
+            hole.discard();
+            place.clear(level);
+        }).thenSucceed();
     }
 
     private static void feed(ServerLevel level, BlackHoleEntity hole, boolean laid, int things) {

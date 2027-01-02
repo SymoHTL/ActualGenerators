@@ -283,6 +283,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
         wallController(ModBlocks.STRATUM_TANK.get(), "machine_casing", "machine_casing");
         wallController(ModBlocks.FLUX_VAULT.get(), "pressure_casing", "pressure_casing_top");
         wallController(ModBlocks.DEPOT.get(), "machine_casing", "machine_casing");
+        // What one is taught is let into its floor or its crown as a hatch is, and wears that wall's plate.
+        ModBlocks.STORE_ADD_ONS.values().forEach(addOn -> casing(addOn.get(), addOn.getId().getPath(), "machine_casing", NO_DETAILS, HATCH_JOINS));
         // A ring round their walls: read along the wall, and lit in the color of its grade while the store stands.
         ModBlocks.STORAGE_RINGS.values().forEach(ring -> column(ring.get(), ring.getId().getPath(), NO_DETAILS, true, false));
 

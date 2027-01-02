@@ -36,7 +36,8 @@ import org.lwjgl.opengl.GL11;
  * it were painted on the field.
  *
  * <p>Left out, and so not seen behind a hole where the light is bent: tripwires, the cracks and the outline of a block, the world's border, overlays, and what
- * another mod draws at a later stage of the frame. None of them is told of this pass.
+ * another mod draws at a later stage of the frame. None of them is told of this pass. With Fabulous graphics dropped items that are translucent, too: the
+ * game has laid those into a layer of their own before this pass begins.
  *
  * <p>With Fabulous graphics the game gives each of these a layer of its own and puts them together by their depth at the end. Here all goes into the one copy,
  * as with Fancy graphics, and the plane's depth in the frame keeps the layers from being laid over the bent part again.

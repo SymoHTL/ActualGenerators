@@ -53,6 +53,8 @@ If you make the tank too small for its fluids, you lose nothing. It accepts more
 
 Put a [Filter](../logic-pads/filters.md) into a Fluid Output Hatch to choose the fluid that it outputs.
 
+A [Void Add-on](void-add-on.md) in the top or bottom layer destroys incoming fluids that no longer fit.
+
 The controller keeps the fluids when you break it. Place it again and rebuild the tank to get them back.
 
 ## Troubleshooting
@@ -69,5 +71,6 @@ The controller keeps the fluids when you break it. Place it again and rebuild th
 ## See also
 
 - [Storage Rings](storage-rings.md)
+- [Storage Add-ons](add-ons.md)
 - [Storage](index.md)
 - [Pump](../world/pump.md)

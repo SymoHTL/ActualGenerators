@@ -26,6 +26,7 @@ import dev.symo.actualgenerators.stats.Series;
 import dev.symo.actualgenerators.stats.Subject;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -549,7 +550,7 @@ public final class StatisticsTests {
     /** A depot counts each item by its name in the form it went through in; a Crate that is broken or laid with items in it moved none. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aDepotCountsEachItemThatGoesThroughAndNoCrate(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5).with(StoreAddOn.COMPRESSION);
         StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
         StoreRigs.crate(helper, rig.inside(0, 0, 2), ItemStack.EMPTY, 0);
         StoreRigs.crate(helper, rig.inside(2, 1, 2), new ItemStack(Items.DIRT), 7);

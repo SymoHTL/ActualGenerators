@@ -642,12 +642,16 @@ final class Chrome {
 
     /** A count in the corner of a slot, smaller where it would run out of it. */
     static void drawCount(GuiGraphics graphics, String text, int x, int y) {
+        drawCount(graphics, text, x, y, WindowColours.INK_WHITE);
+    }
+
+    static void drawCount(GuiGraphics graphics, String text, int x, int y, int ink) {
         Font font = Minecraft.getInstance().font;
         float scale = MachineLayout.countScale(font.width(text));
         graphics.pose().pushPose();
         graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, Layers.ON_ITEM);
         graphics.pose().scale(scale, scale, 1);
-        graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
+        graphics.drawString(font, text, 0, 0, ink, true);
         graphics.pose().popPose();
     }
 

@@ -15,6 +15,8 @@ import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.ShownForms;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -44,6 +46,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 /**
@@ -84,7 +87,7 @@ public final class PropStoresTests {
 
     // ------------------------------------------------------------------ a Crate
 
-    /** A Crate on its own: by its door, by hand in any form, through its item and through a save. */
+    /** A Crate on its own, where each form of a metal is a kind of its own: by its door, by hand, through its item and through a save. */
     @GameTest(template = PLATFORM)
     public static void aCrateHoldsWhatTheCountSays(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -101,7 +104,7 @@ public final class PropStoresTests {
             for (int step = 0; step < 60; step++) {
                 IItemHandler door = StoreTests.items(helper, AT, Direction.UP);
                 ItemStack kind = family != null && random.nextInt(4) > 0 ? family.forms().get(random.nextInt(family.forms().size())) : kinds.get(random.nextInt(kinds.size()));
-                ItemFamily its = ItemFamily.of(level, kind);
+                ItemFamily its = ItemFamily.alone(kind);
                 long unit = its.unit(its.formOf(kind));
                 int amount = amount(random);
                 String what;
@@ -182,7 +185,20 @@ public final class PropStoresTests {
     /** Everything a Depot says about itself after every step: the count, the Crates, the slots, the trial. */
     @GameTest(template = "field", timeoutTicks = 200)
     public static void aDepotHoldsWhatTheCountSays(GameTestHelper helper) {
+        aDepotHoldsWhatTheCountSays(helper, false);
+    }
+
+    /** The same with the forms of a metal as one kind, and another form chosen for what the slots show every now and then. */
+    @GameTest(template = "field", timeoutTicks = 200)
+    public static void aCompressingDepotHoldsWhatTheCountSays(GameTestHelper helper) {
+        aDepotHoldsWhatTheCountSays(helper, true);
+    }
+
+    private static void aDepotHoldsWhatTheCountSays(GameTestHelper helper, boolean compresses) {
         StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(8, 2, 8), 5);
+        if (compresses) {
+            rig.with(StoreAddOn.COMPRESSION);
+        }
         List<CrateBlockEntity> crates = new ArrayList<>();
         for (int index = 0; index < 5; index++) {
             crates.add(StoreRigs.crate(helper, rig.inside(index % 3, index / 3, 0), ItemStack.EMPTY, 0));
@@ -194,6 +210,8 @@ public final class PropStoresTests {
             int moved = 0;
             ServerLevel level = helper.getLevel();
             DepotStock stock = rig.depot().stock();
+            helper.assertValueEqual(stock.compresses(), compresses, "the rig: the forms of a metal are one kind");
+            Function<ItemStack, ItemFamily> familyOf = stack -> compresses ? ItemFamily.of(level, stack) : ItemFamily.alone(stack);
             List<ItemStack> kinds = kinds();
             Map<ItemFamily, Long> count = new LinkedHashMap<>();
             IItemHandler in = StoreTests.items(helper, rig.crown(), Direction.UP);
@@ -207,8 +225,11 @@ public final class PropStoresTests {
                     out = StoreTests.items(helper, rig.floor(), Direction.EAST);
                 }
                 ItemStack kind = kinds.get(random.nextInt(kinds.size()));
-                ItemFamily its = ItemFamily.of(level, kind);
+                ItemFamily its = familyOf.apply(kind);
                 int amount = amount(random);
+                if (step % 20 == 0 && its.forms().size() > 1) {
+                    rig.depot().showAs(its, random.nextInt(its.forms().size() + 1) - 1);
+                }
                 String what;
                 if (random.nextInt(20) < 9) {
                     boolean plain = random.nextBoolean();
@@ -238,12 +259,15 @@ public final class PropStoresTests {
                     ItemStack asked = door.extractItem(slot, amount, true);
                     ItemStack went = door.extractItem(slot, amount, false);
                     what = amount + " out of slot " + slot + " with " + shown + (plain ? " of the stock" : " of the hatch");
-                    if (!ItemStack.matches(asked, went) || went.getCount() != Math.min(shown.getCount(), Math.min(amount, shown.isEmpty() ? 0 : shown.getMaxStackSize()))
-                            || !went.isEmpty() && !ItemStack.isSameItemSameComponents(shown, went)) {
+                    // A slot of a kind that is shown in all its forms gives its form while there is enough of the kind, listed there or not.
+                    long there = went.isEmpty() ? 0 : count.getOrDefault(familyOf.apply(went), 0L) / familyOf.apply(went).unit(familyOf.apply(went).formOf(went));
+                    if (!ItemStack.matches(asked, went) || went.getCount() != Math.min(there, Math.min(amount, went.getMaxStackSize()))
+                            || !shown.isEmpty() && amount > 0 && !ItemStack.isSameItemSameComponents(shown, went)
+                            || shown.isEmpty() && !went.isEmpty() && rig.depot().stock().holdingOf(went).shownAs() != ShownForms.ALL) {
                         wrong.add("step " + step + ": " + what + " gives " + asked + " asked and " + went + " in earnest");
                     }
                     if (!went.isEmpty()) {
-                        ItemFamily gone = ItemFamily.of(level, went);
+                        ItemFamily gone = familyOf.apply(went);
                         count.merge(gone, -went.getCount() * gone.unit(gone.formOf(went)), Long::sum);
                         moved++;
                     }
@@ -278,14 +302,26 @@ public final class PropStoresTests {
                         wrong.add(after + thing + " goes into slot " + lets + " and it says " + stock.slotFor(thing));
                     }
                 }
+                Map<ItemFamily, Long> listed = new LinkedHashMap<>();
                 for (int slot = 0; slot < stock.getSlots(); slot++) {
                     ItemStack shown = stock.getStackInSlot(slot);
                     if (shown.getCount() > stock.getSlotLimit(slot)) {
                         wrong.add(after + "slot " + slot + " shows " + shown + " of at most " + stock.getSlotLimit(slot));
                     }
+                    if (!shown.isEmpty()) {
+                        ItemFamily family = familyOf.apply(shown);
+                        listed.merge(family, shown.getCount() * family.unit(family.formOf(shown)), Long::sum);
+                    }
                 }
+                count.forEach((family, there) -> {
+                    int form = stock.holdingOf(family.forms().getFirst()).shownAs();
+                    long whole = form == ShownForms.ALL ? there : there - there % family.unit(form);
+                    if (listed.getOrDefault(family, 0L) != whole) {
+                        wrong.add(after + "its slots list " + listed.get(family) + " of " + family.forms().getFirst() + " shown as " + form + ", with " + there + " there");
+                    }
+                });
             }
-            close(helper, "a Depot", wrong, moved, 700);
+            close(helper, compresses ? "a Depot that compresses" : "a Depot", wrong, moved, compresses ? 500 : 700);
         }).thenSucceed();
     }
 

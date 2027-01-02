@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
@@ -265,6 +266,12 @@ public final class DamagedSaveTests {
             saved.putLongArray("LastFloor", places);
             if (entity instanceof StoreBlockEntity) {
                 saved.putString("Ring", "steel");
+            }
+            if (entity instanceof DepotBlockEntity) {
+                CompoundTag shown = new CompoundTag();
+                shown.putString("minecraft:iron_ingot", "all");
+                shown.putString("minecraft:gold_ingot", "minecraft:gold_block");
+                saved.put("ShownAs", shown);
             }
             if (entity instanceof FluxVaultBlockEntity) {
                 saved.putLong("Sealed", 1_000);

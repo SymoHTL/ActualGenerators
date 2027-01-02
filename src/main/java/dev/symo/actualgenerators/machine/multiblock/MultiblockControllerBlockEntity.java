@@ -2449,14 +2449,18 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     private boolean waitsForItsController(HatchBlockEntity hatch) {
-        BlockPos at = hatch.lastController();
-        // Farther off than any box is long, it is a place out of a copied hatch, and nobody's.
+        return isAwayWith(hatch.lastController(), hatch.getBlockPos());
+    }
+
+    /** Whether the controller a part of the wall names is another one whose chunk is not there now. */
+    protected final boolean isAwayWith(@Nullable BlockPos at, BlockPos part) {
+        // Farther off than any box is long, it is a place out of a copied block, and nobody's.
         return at != null && !at.equals(worldPosition) && level != null && !LiveChunks.isThere(level, at)
-                && at.distManhattan(hatch.getBlockPos()) <= 3 * LONGEST_SAVED;
+                && at.distManhattan(part) <= 3 * LONGEST_SAVED;
     }
 
     /** Whether a hatch it had to leave to another box names a controller in this chunk. */
-    private boolean leftAHatchTo(ChunkPos chunk) {
+    protected boolean leftAHatchTo(ChunkPos chunk) {
         for (HatchBlockEntity hatch : takenHatches) {
             BlockPos at = hatch.lastController();
             if (at != null && chunk.equals(new ChunkPos(at))) {
@@ -2800,16 +2804,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * @param addOns where the add-ons are ({@link AddOnBlock})
      */
     public record Structure(BlockPos min, BlockPos max, List<BlockPos> hatches, List<BlockPos> redstoneHatches, List<BlockPos> addOns) {
-        /** A box without an add-on in its walls. */
-        public Structure(BlockPos min, BlockPos max, List<BlockPos> hatches, List<BlockPos> redstoneHatches) {
-            this(min, max, hatches, redstoneHatches, List.of());
-        }
-
         private static final String KEY_MIN = "Min";
         private static final String KEY_MAX = "Max";
         private static final String KEY_HATCHES = "Hatches";
         private static final String KEY_REDSTONE = "Redstone";
         private static final String KEY_ADD_ONS = "AddOns";
+
+        /** A box without an add-on in its walls. */
+        public Structure(BlockPos min, BlockPos max, List<BlockPos> hatches, List<BlockPos> redstoneHatches) {
+            this(min, max, hatches, redstoneHatches, List.of());
+        }
 
         public int sizeX() {
             return max.getX() - min.getX() + 1;

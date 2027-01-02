@@ -57,13 +57,13 @@ The window lists all items in the Depot. Use the search box to find items by nam
 - Shift-click an item to move a stack into your inventory.
 - Click the list with an item to store it.
 
-## Ingots, Blocks and Nuggets
+## Add-ons
 
-An ingot, its block and its nuggets count as one type of item. You can store iron blocks and take out iron
-nuggets, for example.
+[Storage Add-ons](add-ons.md) are blocks in the top or bottom layer that give the Depot a new function:
 
-Output hatches, pipes and Logic Pads take ingots. To get blocks or nuggets, put a
-[Filter](../logic-pads/filters.md) for them into the Item Output Hatch.
+- The [Compression Add-on](compression-add-on.md) counts nuggets, ingots and blocks of a metal as one type.
+- The [Void Add-on](void-add-on.md) destroys incoming items that no longer fit.
+- The [Crafting Add-on](crafting-add-on.md) lets you craft with the items in the Depot.
 
 ## Troubleshooting
 
@@ -80,4 +80,5 @@ Output hatches, pipes and Logic Pads take ingots. To get blocks or nuggets, put 
 
 - [Crate](crate.md)
 - [Storage Rings](storage-rings.md)
+- [Storage Add-ons](add-ons.md)
 - [Storage](index.md)

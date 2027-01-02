@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.storage;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.CardContents;
+import dev.symo.actualgenerators.machine.CardPart;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
@@ -14,6 +16,8 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,9 +39,14 @@ import java.util.function.Consumer;
  * them whatever happens to the walls; the controller counts them and holds nothing.
  */
 public class DepotBlockEntity extends StoreBlockEntity {
+    private static final String KEY_SHOWN_AS = "ShownAs";
+    private static final String CARD_SHOWN_AS = "show_as";
+
+    /** In which form each kind is shown outside. Saved here and not with an add-on: one that is put back finds it as it was. */
+    private final ShownForms shownForms = new ShownForms();
     /** Finds nothing once this controller is gone: the Crates are counted by the one that stands there now. */
     private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksMissing, () -> isRemoved() ? null : getLevel(), this::ringFactor,
-            this::stockChanged, () -> counting().open(this));
+            this::stockChanged, () -> counting().open(this), () -> has(StoreAddOn.COMPRESSION), this::surplus, shownForms);
     /** Goes up with every change: what a window compares to know that its list is old. */
     @dev.symo.actualgenerators.machine.NotSaved("a counter for open windows: starts again with the world")
     private int changes;
@@ -68,6 +77,18 @@ public class DepotBlockEntity extends StoreBlockEntity {
         return HatchKind.ITEM;
     }
 
+    /** All of them: it is the one that keeps items. */
+    @Override
+    public boolean acceptsAddOn(StoreAddOn kind) {
+        return true;
+    }
+
+    /** What one Crate holds on its own. */
+    @Override
+    public long startsToKeep() {
+        return CrateBlockEntity.itemsFor(1, MOST_KEPT);
+    }
+
     // ------------------------------------------------------------------ the crates
 
     @Override
@@ -89,6 +110,19 @@ public class DepotBlockEntity extends StoreBlockEntity {
         return changes;
     }
 
+    /**
+     * So many of them as a hand puts them in: what has no room is not destroyed, whatever add-on there is.
+     *
+     * @return how many went in, or would
+     */
+    public int putByHand(ItemStack stack, int amount, boolean simulate) {
+        int[] put = new int[1];
+        if (isFormed() && amount > 0 && !stack.isEmpty()) {
+            byHand(() -> put[0] = stock.insert(stack, amount, simulate));
+        }
+        return put[0];
+    }
+
     @Override
     public TransferKind counts() {
         return TransferKind.ITEM;
@@ -101,6 +135,67 @@ public class DepotBlockEntity extends StoreBlockEntity {
 
     private void stockChanged() {
         changes++;
+    }
+
+    // ------------------------------------------------------------------ in which form it is shown
+
+    /** From here on pipes, pads and storage systems see a kind in this form, or in {@link ShownForms#ALL all} of them. Nothing in the Crates changes. */
+    public void showAs(ItemFamily family, int form) {
+        if (shownForms.choose(family, form)) {
+            shownAnew();
+        }
+    }
+
+    private void shownAnew() {
+        setChanged();
+        stock.shownAnew();
+        if (level instanceof ServerLevel server && isFormed()) {
+            tellReaders(server, worldPosition);
+            Structure box = structure();
+            for (BlockPos hatch : box == null ? List.<BlockPos>of() : box.hatches()) {
+                tellReaders(server, hatch);
+            }
+        }
+    }
+
+    /** Whoever stands at a door and keeps what it read looks again: at most six places at each of its doors, when somebody chose. */
+    private static void tellReaders(ServerLevel level, BlockPos door) {
+        for (Direction side : Direction.values()) {
+            BlockPos beside = door.relative(side);
+            if (LiveChunks.isThere(level, beside)) {
+                StoreReaders.lookAgain(level, beside);
+            }
+        }
+    }
+
+    @Override
+    protected void onCard(CardContents card) {
+        super.onCard(card);
+        for (int line = 0; line < ShownForms.CARD_LINES; line++) {
+            int place = line;
+            card.setting(CardPart.WORK, place == 0 ? CARD_SHOWN_AS : CARD_SHOWN_AS + "." + (place + 1), () -> {
+                List<String> lines = shownForms.lines();
+                // The first is always there: it is the one that says what was chosen before is no more.
+                return place < lines.size() ? lines.get(place) : place == 0 ? "" : null;
+            }, text -> {
+                shownForms.read(text, place == 0);
+                shownAnew();
+            });
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        shownForms.load(tag.getCompound(KEY_SHOWN_AS));
+        super.loadAdditional(tag, registries);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!shownForms.isEmpty()) {
+            tag.put(KEY_SHOWN_AS, shownForms.save());
+        }
     }
 
     private void eachCrate(Consumer<CrateBlockEntity> to) {
@@ -137,7 +232,7 @@ public class DepotBlockEntity extends StoreBlockEntity {
         super.onStructureLeaving(level);
         stock.forget();
         eachCrate(crate -> {
-            crate.countedBy(null);
+            crate.countedBy(null, false);
             crate.standsWith(1);
         });
     }

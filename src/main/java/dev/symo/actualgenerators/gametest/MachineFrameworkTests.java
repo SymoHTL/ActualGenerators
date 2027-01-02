@@ -71,6 +71,7 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.storage.StoreAddOnBlock;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -829,6 +830,7 @@ public final class MachineFrameworkTests {
             Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
             Map.entry("gui.actualgenerators.overview.channel.counts.tip", "two counts with no noun after them"),
             Map.entry("item.actualgenerators.config_card.pad.missing", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.crafting_add_on.missing", "a count with no noun after it"),
             Map.entry("item.actualgenerators.config_card.corner.too_big", "two counts, the second the server's limit"),
             Map.entry("gui.actualgenerators.pad_area.short", "two counts, the noun after the second"),
             Map.entry("gui.actualgenerators.pad_area.later", "a count with no noun after it"),
@@ -3777,6 +3779,11 @@ public final class MachineFrameworkTests {
             }
             helper.setBlock(spot, state);
             BlockEntity entity = helper.getBlockEntity(spot);
+            BlockPos store = entry.get() instanceof StoreAddOnBlock ? spot.east() : null;
+            if (store != null) {
+                // An add-on has a window in a store that stands, and in no other place.
+                StoreRigs.ofItselfAndThatAddOn(helper, store, spot);
+            }
             if (entity != null) {
                 before.accept(entity);
             }
@@ -3794,6 +3801,9 @@ public final class MachineFrameworkTests {
                 clicks += walk.in(entity, name);
             }
             helper.setBlock(spot, Blocks.AIR);
+            if (store != null) {
+                helper.setBlock(store, Blocks.AIR);
+            }
         }
 
         // A pad's window: a pad on a barrel, opened from above, the way a player opens it.

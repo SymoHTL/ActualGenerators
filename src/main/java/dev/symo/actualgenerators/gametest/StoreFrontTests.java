@@ -144,7 +144,7 @@ public final class StoreFrontTests {
                 .thenExecuteAfter(HEARD, () -> {
                     LogicPadTests.rightClick(helper, player, inside, false);
                     helper.assertValueEqual(player.getInventory().countItem(Items.IRON_INGOT), 64, "ingots the same click gives once the Depot is open");
-                    helper.assertValueEqual(crate.count(), 36L * 9, "nuggets' worth left in the Crate");
+                    helper.assertValueEqual(crate.count(), 36L, "ingots left in the Crate");
                 })
                 .thenSucceed();
     }

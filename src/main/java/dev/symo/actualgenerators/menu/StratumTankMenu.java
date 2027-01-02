@@ -22,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -217,14 +218,21 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_GAUGE) {
             sendSoon();
-            return formed() && moveFluidThroughCursor(player, machine.tank(), machine.tank());
+            return formed() && pour(player, machine.tank());
         }
         if (id >= BUTTON_FLUID && id < BUTTON_FLUID + MOST_FLUIDS) {
             FluidLayer fluid = fluidAt(id - BUTTON_FLUID);
             sendSoon();
-            return formed() && !fluid.isEmpty() && moveFluidThroughCursor(player, machine.tank().only(fluid.fluid()), machine.tank());
+            return formed() && !fluid.isEmpty() && pour(player, machine.tank().only(fluid.fluid()));
         }
         return super.clickMenuButton(player, id);
+    }
+
+    /** What a hand pours in and has no room stays in its container, whatever add-on there is. */
+    private boolean pour(Player player, IFluidHandler from) {
+        boolean[] moved = new boolean[1];
+        machine.byHand(() -> moved[0] = moveFluidThroughCursor(player, from, machine.tank()));
+        return moved[0];
     }
 
     /** Live view of the tank, read by the server and mirrored to the client each tick. */

@@ -1,18 +1,23 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
@@ -22,12 +27,17 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -76,6 +86,109 @@ public final class StoresOfBeforeTests {
                     .thenIdle(2);
         }
         sequence.thenSucceed();
+    }
+
+    /**
+     * A Depot of an older version had all forms of a metal in one Crate. Every piece of it comes out of its front again, without a
+     * Compression Add-on, with one that was put in, and with one that was put in and taken out.
+     */
+    @GameTest(template = "field", timeoutTicks = 600)
+    public static void anOldDepotGivesEveryPieceBackWithAndWithoutACompressionAddOn(GameTestHelper helper) {
+        List<CompoundTag> depots = new ArrayList<>();
+        files(helper).values().forEach(whole -> whole.getList(StandingStores.STORES, Tag.TAG_COMPOUND).forEach(one -> {
+            if (((CompoundTag) one).getString(StandingStores.CONTROLLER).endsWith(":depot")) {
+                depots.add((CompoundTag) one);
+            }
+        }));
+        helper.assertFalse(depots.isEmpty(), "the rig: no Depot of an older version");
+        var sequence = helper.startSequence();
+        for (CompoundTag one : depots) {
+            for (List<Boolean> steps : List.of(List.<Boolean>of(), List.of(true), List.of(true, false))) {
+                String when = " out of an old Depot with the add-on " + (steps.isEmpty() ? "never in it" : steps.size() == 1 ? "in it" : "in it and out of it again");
+                StoreRigs.Store[] rig = new StoreRigs.Store[1];
+                sequence.thenExecute(() -> rig[0] = StandingStores.stand(helper, one, new BlockPos(7, 1, 7))).thenIdle(LOOKED);
+                for (boolean in : steps) {
+                    sequence.thenExecute(() -> helper.setBlock(rig[0].addOnPos(StoreAddOn.COMPRESSION),
+                            in ? ModBlocks.STORE_ADD_ONS.get(StoreAddOn.COMPRESSION).get() : ModBlocks.MACHINE_CASING.get())).thenIdle(LOOKED);
+                }
+                sequence.thenExecute(() -> {
+                    DepotStock stock = rig[0].depot().stock();
+                    helper.assertValueEqual(stock.compresses(), steps.equals(List.of(true)), "the rig: whether it compresses," + when);
+                    Map<String, Long> out = new TreeMap<>();
+                    Map<Item, Integer> pieces = new LinkedHashMap<>();
+                    IItemHandler front = StoreTests.items(helper, rig[0].controllerPos(), Direction.NORTH);
+                    boolean more = true;
+                    while (more) {
+                        more = false;
+                        for (int slot = 0; slot < front.getSlots(); slot++) {
+                            ItemStack taken = front.extractItem(slot, Integer.MAX_VALUE, false);
+                            if (!taken.isEmpty()) {
+                                more = true;
+                                ItemFamily kind = ItemFamily.of(helper.getLevel(), taken);
+                                out.merge(BuiltInRegistries.ITEM.getKey(kind.forms().getFirst().getItem()).toString(), taken.getCount() * kind.unit(kind.formOf(taken)), Long::sum);
+                                pieces.merge(taken.getItem(), taken.getCount(), Integer::sum);
+                            }
+                        }
+                    }
+                    // With the add-on a door gives whole ingots: what is less than one comes out over the window, or through a Filter.
+                    for (DepotStock.Holding holding : List.copyOf(stock.holdings())) {
+                        ItemStack small = holding.family().forms().getFirst();
+                        int taken = holding.count() <= 0 ? 0 : stock.extract(holding, 0, Integer.MAX_VALUE, false);
+                        if (taken > 0) {
+                            ItemFamily kind = ItemFamily.of(helper.getLevel(), small);
+                            out.merge(BuiltInRegistries.ITEM.getKey(kind.forms().getFirst().getItem()).toString(), taken * kind.unit(kind.formOf(small)), Long::sum);
+                            pieces.merge(small.getItem(), taken, Integer::sum);
+                        }
+                    }
+                    Map<String, Long> held = new TreeMap<>();
+                    CompoundTag holds = one.getCompound(StandingStores.HOLDS);
+                    holds.getAllKeys().forEach(key -> held.put(key, holds.getLong(key)));
+                    helper.assertValueEqual(out, held, "everything," + when);
+                    helper.assertTrue(pieces.containsKey(Items.IRON_INGOT) && !pieces.containsKey(Items.IRON_BLOCK), "iron comes as ingots," + when + ": " + pieces);
+                    helper.assertValueEqual(pieces.getOrDefault(Items.IRON_NUGGET, 0), (int) (held.get("minecraft:iron_nugget") % 9),
+                            "nuggets that make no whole ingot," + when);
+                    helper.assertValueEqual(stock.emptyCrates(), stock.crateCount(), "empty Crates," + when);
+                    clear(helper, rig[0]);
+                }).thenIdle(2);
+            }
+        }
+        sequence.thenSucceed();
+    }
+
+    /** A tank and a Depot of this version with the add-ons each takes, written down and stood up again elsewhere: each works, and nothing is lost. */
+    @GameTest(template = "field", timeoutTicks = 200)
+    public static void aStoreStandsAgainWithItsAddOns(GameTestHelper helper) {
+        StoreRigs.Store tank = StoreRigs.tank(helper, new BlockPos(1, 1, 1), 5).with(StoreAddOn.VOID);
+        StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(8, 1, 1), 5).with(StoreAddOn.values());
+        depot.inside().forEach(crate -> StoreRigs.crate(helper, crate.immutable(), ItemStack.EMPTY, 0));
+        tank.lay(HatchKind.FLUID);
+        depot.lay(HatchKind.ITEM);
+        Map<StoreRigs.Store, Map<String, Long>> held = new LinkedHashMap<>();
+        helper.startSequence()
+                .thenExecuteAfter(LOOKED, () -> {
+                    tank.tank().tank().fill(new FluidStack(Fluids.LAVA, 12_345), IFluidHandler.FluidAction.EXECUTE);
+                    for (Item item : List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK, Items.DIRT)) {
+                        helper.assertValueEqual(depot.depot().stock().insert(new ItemStack(item), 100, false), 100, "the rig: " + item + " that went in");
+                    }
+                    depot.addOn(StoreAddOn.VOID).setKeep(777);
+                    depot.addOn(StoreAddOn.VOID).setAbove(true);
+                    ListTag written = StandingStores.written(helper, tank, depot);
+                    held.put(StandingStores.stand(helper, written.getCompound(0), new BlockPos(1, 1, 12)), StandingStores.holds(tank.tank()));
+                    held.put(StandingStores.stand(helper, written.getCompound(1), new BlockPos(8, 1, 12)), StandingStores.holds(depot.depot()));
+                })
+                .thenExecuteAfter(LOOKED, () -> held.forEach((rig, holds) -> {
+                    StoreBlockEntity store = rig.at(StoreBlockEntity.class);
+                    compare(helper, rig.controller() + " with add-ons that stands again holds", rig, holds);
+                    for (StoreAddOn kind : StoreAddOn.values()) {
+                        BlockPos at = store.acceptsAddOn(kind) ? helper.absolutePos(rig.addOnPos(kind)) : null;
+                        helper.assertValueEqual(String.valueOf(store.placeOf(kind)), String.valueOf(at), "where the " + kind + " Add-on works in " + rig.controller());
+                        helper.assertTrue(at == null || rig.addOn(kind).store() == store, "the " + kind + " Add-on of " + rig.controller() + " works for it");
+                    }
+                    if (rig.controller() == ModBlocks.DEPOT.get()) {
+                        helper.assertTrue(rig.addOn(StoreAddOn.VOID).isAbove() && rig.addOn(StoreAddOn.VOID).keep(store) == 777, "what the Void Add-on was set to");
+                    }
+                }))
+                .thenSucceed();
     }
 
     /**

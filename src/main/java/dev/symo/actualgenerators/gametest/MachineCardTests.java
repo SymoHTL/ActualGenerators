@@ -255,7 +255,7 @@ public final class MachineCardTests {
     }
 
     /** As a card comes out of a save. */
-    private static MachineConfigSnapshot reread(GameTestHelper helper, MachineConfigSnapshot card) {
+    static MachineConfigSnapshot reread(GameTestHelper helper, MachineConfigSnapshot card) {
         var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         return MachineConfigSnapshot.CODEC.encodeStart(ops, card).flatMap(tag -> MachineConfigSnapshot.CODEC.parse(ops, tag)).getOrThrow();
     }
@@ -902,6 +902,10 @@ public final class MachineCardTests {
                 }
             });
             give(player, ModItems.SPEED_UPGRADE.get(), carried);
+            MachineSurvey.Result found = open(helper, player, WALL.getFirst()).state().found();
+            player.closeContainer();
+            helper.assertValueEqual(found.back().stream().mapToInt(MachineSurvey.Back::count).sum(), carried < 2 ? 0 : 2,
+                    "upgrades the window says come back, with " + carried + " to pay with");
             MachineRun.now(player, onTheCard(player), next);
             helper.assertValueEqual(in(next, "speed").getCount(), Math.max(2, carried), "upgrades in a machine that had 2, with " + carried + " to pay with");
             helper.assertValueEqual(in(next, "speed").has(DataComponents.CUSTOM_NAME), carried < 2, "whether they are the old ones, with " + carried + " to pay with");

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": {
+      "tag": "c:chests/wooden"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "T": {
+      "item": "minecraft:crafting_table"
+    }
+  },
+  "pattern": [
+    " T ",
+    "SFS",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:crafting_add_on"
+  }
+}

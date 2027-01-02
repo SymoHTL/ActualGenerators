@@ -141,6 +141,7 @@ key CrystalChargerBlockEntity Needed
 key CrystalChargerBlockEntity Output
 key CrystalChargerBlockEntity Processing
 key CrystalChargerBlockEntity Started
+key DepotBlockEntity ShownAs
 key DrillingRigBlockEntity Bore
 key DrillingRigBlockEntity Depth
 key DrillingRigBlockEntity Maps
@@ -341,6 +342,11 @@ key SpawnerSiphonBlockEntity AverageDelay
 key SpawnerSiphonBlockEntity Rate
 key SpawnerSiphonBlockEntity SpawnCount
 key SpawnerSiphonBlockEntity SpawnerSide
+key StoreAddOnBlockEntity Above
+key StoreAddOnBlockEntity Filter
+key StoreAddOnBlockEntity Keep
+key StoreAddOnBlockEntity Store
+key StoreBlockEntity AddOnsAtWork
 key StoreBlockEntity Ring
 key StratumTankBlockEntity Fluids
 key TeslaArrayBlockEntity LastSignal

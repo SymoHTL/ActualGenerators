@@ -242,8 +242,8 @@ final class StatisticsTeller {
     /** The lists of the open page; and every line there is of it, whether or not anything of it moved in the picked time. */
     private List<List<Item>> lists(Ledger ledger, List<Item> lines) {
         return switch (page) {
-            case ITEMS -> block ? both(ledger, Subject.ITEMS_IN, Subject.ITEMS_OUT, lines) : one(ledger, Subject.ITEMS, lines);
-            case FLUIDS -> block ? both(ledger, Subject.FLUIDS_IN, Subject.FLUIDS_OUT, lines) : one(ledger, Subject.FLUIDS, lines);
+            case ITEMS -> block ? ofAStore(ledger, Subject.ITEMS_IN, Subject.ITEMS_OUT, Subject.ITEMS_VOIDED, lines) : one(ledger, Subject.ITEMS, lines);
+            case FLUIDS -> block ? ofAStore(ledger, Subject.FLUIDS_IN, Subject.FLUIDS_OUT, Subject.FLUIDS_VOIDED, lines) : one(ledger, Subject.FLUIDS, lines);
             case CHEMICALS -> one(ledger, Subject.CHEMICALS, lines);
             case ENERGY -> both(ledger, Subject.ENERGY_IN, Subject.ENERGY_OUT, lines);
             case PADS -> List.of(under(StatisticsMenu.ALL_PADS, ledger, Subject.PADS, StatisticsMenu.OTHERS_IN, lines), standingStill());
@@ -262,6 +262,20 @@ final class StatisticsTeller {
     private List<List<Item>> both(Ledger ledger, Subject<?> in, Subject<?> out, List<Item> lines) {
         return List.of(under(StatisticsMenu.TOTAL_IN, ledger, in, StatisticsMenu.OTHERS_IN, lines),
                 under(StatisticsMenu.TOTAL_OUT, ledger, out, StatisticsMenu.OTHERS_OUT, lines));
+    }
+
+    /** In and out, and under the second total what was destroyed on its way in, where any was. */
+    private List<List<Item>> ofAStore(Ledger ledger, Subject<?> in, Subject<?> out, Subject<?> voided, List<Item> lines) {
+        List<List<Item>> both = both(ledger, in, out, lines);
+        Book<?> book = ledger.written(voided);
+        if (book != null) {
+            Item destroyed = new Item(StatisticsMenu.DESTROYED, null, book.total(), book.total().sum(range, ledger.now()), -1);
+            lines.add(destroyed);
+            if (destroyed.amount() > 0) {
+                both.get(1).add(1, destroyed);
+            }
+        }
+        return both;
     }
 
     /** A list with the total of it at its head. */

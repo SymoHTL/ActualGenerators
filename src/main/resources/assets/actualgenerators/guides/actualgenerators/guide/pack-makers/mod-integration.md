@@ -32,7 +32,8 @@ The capabilities cannot report more than 2,147,483,647.
 - A [Stratum Tank](../storage/stratum-tank.md) or [Depot](../storage/depot.md) reports less than it holds. Inserting and
   extracting still work with exact amounts.
 
-Jade shows the exact energy and fluid amounts.
+Applied Energistics 2 and Refined Storage read the exact amounts at the front of a Stratum Tank or a Depot and at its
+output hatches. Jade shows the exact energy, fluid and item amounts.
 
 ## Autocrafting
 

@@ -11,7 +11,7 @@ item_ids:
   - actualgenerators:exotic_matter_storage_ring
 item_sections:
   types: [steel_storage_ring, tungsten_storage_ring, darmstadtium_storage_ring, exotic_matter_storage_ring]
-translated_from: "e3e42d67"
+translated_from: "7d76d1c4"
 ---
 
 # Speicherringe
@@ -80,5 +80,6 @@ Loch.
 
 ## Siehe auch
 
+- [Lager-Erweiterungen](add-ons.md)
 - [Lager](index.md)
 - [Größe ändern und abbauen](../multiblocks/resizing.md)

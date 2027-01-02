@@ -12,8 +12,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * The window of a hatch, a redstone hatch's included: the first tab beside it is the controller it works for, and
- * opens that one's window. The tab is there while a structure stands behind the hatch.
+ * The window of a hatch, a redstone hatch's and an add-on's included: the first tab beside it is the controller it works
+ * for, and opens that one's window. The tab is there while a structure stands behind it.
  */
 public interface HatchWindow {
     /** Past every button a machine's window has of its own. */
@@ -23,6 +23,11 @@ public interface HatchWindow {
 
     /** The controller's block as the server sees it; air while nothing stands. */
     Block controllerBlock();
+
+    /** Where the tab stands: beside the window, however wide that is. */
+    default MachineLayout.Box controllerTab() {
+        return CONTROLLER_TAB;
+    }
 
     default boolean formed() {
         return controllerBlock() != Blocks.AIR;

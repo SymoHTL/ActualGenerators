@@ -27,6 +27,7 @@ import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StoreAddOn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -108,7 +109,7 @@ public final class StoreDoorTests {
     /** The same for a Depot, whose output hatch shows iron as blocks when its Filter lets nothing else out. */
     @GameTest(template = FIELD)
     public static void aFilterMakesNoTwoDepotsOfOne(GameTestHelper helper) {
-        StoreRigs.Store rig = depot(helper, 2);
+        StoreRigs.Store rig = depot(helper, 2, StoreAddOn.COMPRESSION);
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     DepotStock stock = rig.depot().stock();
@@ -175,13 +176,13 @@ public final class StoreDoorTests {
     }
 
     /**
-     * A Depot and a Crate show iron as ingots alone, and its blocks and nuggets go in as well. A Keep of 64 on blocks found none in
-     * them, however many had gone in, and let 64 more in with every send. One pattern and the redstone reading count the same way.
+     * A Depot with a Compression Add-on shows iron as ingots alone, and its blocks and nuggets go in as well. A Keep of 64 on blocks found
+     * none in it, however many had gone in, and let 64 more in with every send. One pattern and the redstone reading count the same way.
      */
     @GameTest(template = FIELD)
     public static void aKeepCountsAMetalInWhicheverFormItComes(GameTestHelper helper) {
         int keep = 64;
-        StoreRigs.Store rig = depot(helper, 2);
+        StoreRigs.Store rig = depot(helper, 2, StoreAddOn.COMPRESSION);
         BlockPos alone = BESIDE.getFirst();
         CrateBlockEntity crate = StoreRigs.crate(helper, alone, ItemStack.EMPTY, 0);
         BlockPos front = rig.controllerPos().north();
@@ -213,14 +214,18 @@ public final class StoreDoorTests {
                             barrel.setItem(slot, form.copyWithCount(64));
                         }
                         for (Map.Entry<String, PadFace> door : doors.entrySet()) {
+                            boolean isACrate = door.getKey().equals("a Crate");
+                            if (isACrate && form != IRON) {
+                                continue;
+                            }
                             String what = " of " + form + " behind the pad on " + door.getKey();
                             for (int send = 0; send < 3; send++) {
                                 LinkTransfer.moveItems(out, Distribution.NEAREST_FIRST, StoreTests.items(helper, PUSHED_INTO, Direction.SOUTH),
                                         List.of(door.getValue()), ITEMS, 1_000);
                             }
                             DepotStock.Holding holding = held(helper, stock, form);
-                            long there = door.getKey().equals("a Crate") ? crate.count() : holding == null ? 0 : holding.count();
-                            helper.assertValueEqual(there / unit, (long) keep, "after three sends with a Keep of " + keep + ", how many" + what);
+                            long there = isACrate ? crate.count() : holding == null ? 0 : holding.count() / unit;
+                            helper.assertValueEqual(there, (long) keep, "after three sends with a Keep of " + keep + ", how many" + what);
                             IItemHandler items = door.getValue().targetItems();
                             helper.assertValueEqual(door.getValue().link(ITEMS, TransferKind.ITEM).acceptableCount(form, items), 0, "how many more a pattern may bring" + what);
                             door.getValue().filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.REDSTONE), StoreRigs.only(form));
@@ -361,7 +366,7 @@ public final class StoreDoorTests {
      */
     @GameTest(template = FIELD)
     public static void theSlotsOfADepotPromiseItsRoomOnce(GameTestHelper helper) {
-        StoreRigs.Store rig = depot(helper, 3);
+        StoreRigs.Store rig = depot(helper, 3, StoreAddOn.COMPRESSION);
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     DepotStock stock = rig.depot().stock();
@@ -709,10 +714,13 @@ public final class StoreDoorTests {
                 .thenSucceed();
     }
 
-    /** An ingot and its block lie in one Crate, so one Crate is good for a pattern of both. One set to hold fewer than nine ingots never holds the block. */
+    /**
+     * With a Compression Add-on an ingot and its block lie in one Crate, so one Crate is good for a pattern of both. One set to hold
+     * fewer than nine ingots never holds the block.
+     */
     @GameTest(template = FIELD)
     public static void aPatternOfOneThingInTwoFormsNeedsOneCrate(GameTestHelper helper) {
-        StoreRigs.Store rig = depot(helper, 1);
+        StoreRigs.Store rig = depot(helper, 1, StoreAddOn.COMPRESSION);
         List<ForeignInventories.DeepSlots> stands = BESIDE.stream()
                 .map(pos -> ForeignInventoryTests.behindAPad(helper, pos, new ForeignInventories.DeepSlots(1, 64, true))).toList();
         helper.startSequence()
@@ -794,7 +802,7 @@ public final class StoreDoorTests {
                         goes = Math.min(goes, System.nanoTime() - started);
                         helper.assertTrue(went, "eight of them have");
                         for (ItemStack thing : eight) {
-                            stock.extract(held(helper, stock, thing), ItemFamily.of(helper.getLevel(), thing).formOf(thing), 1, false);
+                            stock.take(thing, 1, false);
                         }
                         helper.assertValueEqual(stock.emptyCrates(), 8, "the rig: empty Crates with the eight out again");
                     }
@@ -810,7 +818,7 @@ public final class StoreDoorTests {
      */
     @GameTest(template = FIELD)
     public static void allOfAPatternSharesTheRoomOfADepot(GameTestHelper helper) {
-        StoreRigs.Store rig = depot(helper, 3);
+        StoreRigs.Store rig = depot(helper, 3, StoreAddOn.COMPRESSION);
         int each = (int) (DepotStock.itemsIn(3, null) / 3);
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
@@ -838,10 +846,10 @@ public final class StoreDoorTests {
     /** The parts go in one after the other as the pattern names them, and the room is asked about in that order, whichever part is planned first. */
     @GameTest(template = FIELD)
     public static void aPatternIsPlannedInTheOrderItGoesIn(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5).with(StoreAddOn.COMPRESSION);
         int each = (int) (DepotStock.itemsIn(2, null) / 2);
         crateOfIron(helper, rig.inside(0, 0, 0), each - 9);
-        crateOfIron(helper, rig.inside(1, 0, 0), each - 1);
+        crateOfIron(helper, rig.inside(1, 0, 0), each);
         rig.lay(HatchKind.ITEM);
         BlockPos front = rig.controllerPos().north();
         helper.startSequence()
@@ -850,9 +858,9 @@ public final class StoreDoorTests {
                     PadFace ingotsOnly = face(helper, front, Direction.SOUTH);
                     PadFace door = door(helper, TransferKind.ITEM, into(helper, rig), ingotsOnly);
                     ingotsOnly.filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), StoreRigs.only(Items.IRON_INGOT));
-                    helper.assertValueEqual(rig.depot().stock().insert(IRON, 64, true), 10, "the rig: ingots that have room in the two Crates");
+                    helper.assertValueEqual(rig.depot().stock().insert(IRON, 64, true), 9, "the rig: ingots that have room in the two Crates");
                     boolean went = pushes(door, IRON, IRON_BLOCK);
-                    helper.assertValueEqual(rig.depot().stock().items(), 2L * each - 10,
+                    helper.assertValueEqual(rig.depot().stock().items(), 2L * each - 9,
                             "ingots in a Depot where an ingot takes the room of the block that comes after it");
                     helper.assertTrue(!went, "a pattern whose block has no room once its ingot is in is refused");
                 })
@@ -882,7 +890,7 @@ public final class StoreDoorTests {
     /** What a store says would go in beside what is still to come is what does go in, one thing after the other. */
     @GameTest(template = FIELD)
     public static void aStoresTrialComesTrue(GameTestHelper helper) {
-        StoreRigs.Store rig = depot(helper, 4);
+        StoreRigs.Store rig = depot(helper, 4, StoreAddOn.COMPRESSION);
         RandomSource random = RandomSource.create(20261229);
         List<ItemStack> things = List.of(IRON, IRON_BLOCK, new ItemStack(Items.IRON_NUGGET), GOLD, new ItemStack(Items.GOLD_BLOCK), new ItemStack(Items.DIRT));
         List<FluidStack> fluids = List.of(new FluidStack(Fluids.WATER, 1), new FluidStack(Fluids.LAVA, 1), new FluidStack(ModFluids.CORIUM.get(), 1));
@@ -930,9 +938,9 @@ public final class StoreDoorTests {
 
     // ------------------------------------------------------------------ helpers
 
-    /** A Depot five blocks long with so many empty Crates in it and its two hatches. */
-    private static StoreRigs.Store depot(GameTestHelper helper, int crates) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+    /** A Depot five blocks long with so many empty Crates in it, its two hatches and these add-ons. */
+    private static StoreRigs.Store depot(GameTestHelper helper, int crates, StoreAddOn... addOns) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5).with(addOns);
         for (int crate = 0; crate < crates; crate++) {
             StoreRigs.crate(helper, rig.inside(crate % 3, 0, crate / 3), ItemStack.EMPTY, 0);
         }
@@ -976,7 +984,7 @@ public final class StoreDoorTests {
 
     /** What a Depot has of a thing; null for none. */
     private static DepotStock.@Nullable Holding held(GameTestHelper helper, DepotStock stock, ItemStack thing) {
-        return stock.holding(ItemFamily.of(helper.getLevel(), thing));
+        return stock.holdingOf(thing);
     }
 
     /** A pad that hands a pattern on to a store, and on another channel to the two blocks of {@link #BESIDE}. */

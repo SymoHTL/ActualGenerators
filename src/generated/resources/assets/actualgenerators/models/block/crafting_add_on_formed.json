@@ -1,0 +1,31 @@
+{
+  "joins": [
+    "polymer_decking",
+    "refractory_bricks",
+    "extreme_temperature_casing",
+    "pressure_casing",
+    "beam_magnet"
+  ],
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "door": "actualgenerators:block/crafting_add_on_formed",
+    "frame": "actualgenerators:block/machine_casing_formed",
+    "frame_beam_magnet": "actualgenerators:block/beam_magnet_formed",
+    "frame_beam_magnet_end": "actualgenerators:block/beam_magnet_top_formed",
+    "frame_extreme_temperature_casing": "actualgenerators:block/extreme_temperature_casing_formed",
+    "frame_polymer_decking": "actualgenerators:block/polymer_decking_formed",
+    "frame_pressure_casing": "actualgenerators:block/pressure_casing_formed",
+    "frame_pressure_casing_end": "actualgenerators:block/pressure_casing_top_formed",
+    "frame_refractory_bricks": "actualgenerators:block/refractory_bricks_formed",
+    "panel": "actualgenerators:block/machine_casing_panel",
+    "panel_beam_magnet": "actualgenerators:block/beam_magnet_panel",
+    "panel_beam_magnet_end": "actualgenerators:block/beam_magnet_top_panel",
+    "panel_extreme_temperature_casing": "actualgenerators:block/extreme_temperature_casing_panel",
+    "panel_polymer_decking": "actualgenerators:block/polymer_decking_panel",
+    "panel_pressure_casing": "actualgenerators:block/pressure_casing_panel",
+    "panel_pressure_casing_end": "actualgenerators:block/pressure_casing_top_panel",
+    "panel_refractory_bricks": "actualgenerators:block/refractory_bricks_panel",
+    "particle": "actualgenerators:block/crafting_add_on"
+  },
+  "wall": "machine_casing"
+}

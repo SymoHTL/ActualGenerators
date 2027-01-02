@@ -55,6 +55,9 @@ public final class Subject<K> {
     public static final Subject<ItemStack> ITEMS_OUT = ofItems();
     public static final Subject<FluidStack> FLUIDS_IN = ofFluids();
     public static final Subject<FluidStack> FLUIDS_OUT = ofFluids();
+    /** What came into a store and was destroyed: it is in neither of the two above. */
+    public static final Subject<ItemStack> ITEMS_VOIDED = ofItems();
+    public static final Subject<FluidStack> FLUIDS_VOIDED = ofFluids();
     /** FE, and on a network whose block it came from or went to. */
     public static final Subject<Place> ENERGY_IN = ofPlaces();
     public static final Subject<Place> ENERGY_OUT = ofPlaces();

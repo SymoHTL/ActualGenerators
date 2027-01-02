@@ -58,6 +58,8 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     private @Nullable Book.Line<FluidStack> lastIn;
     @NotSaved("statistics are never saved")
     private @Nullable Book.Line<FluidStack> lastOut;
+    @NotSaved("statistics are never saved")
+    private @Nullable Book.Line<FluidStack> lastVoided;
 
     @NotSaved("looked at again by the first validation after a load")
     private boolean hasGlass;
@@ -70,6 +72,7 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
         super(ModBlockEntities.STRATUM_TANK.get(), pos, state, () -> 0L,
                 () -> ServerConfig.valueOr(ServerConfig.TANK_MAX_SIZE, 9));
         tank.isOverOnce(this::isRemoved);
+        tank.destroys(this::surplus, this::voided);
     }
 
     @Override
@@ -80,6 +83,17 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     @Override
     protected HatchKind keeps() {
         return HatchKind.FLUID;
+    }
+
+    @Override
+    public boolean acceptsAddOn(StoreAddOn kind) {
+        return kind == StoreAddOn.VOID;
+    }
+
+    /** What one block inside adds to it. */
+    @Override
+    public long startsToKeep() {
+        return (long) ServerConfig.valueOr(ServerConfig.TANK_BUCKETS_PER_BLOCK, 256) * MB_PER_BUCKET;
     }
 
     // ------------------------------------------------------------------ the fluids
@@ -128,6 +142,14 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
             lastOut = ledger.book(Subject.FLUIDS_OUT).add(lastOut, fluid, -1, -(long) amount);
         }
         ledger.holds(held());
+    }
+
+    /** So much of a fluid came in and was destroyed. */
+    private void voided(FluidStack fluid, int amount) {
+        Ledger ledger = counting().open(this);
+        if (ledger != null) {
+            lastVoided = ledger.book(Subject.FLUIDS_VOIDED).add(lastVoided, fluid, -1, amount);
+        }
     }
 
     @Override

@@ -30,6 +30,7 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IRecipesGui;
@@ -128,6 +129,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         bay(registration, dev.symo.actualgenerators.client.LogicPadScreen.class);
         bay(registration, dev.symo.actualgenerators.client.FilterScreen.class);
         bay(registration, dev.symo.actualgenerators.client.GearScreen.class);
+        bay(registration, dev.symo.actualgenerators.client.AddOnScreen.class);
     }
 
     private static <T extends AbstractContainerScreen<?>> void bay(
@@ -162,11 +164,11 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
             @Override
             public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
                     IClickableIngredientFactory builder, T gui, double mouseX, double mouseY) {
-                if (!(gui instanceof dev.symo.actualgenerators.client.StoreScreen<?> store) || store.isCovered()) {
+                if (!(gui instanceof dev.symo.actualgenerators.client.ShowsItems window) || window.isCovered()) {
                     return Optional.empty();
                 }
-                ItemStack shown = store.itemAt(mouseX, mouseY);
-                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(store.areaAt(mouseX, mouseY));
+                ItemStack shown = window.itemAt(mouseX, mouseY);
+                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(window.areaAt(mouseX, mouseY));
             }
 
             /** The arrow of a machine with pages opens them, as in the game's own furnace; under the resize popover it lies below Rebuild. */
@@ -200,6 +202,12 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
             recipes.show(List.of(focuses.createFocus(RecipeIngredientRole.CATALYST, VanillaTypes.ITEM_STACK, stack),
                     focuses.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, stack)));
         }
+    }
+
+    /** The "+" on a crafting page marks the ingredients in a Depot's grid. */
+    @Override
+    public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        registration.addRecipeTransferHandler(new GridTransfer(registration.getTransferHelper()), RecipeTypes.CRAFTING);
     }
 
     @Override

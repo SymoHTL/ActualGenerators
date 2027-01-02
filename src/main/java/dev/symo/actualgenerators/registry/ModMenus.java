@@ -5,7 +5,9 @@ import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
 import dev.symo.actualgenerators.menu.ContainmentCellMenu;
+import dev.symo.actualgenerators.menu.CompressionAddOnMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
+import dev.symo.actualgenerators.menu.CraftingAddOnMenu;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.CrystalChargerMenu;
 import dev.symo.actualgenerators.menu.DepotMenu;
@@ -37,6 +39,7 @@ import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.menu.VoidAddOnMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
@@ -114,6 +117,15 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<DepotMenu>> DEPOT =
             MENUS.register("depot", () -> IMenuTypeExtension.create(DepotMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<CompressionAddOnMenu>> COMPRESSION_ADD_ON =
+            MENUS.register("compression_add_on", () -> IMenuTypeExtension.create(CompressionAddOnMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<VoidAddOnMenu>> VOID_ADD_ON =
+            MENUS.register("void_add_on", () -> IMenuTypeExtension.create(VoidAddOnMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<CraftingAddOnMenu>> CRAFTING_ADD_ON =
+            MENUS.register("crafting_add_on", () -> IMenuTypeExtension.create(CraftingAddOnMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<EnergyInjectorMenu>> ENERGY_INJECTOR =
             MENUS.register("energy_injector",

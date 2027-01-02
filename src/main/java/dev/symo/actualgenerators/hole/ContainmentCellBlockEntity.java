@@ -167,7 +167,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
     /** Each hatch is where it came: another one in its place would be one somebody has taken apart. */
     @Override
     protected boolean isWallAt(BlockPos min, BlockPos max, BlockPos pos, BlockState state) {
-        return state.is(CellShape.block(middlePos(), facing(getBlockState()), pos).getBlock());
+        return CellShape.isEdge(middlePos(), facing(getBlockState()), pos, state);
     }
 
     @Override
@@ -445,7 +445,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
         watchThePower(now);
         mass.fade(1);
         pull(level);
-        mass.feed(HoleGrip.eatWhatTouches(level, null, middle(), TOUCHES) + takeFromHatches());
+        mass.feed(HoleGrip.eatWhatTouches(level, null, middle(), TOUCHES).all() + takeFromHatches());
         if (mass.isTooSmall()) {
             BlackHoles.ended(level, middle(), HoleEventPayload.Kind.FADED);
             mass = null;
@@ -473,10 +473,8 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
         powerBefore = stored;
     }
 
+    /** Whatever is in them, and however large the hole is: to stop in time is the player's work, and the window says so. */
     private int takeFromHatches() {
-        if (mass == null || mass.size() >= ServerConfig.valueOr(ServerConfig.CELL_FED_UP_TO, 80.0)) {
-            return 0;
-        }
         int slot = inputItems().find(stack -> !HoleFare.isSpared(stack));
         return slot < 0 ? 0 : inputItems().extractItem(slot, ServerConfig.valueOr(ServerConfig.CELL_FED_PER_TICK, 1), false).getCount();
     }

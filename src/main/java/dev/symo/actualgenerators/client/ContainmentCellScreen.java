@@ -30,6 +30,7 @@ public class ContainmentCellScreen extends MultiblockScreen<ContainmentCellMenu>
         return List.of(ContainmentCellMenu.sizeLine(menu.holeTenths()),
                 Component.translatable("gui.actualgenerators.black_hole.size.hint",
                                 Numbers.trimmed(ServerConfig.valueOr(ServerConfig.CELL_BREAKS_ABOVE, 90.0), 1))
-                        .withStyle(ChatFormatting.GRAY));
+                        .withStyle(ChatFormatting.GRAY),
+                Component.translatable("gui.actualgenerators.containment_cell.feeding.hint").withStyle(ChatFormatting.GRAY));
     }
 }

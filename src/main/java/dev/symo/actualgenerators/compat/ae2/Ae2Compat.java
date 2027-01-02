@@ -11,7 +11,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 /**
  * Applied Energistics 2, when it is installed: a pad is a crafting machine to a pattern provider
  * ({@link PadCraftingMachine}), a pad on an ME Interface works on the whole ME system ({@link MeSystems}), and a Config Card is
- * linked to one ({@link MeCardLinks}). Loaded only behind {@code ModList.isLoaded("ae2")}, so nothing of
+ * linked to one ({@link MeCardLinks}). A Storage Bus is told of a store of ours in longs ({@link StoreInLongs}). Loaded only behind {@code ModList.isLoaded("ae2")}, so nothing of
  * AE2 is touched without it; the gate is {@code ./gradlew runGameTestServer -Pbare}.
  */
 public final class Ae2Compat {
@@ -33,5 +33,10 @@ public final class Ae2Compat {
             PadFace pad = side == null ? null : padBlock.face(side);
             return pad == null ? null : new PadCraftingMachine(pad);
         }));
+        Doors.ask("ae2", () -> {
+            event.registerBlockEntity(AECapabilities.ME_STORAGE, ModBlockEntities.HATCH.get(), StoreInLongs::at);
+            event.registerBlockEntity(AECapabilities.ME_STORAGE, ModBlockEntities.DEPOT.get(), StoreInLongs::at);
+            event.registerBlockEntity(AECapabilities.ME_STORAGE, ModBlockEntities.STRATUM_TANK.get(), StoreInLongs::at);
+        });
     }
 }

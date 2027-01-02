@@ -94,6 +94,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CRATE.get());
                         output.accept(ModItems.FLUX_GLASS.get());
                         ModItems.STORAGE_RINGS.values().forEach(ring -> output.accept(ring.get()));
+                        ModItems.STORE_ADD_ONS.values().forEach(addOn -> output.accept(addOn.get()));
                         output.accept(ModItems.CRYSTAL_CHARGER.get());
                         for (var crystal : ModItems.fluxCrystals()) {
                             output.accept(crystal.get());

@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * The window of a Containment Cell: how large its black hole is, in the gauge and in a line, the signal its hatches give for that, how long
- * its power lasts with none coming, and below, as everywhere, what is wrong.
+ * its power lasts with none coming, that the hatches never stop feeding it, and below, as everywhere, what is wrong.
  */
 public class ContainmentCellMenu extends MultiblockControllerMenu<ContainmentCellBlockEntity> {
     /** In tenths of a per cent; nought for no hole at all. */
@@ -65,6 +65,11 @@ public class ContainmentCellMenu extends MultiblockControllerMenu<ContainmentCel
         return Component.translatable("gui.actualgenerators.black_hole.signal", Numbers.grouped(signal));
     }
 
+    /** What a player has to know before a pipe is put to a hatch: nothing ends the feeding but the supply. */
+    public static Component feedingLine() {
+        return Component.translatable("gui.actualgenerators.containment_cell.feeding").withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.WAITS)));
+    }
+
     @Override
     public List<Component> readoutLines() {
         if (holeTenths() <= 0) {
@@ -73,7 +78,8 @@ public class ContainmentCellMenu extends MultiblockControllerMenu<ContainmentCel
         return List.of(
                 sizeLine(holeTenths()),
                 signalLine(signal()),
-                Component.translatable("gui.actualgenerators.containment_cell.lasts", timeLeft(ticksLeft())));
+                Component.translatable("gui.actualgenerators.containment_cell.lasts", timeLeft(ticksLeft())),
+                feedingLine());
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */

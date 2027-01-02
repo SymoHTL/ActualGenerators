@@ -33,6 +33,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -46,8 +47,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -491,6 +496,67 @@ public final class ContainmentCellTests {
         sequence.thenExecute(() -> place.clear(level)).thenSucceed();
     }
 
+    /** A building with a cell in it, turned or mirrored by whatever copies buildings, has a cell that holds. */
+    @GameTest(template = EMPTY, timeoutTicks = 1000, batch = "cell_copied")
+    public static void aCopyOfACellHoldsHoweverItIsTurned(GameTestHelper helper) {
+        Place model = Place.at(helper, -81_000, -82_000);
+        Place copy = Place.at(helper, -81_000, -82_100);
+        ServerLevel level = helper.getLevel();
+        StructureTemplate building = new StructureTemplate();
+        HoleRigs.close(helper, model, 42, FRONT);
+        GameTestSequence sequence = helper.startSequence().thenExecuteAfter(HoleRigs.CLOSED, () -> {
+            helper.assertTrue(HoleRigs.cell(level, model, FRONT).holdsOne(), "the rig: a cell to copy");
+            building.fillFromWorld(level, CellShape.min(model.middle()), new BlockPos(CellShape.SIZE, CellShape.SIZE, CellShape.SIZE), false, null);
+            model.clear(level);
+        });
+        for (Mirror mirror : Mirror.values()) {
+            for (Rotation rotation : Rotation.values()) {
+                String how = mirror + " " + rotation;
+                Direction front = rotation.rotate(mirror.mirror(FRONT));
+                sequence.thenExecute(() -> {
+                    BlockPos corner = building.getZeroPositionWithTransform(CellShape.min(copy.middle()), mirror, rotation);
+                    building.placeInWorld(level, corner, corner, new StructurePlaceSettings().setMirror(mirror).setRotation(rotation), RandomSource.create(1), Block.UPDATE_CLIENTS);
+                }).thenExecuteAfter(25, () -> {
+                    ContainmentCellBlockEntity cell = HoleRigs.cell(level, copy, front);
+                    helper.assertTrue(cell.isFormed() && cell.holdsOne(), how + ": the copy stands " + cell.isFormed() + " and has a hole " + cell.holdsOne());
+                    helper.assertTrue(Math.abs(cell.mass().size() - 42) < 0.1, how + ": its hole is " + cell.mass().size() + " large");
+                    BlockPos min = CellShape.min(copy.middle());
+                    BlockPos.betweenClosed(min, min.offset(CellShape.SIZE - 1, CellShape.SIZE - 1, CellShape.SIZE - 1)).forEach(pos -> {
+                        level.removeBlockEntity(pos);
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), HoleRigs.QUIETLY);
+                    });
+                }).thenIdle(2);
+            }
+        }
+        sequence.thenExecute(() -> copy.clear(level)).thenSucceed();
+    }
+
+    /** A card from a hatch that hears the signal, or says what a cell has no word for, leaves the hatches of a cell at the size of its hole. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "cell_card")
+    public static void aCardDoesNotSilenceTheHatchesOfACell(GameTestHelper helper) {
+        Place place = Place.at(helper, -81_000, -82_200);
+        ServerLevel level = helper.getLevel();
+        HoleRigs.close(helper, place, 50, FRONT);
+        helper.startSequence().thenExecuteAfter(HoleRigs.CLOSED, () -> {
+            BlockPos beside = place.middle().offset(6, 0, 0);
+            level.setBlockAndUpdate(beside, ModBlocks.REDSTONE_HATCH.get().defaultBlockState());
+            HatchBlockEntity model = (HatchBlockEntity) level.getBlockEntity(beside);
+            HatchBlockEntity hatch = (HatchBlockEntity) level.getBlockEntity(CellShape.signal(place.middle(), Direction.EAST));
+            helper.assertTrue(hatch.controller() instanceof ContainmentCellBlockEntity, "the rig: the hatch is a cell's");
+            int refused = 0;
+            for (HatchSignal signal : HatchSignal.values()) {
+                hatch.setMode(HatchSignal.SIZE);
+                model.setMode(signal);
+                MachineConfigSnapshot.copyOf(model).applyTo(hatch);
+                boolean has = ModBlocks.CONTAINMENT_CELL.get().says(signal);
+                refused += has ? 0 : 1;
+                helper.assertValueEqual(hatch.mode(), has ? signal : HatchSignal.SIZE, "what a hatch of the cell says under a card with " + signal);
+            }
+            helper.assertTrue(refused > 0, "the rig: signals a cell never gives, " + refused);
+            place.clear(level);
+        }).thenSucceed();
+    }
+
     /**
      * The hole in it shrank away: the cell stands empty, and comes off as the one item it was, by a Wrench and by losing any block, with the
      * name it had and no word of a charge on it, and its hatches with it. One that holds a hole a Wrench leaves alone.
@@ -724,32 +790,45 @@ public final class ContainmentCellTests {
                 .thenSucceed();
     }
 
-    /** Four fifths is as far as a hatch feeds it, whatever is in the hatch, and its own matter stays where it is. */
-    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "cell_fed")
-    public static void aHatchFeedsAHoleNoFurtherThanFourFifths(GameTestHelper helper) {
-        Place place = Place.at(helper, -81_000, -81_400);
+    /** A hatch that is never empty feeds the hole until the field breaks: nothing stops it on the way, and the window says so. Its own matter stays where it is. */
+    @GameTest(template = EMPTY, timeoutTicks = 500, batch = "cell_fed")
+    public static void aHatchFeedsAHoleUntilItBreaksOut(GameTestHelper helper) {
+        Place place = Place.at(helper, -81_000, -82_300);
         ServerLevel level = helper.getLevel();
         HoleRigs.close(helper, place, 79.5, FRONT);
         BlockPos items = CellShape.food(place.middle(), Direction.NORTH);
+        Runnable pipe = () -> {
+            IItemHandler slots = level.getCapability(Capabilities.ItemHandler.BLOCK, items, Direction.NORTH);
+            if (slots != null) {
+                ItemHandlerHelper.insertItem(slots, new ItemStack(Items.DIRT, 64), false);
+            }
+        };
         helper.startSequence()
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
                     IItemHandler slots = level.getCapability(Capabilities.ItemHandler.BLOCK, items, Direction.NORTH);
                     ItemHandlerHelper.insertItem(slots, new ItemStack(ModItems.EXOTIC_MATTER.get(), 3), false);
-                    ItemHandlerHelper.insertItem(slots, new ItemStack(Items.DIRT, 64), false);
                 })
-                .thenExecuteAfter(100, () -> {
-                    double size = HoleRigs.cell(level, place, FRONT).mass().size();
-                    helper.assertTrue(size > 79.97 && size < 80.03, "fed out of a hatch it is " + size);
+                .thenExecuteFor(100, pipe)
+                .thenExecute(() -> {
+                    ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
+                    double size = cell.mass().size();
+                    helper.assertTrue(size > 81.3 && size < 81.6, "fed out of a hatch for 100 ticks it is " + size);
                     IItemHandler slots = level.getCapability(Capabilities.ItemHandler.BLOCK, items, Direction.NORTH);
                     int matter = 0;
-                    int dirt = 0;
                     for (int slot = 0; slot < slots.getSlots(); slot++) {
-                        ItemStack there = slots.getStackInSlot(slot);
-                        matter += there.is(ModItems.EXOTIC_MATTER.get()) ? there.getCount() : 0;
-                        dirt += there.is(Items.DIRT) ? there.getCount() : 0;
+                        matter += slots.getStackInSlot(slot).is(ModItems.EXOTIC_MATTER.get()) ? slots.getStackInSlot(slot).getCount() : 0;
                     }
                     helper.assertValueEqual(matter, 3, "Exotic Matter left in the hatch");
-                    helper.assertTrue(dirt > 20 && dirt < 64, "dirt left in the hatch: " + dirt);
+                    cell.mass().resize(89.9);
+                })
+                .thenExecuteFor(150, pipe)
+                .thenExecute(() -> {
+                    ContainmentCellBlockEntity cell = HoleRigs.cell(level, place, FRONT);
+                    helper.assertTrue(cell.holdsOne() && cell.halt() == Halt.TOO_LARGE && cell.mass().size() > 92, "still fed it is " + cell.mass().size() + " and says " + cell.halt());
+                })
+                .thenExecuteFor(70, pipe)
+                .thenExecute(() -> {
+                    helper.assertTrue(BlackHoles.nearest(level, place.middle().getCenter(), 1) instanceof BlackHoleEntity, "fed on and on it is still held");
                     place.clear(level);
                 })
                 .thenSucceed();
