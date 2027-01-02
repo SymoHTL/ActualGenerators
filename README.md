@@ -28,7 +28,7 @@ You can play the mod on its own. Every item has a recipe, and the mod does not r
 | Mod loader | NeoForge 21.1.236 or later |
 | Recommended | GuideME (in-game guide), JEI (recipes), Jade (block information) |
 
-The game text is available in English and German.
+The game text and the in-game guide are available in English and German.
 
 ## Learn More
 

@@ -19,9 +19,8 @@ public final class HoleLook {
     /** How large the ball is seen, in radii of the ball: light that passes closer falls in. The plain form is as large, or it jumped where one gives way to the other. */
     private static final float SHADOW = 2.6F;
     /** In a cell the disc ends this far from the middle, in blocks: short of the force field. */
-    private static final double WITHIN_THE_CELL = 1.46;
+    private static final double WITHIN_THE_CELL = 2.42;
     private static final double DISC_LOOSE = 9;
-    private static final double DISC_AT_MOST = 11;
 
     private static final int ROUND = 48;
     private static final int BALL_HIGH = 12;
@@ -37,7 +36,7 @@ public final class HoleLook {
 
     /** Where the disc ends, in radii of the ball. */
     public static double disc(double radius, boolean loose) {
-        return loose ? DISC_LOOSE : Math.min(WITHIN_THE_CELL / Math.max(radius, 0.01), DISC_AT_MOST);
+        return loose ? DISC_LOOSE : Math.min(WITHIN_THE_CELL / Math.max(radius, 0.01), DISC_LOOSE);
     }
 
     /** How far from the middle it still bends the light, in blocks. */

@@ -160,7 +160,7 @@ public final class SlingshotTests {
         mass.resize(size);
         mass.splitAt(SPLITS);
         double speed = PebbleFlight.speed(drawn);
-        double turned = turned(speed, mass.radius(hole.isLoose()), passes * mass.radius(hole.isLoose()));
+        double turned = turned(speed, mass.radius(), passes * mass.radius());
         ShotPebble pebble = new ShotPebble(level, shooter, new ItemStack(ModItems.COMPOUND_PEBBLE.get()), speed, false);
         pebble.shootFrom(hole.middle().add(-FROM, 0, 0), way(speed, turned));
         int before = exotic(level, hole);
@@ -229,13 +229,13 @@ public final class SlingshotTests {
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
                     Hole hole = HoleRigs.cell(level, place, FRONT);
                     for (Vec3 from : new Vec3[] {new Vec3(0, 6, 0), new Vec3(0.6, 5, 0), new Vec3(-3, 4, 1), new Vec3(-5, 0, 0), new Vec3(-4, -1.2, 0), new Vec3(2.4, -1.4, 2.4)}) {
-                        hole.mass().resize(60);
-                        // Wide enough that whatever passes near splits, so the one thing that counts is where it was going.
-                        hole.mass().splitAt(2.9);
                         double speed = PebbleFlight.speed(1);
                         Vec3 to = from.scale(-1);
                         Vec3 beside = to.cross(Math.abs(to.y) > Math.abs(to.x) ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
-                        for (double off = 0.3; off < 1; off += 0.02) {
+                        for (double off = 0.3; off < 3; off += 0.02) {
+                            hole.mass().resize(60);
+                            // Wide enough that whatever passes near splits, so the one thing that counts is where it was going.
+                            hole.mass().splitAt(2.9);
                             double before = hole.mass().size();
                             ShotPebble pebble = new ShotPebble(level, shooter, new ItemStack(ModItems.COMPOUND_PEBBLE.get()), speed, true);
                             pebble.shootFrom(hole.middle().add(from), to.add(beside.scale(off)).normalize().scale(speed));
@@ -296,7 +296,7 @@ public final class SlingshotTests {
         helper.startSequence()
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
                     Hole hole = HoleRigs.cell(level, place, FRONT);
-                    double radius = hole.mass().radius(false);
+                    double radius = hole.mass().radius();
                     for (double passes : new double[] {SPLITS, 1.5}) {
                         hole.mass().resize(30);
                         hole.mass().splitAt(SPLITS);
@@ -432,7 +432,7 @@ public final class SlingshotTests {
         helper.startSequence()
                 .thenExecuteAfter(HoleRigs.CLOSED, () -> {
                     Hole hole = HoleRigs.cell(level, place, FRONT);
-                    double radius = hole.mass().radius(false);
+                    double radius = hole.mass().radius();
                     Vec3 way = way(1, turned(1, radius, SPLITS * radius));
                     for (int saved = 1; saved < 16; saved++) {
                         hole.mass().resize(30);

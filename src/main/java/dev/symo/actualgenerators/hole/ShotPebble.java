@@ -136,7 +136,7 @@ public class ShotPebble extends Projectile implements ItemSupplier {
             if (hole == null) {
                 to = at.add(way);
             } else {
-                PebbleFlight.Step step = flight.step(at.subtract(hole.middle()), way, hole.mass().radius(hole.isLoose()), 1.0 / parts);
+                PebbleFlight.Step step = flight.step(at.subtract(hole.middle()), way, hole.mass().radius(), 1.0 / parts);
                 to = step.at().add(hole.middle());
                 way = step.way();
                 goes = step.goes();
@@ -172,7 +172,7 @@ public class ShotPebble extends Projectile implements ItemSupplier {
 
     /** Whether it splits where it was as near as it gets. A client never knows, and is told when it did. */
     private boolean splits(Hole hole) {
-        return !level().isClientSide && getItem().is(ModItems.COMPOUND_PEBBLE.get()) && hole.mass().splitsAt(flight.nearest() / hole.mass().radius(hole.isLoose()), random);
+        return !level().isClientSide && getItem().is(ModItems.COMPOUND_PEBBLE.get()) && hole.mass().splitsAt(flight.nearest() / hole.mass().radius(), random);
     }
 
     /** A pebble, or one half of it. */
@@ -225,7 +225,7 @@ public class ShotPebble extends Projectile implements ItemSupplier {
             if (falling == null) {
                 falling = new HoleLook.Falling(middle().subtract(hole.middle()).toVector3f());
             }
-            goesOn = falling.tick(hole.mass().radius(hole.isLoose())) && ++fell < FALLS_AT_MOST;
+            goesOn = falling.tick(hole.mass().radius()) && ++fell < FALLS_AT_MOST;
             putAt(hole.middle().add(new Vec3(falling.at(1))));
             setDeltaMovement(Vec3.ZERO);
         }

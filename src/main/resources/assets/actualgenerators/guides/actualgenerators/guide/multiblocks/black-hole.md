@@ -13,7 +13,7 @@ before you create one.
 
 1. Create a black hole in the largest [Particle Collider](particle-collider.md).
 2. Use a [Containment Cell](containment-cell.md) on the black hole.
-3. Shoot pebbles at it to make [Exotic Matter](../materials/exotic-matter.md).
+3. Shoot Compound Pebbles closely past it to make [Exotic Matter](../materials/exotic-matter.md).
 
 Build the collider far away from your base. The black hole appears in the detector and destroys the blocks around it.
 

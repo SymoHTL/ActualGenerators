@@ -64,7 +64,7 @@ It does not pick up items that lie on the ground.
 A tree is cut if its lowest log is in the area. The Harvester removes the leaves too. A tree uses as much energy as one
 crop.
 
-**Keep wooden buildings away from the leaves.** The Harvester may cut logs of the same wood that touch them.
+**Keep wooden buildings away from the leaves.** The Harvester may also cut logs of the same wood that touch the leaves.
 
 It does not cut huge fungi in the Nether.
 

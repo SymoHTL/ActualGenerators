@@ -138,9 +138,9 @@ public final class HoleMass {
 
     // ------------------------------------------------------------------ what is seen of it
 
-    /** The black ball's radius in blocks. In a cell it is held together and smaller. */
-    public double radius(boolean loose) {
-        return loose ? 0.25 + 0.0032 * size : 0.10 + 0.0011 * size;
+    /** The black ball's radius in blocks, the same whether it is loose or in a cell: the largest is seen 1.48 blocks out, and a cell has room for 1.5. */
+    public double radius() {
+        return 0.25 + 0.0032 * size;
     }
 
     // ------------------------------------------------------------------ persistence

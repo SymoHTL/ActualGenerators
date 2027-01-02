@@ -32,7 +32,7 @@ Each entry can have its own options. Some of them are behind the **More** button
 | **Amount** | Limits how much of it the pad sends at once |
 | **Slots** | The entry applies only to these slots of the block, such as `1-9, 12` |
 | **Enchanted** | Matches only enchanted or only unenchanted items |
-| **Durability** | Matches only items with this much durability left, in percent |
+| **Durability** | Matches only items whose remaining durability, in percent, is between these two values |
 | **NBT** | The item must have the same data, such as its enchantments or its custom name |
 
 **Data** shows the data of the item. You can edit it there.

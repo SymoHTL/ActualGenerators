@@ -13,7 +13,7 @@ A Harvester harvests and replants a field. This setup sends the crops to a chest
 You need:
 
 - a <ItemLink id="harvester" />
-- a <ItemLink id="logic_pad" /> for the Harvester, the chest and the generator
+- 3 <ItemLink id="logic_pad" />s: for the Harvester, the chest and the generator
 - an <ItemLink id="energy_injector" /> with power
 - a <ItemLink id="linking_tool" />
 

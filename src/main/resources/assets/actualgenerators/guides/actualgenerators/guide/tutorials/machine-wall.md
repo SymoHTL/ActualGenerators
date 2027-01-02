@@ -53,7 +53,8 @@ sets up at most <Number of="logic_pads.cardMachines" unit="machines" />.
   a [linked storage system](../tools/config-card.md).
 - **You get back:** Upgrades that were in the machines before.
 
-If you do not have enough upgrades, all machines still get the settings. The machines closest to you get the upgrades first.
+If you do not have enough upgrades, all machines still get the settings. The machine you clicked gets its upgrades
+first, then the machines closest to it.
 
 ## Troubleshooting
 

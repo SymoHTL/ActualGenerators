@@ -18,7 +18,7 @@ A batch that is already running finishes at its old speed.
 
 ## Energy
 
-| Speed | Energy for each collision |
+| Speed | Energy use |
 |---|---|
 | <Number of="particle_collider.topBeam[0]" unit="TeV" /> | <Number of="energy_tiers.energyPerTick[4]" unit="FE/t" /> |
 | <Number of="particle_collider.topBeam[1]" unit="TeV" /> | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[1] / particle_collider.topBeam[0]" unit="FE/t" /> |

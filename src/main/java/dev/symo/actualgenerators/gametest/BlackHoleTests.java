@@ -523,14 +523,16 @@ public final class BlackHoleTests {
         HoleMass mass = HoleMass.born();
         for (int size = 5; size <= 100; size += 5) {
             mass.resize(size);
-            float radius = (float) mass.radius(false);
-            double[] widest = new double[1];
+            float radius = (float) mass.radius();
+            double[] widest = new double[2];
             HoleLook.flatDisc((x, y, z, red, green, blue, alpha) -> widest[0] = Math.max(widest[0], Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)))),
                     radius, HoleLook.disc(radius, false), 0);
-            helper.assertTrue(widest[0] > 0.5 && widest[0] < 1.5, "the disc of a hole of " + size + " % goes " + widest[0] + " blocks out, and the force field is at 1.5");
+            helper.assertTrue(widest[0] > 1.5 && widest[0] < 2.5, "the disc of a hole of " + size + " % goes " + widest[0] + " blocks out, and the force field is at 2.5");
+            HoleLook.ball((x, y, z, red, green, blue, alpha) -> widest[1] = Math.max(widest[1], Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)))), radius);
+            helper.assertTrue(widest[1] < 1.5, "the ball of a hole of " + size + " % goes " + widest[1] + " blocks out, and the base is at 1.5");
             helper.assertTrue(HoleLook.bends(radius, HoleLook.disc(radius, false)) > widest[0], "the picture of a hole of " + size + " % ends before its disc does");
         }
-        double ball = mass.radius(true);
+        double ball = mass.radius();
         for (Vector3f from : List.of(new Vector3f(11, 0, 0), new Vector3f(0, 11, 0), new Vector3f(0, -11, 0), new Vector3f(3, 1, -2), new Vector3f(0, 0, 0), new Vector3f(-6, -6, 6))) {
             HoleLook.Falling way = new HoleLook.Falling(from);
             int ticks = 0;

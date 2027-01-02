@@ -14,7 +14,7 @@ You need:
 
 - a monster spawner
 - an <ItemLink id="arc_pylon" /> and an <ItemLink id="iron_tier_upgrade" />
-- a <ItemLink id="logic_pad" /> for the Arc Pylon, the chest and the generator
+- 3 <ItemLink id="logic_pad" />s: for the Arc Pylon, the chest and the generator
 - an <ItemLink id="energy_injector" /> with power
 - a <ItemLink id="linking_tool" />
 

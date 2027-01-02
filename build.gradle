@@ -1818,7 +1818,7 @@ tasks.named('check') { dependsOn checkPicturesKnowWhoLooks }
 // items is datagen's item models, since every item we register gets one.
 def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') {
     def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
-    def pages = fileTree("src/main/resources/${guide}") { include '**/*.md' }
+    def pages = fileTree("src/main/resources/${guide}") { include '**/*.md'; exclude '_*/**' }
     def models = fileTree('src/generated/resources/assets/actualgenerators/models/item') { include '*.json' }
     def written = file("src/generated/resources/${guide}")
     inputs.files(pages, models)
@@ -1887,7 +1887,9 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
         def items = itemModels.files.collect { it.name - '.json' } as Set
         def blocks = blockStates.files.collect { it.name - '.json' } as Set
         def top = pages.dir.canonicalFile.toPath()
-        def called = { File file -> top.relativize(file.canonicalFile.toPath()).toString().replace('\\', '/') }
+        def shown = { File file -> top.relativize(file.canonicalFile.toPath()).toString().replace('\\', '/') }
+        // A page of another language stands in _de_de/ and goes by the name of the English one: its links lead to the pages of its own language.
+        def called = { File file -> shown(file).replaceFirst('^_[a-z]+_[a-z]+/', '') }
         def names = pages.files.collect { called(it) } as Set
         def drawn = pictures.files.collect { called(it) } as Set
         def wrong = []
@@ -1897,7 +1899,7 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
             def parts = text.startsWith('---') ? text.split('---', 3) : ['', '', text]
             def front = parts[1]
             def body = parts[2]
-            def page_ = called(page)
+            def page_ = shown(page)
             def at = { int offset -> "${page_}:${(parts[0] + '---' + front + '---' + body.substring(0, offset)).count('\n') + 1}" }
             (front =~ /actualgenerators:([a-z0-9_]+)/).each {
                 if (!items.contains(it[1])) wrong << "${page_}: the front matter names actualgenerators:${it[1]}, which is no item of ours"
@@ -1915,8 +1917,8 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
             }
             // A page is read beside the game: what does not fit on one is a page of its own. Tables and tags are not counted.
             def prose = body.replaceAll(/(?s)<(GameScene|Multiblock)\b.*?<\/\1>|<[^>]+>/, '').readLines().findAll { !it.startsWith('|') }
-            def words = prose.collect { (it =~ /[A-Za-z]{2,}/).count }.sum() as int
-            def room = page_.startsWith('pack-makers/') ? 400 : 300
+            def words = prose.collect { (it =~ /\p{L}{2,}/).count }.sum() as int
+            def room = called(page).startsWith('pack-makers/') ? 400 : 300
             if (words > room) wrong << "${page_}: ${words} words, and a page has room for ${room}: give a part of it a page of its own"
             def open = []
             def tag = body =~ /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][A-Za-z0-9:]*(?:=(?:"[^"]*"|\{[^}]*\}))?)*)\s*(\/?)>/
@@ -1978,6 +1980,110 @@ def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
 }
 tasks.named('check') { dependsOn checkTheGuidePagesParse }
 
+// A page of the guide in another language says what the English page says now. Nobody who changes an English page sees the other
+// one, and a guide that gives last month's number in German is worse than none. Every translated page names the English text it was
+// written from (translated_from in its front matter, a checksum), and this is red until somebody has read it again and run
+// ./gradlew stampTranslatedPages. What a translator must not change is compared piece by piece: the tags with all that is no text,
+// the links, the pictures, the headings and the rows of the tables. And a word in bold that is a word of our windows is there in the
+// translation as the window says it in that language.
+def translatedPages = { File guide, Closure seen ->
+    def languages = (guide.listFiles() ?: []).findAll { it.isDirectory() && it.name ==~ /_[a-z]+_[a-z]+/ }
+    languages.each { folder ->
+        def pages = []
+        folder.eachFileRecurse(groovy.io.FileType.FILES) { if (it.name.endsWith('.md')) pages << it }
+        pages.sort().each { page ->
+            def name = folder.toPath().relativize(page.toPath()).toString().replace('\\', '/')
+            seen(folder, name, page, new File(guide, name))
+        }
+    }
+    return languages
+}
+def sumOfPage = { File page ->
+    def sum = new java.util.zip.CRC32()
+    sum.update(page.getText('UTF-8').replace('\r', '').getBytes('UTF-8'))
+    return String.format('%08x', sum.value)
+}
+def checkTranslatedPagesFollowTheEnglish = tasks.register('checkTranslatedPagesFollowTheEnglish') {
+    def guide = file('src/main/resources/assets/actualgenerators/guides/actualgenerators/guide')
+    def texts = file('src/generated/resources/assets/actualgenerators/lang')
+    def originals = fileTree(guide) { include '**/*.md'; exclude '_*/**' }
+    inputs.files(fileTree(guide) { include '**/*.md' }, fileTree(texts))
+    doLast {
+        def wrong = []
+        def english = originals.files
+        def top = guide.toPath()
+        def names = english.collect { top.relativize(it.toPath()).toString().replace('\\', '/') } as Set
+        def read = { String language -> new groovy.json.JsonSlurper().parse(new File(texts, "${language}.json"), 'UTF-8') }
+        def windows = read('en_us')
+        // "Area: %s" and "Area · edges up to %s" are named by what stands before the mark: **Area**.
+        def named = { String line -> line.split(/:| ·/, 2)[0] }
+        def body = { File page -> page.getText('UTF-8').replace('\r', '').split('---\n', 3).last() }
+        // What stays the same in every language, in the order it stands in the page.
+        def bones = { String text ->
+            def found = []
+            def piece = text =~ /(?m)<\/?[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z:]+=(?:"[^"]*"|\{[^}]*\}))*\s*\/?>|\]\([^)]+\)|^#+ |^\|/
+            while (piece.find()) found << piece.group().replaceAll(/ (label|text|unit)="[^"]*"/, '').replaceAll(/\s+/, ' ')
+            return found
+        }
+        def bold = { String text -> (text =~ /\*\*([^*]+)\*\*/).collect { it[1].replaceAll(/\s+/, ' ') } }
+        def have = [:].withDefault { [] as Set }
+        def compared = 0
+        def languages = translatedPages(guide) { folder, name, page, original ->
+            have[folder.name] << name
+            if (!original.isFile()) {
+                wrong << "${folder.name}/${name}: there is no English page of this name"
+                return
+            }
+            compared++
+            def front = page.getText('UTF-8').replace('\r', '').split('---\n', 3)[1]
+            def stamp = (front =~ /(?m)^translated_from: "([0-9a-f]{8})"$/).collect { it[1] }
+            if (stamp != [sumOfPage(original)]) {
+                wrong << "${folder.name}/${name}: the English page has changed since this was translated"
+            }
+            def mine = bones(body(page))
+            def theirs = bones(body(original))
+            def at = (0..<Math.max(mine.size(), theirs.size())).find { it >= mine.size() || it >= theirs.size() || mine[it] != theirs[it] }
+            if (at != null) {
+                wrong << "${folder.name}/${name}: piece ${at + 1} is ${at < mine.size() ? mine[at].trim() : 'missing'}, and in English ${at < theirs.size() ? theirs[at].trim() : 'there is none'}"
+            }
+            def words = read(folder.name.substring(1))
+            def here = bold(body(page))
+            bold(body(original)).each { word ->
+                def said = windows.findAll { it.value == word || named(it.value) == word }
+                        .collect { it.value == word ? words[it.key] : named(words[it.key]) } as Set
+                if (!said.isEmpty() && !here.any { said.contains(it) }) {
+                    wrong << "${folder.name}/${name}: **${word}** is ${said.collect { '**' + it + '**' }.join(' or ')} in the windows of this language, and the page has none of them"
+                }
+            }
+        }
+        languages.each { folder ->
+            (names - have[folder.name]).sort().each { wrong << "${folder.name}/${it}: not translated yet" }
+        }
+        if (english.isEmpty() || languages.isEmpty()) {
+            throw new GradleException("checkTranslatedPagesFollowTheEnglish: ${english.size()} English pages and ${languages.size()} languages found; nothing was checked")
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkTranslatedPagesFollowTheEnglish: translate these again and run ./gradlew stampTranslatedPages:\n  " + wrong.join('\n  '))
+        }
+        logger.lifecycle("checkTranslatedPagesFollowTheEnglish: ${compared} pages in ${languages.collect { it.name.substring(1) }.join(', ')} say what the ${english.size()} English ones say")
+    }
+}
+tasks.named('check') { dependsOn checkTranslatedPagesFollowTheEnglish }
+
+// To be run after the translated pages have been read beside the English ones, never to make the check above quiet.
+tasks.register('stampTranslatedPages') {
+    def guide = file('src/main/resources/assets/actualgenerators/guides/actualgenerators/guide')
+    doLast {
+        translatedPages(guide) { folder, name, page, original ->
+            if (original.isFile()) {
+                def text = page.getText('UTF-8')
+                def now = text.replaceFirst(/(?m)^translated_from: "[0-9a-f]*"/, "translated_from: \"${sumOfPage(original)}\"")
+                if (now != text) page.setText(now, 'UTF-8')
+            }
+        }
+    }
+}
+
 // What the window calls a thing is what the guide, the README, the changelog and every line of
 // the lang file call it, the same across the whole mod. Reading alone does not hold that: after a
 // read that called it done, the guide still said "lot" for a batch in three places and for a send
@@ -2034,7 +2140,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
                 // The key of a line of a language is nobody's word.
                 def line = file == german || file == lang ? text.replaceFirst(/^\s*"[^"]*"\s*:\s*/, '')
                         : file in config ? (text =~ /"[^"]* [^"]*"/).collect { it }.join(' ') : text
-                (file == german ? retiredInGerman : retired).each { word ->
+                (file == german || file.path.contains('_de_de') ? retiredInGerman : retired).each { word ->
                     def matcher = line =~ word[0]
                     while (matcher.find()) {
                         def from = Math.max(0, matcher.start() - 30)

@@ -36,7 +36,7 @@ If you rotate the machine with a [Wrench](../tools/wrench.md), the side settings
 With **Auto-output** on, the machine pushes its products into the blocks at its output sides. With **Auto-input** on,
 it pulls from the blocks at its input sides. No hopper or pipe is needed.
 
-Both are off on most new machines. Items, fluids and energy have their own switches.
+Both are off at first on most machines. Items, fluids and energy have their own switches.
 
 For example, turn on Auto-output in the energy tab of a generator. It then powers every machine that touches it.
 

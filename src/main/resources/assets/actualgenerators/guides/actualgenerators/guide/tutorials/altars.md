@@ -47,7 +47,7 @@ You need:
 3. Open the pad on the middle block and set its **Priority** to 1.
 4. In the pattern, put the item for the middle block first.
 
-**Do not skip Keep 1.** Without it, one pedestal can receive several items.
+**Always set Keep to 1.** Otherwise one pedestal can receive several items.
 
 If you have several altars, each one needs its own channel.
 

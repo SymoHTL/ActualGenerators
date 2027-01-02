@@ -52,7 +52,7 @@ Sludge. Thermal Brine comes from a <ItemLink id="geothermal_tap" />. This recipe
 ## Corium
 
 The Chemical Reactor turns 1 bucket of Thermal Sludge into 1 bucket of Corium. Corium is a fluid that is
-hotter than lava. No recipe uses it yet.
+hotter than lava. The Growth Chamber needs it for [Lonsdaleite](lonsdaleite.md).
 
 **Do not step into Corium.** It deals <Number of="corium.damagePerHit" unit="damage" /> per hit, while lava deals 4. It also
 destroys items that fall into it. Fire Resistance protects you.

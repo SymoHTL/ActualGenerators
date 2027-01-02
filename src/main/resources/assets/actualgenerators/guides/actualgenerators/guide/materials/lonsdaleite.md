@@ -51,7 +51,7 @@ The [Growth Chamber](../multiblocks/growth-chamber.md) grows 1 Lonsdaleite from 
 
 The [Particle Collider](../multiblocks/particle-collider.md) duplicates Nether Stars and Echo Shards.
 
-Every size of the Growth Chamber can do this. The Corium must fit into the fluid hatches, so use a
+You can grow Lonsdaleite in a Growth Chamber of any size. The Corium must fit into the fluid hatches, so use a
 <ItemLink id="gold_fluid_input_hatch" /> or a better one.
 
 ## Uses

@@ -67,7 +67,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
     private static final String KEY_STRAIN = "Strain";
 
     /** How near to its middle something in the cell has to get to be eaten, in blocks. */
-    private static final double TOUCHES = 0.6;
+    private static final double TOUCHES = 1.2;
     private static final int TOLD_EVERY = 10;
     /** A change of the size that a client is told of, in per cent. */
     private static final double TOLD_OF = 0.05;
@@ -275,16 +275,21 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
         return Mth.lerp(partialTick, radiusBefore, radius);
     }
 
-    /** What is inside of the field. */
-    public AABB inside() {
-        return AABB.ofSize(middle(), CellShape.SIZE - 2, CellShape.SIZE - 2, CellShape.SIZE - 2);
+    /**
+     * Where the hole pulls: all that is over the base, out to the outer faces of the field. What is thrown in can come to rest in the
+     * field itself, which is a block deep.
+     */
+    private AABB pulledFrom() {
+        double half = CellShape.SIZE / 2.0;
+        Vec3 middle = middle();
+        return new AABB(middle.x - half, middle.y - half + 1, middle.z - half, middle.x + half, middle.y + half, middle.z + half).deflate(0.01);
     }
 
     /** On a client, once a tick: the ball glides, and what both sides move is pulled there too. */
     @Override
     public void clientTick() {
         radiusBefore = radius;
-        radius += (mass().radius(false) - radius) * 0.08;
+        radius += (mass().radius() - radius) * 0.08;
         if (level != null) {
             pull(level);
         }
@@ -292,7 +297,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
 
     private void pull(Level level) {
         double faster = ServerConfig.valueOr(ServerConfig.HOLE_PULL, 0.15);
-        HoleGrip.pull(level, null, middle(), inside(), far -> faster);
+        HoleGrip.pull(level, null, middle(), pulledFrom(), far -> faster);
     }
 
     /** It is closed round this hole, and charged. The item it came out of has a name where somebody gave it one, and will have it again. */
@@ -553,7 +558,7 @@ public class ContainmentCellBlockEntity extends MultiblockControllerBlockEntity 
     @Override
     public void onLoad() {
         super.onLoad();
-        radius = mass().radius(false);
+        radius = mass().radius();
         radiusBefore = radius;
         if (mass != null && level != null) {
             BlackHoles.isThere(level, this);

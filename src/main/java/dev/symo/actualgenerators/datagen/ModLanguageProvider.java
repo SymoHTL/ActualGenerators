@@ -1468,7 +1468,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.held.paused", "paused");
         add("gui.actualgenerators.link.held.paused.hint", "Click the Pause tab on the right to resume");
         add("gui.actualgenerators.link.held.no_signal", "waits");
-        add("gui.actualgenerators.link.held.no_signal.hint", "It reads the signal at its block · Or use its Redstone button");
+        add("gui.actualgenerators.link.held.no_signal.hint", "The pad itself needs the signal · Or change its Redstone button");
         add("gui.actualgenerators.link.noun.item", "items");
         add("gui.actualgenerators.link.noun.fluid", "fluids");
         add("gui.actualgenerators.link.noun.chemical", "chemicals");

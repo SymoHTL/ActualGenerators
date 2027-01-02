@@ -641,6 +641,38 @@ public final class ContainmentCellTests {
                 .thenSucceed();
     }
 
+    /** Wherever in a cell something comes to rest, in the field's own layer too, the hole gets it. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cell_eats")
+    public static void whateverLiesInACellIsEaten(GameTestHelper helper) {
+        Place place = Place.at(helper, -81_000, -81_400);
+        ServerLevel level = helper.getLevel();
+        HoleRigs.close(helper, place, 30, FRONT);
+        Vec3 floor = place.middle().getCenter().subtract(0, 1.5, 0);
+        double[] size = new double[1];
+        List<ItemEntity> lie = new ArrayList<>();
+        helper.startSequence()
+                .thenExecuteAfter(HoleRigs.CLOSED, () -> {
+                    size[0] = HoleRigs.cell(level, place, FRONT).mass().size();
+                    double[] across = {-2.37, -1.6, -0.8, 0, 0.8, 1.6, 2.37};
+                    for (double x : across) {
+                        for (double z : across) {
+                            ItemEntity item = new ItemEntity(level, floor.x + x, floor.y, floor.z + z, new ItemStack(Items.COBBLESTONE), 0, 0, 0);
+                            level.addFreshEntity(item);
+                            lie.add(item);
+                        }
+                    }
+                })
+                .thenExecuteAfter(40, () -> {
+                    for (ItemEntity item : lie) {
+                        helper.assertTrue(item.isRemoved(), "a stone still lies in the cell after 40 ticks, " + item.position().subtract(floor) + " from the middle of its floor");
+                    }
+                    double grown = HoleRigs.cell(level, place, FRONT).mass().size() - size[0];
+                    helper.assertTrue(Math.abs(grown - 49 * 0.02) < 0.01, "49 stones made it larger by " + grown);
+                    place.clear(level);
+                })
+                .thenSucceed();
+    }
+
     /** Four fifths is as far as a hatch feeds it, whatever is in the hatch, and its own matter stays where it is. */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "cell_fed")
     public static void aHatchFeedsAHoleNoFurtherThanFourFifths(GameTestHelper helper) {

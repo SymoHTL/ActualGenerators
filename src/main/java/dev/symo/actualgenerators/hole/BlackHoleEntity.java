@@ -259,7 +259,7 @@ public class BlackHoleEntity extends Entity implements Hole, AreaWatch.Watcher {
     @Override
     public void tick() {
         radiusBefore = radius;
-        radius += (mass.radius(true) - radius) * 0.1;
+        radius += (mass.radius() - radius) * 0.1;
         pull();
         if (!(level() instanceof ServerLevel level)) {
             return;
@@ -471,7 +471,7 @@ public class BlackHoleEntity extends Entity implements Hole, AreaWatch.Watcher {
     public void onAddedToLevel() {
         super.onAddedToLevel();
         middle = BlockPos.containing(middle());
-        radius = mass.radius(true);
+        radius = mass.radius();
         radiusBefore = radius;
         BlackHoles.isThere(level(), this);
     }

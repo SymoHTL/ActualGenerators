@@ -612,7 +612,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.held.paused", "Pause");
         add("gui.actualgenerators.link.held.paused.hint", "Klick auf den Pause-Reiter rechts, damit es weiterläuft");
         add("gui.actualgenerators.link.held.no_signal", "wartet");
-        add("gui.actualgenerators.link.held.no_signal.hint", "Es zählt das Signal am Block des Pads · Oder stell den Redstone-Knopf um");
+        add("gui.actualgenerators.link.held.no_signal.hint", "Das Pad selbst braucht das Signal · Oder stell den Redstone-Knopf um");
         add("gui.actualgenerators.link.noun.item", "Items");
         add("gui.actualgenerators.link.noun.fluid", "Fluide");
         add("gui.actualgenerators.link.noun.chemical", "Chemikalien");
