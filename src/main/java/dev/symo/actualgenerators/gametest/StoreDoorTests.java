@@ -160,7 +160,7 @@ public final class StoreDoorTests {
                     PadChannel out = face(helper, PUSHED_INTO.south()).link(ITEMS, TransferKind.ITEM);
                     out.setPush(true);
                     int over = 1_000;
-                    ItemStack refused = LinkTransfer.pushItems(out, null, Distribution.NEAREST_FIRST, IRON.copyWithCount((int) DepotStock.itemsIn(1) + over), both, ITEMS, true, null);
+                    ItemStack refused = LinkTransfer.pushItems(out, null, Distribution.NEAREST_FIRST, IRON.copyWithCount((int) DepotStock.itemsIn(1, null) + over), both, ITEMS, true, null);
                     helper.assertValueEqual(refused.getCount(), over, "ingots a push into two hatches of one Depot is told will not fit");
 
                     // Two at a time, one for each pad: what both of them hold is known before either is full.
@@ -811,7 +811,7 @@ public final class StoreDoorTests {
     @GameTest(template = FIELD)
     public static void allOfAPatternSharesTheRoomOfADepot(GameTestHelper helper) {
         StoreRigs.Store rig = depot(helper, 3);
-        int each = (int) (DepotStock.itemsIn(3) / 3);
+        int each = (int) (DepotStock.itemsIn(3, null) / 3);
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     DepotStock stock = rig.depot().stock();
@@ -839,7 +839,7 @@ public final class StoreDoorTests {
     @GameTest(template = FIELD)
     public static void aPatternIsPlannedInTheOrderItGoesIn(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
-        int each = (int) (DepotStock.itemsIn(2) / 2);
+        int each = (int) (DepotStock.itemsIn(2, null) / 2);
         crateOfIron(helper, rig.inside(0, 0, 0), each - 9);
         crateOfIron(helper, rig.inside(1, 0, 0), each - 1);
         rig.lay(HatchKind.ITEM);

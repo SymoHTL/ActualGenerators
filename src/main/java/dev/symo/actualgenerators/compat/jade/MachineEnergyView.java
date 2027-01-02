@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.compat.jade;
 
+import dev.symo.actualgenerators.storage.StorageRing;
 import java.util.List;
 
 import dev.symo.actualgenerators.ActualGenerators;
@@ -50,7 +51,13 @@ public final class MachineEnergyView
 
     @Override
     public List<ClientViewGroup<EnergyView>> getClientGroups(Accessor<?> accessor, List<ViewGroup<CompoundTag>> groups) {
-        return ClientViewGroup.map(groups, tag -> EnergyView.read(tag, "FE"), (group, client) -> {
+        return ClientViewGroup.map(groups, tag -> {
+            EnergyView view = EnergyView.read(tag, "FE");
+            if (view != null && tag.getLong("Capacity") == Long.MAX_VALUE) {
+                view.max = StorageRing.tooMuch().getString();
+            }
+            return view;
+        }, (group, client) -> {
         });
     }
 }

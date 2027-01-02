@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -251,7 +252,13 @@ public final class DamagedSaveTests {
         } else if (entity instanceof MultiblockControllerBlockEntity) {
             saved.putLongArray("HalfDown", places);
             saved.putLongArray("LastFloor", places);
+            if (entity instanceof StoreBlockEntity) {
+                saved.putString("Ring", "steel");
+            }
             if (entity instanceof FluxVaultBlockEntity) {
+                saved.putLong("Sealed", 1_000);
+                saved.putString("SealedFrom", "tungsten");
+                saved.putString("StoodWith", "steel");
                 saved.putLongArray("Opened", new long[]{at.offset(-1, 0, -1).asLong(), at.offset(1, 2, 1).asLong()});
             }
         }

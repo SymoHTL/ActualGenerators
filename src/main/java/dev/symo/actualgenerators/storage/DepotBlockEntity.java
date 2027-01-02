@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -12,10 +14,12 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,8 +36,8 @@ import java.util.function.Consumer;
  */
 public class DepotBlockEntity extends StoreBlockEntity {
     /** Finds nothing once this controller is gone: the Crates are counted by the one that stands there now. */
-    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksMissing, () -> isRemoved() ? null : getLevel(), this::stockChanged,
-            () -> counting().open(this));
+    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksMissing, () -> isRemoved() ? null : getLevel(), this::ringFactor,
+            this::stockChanged, () -> counting().open(this));
     /** Goes up with every change: what a window compares to know that its list is old. */
     @dev.symo.actualgenerators.machine.NotSaved("a counter for open windows: starts again with the world")
     private int changes;
@@ -45,7 +49,13 @@ public class DepotBlockEntity extends StoreBlockEntity {
 
     @Override
     public Block shellCasing() {
-        return ModBlocks.POLYMER_DECKING.get();
+        return ModBlocks.MACHINE_CASING.get();
+    }
+
+    /** Decking does as well, in any mix: it is what every Depot was built of before, and what a later one may look like. */
+    @Override
+    protected List<Block> casings() {
+        return List.of(ModBlocks.MACHINE_CASING.get(), ModBlocks.POLYMER_DECKING.get());
     }
 
     @Override
@@ -59,6 +69,17 @@ public class DepotBlockEntity extends StoreBlockEntity {
     }
 
     // ------------------------------------------------------------------ the crates
+
+    @Override
+    public List<Room> roomFor(int inside, @Nullable StorageRing ring) {
+        long items = DepotStock.itemsIn(inside, ring);
+        ItemStack crate = new ItemStack(ModBlocks.CRATE.get());
+        return List.of(items >= DepotStock.MOST_ITEMS
+                ? new Room(crate, StorageRing.tooMuch(), Component.translatable(Counted.key("gui.actualgenerators.depot.would_hold.too_much", inside),
+                        Numbers.grouped(inside), StorageRing.tooMuch()))
+                : new Room(crate, Component.translatable("jei.actualgenerators.calculator.items", Numbers.scaled(items)),
+                        Component.translatable(Counted.key("gui.actualgenerators.depot.would_hold", inside), Numbers.grouped(inside), Numbers.scaled(items))));
+    }
 
     public DepotStock stock() {
         return stock;

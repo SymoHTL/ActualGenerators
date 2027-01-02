@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
 import com.google.common.math.LongMath;
-import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.StoreItems;
 import dev.symo.actualgenerators.stats.Book;
@@ -21,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.DoubleSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -39,9 +39,9 @@ import java.util.function.Supplier;
  * when the recipes are reloaded. A kind whose last item is gone keeps its slots until the next
  * tick, so whoever is walking the slots does not have them move under it.
  *
- * <p>The more Crates it counts, the more each of them holds: twice with every {@code cratesPerDoubling}
- * ({@link #together}). The factor is worked out when they are counted and told to every one of them. A
- * Crate that holds more than that leaves it room for, since others went, keeps it.
+ * <p>The more Crates it counts, the more each of them holds ({@link StoreBlockEntity#together}), and the ring round its
+ * walls makes that many times as much. The factor is worked out when they are counted and told to every one of them. A
+ * Crate that holds more than that leaves it room for, since others or the ring went, keeps it.
  */
 public final class DepotStock implements StoreItems {
     /** One kind and the Crates it is in; {@code count} in its smallest form, over all of them. */
@@ -50,7 +50,7 @@ public final class DepotStock implements StoreItems {
         private final List<CrateBlockEntity> crates = new ArrayList<>();
         private final ItemStack[] shown;
         private long count;
-        /** What lies in its Crates beyond what they have room for now, in the smallest form: some went, or a config got smaller. */
+        /** What lies in its Crates beyond what they have room for now, in the smallest form: some or the ring went, or a config got smaller. */
         @NotSaved("worked out with the factor")
         private long over;
         /**
@@ -101,11 +101,26 @@ public final class DepotStock implements StoreItems {
                 over = LongMath.saturatedAdd(over, Math.max(0, crate.count() - capacity));
             }
         }
+
+        /** Takes from one of its Crates, and counts what lay over in it down: a walk over hundreds of them for every stack is none. */
+        private int takeFrom(CrateBlockEntity crate, int form, int amount, double factor) {
+            if (over == 0) {
+                return crate.extract(form, amount, false);
+            }
+            long capacity = CrateBlockEntity.capacityFor(family, factor);
+            long before = Math.max(0, crate.count() - capacity);
+            int taken = crate.extract(form, amount, false);
+            if (over < Long.MAX_VALUE) {
+                over -= before - Math.max(0, crate.count() - capacity);
+            }
+            return taken;
+        }
     }
 
     private final Consumer<Consumer<CrateBlockEntity>> inside;
     private final LongSupplier chunksMissing;
     private final Supplier<@Nullable Level> level;
+    private final DoubleSupplier ring;
     private final Runnable onChanged;
     private final Supplier<@Nullable Ledger> ledger;
 
@@ -121,8 +136,9 @@ public final class DepotStock implements StoreItems {
     /** The Crates that make it as dense as it is: those counted, and while a chunk of it is away those there were before. */
     @NotSaved("counted again by the first look at the inside")
     private int standing;
+    /** The config's two numbers and the ring's that a Crate's room was worked out with. */
     @NotSaved("worked out again by the first look at the inside")
-    private long measuredBy;
+    private final double[] measuredBy = new double[3];
     @NotSaved("worked out again by the first look at the inside")
     private double factor = 1;
     @NotSaved("counted again by the first look at the inside")
@@ -137,11 +153,12 @@ public final class DepotStock implements StoreItems {
     private long askedAt = -1;
 
     /** {@code inside} hands every Crate that stands in the Depot, in a chunk that is there, to whoever asks. */
-    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksMissing, Supplier<@Nullable Level> level, Runnable onChanged,
-               Supplier<@Nullable Ledger> ledger) {
+    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksMissing, Supplier<@Nullable Level> level, DoubleSupplier ring,
+               Runnable onChanged, Supplier<@Nullable Ledger> ledger) {
         this.inside = inside;
         this.chunksMissing = chunksMissing;
         this.level = level;
+        this.ring = ring;
         this.onChanged = onChanged;
         this.ledger = ledger;
     }
@@ -165,8 +182,8 @@ public final class DepotStock implements StoreItems {
                 countedWithout = missing;
                 forget();
             }
-            if (recipes != null && measuredBy != measures()) {
-                // The config was read again.
+            if (measuresAnew() && recipes != null) {
+                // The config was read again, or the ring is another one.
                 tellTheCrates();
             }
         }
@@ -198,29 +215,33 @@ public final class DepotStock implements StoreItems {
         holding.crates.add(crate);
     }
 
-    private static int perDoubling() {
-        return ServerConfig.valueOr(ServerConfig.DEPOT_CRATES_PER_DOUBLING, 50);
+    /** Reads what a Crate's room comes from; whether any of it is another number than the last time. */
+    private boolean measuresAnew() {
+        double items = CrateBlockEntity.itemsFor(1, Integer.MAX_VALUE);
+        double largest = StoreBlockEntity.sizeFactor(1);
+        double round = ring.getAsDouble();
+        if (items == measuredBy[0] && largest == measuredBy[1] && round == measuredBy[2]) {
+            return false;
+        }
+        measuredBy[0] = items;
+        measuredBy[1] = largest;
+        measuredBy[2] = round;
+        return true;
     }
 
-    /** The config's two numbers a Crate's room comes from, in one. */
-    private static long measures() {
-        return CrateBlockEntity.itemsFor(1, Integer.MAX_VALUE) << 32 | perDoubling();
-    }
+    /** From here on a Depot holds more than anybody counts: one Crate alone is as large as any gets. */
+    public static final long MOST_ITEMS = CrateBlockEntity.MOST;
 
-    /** How often what a Crate holds on its own each of so many holds together. */
-    public static double together(int crates) {
-        return StoreBlockEntity.together(crates, perDoubling());
-    }
-
-    /** Items in a Depot with this many Crates, all of them full: a metal's in ingots, and up to what a long counts. */
-    public static long itemsIn(int crates) {
-        return LongMath.saturatedMultiply(CrateBlockEntity.itemsFor(together(crates), Long.MAX_VALUE), crates);
+    /** Items in a Depot with this many Crates and that ring, all of them full: a metal's in ingots, and up to what a long counts. */
+    public static long itemsIn(int crates, @Nullable StorageRing ring) {
+        double factor = StoreBlockEntity.together(crates) * StorageRing.factorOf(ring);
+        return LongMath.saturatedMultiply(CrateBlockEntity.itemsFor(factor, CrateBlockEntity.MOST), crates);
     }
 
     /** Works out how much they hold now, and adds up what is in them by it. */
     private void tellTheCrates() {
-        measuredBy = measures();
-        factor = together(standing);
+        measuresAnew();
+        factor = StoreBlockEntity.together(standing) * measuredBy[2];
         empties.forEach(crate -> crate.standsWith(factor));
         for (Holding holding : holdings.values()) {
             holding.crates.forEach(crate -> crate.standsWith(factor));
@@ -271,7 +292,7 @@ public final class DepotStock implements StoreItems {
         return look() ? empties.size() : 0;
     }
 
-    /** The Crates its factor comes from; see {@link #together}. */
+    /** The Crates the size's factor comes from; see {@link StoreBlockEntity#together}. */
     public int standing() {
         return look() ? standing : 0;
     }
@@ -423,7 +444,7 @@ public final class DepotStock implements StoreItems {
         int left = wanted;
         int first = holding.crates.size();
         while (first > 0 && left > 0) {
-            left -= holding.crates.get(--first).extract(form, left, false);
+            left -= holding.takeFrom(holding.crates.get(--first), form, left, factor);
         }
         // What is left lies as single nuggets in several Crates: they are put together for it.
         if (left > 0) {
@@ -448,7 +469,8 @@ public final class DepotStock implements StoreItems {
 
     private void changeBy(Holding holding, long smallest) {
         long before = holding.inMain();
-        if (holding.over > 0 || holding.count == Long.MAX_VALUE) {
+        if (holding.over == Long.MAX_VALUE || holding.count == Long.MAX_VALUE) {
+            // Past the end of a long: only damaged counts add up to that, and then they are added up again.
             holding.add(factor);
         } else {
             holding.count = LongMath.saturatedAdd(holding.count, smallest);
@@ -470,12 +492,12 @@ public final class DepotStock implements StoreItems {
     }
 
     /** Blocks made of what several Crates hold of a kind, none of which holds a whole one by itself. */
-    private static int gather(Holding holding, int form, int amount) {
+    private int gather(Holding holding, int form, int amount) {
         ItemStack small = holding.family.forms().getFirst();
         long wanted = amount * holding.family.unit(form);
         for (int index = holding.crates.size() - 1; index >= 0 && wanted > 0; index--) {
             CrateBlockEntity crate = holding.crates.get(index);
-            wanted -= crate.extract(0, (int) Math.min(Integer.MAX_VALUE, wanted), false);
+            wanted -= holding.takeFrom(crate, 0, (int) Math.min(Integer.MAX_VALUE, wanted), factor);
         }
         return small.isEmpty() ? 0 : amount - (int) -Math.floorDiv(-wanted, holding.family.unit(form));
     }

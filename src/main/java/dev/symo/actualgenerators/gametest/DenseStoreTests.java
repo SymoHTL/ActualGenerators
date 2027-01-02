@@ -19,12 +19,17 @@ import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.network.TankFluidsPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluidLayer;
+import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -88,23 +93,40 @@ public final class DenseStoreTests {
 
     // ------------------------------------------------------------------ how much
 
-    /** What stores of 3, 5, 7 and 9 blocks hold, and that the guide's two tables say the same of them. */
+    /**
+     * What stores of 3, 5, 7 and 9 blocks hold, and that the guide's three tables say the same of them; and how many Storage Rings
+     * go round each, as the table of those says it.
+     */
     @GameTest(template = PLATFORM)
     public static void theGuidesTablesSayWhatAStoreHolds(GameTestHelper helper) {
         List<Long> buckets = new ArrayList<>();
         List<Long> items = new ArrayList<>();
         List<Double> told = new ArrayList<>();
+        List<String> wrong = new ArrayList<>();
         for (int size : new int[] {3, 5, 7, 9}) {
             int inside = (size - 2) * (size - 2) * (size - 2);
-            buckets.add(StratumTankBlockEntity.capacityOf(inside) / MB_PER_BUCKET);
-            items.add(DepotStock.itemsIn(inside));
+            buckets.add(StratumTankBlockEntity.capacityOf(inside, null) / MB_PER_BUCKET);
+            items.add(DepotStock.itemsIn(inside, null));
             String row = Numbers.sides(size, size, size);
             told.add(Math.rint(GuideTests.sumsOfRow("storage/stratum-tank.md", row).getFirst()) - buckets.getLast());
             told.add(GuideTests.sumsOfRow("storage/depot.md", row).getFirst() - items.getLast());
+            List<Double> charge = GuideTests.sumsOfRow("storage/flux-vault.md", row);
+            for (int column = 0; column < 2; column++) {
+                int[] crystals = new int[ModItems.fluxCrystals().size()];
+                crystals[column == 0 ? 0 : crystals.length - 1] = inside * FluxRackBlockEntity.CELLS;
+                long holds = FluxVaultBlockEntity.capacityOf(crystals, null);
+                if (Math.abs(charge.get(column) - holds) > 1) {
+                    wrong.add("a vault of " + row + " full of crystal " + column + " holds " + holds + " FE and the guide says " + charge.get(column));
+                }
+            }
+            if (!GuideTests.page("storage/storage-rings.md").contains("| " + row + " | " + StoreBlockEntity.bandLength(size) + " |")) {
+                wrong.add("the guide does not say that " + StoreBlockEntity.bandLength(size) + " rings go round one of " + row);
+            }
         }
-        helper.assertValueEqual(buckets, List.of(256L, 10_050L, 181_019L, 10_199_993L), "buckets in a tank 3, 5, 7 and 9 long");
-        helper.assertValueEqual(items, List.of(65_536L, 2_572_776L, 46_341_000L, 2_611_197_946L), "items in a Depot 3, 5, 7 and 9 long");
+        helper.assertValueEqual(buckets, List.of(256L, 8_750L, 95_342L, 1_756_160L), "buckets in a tank 3, 5, 7 and 9 long");
+        helper.assertValueEqual(items, List.of(65_536L, 2_240_055L, 24_407_625L, 449_576_960L), "items in a Depot 3, 5, 7 and 9 long");
         helper.assertValueEqual(told, Collections.nCopies(8, 0.0), "how far the guide's two tables are off, a tank's buckets and a Depot's items by size");
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         helper.succeed();
     }
 
@@ -113,17 +135,24 @@ public final class DenseStoreTests {
     public static void aStoreAtTheConfigsEndsHoldsWhatALongCounts(GameTestHelper helper) {
         int most = 13 * 13 * 13;
         ItemFamily iron = ItemFamily.of(helper.getLevel(), new ItemStack(Items.IRON_INGOT));
-        with(ServerConfig.TANK_BLOCKS_PER_DOUBLING, 1, () -> with(ServerConfig.DEPOT_CRATES_PER_DOUBLING, 1, () -> {
-            helper.assertValueEqual(StratumTankBlockEntity.capacityOf(most), Long.MAX_VALUE / MB_PER_BUCKET * MB_PER_BUCKET,
-                    "mB in the largest tank at twice for every block");
-            helper.assertValueEqual(DepotStock.itemsIn(most), Long.MAX_VALUE, "items in the largest Depot at twice for every Crate");
-            long nuggets = CrateBlockEntity.capacityFor(iron, DepotStock.together(most));
-            helper.assertValueEqual(nuggets, Long.MAX_VALUE / 9 * 9, "nuggets' worth of iron in one of its Crates");
-        }));
-        with(ServerConfig.TANK_BLOCKS_PER_DOUBLING, 1_000_000, () -> with(ServerConfig.DEPOT_CRATES_PER_DOUBLING, 1_000_000, () -> {
-            helper.assertValueEqual(StratumTankBlockEntity.capacityOf(343), 343L * 256 * MB_PER_BUCKET, "mB in a tank of a server that wants none denser");
-            helper.assertValueEqual(DepotStock.itemsIn(343), 343L * 65_536, "items in such a Depot");
-        }));
+        StorageRing best = StorageRing.EXOTIC_MATTER;
+        with(ServerConfig.STORE_LARGEST_SIZE_FACTOR, 1_000_000.0, () -> {
+            long room = StratumTankBlockEntity.capacityOf(most, best);
+            helper.assertValueEqual(room, Long.MAX_VALUE / MB_PER_BUCKET * MB_PER_BUCKET, "mB in the largest tank with the largest factor and the best ring");
+            helper.assertTrue(StratumTankBlockEntity.isBeyondCounting(room), "and that is beyond counting");
+            double factor = StoreBlockEntity.together(most) * best.factor();
+            long nuggets = CrateBlockEntity.capacityFor(iron, factor);
+            helper.assertTrue(CrateBlockEntity.isBeyondCounting(iron, factor) && nuggets % 9 == 0, "one of the Crates of such a Depot ends at whole ingots: " + nuggets);
+            helper.assertTrue(nuggets > Long.MAX_VALUE / (most + 1) - 9 && nuggets < Long.MAX_VALUE / most,
+                    "the largest Depot full of one kind is a number a long holds, or its table is added up again for every stack: " + nuggets + " a Crate");
+            helper.assertTrue(DepotStock.itemsIn(most, best) >= DepotStock.MOST_ITEMS, "and its window says so of all of them");
+            int[] crystals = {0, 0, 0, 0, most * 4};
+            helper.assertValueEqual(FluxVaultBlockEntity.capacityOf(crystals, best), Long.MAX_VALUE, "FE in the largest vault with them");
+        });
+        with(ServerConfig.STORE_LARGEST_SIZE_FACTOR, 1.0, () -> {
+            helper.assertValueEqual(StratumTankBlockEntity.capacityOf(343, null), 343L * 256 * MB_PER_BUCKET, "mB in a tank of a server that wants none denser");
+            helper.assertValueEqual(DepotStock.itemsIn(343, null), 343L * 65_536, "items in such a Depot");
+        });
         helper.succeed();
     }
 
@@ -146,10 +175,10 @@ public final class DenseStoreTests {
      */
     @GameTest(template = FIELD, timeoutTicks = 200)
     public static void aLargeTankKeepsMoreThanAnIntOfAFluid(GameTestHelper helper) {
-        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 9).lay(HatchKind.FLUID);
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 9).with(StorageRing.TUNGSTEN).lay(HatchKind.FLUID);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
-        long capacity = 10_199_993L * MB_PER_BUCKET;
+        long capacity = 17_561_600L * MB_PER_BUCKET;
         long water = 2L * Integer.MAX_VALUE + 3_000;
         List<List<FluidLayer>> held = new ArrayList<>();
         helper.startSequence()
@@ -210,7 +239,10 @@ public final class DenseStoreTests {
     }
 
     private static StoreRigs.Store depotOfEmptyCrates(GameTestHelper helper, BlockPos corner, int size) {
-        StoreRigs.Store rig = StoreRigs.depot(helper, corner, size);
+        return ofEmptyCrates(helper, StoreRigs.depot(helper, corner, size));
+    }
+
+    private static StoreRigs.Store ofEmptyCrates(GameTestHelper helper, StoreRigs.Store rig) {
         for (BlockPos pos : rig.inside()) {
             StoreRigs.crate(helper, pos.immutable(), ItemStack.EMPTY, 0);
         }
@@ -275,20 +307,21 @@ public final class DenseStoreTests {
         helper.succeed();
     }
 
-    /** The same of a Depot of the largest size as shipped: two and a half billion ingots go in and come out one for one. */
+    /** The same of a Depot of the largest size with a Tungsten ring: four and a half billion ingots go in and come out one for one. */
     @GameTest(template = FIELD, timeoutTicks = 200)
     public static void aDepotCountsPastAnIntAndGivesExactly(GameTestHelper helper) {
-        StoreRigs.Store rig = depotOfEmptyCrates(helper, CORNER, 9);
+        StoreRigs.Store rig = ofEmptyCrates(helper, StoreRigs.depot(helper, CORNER, 9).with(StorageRing.TUNGSTEN));
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     DepotStock stock = rig.depot().stock();
                     IItemHandler out = StoreTests.items(helper, rig.floor(), Direction.EAST);
                     ItemStack ingot = new ItemStack(Items.IRON_INGOT);
-                    long all = 2_611_197_946L;
+                    long all = 4_495_769_600L;
                     helper.assertValueEqual(stock.insert(ingot, Integer.MAX_VALUE, false), Integer.MAX_VALUE, "ingots that go in");
                     helper.assertTrue(out.getSlotLimit(0) - out.getStackInSlot(0).getCount() >= 1 << 24, "a hatch shows room for more, but it shows "
                             + out.getStackInSlot(0).getCount() + " of " + out.getSlotLimit(0));
-                    helper.assertValueEqual((long) stock.insert(ingot, Integer.MAX_VALUE, false), all - Integer.MAX_VALUE, "ingots that go in after an int of them");
+                    helper.assertValueEqual(stock.insert(ingot, Integer.MAX_VALUE, false), Integer.MAX_VALUE, "and as many again");
+                    helper.assertValueEqual((long) stock.insert(ingot, Integer.MAX_VALUE, false), all - 2L * Integer.MAX_VALUE, "ingots that go in after two ints of them");
                     helper.assertValueEqual(stock.items(), all, "ingots in the full Depot");
                     helper.assertValueEqual(stock.holdings().iterator().next().count(), all * 9, "nuggets' worth of them");
                     helper.assertValueEqual(stock.insert(new ItemStack(Items.IRON_NUGGET), 1, true), 0, "nuggets that still go in");
@@ -324,31 +357,31 @@ public final class DenseStoreTests {
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     IItemHandler in = StoreTests.items(helper, rig.crown(), Direction.UP);
-                    helper.assertValueEqual(into(in, dirt), 2 * 67_378, "dirt that goes into two Crates");
+                    helper.assertValueEqual(into(in, dirt), 2 * 66_691, "dirt that goes into two Crates");
                     helper.assertValueEqual(into(in, dirt), 0, "and into two full ones");
                     helper.setBlock(third, ModBlocks.CRATE.get());
                 })
                 .thenExecuteAfter(STANDS, () -> {
-                    helper.assertValueEqual(into(StoreTests.items(helper, rig.crown(), Direction.UP), dirt), 3 * 68_319 - 2 * 67_378,
+                    helper.assertValueEqual(into(StoreTests.items(helper, rig.crown(), Direction.UP), dirt), 3 * 67_276 - 2 * 66_691,
                             "dirt that goes in once a third Crate stands beside them");
-                    helper.assertValueEqual(rig.depot().stock().items(), 3L * 68_319, "dirt in the three");
+                    helper.assertValueEqual(rig.depot().stock().items(), 3L * 67_276, "dirt in the three");
                     helper.setBlock(third, Blocks.AIR);
                 })
                 .thenExecuteAfter(STANDS, () -> {
                     DepotStock stock = rig.depot().stock();
                     IItemHandler in = StoreTests.items(helper, rig.crown(), Direction.UP);
                     IItemHandler out = StoreTests.items(helper, rig.floor(), Direction.EAST);
-                    long left = 2L * 68_319;
+                    long left = 2L * 67_276;
                     helper.assertValueEqual(stock.items(), left, "dirt in the two that are left, which is more than they have room for");
                     int refused = 0;
                     int taken = 0;
-                    for (int round = 0; round < 40; round++) {
+                    for (int round = 0; round < 80; round++) {
                         int goesIn = stock.insert(dirt, 1, true);
                         helper.assertValueEqual(in.getSlotLimit(0) > in.getStackInSlot(0).getCount(), goesIn > 0,
                                 "whether a hatch shows room with " + stock.items() + " in it");
                         refused += goesIn == 0 ? 1 : 0;
                         taken += goesIn;
-                        left -= out.extractItem(0, 64, false).getCount();
+                        left -= out.extractItem(0, 32, false).getCount();
                         helper.assertValueEqual(stock.items(), left, "dirt in them after round " + round);
                     }
                     helper.assertTrue(refused > 10 && taken > 10,
@@ -383,7 +416,7 @@ public final class DenseStoreTests {
         StoreRigs.Store rig = depotOfEmptyCrates(helper, CORNER, 5);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         ItemStack dirt = named();
-        int each = 95_288;
+        int each = 82_965;
         BlockPos wall = rig.corner().offset(1, 1, 0);
         BlockPos behind = rig.inside(0, 0, 0);
         BlockPos apart = rig.corner().offset(6, 1, 0);
@@ -401,7 +434,7 @@ public final class DenseStoreTests {
                     player.setItemInHand(InteractionHand.MAIN_HAND, item);
                     LogicPadTests.rightClick(helper, player, apart.below(), false);
                     onItsOwn(helper, EnergyBalanceTests.at(helper, apart, CrateBlockEntity.class), dirt, each - 1, "laid beside it");
-                    // The first Crate is gone for good: 26 make 1.43 times the room, and what is in them is more.
+                    // The first Crate is gone for good: 26 make 1.25 times the room, and what is in them is more.
                     helper.setBlock(wall, ModBlocks.FLUX_GLASS.get());
                 })
                 .thenExecuteAfter(STANDS, () -> {
@@ -427,14 +460,14 @@ public final class DenseStoreTests {
     }
 
     /**
-     * A tank resized from five blocks to three keeps forty times what it now has room for, gives it out and takes nothing in; the
+     * A tank resized from five blocks to three keeps thirty-four times what it now has room for, gives it out and takes nothing in; the
      * button says before what it will hold.
      */
     @GameTest(template = ARENA, timeoutTicks = 300)
     public static void aDenseTankMadeSmallerKeepsAll(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.tank(helper, CORNER.above(), 5).lay(HatchKind.FLUID);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        long full = 10_050L * MB_PER_BUCKET;
+        long full = 8_750L * MB_PER_BUCKET;
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     StratumTankBlockEntity tank = rig.tank();
@@ -518,27 +551,21 @@ public final class DenseStoreTests {
         StoreRigs.Store tanks = StoreRigs.tank(helper, CORNER, 5).lay(HatchKind.FLUID);
         StoreRigs.Store depots = depotOfEmptyCrates(helper, CORNER.offset(0, 0, 7), 5);
         ItemStack dirt = named();
-        int inIt = 27 * 95_288 - 1_000;
-        int blocks = ServerConfig.TANK_BLOCKS_PER_DOUBLING.get();
-        int crates = ServerConfig.DEPOT_CRATES_PER_DOUBLING.get();
-        Runnable back = () -> {
-            ServerConfig.TANK_BLOCKS_PER_DOUBLING.set(blocks);
-            ServerConfig.DEPOT_CRATES_PER_DOUBLING.set(crates);
-        };
+        int inIt = 27 * 82_965 - 1_000;
+        double largest = ServerConfig.STORE_LARGEST_SIZE_FACTOR.get();
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     tanks.tank().tank().fill(new FluidStack(Fluids.WATER, Integer.MAX_VALUE), FluidAction.EXECUTE);
                     // The last Crate has room for a thousand more, by the config it was filled under.
                     depots.depot().stock().insert(dirt, inIt, false);
-                    ServerConfig.TANK_BLOCKS_PER_DOUBLING.set(1_000);
-                    ServerConfig.DEPOT_CRATES_PER_DOUBLING.set(1_000);
+                    ServerConfig.STORE_LARGEST_SIZE_FACTOR.set(2.0);
                 })
                 .thenExecuteAfter(2, () -> {
                     try {
                         LayeredTank tank = tanks.tank().tank();
-                        helper.assertValueEqual(tank.capacity(), StratumTankBlockEntity.capacityOf(27), "mB the tank has room for by the new config");
-                        helper.assertTrue(tank.capacity() < 10_050L * MB_PER_BUCKET, "the rig: that is less than before, " + tank.capacity());
-                        helper.assertValueEqual(tank.stored(), 10_050L * MB_PER_BUCKET, "mB in it");
+                        helper.assertValueEqual(tank.capacity(), StratumTankBlockEntity.capacityOf(27, null), "mB the tank has room for by the new config");
+                        helper.assertTrue(tank.capacity() < 8_750L * MB_PER_BUCKET, "the rig: that is less than before, " + tank.capacity());
+                        helper.assertValueEqual(tank.stored(), 8_750L * MB_PER_BUCKET, "mB in it");
                         helper.assertValueEqual(tank.fill(new FluidStack(Fluids.WATER, 1), FluidAction.SIMULATE), 0, "mB that go in");
                         DepotStock stock = depots.depot().stock();
                         helper.assertValueEqual(stock.items(), (long) inIt, "items in the Depot under the new config");
@@ -547,7 +574,7 @@ public final class DenseStoreTests {
                         // Last, so that it has found every Crate full when the old config is back.
                         helper.assertValueEqual(stock.insert(dirt, 1, true), 0, "items that go in");
                     } finally {
-                        back.run();
+                        ServerConfig.STORE_LARGEST_SIZE_FACTOR.set(largest);
                     }
                 })
                 .thenExecuteAfter(2, () -> helper.assertValueEqual(depots.depot().stock().insert(dirt, Integer.MAX_VALUE, false), 1_064,
@@ -635,10 +662,10 @@ public final class DenseStoreTests {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
-                    helper.assertValueEqual(together(helper, player, large), List.of("27 blocks: room ×1.45", "27 Blöcke: Platz ×1,45"),
+                    helper.assertValueEqual(together(helper, player, large), List.of("27 blocks: room ×1.27", "27 Blöcke: Platz ×1,27"),
                             "what the window of a tank five blocks long says");
                     helper.assertValueEqual(together(helper, player, small), List.of(), "and that of one three blocks long");
-                    helper.assertValueEqual(together(helper, player, crates), List.of("0/27 Crates: room ×1.45", "0/27 Kisten: Platz ×1,45"),
+                    helper.assertValueEqual(together(helper, player, crates), List.of("0/27 Crates: room ×1.27", "0/27 Kisten: Platz ×1,27"),
                             "what the window of a Depot with 27 empty Crates says");
                     helper.assertValueEqual(together(helper, player, crate), List.of(), "and that of one with a single Crate");
                 })

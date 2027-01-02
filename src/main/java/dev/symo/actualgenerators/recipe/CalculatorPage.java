@@ -18,7 +18,10 @@ import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.Calculator.Tab;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -76,8 +79,9 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     public static List<Component> hints(Calculator calculator, Button button) {
         return switch (button.act()) {
             case SIZE, UPGRADE -> List.of(stepHint());
-            case TAB -> List.of(hint(button.index() == Tab.BLOCKS.ordinal() ? "tab.blocks" : "tab.output"));
+            case TAB -> List.of(hint(button.index() == Tab.BLOCKS.ordinal() ? "tab.blocks" : calculator.plan().hasRings() ? "tab.holds" : "tab.output"));
             case COIL -> List.of(hint("coil"));
+            case RING -> List.of(hint("ring"));
             case CHOICE -> List.of(hint(button.by() < 0 ? "choice.before" : "choice.next"));
             case RATE -> calculator.boxesWanted() > 1 ? List.of(hint("boxes"), hint("set").withStyle(ChatFormatting.GRAY)) : List.of(hint("set"));
         };
@@ -106,6 +110,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     private static final int ROWS_Y = 64;
     private static final int ROW = 16;
     private static final int STEP = 11;
+    /** How far the words in place of the last button may run past where it ends, towards the right half. */
+    private static final int PAST_THE_BUTTON = 2;
     private static final int GRID = 4;
     /** The most rows the blocks take, and how far one row is from the next. */
     private static final int GRID_ROWS = 3;
@@ -129,7 +135,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         int half = RIGHT_WIDTH / 2;
         for (Tab tab : Tab.values()) {
             buttons.add(new Button(new Box("the " + tab.name().toLowerCase(Locale.ROOT) + " tab", RIGHT + tab.ordinal() * half, LEFT,
-                    half - tab.ordinal(), 13), Component.translatable("jei.actualgenerators.calculator." + tab.name().toLowerCase(Locale.ROOT)), null,
+                    half - tab.ordinal(), 13), Component.translatable("jei.actualgenerators.calculator."
+                    + (tab == Tab.OUTPUT && calculator.plan().hasRings() ? "holds" : tab.name().toLowerCase(Locale.ROOT))), null,
                     Act.TAB, tab.ordinal(), 1, tab == calculator.tab()));
         }
         if (calculator.tab() == Tab.BLOCKS) {
@@ -158,6 +165,15 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             stepper(calculator, buttons, lines, counts, row++, 18, Act.COIL, 0, Component.translatable("jei.actualgenerators.heat", Numbers.grouped(plan.coil().heat())),
                     Component.literal(Numbers.grouped(plan.coil().heat())));
         }
+        if (plan.hasRings()) {
+            StorageRing ring = plan.ring();
+            if (ring != null) {
+                icons.add(new Icon(new Box("the ring", LEFT, ROWS_Y + row * ROW, 16, 16), new ItemStack(ModBlocks.STORAGE_RINGS.get(ring).get())));
+            }
+            stepper(calculator, buttons, lines, counts, row++, ring == null ? 0 : 18, Act.RING, 0, ring == null
+                    ? Component.translatable("jei.actualgenerators.calculator.no_ring")
+                    : ring == StorageRing.EXOTIC_MATTER ? ring.written() : Component.literal("×").append(ring.written()));
+        }
         for (UpgradeType type : plan.upgradesTaken()) {
             icons.add(new Icon(new Box("the " + type.name().toLowerCase(Locale.ROOT) + " upgrade", LEFT, ROWS_Y + row * ROW, 16, 16),
                     new ItemStack(ModItems.upgradeItem(type).get())));
@@ -180,7 +196,9 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         counts.add(new Count(act, index, number(new Box(name + " and its buttons", LEFT + indent, y, LEFT_WIDTH - indent, STEP),
                 by -> calculator.can(act, index, by))));
         int x = LEFT + indent + STEP + 1;
-        lines.add(PadWindowText.aligned(new Box("the value of " + name, x, y + 2, LEFT + LEFT_WIDTH - STEP - 1 - x, 9),
+        // The last ring's factor is two words, and there is none after it: they take the place of the button that is not there.
+        int end = LEFT + LEFT_WIDTH + (act == Act.RING && !calculator.can(act, index, 1) ? PAST_THE_BUTTON : -STEP - 1);
+        lines.add(PadWindowText.aligned(new Box("the value of " + name, x, y + 2, end - x, 9),
                 Align.CENTRE, 0, Tone.TEXT, value));
     }
 
@@ -240,6 +258,10 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
 
     private static void output(Calculator calculator, List<Button> buttons, List<Slot> slots, List<Line> lines, List<Count> counts) {
         MultiblockPlan plan = calculator.plan();
+        if (plan.hasRings()) {
+            rooms(plan, slots, lines);
+            return;
+        }
         Choice choice = calculator.choice();
         if (choice == null) {
             lines.add(PadWindowText.line(new Box("no recipe", RIGHT, 24, RIGHT_WIDTH, 9), Tone.BAD,
@@ -287,6 +309,18 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
                             Component.translatable("jei.actualgenerators.calculator.note.share." + line, Numbers.grouped(Math.round(choice.share() * 100)))));
                 }
             }
+        }
+    }
+
+    /** A store makes nothing: what it holds at this size with this ring, a vault's full of one crystal under the other. */
+    private static void rooms(MultiblockPlan plan, List<Slot> slots, List<Line> lines) {
+        int y = GRID_Y;
+        for (StoreBlockEntity.Room room : plan.rooms()) {
+            String number = " " + (slots.size() + 1);
+            slots.add(new Slot(new Box("what it holds" + number, RIGHT, y, 18, 18), List.of(room.of()), List.of(),
+                    PadWindowText.line(new Box("nothing" + number, RIGHT, y + 10, 0, 0), Tone.LIGHT, Component.empty()), room.wholly()));
+            lines.add(PadWindowText.line(new Box("how much it holds" + number, RIGHT + 21, y + 5, RIGHT_WIDTH - 21, 9), Tone.TEXT, room.shortly()));
+            y += GRID_PITCH + 2;
         }
     }
 

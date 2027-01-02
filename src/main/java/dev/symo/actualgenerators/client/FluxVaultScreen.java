@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.registry.ModItems;
-import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -111,8 +110,10 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     @Override
     protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, FluxVaultMenu.BAR_FILL)) {
-            Chrome.tooltip(graphics, font, List.of(Component.translatable("gui.actualgenerators.energy",
-                    formatNumber(menu.energyStored()), formatNumber(menu.energyCapacity()))), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, menu.chargeTooltip(), mouseX, mouseY);
+            return true;
+        }
+        if (renderTogetherTooltip(graphics, mouseX, mouseY)) {
             return true;
         }
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, FluxVaultMenu.PUT_ALL)) {
@@ -131,7 +132,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
             FluxCrystalItem crystal = ModItems.fluxCrystals().get(kind).get();
             List<Component> lines = new ArrayList<>(List.of(crystals.get(kind).getHoverName(),
                     Component.translatable("gui.actualgenerators.flux_vault.crystal",
-                            formatNumber(Math.round(FluxVaultBlockEntity.crystalWorth(crystal) * FluxVaultBlockEntity.together(menu.crystalCount()))))
+                            formatNumber(menu.worthInHere(crystal)))
                             .withStyle(ChatFormatting.GRAY)));
             lines.addAll(menu.takeLines(kind));
             Chrome.tooltip(graphics, font, lines, mouseX, mouseY);

@@ -24,7 +24,7 @@ public final class Calculator {
     public enum Tab {BLOCKS, OUTPUT}
 
     /** What a button of the page does. {@code index} says which extent or upgrade it is for. */
-    public enum Act {TAB, SIZE, COIL, UPGRADE, CHOICE, RATE}
+    public enum Act {TAB, SIZE, COIL, UPGRADE, CHOICE, RATE, RING}
 
     private final RecipeManager recipes;
     private final RawBill raw;
@@ -126,6 +126,7 @@ public final class Calculator {
             case TAB -> tab.ordinal() != index;
             case SIZE -> plan.canStep(plan.sliders()[index], by);
             case COIL -> plan.canChangeCoil(by);
+            case RING -> plan.canChangeRing(by);
             case UPGRADE -> plan.canFit(UpgradeType.byOrdinal(index), by);
             case CHOICE -> choices.size() > 1;
             case RATE -> choice() != null;
@@ -143,6 +144,7 @@ public final class Calculator {
                 }
             }
             case COIL -> plan.changeCoil(by);
+            case RING -> plan.changeRing(by);
             case UPGRADE -> {
                 UpgradeType type = UpgradeType.byOrdinal(index);
                 plan.fit(type, plan.upgrades(type) + by);

@@ -33,6 +33,7 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StorageRing;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.storage.TankLayers;
@@ -109,7 +110,7 @@ public class StoreTests {
 
     // ------------------------------------------------------------------ the rack and the vault
 
-    /** Ten times each crystal, and all of it twice with every two hundred crystals beside each other. */
+    /** Ten times each crystal, and the whole of it the more often the nearer it comes to the crystals of a full vault of nine. */
     @GameTest(template = ARENA)
     public static void aVaultHoldsTenTimesItsCrystalsAndMoreTheMoreThereAre(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
@@ -123,13 +124,15 @@ public class StoreTests {
                     helper.assertValueEqual(List.of(vault.crystals(0), vault.crystals(1), vault.crystals(4)), List.of(8, 0, 4),
                             "the Lead, Nickel and Darmstadtium crystals the vault counts");
                     int factor = ServerConfig.valueOr(ServerConfig.VAULT_CRYSTAL_FACTOR, 10);
-                    int doubling = ServerConfig.valueOr(ServerConfig.VAULT_CRYSTALS_PER_DOUBLING, 200);
+                    double largest = ServerConfig.valueOr(ServerConfig.STORE_LARGEST_SIZE_FACTOR, 20.0);
                     double alone = factor * (8.0 * crystal(0).capacity() + 4.0 * crystal(4).capacity());
-                    helper.assertValueEqual(vault.energyStorage().capacity(), Math.round(alone * Math.pow(2, 12.0 / doubling)),
+                    helper.assertValueEqual(vault.energyStorage().capacity(), Math.round(alone * Math.pow(largest, 12.0 / 1_372)),
                             "FE a vault holds with eight Lead and four Darmstadtium crystals");
-                    long one = FluxVaultBlockEntity.capacityOf(new int[]{doubling, 0, 0, 0, 0});
-                    long two = FluxVaultBlockEntity.capacityOf(new int[]{2 * doubling, 0, 0, 0, 0});
-                    helper.assertValueEqual(two, 4 * one, "FE of twice " + doubling + " crystals: twice as many, each worth twice as much");
+                    double lead = factor * (double) crystal(0).capacity();
+                    helper.assertValueEqual(FluxVaultBlockEntity.capacityOf(new int[]{1_372, 0, 0, 0, 0}, null), Math.round(1_372 * lead * largest),
+                            "FE of a full vault of nine");
+                    helper.assertValueEqual(FluxVaultBlockEntity.capacityOf(new int[]{2_744, 0, 0, 0, 0}, null), Math.round(2_744 * lead * largest),
+                            "FE of twice as many: no more a crystal than in one of nine");
                 })
                 .thenSucceed();
     }
@@ -470,8 +473,8 @@ public class StoreTests {
                     helper.assertValueEqual(taken(out, Items.IRON_INGOT, 10), 10, "of the 28 ingots now, taken as ingots");
                     out(rig, Items.IRON_NUGGET);
                     helper.assertValueEqual(seen(out), Map.of(Items.IRON_NUGGET, 162), "what the hatch shows with a Filter for nuggets");
-                    // Two Crates make 1.03 times the room of one.
-                    helper.assertValueEqual(out.getSlotLimit(1), 67_378 * 9, "how many nuggets it says there is room for");
+                    // Each of two Crates has 1.02 times the room of one alone.
+                    helper.assertValueEqual(out.getSlotLimit(1), 66_691 * 9, "how many nuggets it says there is room for");
                     helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 5), 5, "nuggets out at the foot");
                     out(rig, Items.IRON_BLOCK);
                     helper.assertValueEqual(seen(out), Map.of(Items.IRON_BLOCK, 1), "what it shows with a Filter for blocks, of 157 nuggets");
@@ -610,7 +613,7 @@ public class StoreTests {
                     FluxVaultMenu charge = new FluxVaultMenu(1, player.getInventory(), opened(helper, vault));
                     StratumTankMenu layers = new StratumTankMenu(2, player.getInventory(), opened(helper, tank));
                     DepotMenu list = new DepotMenu(3, player.getInventory(), opened(helper, depot));
-                    int first = MultiblockControllerMenu.MULTIBLOCK_DATA_SIZE;
+                    int first = StoreMenu.STORE_DATA_SIZE;
                     int most = 13 * 13 * 13;
                     List<Fluid> fluids = BuiltInRegistries.FLUID.stream().filter(fluid -> fluid.isSource(fluid.defaultFluidState())).toList();
                     for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
@@ -631,9 +634,11 @@ public class StoreTests {
                             }
                             charge.setData(first + 4 + kind, 0);
                         }
-                        player.containerMenu = charge;
+                        // One of its own: the answer stands where the line about the crystals does, for as long as the window is open here.
+                        FluxVaultMenu answered = new FluxVaultMenu(4, player.getInventory(), opened(helper, vault));
+                        player.containerMenu = answered;
                         WindowAnswer.tell(player, WindowAnswer.CLAIMED);
-                        drawn(charge, language, failures, measured);
+                        drawn(answered, language, failures, measured);
                         player.containerMenu = player.inventoryMenu;
                         for (long figure : figures(Long.MAX_VALUE)) {
                             wide(layers, StratumTankMenu.DATA_CAPACITY, 4, figure);
@@ -653,6 +658,19 @@ public class StoreTests {
                             list.setData(first + 2, crates);
                             drawn(list, language, failures, measured);
                         }
+                        // The line of the three that names the band, each at its longest without it.
+                        charge.setData(first + 4, most * FluxRackBlockEntity.CELLS);
+                        for (StoreMenu<?> window : List.of(charge, layers, list)) {
+                            for (int width = StoreBlockEntity.SMALLEST; width <= StoreBlockEntity.LONGEST; width += 2) {
+                                bands(window, StoreBlockEntity.bandLength(width), () -> drawn(window, language, failures, measured));
+                            }
+                        }
+                        for (long figure : figures(Long.MAX_VALUE)) {
+                            wide(charge, FluxVaultMenu.DATA_SEALED, 4, figure);
+                            drawn(charge, language, failures, measured);
+                        }
+                        wide(charge, FluxVaultMenu.DATA_SEALED, 4, 0);
+                        charge.setData(first + 4, 0);
                     }
                     if (!failures.isEmpty()) {
                         helper.fail(PadWindowTests.LineCheck.report("the standing stores' windows", failures));
@@ -663,6 +681,25 @@ public class StoreTests {
                     helper.assertTrue(measured[0] > 5_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
                 })
                 .thenSucceed();
+    }
+
+    /** Every state a band so long can be in: none of it, a gap of any length that reads differently, each grade whole and each grade mixed. */
+    private static void bands(StoreMenu<?> window, int band, Runnable look) {
+        window.setData(StoreMenu.DATA_BAND, band);
+        for (int rings : new int[]{1, band / 2, band - 1, band}) {
+            for (int grade = 0; grade <= (rings == band ? StorageRing.values().length : 0); grade++) {
+                // Nothing is better than the best, so a band with one of those as its weakest has no other in it.
+                for (int weakest : grade == StorageRing.values().length ? new int[]{rings} : new int[]{1, rings}) {
+                    window.setData(StoreMenu.DATA_RING, grade);
+                    window.setData(StoreMenu.DATA_RINGS, rings);
+                    window.setData(StoreMenu.DATA_WEAKEST, weakest);
+                    look.run();
+                }
+            }
+        }
+        for (int value : new int[]{StoreMenu.DATA_RING, StoreMenu.DATA_RINGS, StoreMenu.DATA_WEAKEST}) {
+            window.setData(value, 0);
+        }
     }
 
     /** What the server sends a client that opens this store's window. */
@@ -721,7 +758,7 @@ public class StoreTests {
                 .thenSucceed();
     }
 
-    /** The glass first, casing where it runs out, and the Crates carried go inside. */
+    /** The glass first, casing where it runs out, a Depot's of either kind in one box, and the Crates carried go inside. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void buildLaysTheGlassCarriedThenCasingAndTheCrates(GameTestHelper helper) {
         // A block higher than the others: Build lays nothing where the template's floor is in the way.
@@ -734,8 +771,9 @@ public class StoreTests {
         int walls = 48;
         int glass = 20;
         player.getInventory().add(ModBlocks.FLUX_GLASS.toStack(glass));
-        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(64));
-        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(shell + walls - glass - 64));
+        int casing = 40;
+        player.getInventory().add(ModBlocks.POLYMER_DECKING.toStack(shell + walls - glass - casing));
+        player.getInventory().add(ModBlocks.MACHINE_CASING.toStack(casing));
         player.getInventory().add(ModBlocks.CRATE.toStack(4));
         player.setPos(helper.absoluteVec(Vec3.atCenterOf(rig.controllerPos().north())));
         MultiblockControllerBlockEntity controller = EnergyBalanceTests.at(helper, rig.controllerPos(), DepotBlockEntity.class);
@@ -749,10 +787,13 @@ public class StoreTests {
                 .thenExecuteAfter(60, () -> {
                     DepotBlockEntity depot = rig.depot();
                     int laid = 0;
+                    int cased = 0;
                     for (BlockPos pos : BlockPos.betweenClosed(rig.corner(), rig.corner().offset(4, 4, 4))) {
                         laid += helper.getBlockState(pos).is(ModBlocks.FLUX_GLASS.get()) ? 1 : 0;
+                        cased += helper.getBlockState(pos).is(ModBlocks.MACHINE_CASING.get()) ? 1 : 0;
                     }
                     helper.assertValueEqual(laid, glass, "Flux Glass in the walls");
+                    helper.assertValueEqual(cased, casing, "Machine Casing beside the Polymer Decking");
                     helper.assertValueEqual(depot.stock().crateCount(), 4, "Crates inside");
                     helper.assertTrue(player.getInventory().isEmpty(), "nothing is left in the bag: " + player.getInventory().items);
                 })

@@ -860,7 +860,7 @@ public final class EnergyBalanceTests {
             for (int inside = 1; inside <= 7; inside += 2) {
                 int[] crystals = new int[dev.symo.actualgenerators.registry.ModItems.fluxCrystals().size()];
                 crystals[kind] = 4 * inside * inside * inside;
-                long holds = dev.symo.actualgenerators.storage.FluxVaultBlockEntity.capacityOf(crystals);
+                long holds = dev.symo.actualgenerators.storage.FluxVaultBlockEntity.capacityOf(crystals, null);
                 note("flux_vault", kind == 0 ? "bare" : "max", String.format(Locale.ROOT, "%d wide, %,d crystals: holds %,d FE",
                         inside + 2, crystals[kind], holds));
                 helper.assertTrue(holds > before * inside, "a larger vault is worth more than its room alone: " + holds + " after " + before);
@@ -875,7 +875,7 @@ public final class EnergyBalanceTests {
     public static void stratumTankCapacity(GameTestHelper helper) {
         long before = 0;
         for (int inside = 1; inside <= 7; inside += 2) {
-            long holds = dev.symo.actualgenerators.storage.StratumTankBlockEntity.capacityOf(inside * inside * inside);
+            long holds = dev.symo.actualgenerators.storage.StratumTankBlockEntity.capacityOf(inside * inside * inside, null);
             long each = holds / (inside * inside * inside);
             note("stratum_tank", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide: holds %,d buckets", inside + 2, holds / 1_000));
             helper.assertTrue(each > before, "a block of a tank " + (inside + 2) + " wide is worth more than of a smaller one: " + each + " mB after " + before);
@@ -891,7 +891,7 @@ public final class EnergyBalanceTests {
         long before = 0;
         for (int inside = 1; inside <= 7; inside += 2) {
             int crates = inside * inside * inside;
-            long holds = DepotStock.itemsIn(crates);
+            long holds = DepotStock.itemsIn(crates, null);
             note("depot", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide, %,d Crates: holds %,d items", inside + 2, crates, holds));
             helper.assertTrue(holds / crates > before, "a Crate of a Depot " + (inside + 2) + " wide holds more than of a smaller one: " + holds / crates + " after " + before);
             before = holds / crates;

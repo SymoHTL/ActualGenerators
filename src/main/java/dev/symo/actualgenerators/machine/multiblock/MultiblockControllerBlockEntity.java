@@ -129,10 +129,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * looked up in.
      */
     private record Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
-                         List<BlockPos> inside, BlockPos min, BlockPos max, InventoryNews news, List<ItemEntity> onTheGround) {
-        private Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
-                      List<BlockPos> inside, BlockPos min, BlockPos max, List<ItemEntity> onTheGround) {
-            this(player, old, down, left, inside, min, max, new InventoryNews(player), onTheGround);
+                         List<BlockPos> inside, Round round, BlockPos min, BlockPos max, InventoryNews news, List<ItemEntity> onTheGround) {
+        private Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, Plan up,
+                      BlockPos min, BlockPos max, List<ItemEntity> onTheGround) {
+            this(player, old, down, up.wanted(), up.inside(), up.round(), min, max, new InventoryNews(player), onTheGround);
         }
 
         private boolean isDone() {
@@ -174,10 +174,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * What a build of a box has to lay, how many spots something foreign stands in, and the free
-     * spots inside that {@link #interiorPart} blocks the player carries may go into.
+     * What a build of a box has to lay, how many spots something foreign stands in, the free
+     * spots inside that {@link #interiorPart} blocks the player carries may go into, and what goes round its band.
      */
-    private record Plan(List<BlockPos> wanted, int inTheWay, List<BlockPos> inside) {
+    private record Plan(List<BlockPos> wanted, int inTheWay, List<BlockPos> inside, Round round) {
     }
 
     /** A rebuild: what comes down, what goes up, and the box it makes. */
@@ -541,6 +541,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     public Block shellCasing() {
         return ModBlocks.MACHINE_CASING.get();
+    }
+
+    /** Whether a block is casing of this box: {@link #shellCasing()}, and what else does as well. */
+    public boolean isCasing(BlockState state) {
+        return state.is(shellCasing());
     }
 
     /**
@@ -950,10 +955,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         BlockPos[] corners = previewBounds();
         // What a resize that stopped part-way left standing of the old box comes down first.
         Rebuild rest = rebuildPlan(server, player);
-        Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
+        Plan plan = rest != null ? rest.up()
+                : plan(server, player, corners[0], corners[1], Set.of(), roundFor(player, corners[0], corners[1], Map.of(), Set.of()));
         List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
         building = plan.wanted().isEmpty() && down.isEmpty() ? null
-                : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1], thrownDownFor(server, player));
+                : new Build(player, rest == null ? null : rest.old(), down, plan, corners[0], corners[1], thrownDownFor(server, player));
         countAnew(plan);
         // A press always answers, or a player who pressed it is left guessing.
         if (building != null && !down.isEmpty()) {
@@ -1036,7 +1042,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * {@code clearing} are the standing structure's own blocks a rebuild takes down first, and
      * are planned as if they were already air.
      */
-    private Plan plan(ServerLevel server, ServerPlayer player, BlockPos min, BlockPos max, Set<BlockPos> clearing) {
+    private Plan plan(ServerLevel server, ServerPlayer player, BlockPos min, BlockPos max, Set<BlockPos> clearing, Round round) {
         List<BlockPos> wanted = new ArrayList<>();
         List<BlockPos> inside = new ArrayList<>();
         List<MultiblockControllerBlockEntity> around = standingIn(server, new Structure(min, max, List.of(), List.of()));
@@ -1059,7 +1065,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 }
                 continue;
             }
-            if (!cleared && isRight(min, max, pos, there, around)) {
+            if (!cleared && isRight(round, min, max, pos, there, around)) {
                 continue;
             }
             if (!cleared && (!there.canBeReplaced() || !server.mayInteract(player, pos)
@@ -1073,7 +1079,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // lowest course has to be last.
         wanted.sort(java.util.Comparator.<BlockPos>comparingInt(BlockPos::getY).reversed());
         inside.sort(java.util.Comparator.<BlockPos>comparingInt(BlockPos::getY).reversed());
-        return new Plan(wanted, inTheWay, inside);
+        return new Plan(wanted, inTheWay, inside, round);
     }
 
     /**
@@ -1115,7 +1121,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
-        building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.up().inside(), plan.min(), plan.max(), thrownDownFor(server, player));
+        building = new Build(player, plan.old(), plan.down(), plan.up(), plan.min(), plan.max(), thrownDownFor(server, player));
         tellTheResize(player, plan.down(), plan.up());
         setChanged();
     }
@@ -1205,7 +1211,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         BlockPos min = corners[0];
         BlockPos max = corners[1];
         List<BlockPos> down = new ArrayList<>();
-        eachComingDown(server, old, min, max, (pos, there) -> down.add(pos));
+        Round round = eachComingDown(server, player, old, min, max, (pos, there) -> down.add(pos));
         if (structure == null && down.isEmpty()) {
             // Nothing of the old box is left that the new one does not keep: an ordinary build.
             halfDown = null;
@@ -1213,7 +1219,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         // Worked from its end too: the top course comes down first.
         down.sort(java.util.Comparator.comparingInt(BlockPos::getY));
-        Plan up = plan(server, player, min, max, new HashSet<>(down));
+        Plan up = plan(server, player, min, max, new HashSet<>(down), round);
         return new Rebuild(old, down, up, min, max);
     }
 
@@ -1246,16 +1252,132 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return true;
     }
 
-    /** Every block the old box alone is built of that a box from {@code min} to {@code max} does not keep where it is. */
-    private void eachComingDown(Level level, Structure old, BlockPos min, BlockPos max, BiConsumer<BlockPos, BlockState> to) {
+    /**
+     * Every block the old box alone is built of that a box from {@code min} to {@code max} does not keep where it is, and
+     * last what stands where that one's band goes; what will go round it.
+     */
+    private Round eachComingDown(Level level, @Nullable Player player, Structure old, BlockPos min, BlockPos max, BiConsumer<BlockPos, BlockState> to) {
         List<MultiblockControllerBlockEntity> beside = standingIn(level, old);
+        Set<BlockPos> clearing = new HashSet<>();
+        Map<Block, Integer> back = new HashMap<>();
         for (long packed : shapeOf(old.min(), old.max()).positions()) {
             BlockPos pos = BlockPos.of(packed);
             BlockState there = level.getBlockState(pos);
             if (aloneIn(old, beside, pos, there) && !keepsInRebuild(min, max, pos, there)) {
+                clearing.add(pos);
+                back.merge(there.getBlock(), 1, Integer::sum);
                 to.accept(pos, there);
             }
         }
+        Round round = roundFor(player, min, max, back, clearing);
+        for (BlockPos pos : round.block() == null ? Set.<BlockPos>of() : round.places()) {
+            BlockState there = level.getBlockState(pos);
+            if (!clearing.contains(pos) && !staysInRebuild(round, min, max, pos, there) && aloneIn(old, beside, pos, there)) {
+                to.accept(pos, there);
+            }
+        }
+        return round;
+    }
+
+    /** {@link #keepsInRebuild}, and round the band only what goes there. */
+    public final boolean staysInRebuild(Round round, BlockPos min, BlockPos max, BlockPos pos, BlockState there) {
+        Block band = round.at(pos);
+        return band == null ? keepsInRebuild(min, max, pos, there) : there.is(band);
+    }
+
+    // ------------------------------------------------------------------ a band all round
+
+    /**
+     * Places of a box that take one and the same block all round, or what the rest of the wall is made of: a store's ring.
+     *
+     * @param places   where it goes
+     * @param blocks   what may go there, the best in front
+     * @param standing what the band of the box that stands counts as, or null for none
+     */
+    public record Band(Set<BlockPos> places, List<Block> blocks, @Nullable Block standing) {
+    }
+
+    /** {@link Band} of a box, or null for a machine that has none. */
+    public @Nullable Band band(BlockPos min, BlockPos max) {
+        return null;
+    }
+
+    /**
+     * What Build lays round the band of a box: the best block of which there are enough for all of it, or nothing of its own.
+     *
+     * @param block   what goes to each of the {@code places}, or null where the band is laid as the rest of the wall is ({@link #layable})
+     * @param tooFew  a block there are too few of, where that leaves the box without a band or with a weaker one than stands now
+     * @param missing how many more of it that takes
+     * @param loses   whether the band that stands now is the better one
+     */
+    public record Round(Set<BlockPos> places, @Nullable Block block, @Nullable Block tooFew, int missing, boolean loses) {
+        public static final Round NONE = new Round(Set.of(), null, null, 0, false);
+
+        /** What goes to a place because it is on the band, or null. */
+        public @Nullable Block at(BlockPos pos) {
+            return block != null && places.contains(pos) ? block : null;
+        }
+    }
+
+    /** {@link Round} for a size, as a player's bag and the world stand: asked with {@link #needs}. */
+    public Round round(@Nullable Player player, int width, int height, int depth) {
+        BlockPos[] corners = bounds(width, height, depth);
+        Structure old = oldBox();
+        return level == null || band(corners[0], corners[1]) == null ? Round.NONE
+                : old == null ? roundFor(player, corners[0], corners[1], Map.of(), Set.of())
+                : eachComingDown(level, player, old, corners[0], corners[1], (pos, there) -> {
+                });
+    }
+
+    /**
+     * Looks at no more than the band and the bag. What the player carries, what comes {@code back} out of the old walls and
+     * what stands on the band already all count; something of somebody else's in one place of it rules every block out but its own.
+     */
+    private Round roundFor(@Nullable Player player, BlockPos min, BlockPos max, Map<Block, Integer> back, Set<BlockPos> clearing) {
+        Band band = band(min, max);
+        if (band == null || player == null || level == null) {
+            return Round.NONE;
+        }
+        Structure old = oldBox();
+        List<MultiblockControllerBlockEntity> beside = old == null ? List.of() : standingIn(level, old);
+        List<Block> blocks = band.blocks();
+        int[] have = new int[blocks.size()];
+        int[] fixed = new int[blocks.size()];
+        int inTheWay = 0;
+        for (BlockPos pos : band.places()) {
+            BlockState there = level.getBlockState(pos);
+            if (clearing.contains(pos)) {
+                continue;
+            }
+            boolean itsOwn = old != null && aloneIn(old, beside, pos, there);
+            int which = blocks.indexOf(there.getBlock());
+            if (which >= 0) {
+                have[which]++;
+                fixed[which] += itsOwn ? 0 : 1;
+            }
+            if (!itsOwn && !there.canBeReplaced()) {
+                inTheWay++;
+            }
+        }
+        int places = band.places().size();
+        int chosen = -1;
+        int most = blocks.size() - 1;
+        for (int which = 0; which < blocks.size(); which++) {
+            Block block = blocks.get(which);
+            have[which] += back.getOrDefault(block, 0) + player.getInventory().countItem(block.asItem());
+            if (player.hasInfiniteMaterials() && have[which] > 0) {
+                have[which] = places;
+            }
+            if (chosen < 0 && have[which] >= places && fixed[which] == inTheWay) {
+                chosen = which;
+            }
+            most = have[which] > have[most] ? which : most;
+        }
+        int wished = band.standing() == null ? -1 : blocks.indexOf(band.standing());
+        boolean loses = wished >= 0 && (chosen < 0 || chosen > wished);
+        int lacks = loses ? wished : chosen < 0 ? most : -1;
+        int missing = lacks < 0 ? 0 : Math.max(0, places - have[lacks]);
+        return new Round(band.places(), chosen < 0 ? null : blocks.get(chosen), missing == 0 ? null : blocks.get(lacks), missing, loses);
     }
 
     /**
@@ -1281,8 +1403,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * same positions Build does, on either side. The sizes are handed in because a client's copy
      * of the controller does not follow the sliders, only its window does; the window asks at
      * most once a second, and only while it shows the list.
+     *
+     * @param player who builds it: what they carry decides on the band ({@link Round}); null for nobody
      */
-    public List<Need> needs(int width, int height, int depth) {
+    public List<Need> needs(@Nullable Player player, int width, int height, int depth) {
         if (level == null) {
             return List.of();
         }
@@ -1290,20 +1414,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         Structure old = oldBox();
         Set<BlockPos> clearing = new HashSet<>();
         Map<Block, Integer> back = new HashMap<>();
-        if (old != null) {
-            eachComingDown(level, old, corners[0], corners[1], (pos, there) -> {
-                clearing.add(pos);
-                back.merge(there.getBlock(), 1, Integer::sum);
-            });
-        }
+        Round round = old == null ? roundFor(player, corners[0], corners[1], Map.of(), Set.of())
+                : eachComingDown(level, player, old, corners[0], corners[1], (pos, there) -> {
+                    clearing.add(pos);
+                    back.merge(there.getBlock(), 1, Integer::sum);
+                });
         Map<Block, Integer> lay = new java.util.LinkedHashMap<>();
         Map<Block, Block> instead = new HashMap<>();
         List<MultiblockControllerBlockEntity> around = standingIn(level, new Structure(corners[0], corners[1], List.of(), List.of()));
         for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
-            Block wanted = pos.equals(worldPosition) ? null : wantedAt(corners[0], corners[1], pos);
-            if (wanted != null && (clearing.contains(pos)
-                    || !isRight(corners[0], corners[1], pos, level.getBlockState(pos), around))) {
-                if (lay.merge(wanted, 1, Integer::sum) == 1) {
+            Block band = round.at(pos);
+            Block wanted = band != null ? band : pos.equals(worldPosition) ? null : wantedAt(corners[0], corners[1], pos);
+            BlockState there = level.getBlockState(pos);
+            if (wanted != null && (clearing.contains(pos) || !isRight(round, corners[0], corners[1], pos, there, around))) {
+                if (lay.merge(wanted, 1, Integer::sum) == 1 && band == null) {
                     List<Block> takes = layable(corners[0], corners[1], pos);
                     if (takes.size() > 1) {
                         instead.put(wanted, takes.get(1));
@@ -1363,7 +1487,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         Set<BlockPos> clearing = new HashSet<>();
         List<BlockPos> back = new ArrayList<>();
         if (old != null) {
-            eachComingDown(level, old, corners[0], corners[1], (pos, there) -> {
+            eachComingDown(level, null, old, corners[0], corners[1], (pos, there) -> {
                 clearing.add(pos);
                 if (interiorPart(there)) {
                     back.add(pos);
@@ -1477,10 +1601,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * Whether a block is what a box from {@code min} to {@code max} takes where it is, so that nothing is laid there and nothing
      * is in the way: for Build, for the list of what is missing and for the hologram alike.
      *
+     * @param round  what goes round its band
      * @param around the boxes that stand there ({@link #standingIn})
      */
-    public final boolean isRight(BlockPos min, BlockPos max, BlockPos pos, BlockState there, List<MultiblockControllerBlockEntity> around) {
-        return alreadyRight(min, max, pos, there) && !isAnothers(pos, around);
+    public final boolean isRight(Round round, BlockPos min, BlockPos max, BlockPos pos, BlockState there, List<MultiblockControllerBlockEntity> around) {
+        Block band = round.at(pos);
+        return (band == null ? alreadyRight(min, max, pos, there) : there.is(band)) && !isAnothers(pos, around);
     }
 
     /** Whether a place is another box's alone, whatever block is there. Two boxes may share a wall, so none is. */
@@ -1573,17 +1699,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private @Nullable BlockState layWall(ServerLevel level, Build build) {
         ServerPlayer player = build.player();
         BlockPos pos = build.left().get(build.left().size() - 1);
-        if (wantedAt(build.min(), build.max(), pos) == null || alreadyRight(build.min(), build.max(), pos, level.getBlockState(pos))) {
+        Block band = build.round().at(pos);
+        BlockState there = level.getBlockState(pos);
+        if (band != null ? there.is(band)
+                : wantedAt(build.min(), build.max(), pos) == null || alreadyRight(build.min(), build.max(), pos, there)) {
             build.left().remove(build.left().size() - 1);
             return null;
         }
-        BlockState there = level.getBlockState(pos);
         if (!there.canBeReplaced()) {
             build.left().remove(build.left().size() - 1);
             blockedByBuild++;
             return null;
         }
-        List<Block> takes = layable(build.min(), build.max(), pos);
+        List<Block> takes = band != null ? List.of(band) : layable(build.min(), build.max(), pos);
         Block wanted = takes.stream().filter(block -> player.isCreative() || player.getInventory().contains(stack -> stack.is(block.asItem()))
                 || build.lying(stack -> stack.is(block.asItem())) != null).findFirst().orElse(null);
         if (wanted == null) {
@@ -1880,6 +2008,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return standingAt(level, pos, (controller, need) -> need == Requirement.SPECIAL
                 || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))
                 || need == Requirement.SHELL && !controller.acceptsHatch(hatch.kind(), hatch.direction()));
+    }
+
+    /** The same for a block that may go round a band and nowhere else: the controller that stands there and does not take it. */
+    public static @Nullable MultiblockControllerBlockEntity whoTakesNoBandAt(ServerLevel level, BlockPos pos, Block block) {
+        for (MultiblockControllerBlockEntity controller : loadedControllers(level)) {
+            Structure box = controller.structure;
+            if (box != null && box.contains(pos) && controller.partOf(box, pos, level.getBlockState(pos))) {
+                Band band = controller.band(box.min(), box.max());
+                if (band == null || !band.places().contains(pos) || !band.blocks().contains(block)) {
+                    return controller;
+                }
+            }
+        }
+        return null;
     }
 
     /** The standing controller this spot belongs to, or null. */
@@ -2220,7 +2362,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** Casing or a hatch this machine takes: what a wall is whole with. */
     protected final boolean isWall(BlockState state) {
-        return state.is(shellCasing()) || state.getBlock() instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction());
+        return isCasing(state) || state.getBlock() instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction());
     }
 
     private void attach(Level level, Structure found) {

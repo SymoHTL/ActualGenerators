@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "actualgenerators:block/steel_storage_ring_top",
+    "side": "actualgenerators:block/steel_storage_ring"
+  }
+}

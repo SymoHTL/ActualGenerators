@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "L": {
+      "tag": "c:ingots/lead"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "SLS",
+    "LFL",
+    "SLS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:steel_storage_ring"
+  }
+}

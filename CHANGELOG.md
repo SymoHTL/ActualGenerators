@@ -52,9 +52,10 @@ guide is in English.
   plants a tick, and the config limits how many blocks they work in a tick. What they gather lies in sixteen slots.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
   Racks**, four Flux Crystals of any metal to a rack), the **Stratum Tank** (up to eight fluids in layers behind its
-  glass) and the **Depot** (items in **Crates**, an ingot, its block and its nuggets counted as one). What they hold
-  doubles with every 200 crystals, 50 blocks of room or 50 Crates inside: up to 816 TFE, 10.2 million buckets and
-  2.6 billion items. Hatches in the floor and the crown, walls of **Flux Glass** or
+  glass) and the **Depot** (items in **Crates**, an ingot, its block and its nuggets counted as one). The larger one is,
+  the more each block in it holds, up to 20 times as much: 140 TFE, 1.76 million buckets and 449 million items. A closed band of
+  **Storage Rings** round the walls multiplies that, Steel by 3, Tungsten by 10 and Darmstadtium by 40; taken off again it
+  takes nothing with it. Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
   you carry with one key.
 - Tools and armor run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or

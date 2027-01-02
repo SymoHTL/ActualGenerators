@@ -144,7 +144,11 @@ key EnergyInjectorBlockEntity NetworkName
 key EnergyInjectorBlockEntity Placer
 key FluxRackBlockEntity Cell
 key FluxVaultBlockEntity Crystals
+key FluxVaultBlockEntity OlderRoom
 key FluxVaultBlockEntity Opened
+key FluxVaultBlockEntity Sealed
+key FluxVaultBlockEntity SealedFrom
+key FluxVaultBlockEntity StoodWith
 key GeothermalTapBlockEntity Fee
 key GrowthChamberBlockEntity QuietUntil
 key HarvesterBlockEntity Felling
@@ -299,6 +303,7 @@ key SpawnerSiphonBlockEntity AverageDelay
 key SpawnerSiphonBlockEntity Rate
 key SpawnerSiphonBlockEntity SpawnCount
 key SpawnerSiphonBlockEntity SpawnerSide
+key StoreBlockEntity Ring
 key StratumTankBlockEntity Fluids
 key TeslaArrayBlockEntity LastSignal
 key TeslaArrayBlockEntity NextSeed

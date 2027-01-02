@@ -9,6 +9,8 @@ import dev.symo.actualgenerators.network.TankFluidsPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.FluidLayer;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +23,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The Stratum Tank's window: its layers as one tall gauge, and beside it a line a fluid, the
@@ -34,10 +37,10 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     public static final int MOST_FLUIDS = 8;
 
     /** A long, four slots. */
-    public static final int DATA_CAPACITY = MULTIBLOCK_DATA_SIZE;
+    public static final int DATA_CAPACITY = STORE_DATA_SIZE;
     /** Blocks inside. */
-    public static final int DATA_INSIDE = MULTIBLOCK_DATA_SIZE + 4;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 5;
+    public static final int DATA_INSIDE = STORE_DATA_SIZE + 4;
+    public static final int DATA_SIZE = STORE_DATA_SIZE + 5;
 
     /** A container on the cursor, on the gauge. */
     public static final int BUTTON_GAUGE = SUBCLASS_BUTTON_START;
@@ -159,16 +162,42 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
         }
         long stored = stored() / MB_PER_BUCKET;
         long capacity = tankCapacity() / MB_PER_BUCKET;
+        boolean beyond = StratumTankBlockEntity.isBeyondCounting(tankCapacity());
         lines.add(PadWindowText.line(TOTAL, Tone.MUTED,
-                Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.grouped(stored), Numbers.grouped(capacity)),
-                Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.scaled(stored), Numbers.scaled(capacity))));
-        int inside = data.get(DATA_INSIDE);
-        double together = StratumTankBlockEntity.together(inside);
-        if (together > 1) {
-            lines.add(PadWindowText.line(TOGETHER, Tone.TEXT, Component.translatable(
-                    Counted.key("gui.actualgenerators.stratum_tank.together", inside), Numbers.grouped(inside), factor(together))));
-        }
+                outOf("gui.actualgenerators.stratum_tank.total", Numbers.grouped(stored), Numbers.grouped(capacity), beyond),
+                outOf("gui.actualgenerators.stratum_tank.total", Numbers.scaled(stored), Numbers.scaled(capacity), beyond)));
+        lines.add(togetherLine(sizeFactor() > 1 ? Tone.TEXT : Tone.MUTED));
         return lines;
+    }
+
+    @Override
+    protected double sizeFactor() {
+        return StoreBlockEntity.together(data.get(DATA_INSIDE));
+    }
+
+    @Override
+    protected List<Component> sizeForms() {
+        int inside = data.get(DATA_INSIDE);
+        return List.of(sizeFactor() > 1 ? Component.translatable(
+                Counted.key("gui.actualgenerators.stratum_tank.together", inside), Numbers.grouped(inside), factor(sizeFactor()))
+                : hasRings() ? sizeWord() : Component.translatable("gui.actualgenerators.store.ring.none"));
+    }
+
+    @Override
+    protected Component sizeWord() {
+        int inside = data.get(DATA_INSIDE);
+        return Component.translatable(Counted.key("gui.actualgenerators.stratum_tank.blocks", inside), Numbers.grouped(inside));
+    }
+
+    @Override
+    public MachineLayout.Box togetherBox() {
+        return TOGETHER;
+    }
+
+    /** The gauge in numbers. */
+    public Component gaugeLine() {
+        return outOf("gui.actualgenerators.stratum_tank.gauge", Numbers.grouped(stored()), Numbers.grouped(tankCapacity()),
+                StratumTankBlockEntity.isBeyondCounting(tankCapacity()));
     }
 
     /** Whole buckets with their digits grouped, and what is less than a hundred of them to the decimal. */
@@ -178,10 +207,8 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     }
 
     @Override
-    protected Component wouldHold(int size) {
-        long buckets = StratumTankBlockEntity.capacityOf(inside(size)) / MB_PER_BUCKET;
-        return Component.translatable("gui.actualgenerators.stratum_tank.would_hold",
-                buckets < 1_000_000 ? Numbers.grouped(buckets) : Numbers.scaled(buckets));
+    protected Component wouldHold(int size, @Nullable StorageRing ring) {
+        return machine.roomFor(inside(size), ring).getFirst().wholly();
     }
 
     // ------------------------------------------------------------------ clicks
@@ -201,13 +228,13 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     }
 
     /** Live view of the tank, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MultiblockData<StratumTankBlockEntity> {
+    private static class MachineData extends StoreData<StratumTankBlockEntity> {
         MachineData(StratumTankBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int own(int index) {
+        protected int store(int index) {
             return index < DATA_INSIDE ? pieceOf(machine.tankCapacity(), DATA_CAPACITY, index)
                     : machine.isFormed() ? machine.interiorVolume() : 0;
         }

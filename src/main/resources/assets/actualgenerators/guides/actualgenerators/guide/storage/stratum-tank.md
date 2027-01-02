@@ -37,9 +37,11 @@ All fluids share the capacity of the tank.
 | Size | Capacity |
 |---|---|
 | 3×3×3 | <Number of="stratum_tank.bucketsPerBlock" unit="buckets" /> |
-| 5×5×5 | <Number of="stratum_tank.bucketsPerBlock * 27 * 2 ^ (27 / stratum_tank.blocksPerDoubling)" unit="buckets" /> |
-| 7×7×7 | <Number of="stratum_tank.bucketsPerBlock * 125 * 2 ^ (125 / stratum_tank.blocksPerDoubling)" unit="buckets" /> |
-| 9×9×9 | <Number of="stratum_tank.bucketsPerBlock * 343 * 2 ^ (343 / stratum_tank.blocksPerDoubling)" unit="buckets" /> |
+| 5×5×5 | <Number of="stratum_tank.bucketsPerBlock * 27 * stores.largestSizeFactor ^ (27 / 343)" unit="buckets" /> |
+| 7×7×7 | <Number of="stratum_tank.bucketsPerBlock * 125 * stores.largestSizeFactor ^ (125 / 343)" unit="buckets" /> |
+| 9×9×9 | <Number of="stratum_tank.bucketsPerBlock * 343 * stores.largestSizeFactor" unit="buckets" /> |
+
+A band of [Storage Rings](storage-rings.md) multiplies the capacity.
 
 If you make the tank too small for its fluids, you lose nothing. It accepts more fluid when there is room again.
 
@@ -66,5 +68,6 @@ The controller keeps the fluids when you break it. Place it again and rebuild th
 
 ## See also
 
+- [Storage Rings](storage-rings.md)
 - [Storage](index.md)
 - [Pump](../world/pump.md)

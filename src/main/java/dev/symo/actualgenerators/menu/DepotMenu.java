@@ -11,6 +11,8 @@ import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -55,11 +57,11 @@ import java.util.TreeMap;
 public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     public static final int HEIGHT = MachineLayout.HEIGHT + 44;
 
-    private static final int DATA_CRATES = MULTIBLOCK_DATA_SIZE;
-    private static final int DATA_EMPTY = MULTIBLOCK_DATA_SIZE + 1;
+    private static final int DATA_CRATES = STORE_DATA_SIZE;
+    private static final int DATA_EMPTY = STORE_DATA_SIZE + 1;
     /** The Crates that make it as dense as it is. */
-    private static final int DATA_STANDING = MULTIBLOCK_DATA_SIZE + 2;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 3;
+    private static final int DATA_STANDING = STORE_DATA_SIZE + 2;
+    public static final int DATA_SIZE = STORE_DATA_SIZE + 3;
 
     /** Everything on the cursor goes in. */
     public static final int BUTTON_PUT = SUBCLASS_BUTTON_START;
@@ -308,24 +310,40 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     @Override
     public List<Line> storeLines() {
-        String used = Numbers.grouped(crates() - emptyCrates());
-        String all = Numbers.grouped(crates());
-        double together = DepotStock.together(data.get(DATA_STANDING));
-        if (together > 1) {
-            return List.of(PadWindowText.line(CRATES, Tone.TEXT,
-                    Component.translatable(Counted.key("gui.actualgenerators.depot.together", crates()), used, all, factor(together)),
-                    Component.literal(used + "/" + all + ": ×" + factor(together))));
-        }
-        return List.of(PadWindowText.line(CRATES, Tone.MUTED, crates() == 0
-                ? Component.translatable("gui.actualgenerators.depot.no_crates")
-                : Component.translatable(Counted.key("gui.actualgenerators.depot.crates", crates()), used, all)));
+        return List.of(togetherLine(sizeFactor() > 1 ? Tone.TEXT : Tone.MUTED));
     }
 
     @Override
-    protected Component wouldHold(int size) {
-        int room = inside(size);
-        return Component.translatable(Counted.key("gui.actualgenerators.depot.would_hold", room), Numbers.grouped(room),
-                Numbers.scaled(DepotStock.itemsIn(room)));
+    protected double sizeFactor() {
+        return StoreBlockEntity.together(data.get(DATA_STANDING));
+    }
+
+    @Override
+    protected List<Component> sizeForms() {
+        String used = Numbers.grouped(crates() - emptyCrates());
+        String all = Numbers.grouped(crates());
+        if (sizeFactor() > 1) {
+            return List.of(Component.translatable(Counted.key("gui.actualgenerators.depot.together", crates()), used, all, factor(sizeFactor())),
+                    Component.literal(used + "/" + all + ": ×" + factor(sizeFactor())));
+        }
+        return List.of(crates() == 0 ? Component.translatable("gui.actualgenerators.depot.no_crates")
+                : Component.translatable(Counted.key("gui.actualgenerators.depot.crates", crates()), used, all));
+    }
+
+    @Override
+    protected Component sizeWord() {
+        return Component.translatable(Counted.key("gui.actualgenerators.depot.used", crates()), Numbers.grouped(crates() - emptyCrates()),
+                Numbers.grouped(crates()));
+    }
+
+    @Override
+    public MachineLayout.Box togetherBox() {
+        return CRATES;
+    }
+
+    @Override
+    protected Component wouldHold(int size, @Nullable StorageRing ring) {
+        return machine.roomFor(inside(size), ring).getFirst().wholly();
     }
 
     // ------------------------------------------------------------------ clicks
@@ -399,13 +417,13 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     }
 
     /** Live view of the Depot, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MultiblockData<DepotBlockEntity> {
+    private static class MachineData extends StoreData<DepotBlockEntity> {
         MachineData(DepotBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int own(int index) {
+        protected int store(int index) {
             return switch (index) {
                 case DATA_CRATES -> machine.stock().crateCount();
                 case DATA_EMPTY -> machine.stock().emptyCrates();

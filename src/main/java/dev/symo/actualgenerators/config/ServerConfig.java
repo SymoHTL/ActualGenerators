@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.config;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
@@ -198,6 +200,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue PYLON_CAPACITY;
     public static final ModConfigSpec.IntValue PYLON_TRANSFER;
 
+    public static final ModConfigSpec.DoubleValue STORE_LARGEST_SIZE_FACTOR;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> STORE_RING_FACTORS;
     public static final ModConfigSpec.IntValue VAULT_MAX_SIZE;
     public static final ModConfigSpec.IntValue VAULT_CRYSTAL_FACTOR;
     public static final ModConfigSpec.IntValue VAULT_CRYSTALS_PER_DOUBLING;
@@ -1106,18 +1110,31 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
+        BUILDER.push("stores");
+
+        BUILDER.comment(
+                "How much more each part of a Flux Vault, a Stratum Tank or a Depot nine blocks long holds than the same",
+                "part on its own. A smaller one has its share of it: this number to the power of (blocks of space inside / 343),",
+                "and a vault goes by its crystals / 1372. A larger one than nine has no more.");
+        STORE_LARGEST_SIZE_FACTOR = BUILDER.defineInRange("largestSizeFactor", 20.0, 1.0, 1_000_000.0);
+
+        BUILDER.comment(
+                "How many times as much a store holds with a closed band of Storage Rings round its walls: steel, tungsten,",
+                "darmstadtium, exotic matter. What comes to more than 9,223,372,036,854,775,807 stops there.");
+        STORE_RING_FACTORS = BUILDER.<Number>defineList("ringFactors",
+                StorageRing.shippedFactors(), entry -> entry instanceof Number number && number.doubleValue() >= 1);
+
+        BUILDER.pop();
+
         BUILDER.push("flux_vault");
 
         BUILDER.comment("Longest side of a Flux Vault, walls included. An even number counts as the odd one below it.");
-        VAULT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+        VAULT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, StoreBlockEntity.LONGEST);
 
         BUILDER.comment("What a crystal in a rack is worth in a vault, as a multiple of what it holds on its own.");
         VAULT_CRYSTAL_FACTOR = BUILDER.defineInRange("crystalFactor", 10, 1, 1_000_000);
 
-        BUILDER.comment(
-                "Crystals that double a whole vault: with this many in it, of any kinds, it holds twice",
-                "what they are worth on their own, with twice as many four times, and so on.",
-                "A Flux Rack takes four crystals, so 200 are 50 full racks.");
+        BUILDER.comment("No longer read: stores.largestSizeFactor took its place.");
         VAULT_CRYSTALS_PER_DOUBLING = BUILDER.defineInRange("crystalsPerDoubling", 200, 1, 1_000_000);
 
         BUILDER.pop();
@@ -1125,15 +1142,12 @@ public final class ServerConfig {
         BUILDER.push("stratum_tank");
 
         BUILDER.comment("Longest side of a Stratum Tank, walls included. An even number counts as the odd one below it.");
-        TANK_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+        TANK_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, StoreBlockEntity.LONGEST);
 
         BUILDER.comment("Buckets every block of space inside holds, all fluids together, before the blocks beside it are counted.");
         TANK_BUCKETS_PER_BLOCK = BUILDER.defineInRange("bucketsPerBlock", 256, 1, 1_000_000);
 
-        BUILDER.comment(
-                "Blocks of space inside that double a whole tank: with this many it holds twice what they",
-                "are worth on their own, with twice as many four times, and so on. One block alone adds nothing.",
-                "A tank of 9 has 343 inside, one of 7 has 125.");
+        BUILDER.comment("No longer read: stores.largestSizeFactor took its place.");
         TANK_BLOCKS_PER_DOUBLING = BUILDER.defineInRange("blocksPerDoubling", 50, 1, 1_000_000);
 
         BUILDER.comment("Different fluids one tank takes.");
@@ -1144,12 +1158,9 @@ public final class ServerConfig {
         BUILDER.push("depot");
 
         BUILDER.comment("Longest side of a Depot, walls included. An even number counts as the odd one below it.");
-        DEPOT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+        DEPOT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, StoreBlockEntity.LONGEST);
 
-        BUILDER.comment(
-                "Crates that double a whole Depot: with this many in it, empty ones too, each holds twice what",
-                "it holds on its own, with twice as many four times, and so on. One Crate alone adds nothing.",
-                "A Depot of 9 takes 343, one of 7 takes 125.");
+        BUILDER.comment("No longer read: stores.largestSizeFactor took its place.");
         DEPOT_CRATES_PER_DOUBLING = BUILDER.defineInRange("cratesPerDoubling", 50, 1, 1_000_000);
 
         BUILDER.pop();
@@ -1157,7 +1168,7 @@ public final class ServerConfig {
         BUILDER.push("crate");
 
         BUILDER.comment(
-                "Items of one kind a Crate holds on its own; in a Depot it holds more (cratesPerDoubling). For a metal",
+                "Items of one kind a Crate holds on its own; in a Depot it holds more (stores). For a metal",
                 "that comes as nuggets, ingots and blocks this is the ingots, and nuggets and blocks count towards the same room.");
         CRATE_ITEMS = BUILDER.defineInRange("items", 65_536, 1, 1_000_000_000);
 

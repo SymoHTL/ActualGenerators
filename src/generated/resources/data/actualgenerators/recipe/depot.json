@@ -10,15 +10,12 @@
     },
     "H": {
       "item": "minecraft:hopper"
-    },
-    "P": {
-      "item": "actualgenerators:polymer_decking"
     }
   },
   "pattern": [
-    "PHP",
-    "PFP",
-    "PCP"
+    "FHF",
+    "FFF",
+    "FCF"
   ],
   "result": {
     "count": 1,

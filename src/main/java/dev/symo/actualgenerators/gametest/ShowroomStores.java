@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.DepotStock;
+import dev.symo.actualgenerators.storage.StorageRing;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -117,16 +118,17 @@ public final class ShowroomStores extends BenchStations.Station {
         manager.wake(network);
     }
 
+    // Every grade of Storage Ring a player can build, one to a store.
     private static StoreRigs.Store vaultRig(GameTestHelper helper) {
-        return StoreRigs.vault(helper, VAULT, SIZE);
+        return StoreRigs.vault(helper, VAULT, SIZE).with(StorageRing.DARMSTADTIUM);
     }
 
     private static StoreRigs.Store tankRig(GameTestHelper helper) {
-        return StoreRigs.tank(helper, TANK, SIZE);
+        return StoreRigs.tank(helper, TANK, SIZE).with(StorageRing.STEEL);
     }
 
     private static StoreRigs.Store depotRig(GameTestHelper helper) {
-        return StoreRigs.depot(helper, DEPOT, SIZE);
+        return StoreRigs.depot(helper, DEPOT, SIZE).with(StorageRing.TUNGSTEN);
     }
 
     private static BlockPos lamp(StoreRigs.Store store) {

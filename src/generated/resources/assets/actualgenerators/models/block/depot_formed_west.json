@@ -2,9 +2,9 @@
   "front": "west",
   "loader": "actualgenerators:connected_casing",
   "textures": {
-    "frame": "actualgenerators:block/polymer_decking_formed",
+    "frame": "actualgenerators:block/machine_casing_formed",
     "front": "actualgenerators:block/depot_front_formed",
-    "panel": "actualgenerators:block/polymer_decking_panel",
-    "particle": "actualgenerators:block/polymer_decking_formed"
+    "panel": "actualgenerators:block/machine_casing_panel",
+    "particle": "actualgenerators:block/machine_casing_formed"
   }
 }

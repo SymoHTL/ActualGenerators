@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.compat.jade;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineSummary;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -49,7 +51,13 @@ public final class TankFluidView
 
     @Override
     public List<ClientViewGroup<FluidView>> getClientGroups(Accessor<?> accessor, List<ViewGroup<CompoundTag>> groups) {
-        return ClientViewGroup.map(groups, FluidView::readDefault, (group, client) -> {
+        return ClientViewGroup.map(groups, tag -> {
+            FluidView view = FluidView.readDefault(tag);
+            if (view != null && StratumTankBlockEntity.isBeyondCounting(tag.getLong("capacity"))) {
+                view.max = StorageRing.tooMuch().getString();
+            }
+            return view;
+        }, (group, client) -> {
         });
     }
 }

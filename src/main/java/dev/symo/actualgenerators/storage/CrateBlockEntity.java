@@ -41,6 +41,11 @@ public class CrateBlockEntity extends BlockEntity {
     private static final String KEY_MAIN = "Main";
     private static final String KEY_UNIT = "Unit";
     private static final int FULLEST = 3;
+    /**
+     * The most of the smallest form any factor makes room for: every Crate of the longest Depot full of one kind is still a
+     * number a long holds, so its table is kept along and never added up again.
+     */
+    static final long MOST = Long.MAX_VALUE / (StoreBlockEntity.LONGEST_INSIDE + 1);
 
     /** One of the smallest form of what is in it; empty for an empty Crate. */
     private ItemStack item = ItemStack.EMPTY;
@@ -129,10 +134,16 @@ public class CrateBlockEntity extends BlockEntity {
         return capacityFor(family, 1);
     }
 
-    /** The same for one that holds this many times as much: whole ones of the main form, up to what a long counts. */
+    /** The same for one that holds this many times as much: whole ones of the main form, up to {@link #MOST}. */
     public static long capacityFor(ItemFamily family, double factor) {
         long unit = family.unit(family.main());
-        return itemsFor(factor, Long.MAX_VALUE / unit) * unit;
+        return itemsFor(factor, MOST / unit) * unit;
+    }
+
+    /** Whether a Crate with that factor has as much room as any has. */
+    public static boolean isBeyondCounting(ItemFamily family, double factor) {
+        long unit = family.unit(family.main());
+        return itemsFor(factor, MOST / unit) >= MOST / unit;
     }
 
     /** Items of one kind in such a Crate, and never more than {@code most}. */

@@ -30,6 +30,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StorageRingItem;
 import dev.symo.actualgenerators.storage.StoreItem;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BucketItem;
@@ -46,6 +48,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -321,6 +324,15 @@ public final class ModItems {
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_GLASS =
             ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_GLASS);
+
+    public static final Map<StorageRing, DeferredItem<StorageRingItem>> STORAGE_RINGS = storageRings();
+
+    private static Map<StorageRing, DeferredItem<StorageRingItem>> storageRings() {
+        Map<StorageRing, DeferredItem<StorageRingItem>> all = new EnumMap<>(StorageRing.class);
+        ModBlocks.STORAGE_RINGS.forEach((ring, block) ->
+                all.put(ring, ITEMS.registerItem(block.getId().getPath(), properties -> new StorageRingItem(block.get(), properties))));
+        return Collections.unmodifiableMap(all);
+    }
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PARTICLE_COLLIDER =
             ITEMS.registerSimpleBlockItem(ModBlocks.PARTICLE_COLLIDER);

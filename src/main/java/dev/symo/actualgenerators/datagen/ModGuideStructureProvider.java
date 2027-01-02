@@ -92,9 +92,10 @@ public class ModGuideStructureProvider implements DataProvider {
             }
             write(output, GEOTHERMAL_TAP, tap());
             write(output, TESLA_ARRAY, array());
-            write(output, "stratum_tank", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID));
-            write(output, "flux_vault", store(ModBlocks.FLUX_VAULT.get(), HatchKind.ENERGY));
-            write(output, "depot", store(ModBlocks.DEPOT.get(), HatchKind.ITEM));
+            write(output, "stratum_tank", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID, 0));
+            write(output, "flux_vault", store(ModBlocks.FLUX_VAULT.get(), HatchKind.ENERGY, 0));
+            write(output, "depot", store(ModBlocks.DEPOT.get(), HatchKind.ITEM, 0));
+            write(output, "storage_rings", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID, 1));
         });
     }
 
@@ -247,9 +248,10 @@ public class ModGuideStructureProvider implements DataProvider {
      * crown, an output hatch in the floor's edge and a redstone hatch across from it. The vault
      * has a rack of each crystal along the glass and the Depot a course of Crates.
      */
-    private static Structure store(Block controller, HatchKind kind) {
+    private static Structure store(Block controller, HatchKind kind, int ring) {
         MultiblockPlan plan = MultiblockPlan.of(controller).sizes().stream()
                 .filter(size -> size.size(Extent.WIDTH) == STORE).findFirst().orElseThrow();
+        plan.changeRing(ring);
         var box = plan.box();
         int far = STORE - 1;
         int middle = STORE / 2;

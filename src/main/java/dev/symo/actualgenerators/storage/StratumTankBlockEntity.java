@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -19,10 +20,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -42,6 +46,7 @@ import org.jetbrains.annotations.Nullable;
 public class StratumTankBlockEntity extends StoreBlockEntity {
     private static final String KEY_FLUIDS = "Fluids";
     private static final int MB_PER_BUCKET = 1000;
+    private static final long MOST_BUCKETS = Long.MAX_VALUE / MB_PER_BUCKET;
     /** The least time between two packets about the layers. */
     private static final int SHOW_EVERY = 10;
 
@@ -85,18 +90,30 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
 
     /** Millibuckets, all fluids together; nothing while no walls stand round them. */
     public long tankCapacity() {
-        return isFormed() ? capacityOf(interiorVolume()) : 0;
+        return isFormed() ? capacityOf(interiorVolume(), ring()) : 0;
     }
 
-    /** Millibuckets a tank with this many blocks inside holds: whole buckets, up to what a long counts. */
-    public static long capacityOf(int blocksInside) {
+    /** Millibuckets a tank with this many blocks inside and that ring holds: whole buckets, up to what a long counts. */
+    public static long capacityOf(int blocksInside, @Nullable StorageRing ring) {
         double alone = (double) blocksInside * ServerConfig.valueOr(ServerConfig.TANK_BUCKETS_PER_BLOCK, 256);
-        return dense(alone, together(blocksInside), Long.MAX_VALUE / MB_PER_BUCKET) * MB_PER_BUCKET;
+        return dense(alone, together(blocksInside) * StorageRing.factorOf(ring), MOST_BUCKETS) * MB_PER_BUCKET;
     }
 
-    /** How often what the blocks are worth on their own the tank holds. */
-    public static double together(int blocksInside) {
-        return together(blocksInside, ServerConfig.valueOr(ServerConfig.TANK_BLOCKS_PER_DOUBLING, 50));
+    /** Whether that is as much as there is a number for. */
+    public static boolean isBeyondCounting(long millibuckets) {
+        return millibuckets / MB_PER_BUCKET >= MOST_BUCKETS;
+    }
+
+    @Override
+    public List<Room> roomFor(int inside, @Nullable StorageRing ring) {
+        long capacity = capacityOf(inside, ring);
+        long buckets = capacity / MB_PER_BUCKET;
+        ItemStack bucket = new ItemStack(Items.BUCKET);
+        return List.of(isBeyondCounting(capacity)
+                ? new Room(bucket, StorageRing.tooMuch(), Component.translatable("gui.actualgenerators.stratum_tank.would_hold.too_much", StorageRing.tooMuch()))
+                : new Room(bucket, Component.translatable("jei.actualgenerators.calculator.buckets", Numbers.scaled(buckets)),
+                        Component.translatable("gui.actualgenerators.stratum_tank.would_hold",
+                                buckets < 1_000_000 ? Numbers.grouped(buckets) : Numbers.scaled(buckets))));
     }
 
     /** So much of a fluid went in, or with less than nought out. */

@@ -11,7 +11,10 @@ import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.storage.FluidLayer;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -56,6 +59,10 @@ public final class MachineSummary {
     /** What a chemical plant works on, by registry id, and whether that id is a fluid's. */
     private static final String KEY_MAKING = "Making";
     private static final String KEY_MAKING_FLUID = "MakingFluid";
+    /** A store's band: the grade that counts, its rings, those of the weakest grade, and the places there are. */
+    private static final String KEY_RING = "Ring";
+    /** FE a vault has no room for without its ring. */
+    private static final String KEY_SEALED = "Sealed";
 
     /** What the bar behind a line shows; whoever draws it picks the colour by this. */
     public enum Bar {
@@ -141,6 +148,13 @@ public final class MachineSummary {
                 data.putBoolean(KEY_MAKING_FLUID, plant.makingFluid());
             }
         }
+        if (controller instanceof StoreBlockEntity store && store.rings() > 0) {
+            data.putIntArray(KEY_RING, new int[]{StorageRing.numberOf(store.ring()), store.rings(), store.weakestRings(),
+                    StoreBlockEntity.bandLength(store.standingSize(MultiblockControllerBlockEntity.Extent.WIDTH))});
+        }
+        if (controller instanceof FluxVaultBlockEntity vault && vault.sealed() > 0) {
+            data.putLong(KEY_SEALED, vault.sealed());
+        }
     }
 
     /** The lines of what {@link #tell} wrote, from the top. */
@@ -173,6 +187,16 @@ public final class MachineSummary {
         if (data.contains(KEY_TAKEN)) {
             lines.add(new Line(Component.translatable(Counted.key("jade.actualgenerators.taken", data.getInt(KEY_TAKEN)),
                     Numbers.grouped(data.getInt(KEY_TAKEN))).withStyle(ChatFormatting.GOLD)));
+        }
+        int[] band = data.getIntArray(KEY_RING);
+        if (band.length == 4) {
+            StorageRing ring = StorageRing.numbered(band[0]);
+            lines.add(new Line(Component.translatable("jade.actualgenerators.rings", StorageRing.inWords(ring, band[1], band[2], band[3]))
+                    .withStyle(ring == null || band[2] < band[1] ? ChatFormatting.GOLD : ChatFormatting.WHITE)));
+        }
+        if (data.contains(KEY_SEALED)) {
+            lines.add(new Line(Component.translatable("gui.actualgenerators.flux_vault.sealed", Numbers.scaled(data.getLong(KEY_SEALED)))
+                    .withStyle(ChatFormatting.GOLD)));
         }
         if (data.contains(KEY_COIL_HEAT)) {
             lines.add(new Line(Component.translatable("jade.actualgenerators.coil_heat", Numbers.grouped(data.getInt(KEY_COIL_HEAT)))));
@@ -229,7 +253,7 @@ public final class MachineSummary {
         return looked instanceof MachineBlockEntity machine ? machine.energyStorage() : null;
     }
 
-    /** A fluid of a Stratum Tank, and how much of it there would be with all the room used up. */
+    /** A fluid of a Stratum Tank, and how much of it there would be with all the room used up; a long's end where that is beyond counting. */
     public record Fill(FluidLayer layer, long most) {
     }
 
@@ -245,11 +269,12 @@ public final class MachineSummary {
             return List.of();
         }
         List<Fill> fills = new ArrayList<>();
+        boolean beyond = StratumTankBlockEntity.isBeyondCounting(tank.capacity());
         for (int index = 0; index < door.getTanks(); index++) {
             FluidStack kind = door.getFluidInTank(index);
             if (!kind.isEmpty()) {
                 long amount = tank.amountOf(kind);
-                fills.add(new Fill(new FluidLayer(kind.copyWithAmount(1), amount), LongMath.saturatedAdd(amount, tank.room())));
+                fills.add(new Fill(new FluidLayer(kind.copyWithAmount(1), amount), beyond ? Long.MAX_VALUE : LongMath.saturatedAdd(amount, tank.room())));
             }
         }
         return fills.isEmpty() ? List.of(new Fill(FluidLayer.EMPTY, tank.room())) : fills;

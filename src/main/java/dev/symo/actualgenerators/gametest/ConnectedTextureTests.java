@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.symo.actualgenerators.storage.StorageRing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -118,13 +119,13 @@ public final class ConnectedTextureTests {
         return BuiltInRegistries.BLOCK.getKey(block).getPath();
     }
 
-    /** Every size a multiblock comes in, but of many large ones only the largest. */
+    /** Every size a multiblock comes in, but of many large ones only the largest; a store's with every Storage Ring round it too. */
     private static List<MultiblockPlan> looked(MultiblockPlan plan) {
         List<MultiblockPlan> sizes = plan.sizes();
-        return sizes.stream().filter(size -> {
+        return MultiblockPlanTests.withTheirRings(sizes.stream().filter(size -> {
             Structure box = size.box();
             return sizes.size() <= 3 || size == sizes.getLast() || box.sizeX() * box.sizeY() * box.sizeZ() <= 500;
-        }).toList();
+        }).toList(), StorageRing.values());
     }
 
     /**

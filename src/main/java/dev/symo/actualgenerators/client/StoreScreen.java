@@ -38,6 +38,15 @@ public abstract class StoreScreen<M extends StoreMenu<?>> extends MultiblockScre
         return new Rect2i(leftPos + frame.x() + 1, topPos + frame.y() + 1, 16, 16);
     }
 
+    /** What the line about the size and the ring has no room for. @return whether the mouse is on it */
+    protected final boolean renderTogetherTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (!Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.togetherBox())) {
+            return false;
+        }
+        Chrome.tooltip(graphics, font, menu.togetherTooltip(), mouseX, mouseY);
+        return true;
+    }
+
     /** The light over a cell under the mouse, as over a slot. */
     protected static void lightUp(GuiGraphics graphics, int x, int y) {
         graphics.pose().pushPose();

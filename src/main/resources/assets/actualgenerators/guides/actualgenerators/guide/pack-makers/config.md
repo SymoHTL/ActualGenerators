@@ -32,6 +32,7 @@ navigation:
 | `world_machines` | Area, batch size and limits of all four World Machines |
 | `block_shifter`, `pump`, `harvester`, `arc_pylon` | Settings of one World Machine |
 | `flux_vault`, `stratum_tank`, `depot`, `crate`, `surge_bank` | Capacity and size |
+| `stores` | Size factor and Storage Rings of the Flux Vault, the Stratum Tank and the Depot |
 | One section per Flux Crystal | Capacity, transfer |
 | `crystal_charger`, `flux_coupler` | Charging speed |
 | `gear` | Tools, the Arc Suit and their modules |
@@ -60,6 +61,7 @@ navigation:
 | Change the base range of networks | `logic_pads.baseRange` |
 | Limit what one click of a Config Card changes | Lower `logic_pads.areaBlocks`, `areaPads` and `cardMachines` |
 | Allow larger stores | `maxSize` in `flux_vault`, `stratum_tank` and `depot`, up to 15 |
+| Change what large stores and Storage Rings are worth | `stores.largestSizeFactor` and `stores.ringFactors` |
 | Stop Surge Banks from losing energy | Set `surge_bank.leakPermillePerSecond` to 0 |
 | Make the Growth Chamber ignore vibrations | Set `growth_chamber.quietRadius` to 0 |
 | Turn off the effect of Ore Maps | Set `drilling_rig.oreMapBonus` to 0 |

@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.StorageRing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -47,11 +48,16 @@ import org.jetbrains.annotations.Nullable;
  * as it is.
  */
 public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements WindowAnswer.Holder {
-    private static final int DATA_FLOW = MULTIBLOCK_DATA_SIZE;
-    private static final int DATA_CRYSTALS = MULTIBLOCK_DATA_SIZE + 4;
+    private static final int DATA_FLOW = STORE_DATA_SIZE;
+    private static final int DATA_CRYSTALS = STORE_DATA_SIZE + 4;
     private static final int KINDS = 5;
     private static final int DATA_FREE = DATA_CRYSTALS + KINDS;
-    public static final int DATA_SIZE = DATA_FREE + 1;
+    /** How many of each kind the charge can spare. */
+    private static final int DATA_SPARE = DATA_FREE + 1;
+    /** A long, four slots. */
+    public static final int DATA_SEALED = DATA_SPARE + KINDS;
+    private static final int DATA_SEALED_FROM = DATA_SEALED + 4;
+    public static final int DATA_SIZE = DATA_SEALED_FROM + 1;
 
     /** Every crystal on the cursor goes in. */
     public static final int BUTTON_PUT = SUBCLASS_BUTTON_START;
@@ -153,11 +159,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         if (there == 0) {
             return List.of();
         }
-        int[] inside = new int[KINDS];
-        for (int each = 0; each < KINDS; each++) {
-            inside[each] = crystals(each);
-        }
-        int stay = there - FluxVaultBlockEntity.spare(inside, energyStored(), kind, there);
+        int stay = Math.max(0, there - data.get(DATA_SPARE + kind));
         Component hint = Component.translatable("gui.actualgenerators.flux_vault.take.hint").withStyle(ChatFormatting.GRAY);
         if (stay == 0) {
             return List.of(hint);
@@ -173,6 +175,9 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         List<Component> hints = new ArrayList<>(super.rebuildHints());
         if (energyStored() > 0 && previewSize(Extent.WIDTH) < machine.standingSize(Extent.WIDTH)) {
             hints.add(Component.translatable("gui.actualgenerators.flux_vault.rebuild_smaller").withStyle(ChatFormatting.GOLD));
+        }
+        if (energyStored() > 0 && rebuildWanted() && round().loses()) {
+            hints.add(Component.translatable("gui.actualgenerators.flux_vault.rebuild_seals").withStyle(ChatFormatting.GOLD));
         }
         return hints;
     }
@@ -334,8 +339,8 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     @Override
     public List<Line> storeLines() {
         List<Line> lines = new ArrayList<>();
-        lines.add(PadWindowText.line(CHARGE, Tone.TEXT, Component.translatable("gui.actualgenerators.flux_vault.charge",
-                Numbers.scaled(energyStored()), Numbers.scaled(energyCapacity()))));
+        lines.add(PadWindowText.line(CHARGE, Tone.TEXT, outOf("gui.actualgenerators.flux_vault.charge",
+                Numbers.scaled(energyStored()), Numbers.scaled(energyCapacity()), isBeyondCounting())));
         long flow = flow();
         lines.add(PadWindowText.line(FLOW, flow > 0 ? Tone.GOOD : flow < 0 ? Tone.BAD : Tone.MUTED,
                 Component.translatable("gui.actualgenerators.flux_vault.flow", (flow > 0 ? "+" : "") + Numbers.scaled(flow))));
@@ -353,12 +358,74 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
             lines.add(said.line(TOGETHER));
             return lines;
         }
-        int all = crystalCount();
-        lines.add(PadWindowText.line(TOGETHER, all > 0 ? Tone.TEXT : Tone.MUTED, all > 0
-                ? Component.translatable(Counted.key("gui.actualgenerators.flux_vault.together", all), Numbers.grouped(all),
-                        factor(FluxVaultBlockEntity.together(all)))
-                : freeCells() == 0 ? freeLine() : Component.translatable("gui.actualgenerators.flux_vault.no_crystals")));
+        if (sealed() > 0) {
+            String charge = Numbers.scaled(sealed());
+            lines.add(PadWindowText.line(TOGETHER, Tone.WARN, Component.translatable("gui.actualgenerators.flux_vault.sealed", charge),
+                    Component.translatable("gui.actualgenerators.flux_vault.sealed.short", charge)));
+            return lines;
+        }
+        lines.add(togetherLine(crystalCount() > 0 ? Tone.TEXT : Tone.MUTED));
         return lines;
+    }
+
+    private boolean isBeyondCounting() {
+        return energyCapacity() == Long.MAX_VALUE;
+    }
+
+    /** FE the vault keeps until a ring is back. */
+    public long sealed() {
+        return huge(DATA_SEALED);
+    }
+
+    /** The bar in numbers, and what of the charge is sealed. */
+    public List<Component> chargeTooltip() {
+        List<Component> lines = new ArrayList<>();
+        lines.add(outOf("gui.actualgenerators.flux_vault.charge", Numbers.grouped(energyStored()), Numbers.grouped(energyCapacity()), isBeyondCounting()));
+        StorageRing from = StorageRing.numbered(data.get(DATA_SEALED_FROM));
+        if (sealed() > 0 && from != null) {
+            lines.add(Component.translatable("gui.actualgenerators.flux_vault.sealed.all", Numbers.grouped(sealed())).withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("gui.actualgenerators.flux_vault.sealed.until", ModBlocks.STORAGE_RINGS.get(from).get().getName())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
+    @Override
+    public List<Component> togetherTooltip() {
+        List<Component> lines = new ArrayList<>(super.togetherTooltip());
+        List<Component> charge = chargeTooltip();
+        lines.addAll(charge.subList(1, charge.size()));
+        return lines;
+    }
+
+    @Override
+    protected double sizeFactor() {
+        return FluxVaultBlockEntity.togetherOf(crystalCount());
+    }
+
+    @Override
+    protected List<Component> sizeForms() {
+        int all = crystalCount();
+        return List.of(all > 0 ? Component.translatable(Counted.key("gui.actualgenerators.flux_vault.together", all), Numbers.grouped(all), factor(sizeFactor()))
+                : sizeWord());
+    }
+
+    @Override
+    protected Component sizeWord() {
+        int all = crystalCount();
+        return all > 0 ? Component.translatable(Counted.key("gui.actualgenerators.flux_vault.crystals", all), Numbers.grouped(all))
+                : freeCells() == 0 ? freeLine() : Component.translatable("gui.actualgenerators.flux_vault.no_crystals");
+    }
+
+    @Override
+    public MachineLayout.Box togetherBox() {
+        return TOGETHER;
+    }
+
+    /** FE one crystal is worth in here now. */
+    public long worthInHere(FluxCrystalItem crystal) {
+        StorageRing ring = ring();
+        return Math.round(FluxVaultBlockEntity.crystalWorth(crystal) * sizeFactor() * StorageRing.factorOf(ring));
     }
 
     /** How long what passes takes to fill the vault, or to empty it; nothing while nothing passes. */
@@ -385,24 +452,33 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     }
 
     @Override
-    protected Component wouldHold(int size) {
+    protected Component wouldHold(int size, @Nullable StorageRing ring) {
         int racks = inside(size);
         return Component.translatable(Counted.key("gui.actualgenerators.flux_vault.would_hold", racks), Numbers.grouped(racks));
     }
 
     /** Live view of the vault, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MultiblockData<FluxVaultBlockEntity> {
+    private static class MachineData extends StoreData<FluxVaultBlockEntity> {
         MachineData(FluxVaultBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int own(int index) {
+        protected int store(int index) {
             if (index >= DATA_FLOW && index < DATA_FLOW + 4) {
                 return pieceOf(machine.flow(), DATA_FLOW, index);
             }
             if (index == DATA_FREE) {
                 return machine.freeCells();
+            }
+            if (index >= DATA_SPARE && index < DATA_SPARE + KINDS) {
+                return machine.spareAtTheLastLook(index - DATA_SPARE);
+            }
+            if (index >= DATA_SEALED && index < DATA_SEALED + 4) {
+                return pieceOf(machine.sealed(), DATA_SEALED, index);
+            }
+            if (index == DATA_SEALED_FROM) {
+                return StorageRing.numberOf(machine.sealedFrom());
             }
             return index >= DATA_CRYSTALS && index < DATA_CRYSTALS + KINDS ? machine.crystals(index - DATA_CRYSTALS) : 0;
         }

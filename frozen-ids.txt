@@ -272,6 +272,8 @@ config server spawner_siphon.sampleIntervalTicks int
 config server spawner_siphon.transferRate int
 config server statistics.alwaysCount boolean
 config server statistics.thingsPerKind int
+config server stores.largestSizeFactor double
+config server stores.ringFactors list
 config server stratum_tank.blocksPerDoubling int
 config server stratum_tank.bucketsPerBlock int
 config server stratum_tank.fluids int
@@ -315,6 +317,7 @@ minecraft:block actualgenerators:corrosion_cell
 minecraft:block actualgenerators:crate
 minecraft:block actualgenerators:crude_blast_furnace
 minecraft:block actualgenerators:crystal_charger
+minecraft:block actualgenerators:darmstadtium_storage_ring
 minecraft:block actualgenerators:deepslate_bauxite_ore
 minecraft:block actualgenerators:deepslate_lead_ore
 minecraft:block actualgenerators:deepslate_nickel_ore
@@ -340,6 +343,7 @@ minecraft:block actualgenerators:energy_input_hatch
 minecraft:block actualgenerators:energy_output_hatch
 minecraft:block actualgenerators:ethanol
 minecraft:block actualgenerators:ethylene
+minecraft:block actualgenerators:exotic_matter_storage_ring
 minecraft:block actualgenerators:extreme_temperature_casing
 minecraft:block actualgenerators:fluid_input_hatch
 minecraft:block actualgenerators:fluid_output_hatch
@@ -399,6 +403,7 @@ minecraft:block actualgenerators:salt_block
 minecraft:block actualgenerators:silver_block
 minecraft:block actualgenerators:silver_ore
 minecraft:block actualgenerators:spawner_siphon
+minecraft:block actualgenerators:steel_storage_ring
 minecraft:block actualgenerators:stratum_tank
 minecraft:block actualgenerators:surge_bank
 minecraft:block actualgenerators:tesla_array
@@ -406,6 +411,7 @@ minecraft:block actualgenerators:tesla_coil
 minecraft:block actualgenerators:thermal_brine
 minecraft:block actualgenerators:thermal_sludge
 minecraft:block actualgenerators:tungsten_block
+minecraft:block actualgenerators:tungsten_storage_ring
 minecraft:block actualgenerators:ultimate_energy_input_hatch
 minecraft:block actualgenerators:ultimate_energy_output_hatch
 minecraft:block actualgenerators:ultimate_fluid_input_hatch
@@ -516,6 +522,7 @@ minecraft:item actualgenerators:crystal_charger
 minecraft:item actualgenerators:damper_module
 minecraft:item actualgenerators:darmstadtium_flux_crystal
 minecraft:item actualgenerators:darmstadtium_ingot
+minecraft:item actualgenerators:darmstadtium_storage_ring
 minecraft:item actualgenerators:deepslate_bauxite_ore
 minecraft:item actualgenerators:deepslate_lead_ore
 minecraft:item actualgenerators:deepslate_nickel_ore
@@ -543,6 +550,7 @@ minecraft:item actualgenerators:energy_output_hatch
 minecraft:item actualgenerators:energy_upgrade
 minecraft:item actualgenerators:ethanol_bucket
 minecraft:item actualgenerators:ethylene_bucket
+minecraft:item actualgenerators:exotic_matter_storage_ring
 minecraft:item actualgenerators:extreme_temperature_casing
 minecraft:item actualgenerators:feeder_module
 minecraft:item actualgenerators:filter
@@ -654,6 +662,7 @@ minecraft:item actualgenerators:speed_upgrade
 minecraft:item actualgenerators:spring_module
 minecraft:item actualgenerators:stack_upgrade
 minecraft:item actualgenerators:steel_ingot
+minecraft:item actualgenerators:steel_storage_ring
 minecraft:item actualgenerators:stratum_tank
 minecraft:item actualgenerators:stun_module
 minecraft:item actualgenerators:surge_bank
@@ -665,6 +674,7 @@ minecraft:item actualgenerators:thermal_sludge_bucket
 minecraft:item actualgenerators:tungsten_block
 minecraft:item actualgenerators:tungsten_dust
 minecraft:item actualgenerators:tungsten_ingot
+minecraft:item actualgenerators:tungsten_storage_ring
 minecraft:item actualgenerators:tuning_drill
 minecraft:item actualgenerators:ultimate_energy_input_hatch
 minecraft:item actualgenerators:ultimate_energy_output_hatch
@@ -911,6 +921,8 @@ state actualgenerators:crystal_charger facing=east
 state actualgenerators:crystal_charger facing=north
 state actualgenerators:crystal_charger facing=south
 state actualgenerators:crystal_charger facing=west
+state actualgenerators:darmstadtium_storage_ring formed=false
+state actualgenerators:darmstadtium_storage_ring formed=true
 state actualgenerators:depot facing=east
 state actualgenerators:depot facing=north
 state actualgenerators:depot facing=south
@@ -1046,6 +1058,8 @@ state actualgenerators:ethylene level=6
 state actualgenerators:ethylene level=7
 state actualgenerators:ethylene level=8
 state actualgenerators:ethylene level=9
+state actualgenerators:exotic_matter_storage_ring formed=false
+state actualgenerators:exotic_matter_storage_ring formed=true
 state actualgenerators:extreme_temperature_casing formed=false
 state actualgenerators:extreme_temperature_casing formed=true
 state actualgenerators:fluid_input_hatch facing=east
@@ -1298,6 +1312,8 @@ state actualgenerators:spawner_siphon facing=east
 state actualgenerators:spawner_siphon facing=north
 state actualgenerators:spawner_siphon facing=south
 state actualgenerators:spawner_siphon facing=west
+state actualgenerators:steel_storage_ring formed=false
+state actualgenerators:steel_storage_ring formed=true
 state actualgenerators:stratum_tank facing=east
 state actualgenerators:stratum_tank facing=north
 state actualgenerators:stratum_tank facing=south
@@ -1348,6 +1364,8 @@ state actualgenerators:thermal_sludge level=6
 state actualgenerators:thermal_sludge level=7
 state actualgenerators:thermal_sludge level=8
 state actualgenerators:thermal_sludge level=9
+state actualgenerators:tungsten_storage_ring formed=false
+state actualgenerators:tungsten_storage_ring formed=true
 state actualgenerators:ultimate_energy_input_hatch facing=east
 state actualgenerators:ultimate_energy_input_hatch facing=north
 state actualgenerators:ultimate_energy_input_hatch facing=south
@@ -1410,3 +1428,7 @@ word machine.multiblock.CoilPiece ring_x
 word machine.multiblock.CoilPiece ring_z
 word processing.BlastMode alloys
 word processing.BlastMode smelting
+word storage.StorageRing darmstadtium
+word storage.StorageRing exotic_matter
+word storage.StorageRing steel
+word storage.StorageRing tungsten

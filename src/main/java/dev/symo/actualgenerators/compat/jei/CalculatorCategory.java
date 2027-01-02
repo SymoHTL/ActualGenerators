@@ -88,6 +88,10 @@ public class CalculatorCategory implements IRecipeCategory<Calculator> {
             builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
                     .addItemStacks(MultiblockPlan.coils().stream().map(ItemStack::new).toList());
         }
+        if (calculator.plan().hasRings()) {
+            builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
+                    .addItemStacks(ModBlocks.STORAGE_RINGS.values().stream().map(ring -> new ItemStack(ring.get())).toList());
+        }
         for (int index = 0; index < CalculatorPage.MOST_SLOTS; index++) {
             int slot = index;
             builder.addSlot(RecipeIngredientRole.RENDER_ONLY, AWAY, AWAY)

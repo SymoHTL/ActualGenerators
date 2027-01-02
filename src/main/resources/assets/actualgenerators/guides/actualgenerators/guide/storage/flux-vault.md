@@ -37,15 +37,16 @@ The Flux Vault is a multiblock that stores large amounts of FE. Its capacity dep
 
 ## Sizes
 
-A crystal stores <Number of="flux_vault.crystalFactor" /> times as much energy in the vault. The capacity of the
-whole vault also doubles with every <Number of="flux_vault.crystalsPerDoubling" /> crystals.
+A crystal stores <Number of="flux_vault.crystalFactor" /> times as much energy in the vault. The more crystals there
+are in the vault, the more each of them stores. A band of [Storage Rings](storage-rings.md) multiplies the capacity
+again.
 
 | Size | Flux Racks | With Lead crystals | With Darmstadtium crystals |
 |---|---|---|---|
-| 3×3×3 | 1 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 4 * 2 ^ (4 / flux_vault.crystalsPerDoubling)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 4 * 2 ^ (4 / flux_vault.crystalsPerDoubling)" unit="FE" /> |
-| 5×5×5 | 27 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 108 * 2 ^ (108 / flux_vault.crystalsPerDoubling)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 108 * 2 ^ (108 / flux_vault.crystalsPerDoubling)" unit="FE" /> |
-| 7×7×7 | 125 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 500 * 2 ^ (500 / flux_vault.crystalsPerDoubling)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 500 * 2 ^ (500 / flux_vault.crystalsPerDoubling)" unit="FE" /> |
-| 9×9×9 | 343 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 1372 * 2 ^ (1372 / flux_vault.crystalsPerDoubling)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 1372 * 2 ^ (1372 / flux_vault.crystalsPerDoubling)" unit="FE" /> |
+| 3×3×3 | 1 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 4 * stores.largestSizeFactor ^ (4 / 1372)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 4 * stores.largestSizeFactor ^ (4 / 1372)" unit="FE" /> |
+| 5×5×5 | 27 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 108 * stores.largestSizeFactor ^ (108 / 1372)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 108 * stores.largestSizeFactor ^ (108 / 1372)" unit="FE" /> |
+| 7×7×7 | 125 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 500 * stores.largestSizeFactor ^ (500 / 1372)" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 500 * stores.largestSizeFactor ^ (500 / 1372)" unit="FE" /> |
+| 9×9×9 | 343 | <Number of="lead_flux_crystal.capacity * flux_vault.crystalFactor * 1372 * stores.largestSizeFactor" unit="FE" /> | <Number of="darmstadtium_flux_crystal.capacity * flux_vault.crystalFactor * 1372 * stores.largestSizeFactor" unit="FE" /> |
 
 1 GFE is 1,000,000,000 FE, and 1 TFE is 1,000 GFE. You can mix different crystals.
 
@@ -56,6 +57,9 @@ crystal for its stored energy, use some of the energy first.
 
 **Do not break a Flux Rack or the controller of a charged vault.** You lose all energy that does not fit into the
 crystals. Breaking a wall is safe.
+
+If you remove a [Storage Ring](storage-rings.md), the energy that no longer fits is sealed. You can use it again when
+the band is closed.
 
 ## Troubleshooting
 
@@ -71,6 +75,7 @@ crystals. Breaking a wall is safe.
 
 ## See also
 
+- [Storage Rings](storage-rings.md)
 - [Storage](index.md)
 - [Building Multiblocks](../multiblocks/building.md)
 - [Resizing Multiblocks](../multiblocks/resizing.md)

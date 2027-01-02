@@ -1,5 +1,5 @@
-"""Every wall a multiblock is built of, its parts (the glasses, the heating coils, the Tesla coil, the
-beam's tube, the drill pipe) and every controller, in white ceramic (ceramic.py). Run from the
+"""Every wall a multiblock is built of, its parts (the glasses, the heating coils, the storage rings, the
+Tesla coil, the beam's tube, the drill pipe) and every controller, in white ceramic (ceramic.py). Run from the
 repository root:
 
     python art/mockups/generate_ceramic_walls.py                 the textures, after check()
@@ -17,7 +17,8 @@ a wall has where it ends, and `<name>_panel_1` and up are the plate with a detai
 
 A Heating Coil that works is another picture altogether, since its wire cools towards the ends of a
 run: `_hot` in the middle of one, `_hot_left_end`, `_hot_right_end`, and `_hot_alone` for a run of one.
-What of them shines (`_hot_glow` and so on) is what differs from the coil at rest.
+What of them shines (`_hot_glow` and so on) is what differs from the coil at rest. A Storage Ring has the
+same four, its light going out where the band has a gap.
 
 check() is run before anything is written:
 - what ceramic.py asks of every picture;
@@ -25,8 +26,10 @@ check() is run before anything is written:
   where the wall ends it has an edge that runs on as well;
 - `check_details`: a detail is its plate in the outermost two pixels, at rest and at work, shows
   something, and is no other detail over again;
-- `check_coils`: a run of hot coils runs on from block to block, is as cold as a coil at rest where it
-  ends, and its white posts do not shine;
+- `check_runs`: a run of hot coils or of lit rings runs on from block to block, is as cold as at rest
+  where it ends, and a coil's white posts do not shine;
+- `check_rings`: no two rings have the same lines of light, so each is told from the others without its
+  color, and nothing crosses a line;
 - `check_pipe`: a groove of the Drill Pipe goes on round its eight sides, and its cut end and its bore
   are one color each, for four boxes lie across each other there;
 - `check_derrick`, `check_beam`, `check_glass`: the girders meet at the corners and leave the lattice
@@ -515,6 +518,17 @@ RUNS = {"_hot": (False, False), "_hot_alone": (True, True), "_hot_left_end": (Tr
 POSTS = range(6, 10)
 
 
+def runs(textures, name, cold, fire):
+    """The four pictures of a block in a run at work, each with its light: in the middle, at either end, alone."""
+    for run_of, (left, right) in RUNS.items():
+        hot = fire.copy()
+        for x, y in DOTS:
+            inwards = min(x if left else SIZE, SIZE - 1 - x if right else SIZE)
+            if inwards < len(HEATED):
+                hot.putpixel((x, y), mix(cold.getpixel((x, y))[:3], fire.getpixel((x, y))[:3], HEATED[inwards]) + (255,))
+        textures[f"{name}{run_of}"], textures[f"{name}{run_of}_glow"] = hot, shining(cold, hot)
+
+
 def coils(textures):
     for metal, (turns, notches, hue, colors) in WIRES.items():
         name = f"{metal}_heating_coil"
@@ -535,17 +549,48 @@ def coils(textures):
                 lay(rows, [".bbbb.", "b5554b", "b5bY3b", "b4333b", ".bbbb."], 5, 5),  # a gauge
         ), start=1):
             textures[f"{name}_formed_{n}"] = both(detail, colors)[0]
-        for run_of, (left, right) in RUNS.items():
-            hot = fire.copy()
-            for x, y in DOTS:
-                inwards = min(x if left else SIZE, SIZE - 1 - x if right else SIZE)
-                if inwards < len(HEATED):
-                    hot.putpixel((x, y), mix(cold.getpixel((x, y))[:3], fire.getpixel((x, y))[:3], HEATED[inwards]) + (255,))
-            textures[f"{name}{run_of}"], textures[f"{name}{run_of}_glow"] = hot, shining(cold, hot)
+        runs(textures, name, cold, fire)
         textures[f"{name}_top"] = paint(COIL_TOP, colors)
         # In a chimney of coils the white of the edge is gone, and the turns alone are left.
         inside = ["".join("b" if letter in "12345" else letter for letter in row) for row in COIL_TOP]
         textures[f"{name}_top_formed"] = paint(inside, colors)
+
+
+# ---------------------------------------------------------------- the storage rings
+
+# A band of the grade's metal between white edges, its light in black channels that run round the store without
+# a seam, and one white clamp a block, which never cuts a line of light. One line is Steel, two Tungsten, three
+# Darmstadtium; Exotic Matter is one broad field that the clamps hold, with nothing in its middle but sparks.
+RING_METALS = {
+    "steel": {"A": (206, 212, 222), "B": (160, 168, 180), "C": (118, 126, 138), "D": (44, 48, 56)},
+    "tungsten": {"A": (156, 176, 194), "B": (102, 120, 138), "C": (66, 80, 96), "D": (22, 27, 34)},
+    "darmstadtium": {"A": (172, 224, 214), "B": (92, 172, 170), "C": (44, 122, 126), "D": (14, 44, 48)},
+    "exotic_matter": {"A": BASE["e"], "B": BASE["c"], "C": BASE["b"], "D": BASE["a"]},
+}
+CLAMP = ["b5443b"]
+RINGS = {
+    "steel": ("54DABCDyxDABCD43", "arc", [(5, 2, CLAMP * 3 + ["b4332b", "bbbbbb"]), (5, 9, ["bbbbbb", "b5544b"] + CLAMP * 2 + ["b4332b"])]),
+    "tungsten": ("54DyxDABBCDyxD43", "orange", [(4, 5, ["bbbbbbbb", "b544443b", "b4bbbb3b", "b4bbbb3b", "b333332b", "bbbbbbbb"])]),
+    "darmstadtium": ("54DyDADyxDADyD43", "teal", [(5, 4, ["bbbbbb", "b5443b", "bbbbbb"]), (5, 9, ["bbbbbb", "b5443b", "bbbbbb"])]),
+    "exotic_matter": ("54DwxyzDDzyxwD43", "violet", [(5, 2, ["b5443b", "b4332b", ".bbbb."]), (5, 11, [".bbbb.", "b5443b", "b4332b"]),
+                                                     (2, 7, ["z"]), (12, 8, ["z"]), (9, 7, ["x"]), (6, 8, ["x"])]),
+}
+
+
+def rings(textures):
+    for metal, (lines, hue, parts) in RINGS.items():
+        name = f"{metal}_storage_ring"
+        colors = RING_METALS[metal]
+        band = [letter * SIZE for letter in lines]
+        for x, y, part in parts:
+            band = lay(band, part, x, y)
+        cold, fire = (paint(band, {**colors, **light(hue, work)}) for work in (False, True))
+        textures[f"{name}_formed"] = cold
+        runs(textures, name, cold, fire)
+        textures[name] = paint(nodes(band), {**colors, **light(hue, False)})
+        plate = lay(lay(["B" * SIZE] * SIZE, DIMPLE, 4, 4), DIMPLE, 10, 10)
+        textures[f"{name}_top"] = paint(nodes(plate), colors)
+        textures[f"{name}_top_formed"] = paint(plate, colors)
 
 
 # ---------------------------------------------------------------- the glasses
@@ -652,7 +697,7 @@ CONTROLLERS = {
         "............",
     ]),
     # Three shelves of crates under strip lights.
-    "depot": ("polymer_decking", "amber", None, [
+    "depot": ("machine_casing", "amber", None, [
         "abbbbbbbbbba",
         "bxxxxxxxxxxb",
         "bk44kkkkCDkb",
@@ -813,7 +858,7 @@ def controllers(textures):
 def everything():
     """name -> image, all of them."""
     textures = {}
-    for part in (casings, chimney, tray, detector, magnet, tube, cage, derrick, pipe, tesla, coils, glasses, controllers):
+    for part in (casings, chimney, tray, detector, magnet, tube, cage, derrick, pipe, tesla, coils, rings, glasses, controllers):
         part(textures)
     return textures
 
@@ -822,12 +867,14 @@ def everything():
 
 STUFFS = {"the heat shield": HEAT, "the steel sheet": SHEET, "the fire brick": BRICK, "the deck": DECK, "the chimney": CHIMNEY, "the salt": SALT,
           "the crystal cells": CELLS, "the cryostat": CRYOSTAT, "the tube's glass": GLASS_EDGE, "the girder": GIRDER, "the drill pipe": PIPE,
-          "the Tesla coil": STRAND, "Reactor Glass": STEEL, **{f"the {metal} wire": wire[3] for metal, wire in WIRES.items()}}
+          "the Tesla coil": STRAND, "Reactor Glass": STEEL, **{f"the {metal} wire": wire[3] for metal, wire in WIRES.items()},
+          **{f"the {metal} ring": colors for metal, colors in RING_METALS.items()}}
 
 # What a block shows whole, edge and all: the pictures a wall of them is laid with.
 WHOLE = ("geothermal_casing_plate", "tesla_coil_formed", *(f"{metal}_heating_coil{state}" for metal in WIRES for state in ("_formed", "_hot")))
 # What is one block high, or has its own top and foot: it runs on sideways alone.
-BANDS = ("distillation_tray_panel", "geothermal_casing_ring", "beam_tube_formed", "capacitance_cage_formed")
+BANDS = ("distillation_tray_panel", "geothermal_casing_ring", "beam_tube_formed", "capacitance_cage_formed",
+         *(f"{metal}_storage_ring{state}" for metal in RINGS for state in ("_formed", "_hot")))
 # A wall whose lamp is on the picture with the edge and not on the plate.
 LAMP_AT_THE_END = ("machine_casing", "extreme_temperature_casing")
 
@@ -887,18 +934,32 @@ def row(image, y):
     return [image.getpixel((x, y)) for x in range(SIZE)]
 
 
-def check_coils(textures):
-    for metal in WIRES:
-        name = f"{metal}_heating_coil"
+def check_runs(textures):
+    for name in (*(f"{metal}_heating_coil" for metal in WIRES), *(f"{metal}_storage_ring" for metal in RINGS)):
         cold, hot = textures[f"{name}_formed"], textures[f"{name}_hot"]
         for run_of, ends in RUNS.items():
             image, light_of = textures[f"{name}{run_of}"], textures.get(f"{name}{run_of}_glow")
             assert light_of, f"{name}{run_of} does not shine"
-            posts = [spot for spot in DOTS if spot[0] in POSTS and light_of.getpixel(spot)[3]]
+            posts = [spot for spot in DOTS if name.endswith("coil") and spot[0] in POSTS and light_of.getpixel(spot)[3]]
             assert not posts, f"{name}{run_of}: a post shines at {posts[0]}"
             for x, cools in zip((0, SIZE - 1), ends):
                 assert column(image, x) == column(cold if cools else hot, x), \
                     f"{name}{run_of} {'is still hot where it ends' if cools else 'does not run on into the next hot coil'}, at column {x}"
+
+
+def check_rings(textures):
+    lines = {}
+    for metal in RINGS:
+        name = f"{metal}_storage_ring"
+        burning = textures[f"{name}_hot_glow"]
+        shape = tuple(bool(burning.getpixel((0, y))[3]) for y in range(SIZE))
+        whole = [all(dot[3] for dot in row(burning, y)) for y in range(SIZE)]
+        for y in range(1, SIZE):
+            if shape[y] and not shape[y - 1]:
+                rows = range(y, next(end for end in range(y, SIZE) if not shape[end]))
+                assert any(whole[at] for at in rows), f"{name}: something crosses its light in row {y}"
+        assert shape not in lines, f"{name} has the lines of {lines.get(shape)}"
+        lines[shape] = name
 
 
 def check_pipe(textures):
@@ -975,7 +1036,8 @@ def check(textures, stuffs=STUFFS):
     check_glass(textures)
     check_ends(textures)
     check_details(textures)
-    check_coils(textures)
+    check_runs(textures)
+    check_rings(textures)
     check_controllers(textures)
 
 
@@ -1014,6 +1076,9 @@ CASES = [
     ("a post that shines", "a post shines", dot("constantan_heating_coil_hot_glow", 8, 8, "5")),
     ("a run that is hot at its end", "is still hot where it ends", same_as("copper_heating_coil_hot_left_end", "copper_heating_coil_hot")),
     ("a run that is cold in its middle", "does not run on into the next hot coil", same_as("copper_heating_coil_hot_left_end", "copper_heating_coil_hot_alone")),
+    ("a ring whose light a clamp crosses", "something crosses its light", dot("darmstadtium_storage_ring_hot_glow", 8, 3, CLEAR)),
+    ("a ring whose light is hot at a gap", "steel_storage_ring_hot_right_end is still hot", same_as("steel_storage_ring_hot_right_end", "steel_storage_ring_hot")),
+    ("two rings with the same lines", "has the lines of steel_storage_ring", same_as("tungsten_storage_ring_hot_glow", "steel_storage_ring_hot_glow")),
     ("a groove that stops at one side", "a groove breaks off", dot("drill_pipe", 4, 0, "5")),
     ("a pipe's cut end in two colors", "its cut end is 2 colors", dot("drill_pipe", 13, 7, "5")),
     ("a pixel out of the cross", "the cross is broken", dot("derrick_frame_panel", 3, 3, CLEAR)),

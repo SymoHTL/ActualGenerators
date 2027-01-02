@@ -14,6 +14,8 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StorageRingBlock;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -170,18 +172,24 @@ public final class GlowTests {
         helper.succeed();
     }
 
-    /** Every machine of ours, and every controller as it stands in its box, wears a texture that shines: one that works in the dark looks broken. */
+    /**
+     * Every machine of ours, and every controller as it stands in its box, wears a texture that shines: one that works in the dark looks
+     * broken. So does every Storage Ring, whose light says that its band is closed and of which grade it is.
+     */
     @GameTest(template = PLATFORM)
     public static void everyMachineHasSomethingThatShines(GameTestHelper helper) {
         ConnectedTextureTests.Looks looks = new ConnectedTextureTests.Looks();
         Set<String> dark = new TreeSet<>();
         int machines = 0;
+        int rings = 0;
         for (Block block : BuiltInRegistries.BLOCK) {
+            boolean ring = block instanceof StorageRingBlock;
             if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(ActualGenerators.MODID)
-                    || !(block instanceof EntityBlock kind && kind.newBlockEntity(BlockPos.ZERO, block.defaultBlockState()) instanceof MachineBlockEntity)) {
+                    || !ring && !(block instanceof EntityBlock kind && kind.newBlockEntity(BlockPos.ZERO, block.defaultBlockState()) instanceof MachineBlockEntity)) {
                 continue;
             }
-            machines++;
+            machines += ring ? 0 : 1;
+            rings += ring ? 1 : 0;
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 boolean formed = !state.hasProperty(MultiblockCasingBlock.FORMED) || state.getValue(MultiblockCasingBlock.FORMED);
                 JsonObject worn = looks.of(state).getAsJsonObject("textures");
@@ -190,8 +198,8 @@ public final class GlowTests {
                 }
             }
         }
-        helper.assertTrue(machines > 25, "machines looked at: " + machines);
-        helper.assertTrue(dark.isEmpty(), dark.size() + " machines have nothing that shines: " + dark);
+        helper.assertTrue(machines > 25 && rings == StorageRing.values().length, "machines looked at: " + machines + ", Storage Rings: " + rings);
+        helper.assertTrue(dark.isEmpty(), dark.size() + " blocks have nothing that shines: " + dark);
         helper.succeed();
     }
 
@@ -394,7 +402,7 @@ public final class GlowTests {
         Set<String> wrong = new TreeSet<>();
         Set<Block> kinds = new HashSet<>();
         for (MultiblockPlan plan : MultiblockPlan.all()) {
-            for (MultiblockPlan size : plan.sizes()) {
+            for (MultiblockPlan size : MultiblockPlanTests.withTheirRings(plan.sizes(), StorageRing.STEEL)) {
                 Structure box = size.box();
                 BlockPos front = BlockPos.betweenClosedStream(box.min(), box.max()).filter(pos -> size.blockAt(box, pos) == size.block())
                         .findFirst().map(BlockPos::immutable).orElseThrow(() -> new GameTestAssertException("no controller in " + box.describe()));

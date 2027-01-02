@@ -88,6 +88,9 @@ import java.util.function.UnaryOperator;
 public final class CraftingTests {
     private static final String EMPTY = "empty";
 
+    /** No recipe makes these yet: the last Storage Ring waits for the material it is made of. One that can be had leaves the list. */
+    private static final Set<String> NOT_YET = Set.of("exotic_matter_storage_ring");
+
     private CraftingTests() {
     }
 
@@ -98,7 +101,10 @@ public final class CraftingTests {
 
         for (var holder : ModItems.ITEMS.getEntries()) {
             Item item = holder.get();
-            if (!reach.has(item)) {
+            boolean waits = NOT_YET.contains(holder.getId().getPath());
+            if (waits && reach.has(item)) {
+                missing.add(holder.getId() + " not any more: it can be made, take it off NOT_YET");
+            } else if (!waits && !reach.has(item)) {
                 missing.add(holder.getId() + " (" + reach.why(item) + ")");
             }
         }

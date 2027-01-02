@@ -265,7 +265,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
         crate(ModBlocks.CRATE.get(), "crate");
         wallController(ModBlocks.STRATUM_TANK.get(), "machine_casing", "machine_casing");
         wallController(ModBlocks.FLUX_VAULT.get(), "pressure_casing", "pressure_casing_top");
-        wallController(ModBlocks.DEPOT.get(), "polymer_decking", "polymer_decking");
+        wallController(ModBlocks.DEPOT.get(), "machine_casing", "machine_casing");
+        // A ring round their walls: read along the wall, and lit in the color of its grade while the store stands.
+        ModBlocks.STORAGE_RINGS.values().forEach(ring -> column(ring.get(), ring.getId().getPath(), NO_DETAILS, true, false));
 
         // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
         // Formed, its sides wear detail tiles, and glow while the furnace works.
@@ -502,11 +504,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * A shell block that is a column rather than part of a surface: the array's towers are read
      * up and down, not across, so they wear a side and an end rather than a connected plate.
      * Formed with detail tiles, it is a connected model whose frame is its panel: the
-     * side drawn whole as one quad, one of its {@code shares}' tiles, and for a coil that turns {@code hot}
-     * one of its four glowing tiles while the machine works. Its end {@code joins} the ends beside it (the
+     * side drawn whole as one quad, one of its {@code shares}' tiles, and for a coil or a Storage Ring that turns
+     * {@code hot} one of its four glowing tiles while the machine works. Its end {@code joins} the ends beside it (the
      * towers are as many blocks thick as the array is large), or is one picture a block where no
      * two of them are ever seen side by side: a heating coil's course has casing above and below
-     * it.
+     * it, a ring's the glass.
      */
     private void column(Block block, String name, int[] shares, boolean hot, boolean endJoins) {
         ModelFile loose = models().cubeColumn(name, modLoc("block/" + name), modLoc("block/" + name + "_top"));
@@ -606,7 +608,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * One connected-casing model: the block's own texture, the plate it joins with, and for a
      * piece of the plate its top and how it is laid, for a controller its front and where it faces;
      * the middle tiles' {@code shares} (none, or the plain tile's and one a detail tile), and for a
-     * heating coil the name its four glowing tiles go by ({@code <hot>_hot} and the rest).
+     * heating coil or a ring the name its four glowing tiles go by ({@code <hot>_hot} and the rest).
      * {@code flags} are the model's switches ({@code ConnectedCasingModel}): {@code see_through},
      * {@code lowest_course_only}, {@code own_surface}.
      */

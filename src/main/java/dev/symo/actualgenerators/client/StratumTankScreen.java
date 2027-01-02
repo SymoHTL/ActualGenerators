@@ -79,12 +79,11 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
         }
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, StratumTankMenu.GAUGE_FILL)) {
             Chrome.tooltip(graphics, font, List.of(
-                    Component.translatable("gui.actualgenerators.stratum_tank.gauge", formatNumber(menu.stored()),
-                            formatNumber(menu.tankCapacity())),
+                    menu.gaugeLine(),
                     Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return true;
         }
-        return false;
+        return renderTogetherTooltip(graphics, mouseX, mouseY);
     }
 
     @Override

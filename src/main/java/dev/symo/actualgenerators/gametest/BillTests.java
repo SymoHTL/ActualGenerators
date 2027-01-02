@@ -21,6 +21,9 @@ import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModOres;
+import dev.symo.actualgenerators.registry.ModTags;
+import dev.symo.actualgenerators.storage.StorageRing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -141,7 +144,7 @@ public final class BillTests {
             Map.entry("geothermal_tap", 3), Map.entry("surge_bank", 3), Map.entry("photovore", 3),
             Map.entry("flux_coupler", 3),
             Map.entry("tesla_array", 5),
-            Map.entry("stratum_tank", 2), Map.entry("flux_vault", 3), Map.entry("depot", 3));
+            Map.entry("stratum_tank", 2), Map.entry("flux_vault", 3), Map.entry("depot", 2));
 
     /**
      * Every machine of a cost tier costs at least this many times the dearest of the tier below
@@ -151,12 +154,19 @@ public final class BillTests {
     private static final double LADDER_FLOOR = 2.5;
     private static final double LADDER_CEILING = 10;
     /**
-     * The machines that stand lower than their tier: most of each is Polymer, which is sugar cane, and a crusher gets two sugar out
-     * of one. Each has a floor of its own just under what it costs, so that none of them falls further unseen.
+     * A machine that stands lower than its tier: most of a Growth Chamber is Polymer, which is sugar cane, and a crusher gets two
+     * sugar out of one. Its floor is just under what it costs, so that it falls no further unseen.
      */
-    private static final Map<String, Double> LOWER_FLOOR = Map.of("depot", 1.8, "growth_chamber", 2.3);
+    private static final Map<String, Double> LOWER_FLOOR = Map.of("growth_chamber", 2.3);
     /** How many of a small machine the ladder has made at once, so that nothing is left over of what comes by the eight. */
     private static final long IN_A_ROW = 64;
+
+    /** What the first Storage Ring costs at most, and how many times the one below each further one. */
+    private static final double FIRST_RING = 15;
+    private static final double RING_FLOOR = 5;
+    private static final double RING_CEILING = 20;
+    /** The grade whose material does not exist yet. */
+    private static final StorageRing NOT_YET_MADE = StorageRing.EXOTIC_MATTER;
 
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void everyMachinesBillComesDownToWhatTheGroundGives(GameTestHelper helper) {
@@ -303,6 +313,70 @@ public final class BillTests {
     /** What one of these costs when {@link #IN_A_ROW} are made. */
     private static long gatheredForOne(Ways ways, Item item) {
         return Math.round(gatheredItems(ways, Map.of(item, IN_A_ROW)) / (double) IN_A_ROW);
+    }
+
+    /**
+     * A Depot can be a base's first store: the controller, a Crate, its casing, its glass and its hatches are made of
+     * nothing that only comes after steel. Mutation: Polymer in the recipe of the Crate, with {@code runData}.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void aFirstDepotNeedsNothingThatComesAfterSteel(GameTestHelper helper) {
+        Ways ways = new Ways(helper.getLevel());
+        Map<Object, Long> demand = new LinkedHashMap<>();
+        for (Block part : List.of(ModBlocks.DEPOT.get(), ModBlocks.CRATE.get(), ModBlocks.MACHINE_CASING.get(), ModBlocks.FLUX_GLASS.get(),
+                ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get(), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.OUTPUT, MachineTier.NONE).get())) {
+            demand.put(part.asItem(), 1L);
+        }
+        Expansion bill = ways.expand(demand);
+        Set<Object> used = new HashSet<>(bill.gathered().keySet());
+        bill.runs().keySet().forEach(way -> used.addAll(way.outputs().keySet()));
+        helper.assertTrue(used.stream().anyMatch(node -> node instanceof Item item && new ItemStack(item).is(ModTags.Items.INGOTS_STEEL)),
+                "steel is in it, or the bill was not read: " + used);
+        List<String> late = used.stream().filter(node -> node instanceof Item item && (item == ModItems.POLYMER.get() || item == ModItems.POLYMER_DECKING.get()
+                || new ItemStack(item).is(ModOres.WOLFRAMITE.ingots()) || new ItemStack(item).is(ModOres.BAUXITE.ingots()))).map(BillTests::nameOf).sorted().toList();
+        helper.assertTrue(late.isEmpty(), "a first Depot is made of " + late);
+        helper.succeed();
+    }
+
+    /**
+     * The ladder of the Storage Rings: each costs {@link #RING_FLOOR} to {@link #RING_CEILING} times the one
+     * below it, the first no more than {@link #FIRST_RING} things gathered. A grade that nothing makes is
+     * named here, and is red as soon as it has a recipe. Logs what the band of every size costs.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void everyStorageRingCostsSeveralTimesTheOneBelow(GameTestHelper helper) {
+        Ways ways = new Ways(helper.getLevel());
+        List<String> wrong = new ArrayList<>();
+        double below = 0;
+        for (StorageRing ring : StorageRing.values()) {
+            Item item = ModItems.STORAGE_RINGS.get(ring).get();
+            double each = ways.costOf(item);
+            if (ring == NOT_YET_MADE) {
+                if (ways.byOutput.containsKey(item)) {
+                    wrong.add(ring + " has a recipe: price it here like the others");
+                }
+                continue;
+            }
+            if (!ways.byOutput.containsKey(item)) {
+                wrong.add(ring + " is made by nothing");
+                continue;
+            }
+            StringBuilder bands = new StringBuilder();
+            for (int size = 3; size <= 9; size += 2) {
+                long rings = 4L * (size - 1);
+                bands.append(String.format(Locale.ROOT, " | %d wide, %d rings: %d items", size, rings,
+                        gatheredItems(ways, Map.of(item, rings))));
+            }
+            ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[band] %s | each %.2f%s", ring, each, bands));
+            if (below == 0 ? each > FIRST_RING : each < RING_FLOOR * below || each > RING_CEILING * below) {
+                wrong.add(String.format(Locale.ROOT, "a %s ring costs %.2f things gathered, the one below %.2f", ring, each, below));
+            }
+            below = each;
+        }
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(String.join("\n", wrong));
+        }
+        helper.succeed();
     }
 
     /** What a player gathers for {@code demand}, in items: fluids left out. */

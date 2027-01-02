@@ -285,6 +285,14 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return lines;
     }
 
+    /** Before the press: how many rings a whole band is short of, gold where the store that stands would lose the one it has. */
+    public static List<Component> roundLines(MultiblockControllerBlockEntity.Round round, Player player) {
+        return round.tooFew() == null || player.hasInfiniteMaterials() && !round.loses() ? List.of()
+                : List.of(Component.translatable(round.loses() ? "gui.actualgenerators.multiblock.band.loses" : "gui.actualgenerators.multiblock.band.missing",
+                                Numbers.grouped(round.missing()), round.tooFew().getName())
+                        .withStyle(round.loses() ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+    }
+
     /**
      * Under the shopping list: how many of the blocks that belong inside (a vault's racks, a
      * Depot's Crates) go in with what is in them. They are taken from the player as the walls are,

@@ -88,7 +88,7 @@ import java.util.stream.Stream;
  * <p>While the machine it belongs to works ({@link WorkGlow#isLit}), and only then, every block is drawn with what
  * shines of its textures over them, at full light.
  *
- * <p>{@code hot} is for the heating coils, all of which glow then ("B for the coils"): a coil draws its four
+ * <p>{@code hot} is for the heating coils, all of which glow then, and for the Storage Rings round a store: a coil draws its four
  * sides from one of four tiles, {@code hot} where the run goes on past both edges of
  * the face, {@code hot_right_end} where it stops at the right edge, {@code hot_left_end} at the
  * left, {@code hot_alone} at both. A run goes on past an edge where the block there is the same

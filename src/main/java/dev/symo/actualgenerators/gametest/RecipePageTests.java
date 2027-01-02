@@ -370,6 +370,9 @@ public final class RecipePageTests {
             if (calculator.plan().hasCoils()) {
                 steppers.add(new int[] {Act.COIL.ordinal(), 0});
             }
+            if (calculator.plan().hasRings()) {
+                steppers.add(new int[] {Act.RING.ordinal(), 0});
+            }
             for (UpgradeType type : calculator.plan().upgradesTaken()) {
                 steppers.add(new int[] {Act.UPGRADE.ordinal(), type.ordinal()});
             }

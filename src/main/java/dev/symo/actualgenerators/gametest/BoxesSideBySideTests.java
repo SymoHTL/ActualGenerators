@@ -226,7 +226,7 @@ public final class BoxesSideBySideTests {
                     controller.setPreviewSize(Extent.DEPTH, 9);
                     controller.planRebuild(player);
                     helper.assertValueEqual(controller.planBlocked(), 10, "blocks of the other's plate in the way of a plate of nine");
-                    helper.assertValueEqual(controller.needs(9, 2, 9).stream().mapToInt(MultiblockControllerBlockEntity.Need::lay).sum(), 56,
+                    helper.assertValueEqual(controller.needs(null, 9, 2, 9).stream().mapToInt(MultiblockControllerBlockEntity.Need::lay).sum(), 56,
                             "blocks the list says are missing");
                     controller.startRebuild(player);
                     helper.assertFalse(controller.isBuilding(), "it resizes onto the other's plate");
@@ -269,7 +269,7 @@ public final class BoxesSideBySideTests {
                         BlockPos max = min.offset(box.sizeX() - 1, box.sizeY() - 1, box.sizeZ() - 1);
                         int missing = 0;
                         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-                            if (!pos.equals(controller.getBlockPos()) && !controller.isRight(min, max, pos, helper.getLevel().getBlockState(pos), List.of())) {
+                            if (!pos.equals(controller.getBlockPos()) && !controller.isRight(MultiblockControllerBlockEntity.Round.NONE, min, max, pos, helper.getLevel().getBlockState(pos), List.of())) {
                                 missing++;
                             }
                         }

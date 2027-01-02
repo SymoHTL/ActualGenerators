@@ -23,6 +23,8 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -119,6 +121,8 @@ public final class MultiblockPlan {
     private final MultiblockControllerBlockEntity controller;
     private final int[] upgrades = new int[UpgradeType.all().length];
     private int coil;
+    /** The ring round a store's walls, as {@link StorageRing#numbered} has them: nought is none. */
+    private int ring;
 
     private MultiblockPlan(Block block, MultiblockControllerBlockEntity controller) {
         this.block = block;
@@ -146,7 +150,7 @@ public final class MultiblockPlan {
         return plans;
     }
 
-    /** The same machine at the same size on the same coils with the same upgrades, free to change. */
+    /** The same machine at the same size on the same coils, with the same ring and the same upgrades, free to change. */
     public MultiblockPlan copy() {
         MultiblockPlan copy = of(block);
         for (Extent extent : controller.sliders()) {
@@ -154,6 +158,7 @@ public final class MultiblockPlan {
         }
         System.arraycopy(upgrades, 0, copy.upgrades, 0, upgrades.length);
         copy.coil = coil;
+        copy.ring = ring;
         return copy;
     }
 
@@ -256,6 +261,29 @@ public final class MultiblockPlan {
         }
     }
 
+    /** Whether its walls may have a band of Storage Rings: it is a store. */
+    public boolean hasRings() {
+        return controller instanceof StoreBlockEntity;
+    }
+
+    /** The grade of its band, or null for none. */
+    public @Nullable StorageRing ring() {
+        return StorageRing.numbered(ring);
+    }
+
+    public boolean canChangeRing(int steps) {
+        return ring + steps >= 0 && ring + steps <= StorageRing.values().length;
+    }
+
+    public void changeRing(int steps) {
+        ring = Math.clamp(ring + steps, 0, StorageRing.values().length);
+    }
+
+    /** What a store holds at this size with this ring; nothing for a machine. */
+    public List<StoreBlockEntity.Room> rooms() {
+        return controller instanceof StoreBlockEntity store ? store.roomFor(box().interior(), ring()) : List.of();
+    }
+
     // ------------------------------------------------------------------ what it is built of
 
     /** The box at this size, standing on the controller. */
@@ -268,6 +296,10 @@ public final class MultiblockPlan {
     public @Nullable Block blockAt(Structure box, BlockPos pos) {
         if (pos.equals(controller.getBlockPos())) {
             return block;
+        }
+        StorageRing round = ring();
+        if (round != null && hasRings() && StoreBlockEntity.isInBand(box.min(), box.max(), pos)) {
+            return ModBlocks.STORAGE_RINGS.get(round).get();
         }
         Block wanted = controller.wantedAt(box.min(), box.max(), pos);
         return wanted instanceof HeatingCoilBlock ? coil() : wanted;

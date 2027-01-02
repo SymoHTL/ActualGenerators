@@ -131,7 +131,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         }
         Cell cell = cellAt(mouseX, mouseY);
         if (cell == null || !menu.getCarried().isEmpty()) {
-            return false;
+            return renderTogetherTooltip(graphics, mouseX, mouseY);
         }
         List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, cell.stack()));
         lines.add(Component.translatable("gui.actualgenerators.depot.count", formatNumber(cell.count())).withStyle(ChatFormatting.GRAY));

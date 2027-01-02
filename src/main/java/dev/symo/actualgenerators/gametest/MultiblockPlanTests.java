@@ -22,6 +22,8 @@ import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.RawBill;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -73,6 +75,8 @@ public final class MultiblockPlanTests {
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     /** The sizes a controller is built at: its smallest and the next. */
     private static final int SIZES = 2;
+    /** How many of the controllers are stores, which may have a Storage Ring. */
+    private static final int STORES = 3;
 
     private MultiblockPlanTests() {
     }
@@ -222,7 +226,7 @@ public final class MultiblockPlanTests {
         int[] built = {0};
         List<MultiblockPlan> all = MultiblockPlan.all();
         for (MultiblockPlan each : all) {
-            for (MultiblockPlan plan : each.sizes().subList(0, SIZES)) {
+            for (MultiblockPlan plan : withTheirRings(each.sizes().subList(0, SIZES), StorageRing.STEEL)) {
                 Structure box = plan.box();
                 BlockPos controller = CORNER.subtract(box.min());
                 BlockPos far = CORNER.offset(box.sizeX() - 1, box.sizeY() - 1, box.sizeZ() - 1);
@@ -257,6 +261,8 @@ public final class MultiblockPlanTests {
                             helper.assertTrue(standing.isFormed(), name + ": built out of the " + blocks
                                     + " blocks its page lists it does not stand; " + standing.buildLeft() + " left to lay, in the bag " + left);
                             helper.assertTrue(left.isEmpty(), name + ": its page lists more than the box takes: " + left);
+                            helper.assertTrue(!(standing instanceof StoreBlockEntity store) || store.ring() == plan.ring(),
+                                    name + ": its page is that of one with the ring " + plan.ring() + ", and another band went round it");
                             built[0]++;
                             for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
                                 helper.setBlock(pos, Blocks.AIR);
@@ -266,8 +272,22 @@ public final class MultiblockPlanTests {
         }
         sequence.thenExecute(() -> {
             helper.assertTrue(all.size() >= 7, "every controller of the mod has a plan, found " + all.size());
-            helper.assertValueEqual(built[0], all.size() * SIZES, "boxes built");
+            helper.assertValueEqual(built[0], all.size() * SIZES + STORES * SIZES, "boxes built, those of the stores once with a ring as well");
         }).thenSucceed();
+    }
+
+    /** Each size, and a store's once more with a band of each of these. */
+    static List<MultiblockPlan> withTheirRings(List<MultiblockPlan> sizes, StorageRing... grades) {
+        List<MultiblockPlan> all = new ArrayList<>();
+        for (MultiblockPlan size : sizes) {
+            all.add(size);
+            for (StorageRing grade : size.hasRings() ? grades : new StorageRing[0]) {
+                MultiblockPlan ringed = size.copy();
+                ringed.changeRing(StorageRing.numberOf(grade));
+                all.add(ringed);
+            }
+        }
+        return all;
     }
 
     /**
@@ -429,6 +449,17 @@ public final class MultiblockPlanTests {
                             }
                             refused[0]++;
                         }
+                        // A floor or a crown takes no ring, and a machine that is no store takes none anywhere.
+                        Block ring = ModBlocks.STORAGE_RINGS.get(StorageRing.STEEL).get();
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ring));
+                        int told = LogicPadTests.heard(player).size();
+                        LogicPadTests.rightClick(helper, player, spot, true);
+                        List<String> heard = LogicPadTests.heard(player);
+                        if (!helper.getBlockState(spot).is(wall) || player.getMainHandItem().getCount() != 1 || !heard.subList(told, heard.size()).equals(
+                                List.of(plan.hasRings() ? "message.actualgenerators.ring.not_here" : "message.actualgenerators.ring.no_store"))) {
+                            wrong.add(name + " met a Storage Ring at " + spot + ", where " + helper.getBlockState(spot) + " is now, and said " + heard.subList(told, heard.size()));
+                            helper.setBlock(spot, wall);
+                        }
                     })
                     .thenExecuteAfter(4, () -> {
                         if (!controller(helper, at).isFormed()) {
@@ -521,7 +552,7 @@ public final class MultiblockPlanTests {
     }
 
     private static List<Need> needs(MultiblockPlan plan, MultiblockControllerBlockEntity standing) {
-        return standing.needs(plan.size(Extent.WIDTH), plan.size(Extent.HEIGHT), plan.size(Extent.DEPTH));
+        return standing.needs(null, plan.size(Extent.WIDTH), plan.size(Extent.HEIGHT), plan.size(Extent.DEPTH));
     }
 
     private static Map<Item, Integer> listed(MultiblockPlan plan, MultiblockControllerBlockEntity standing) {

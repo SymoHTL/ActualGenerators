@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "R": {
+      "item": "actualgenerators:steel_storage_ring"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    },
+    "X": {
+      "item": "actualgenerators:extreme_temperature_casing"
+    }
+  },
+  "pattern": [
+    "TXT",
+    "PRP",
+    "TBT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:tungsten_storage_ring"
+  }
+}

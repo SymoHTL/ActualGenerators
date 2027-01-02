@@ -26,6 +26,7 @@ The Flux Vault, the Stratum Tank and the Depot are multiblocks with the same rul
 
 - They need no power and lose nothing over time.
 - Larger sizes store much more per block.
+- [Storage Rings](storage-rings.md) in the walls multiply the capacity.
 - Hatches can only replace blocks in the top and bottom layers.
 - All hatch tiers are equally fast.
 - The front of the controller works as an input and an output. You can connect a pipe, a
@@ -35,6 +36,7 @@ The Flux Vault, the Stratum Tank and the Depot are multiblocks with the same rul
 
 ## See also
 
+- [Storage Rings](storage-rings.md)
 - [Building Multiblocks](../multiblocks/building.md)
 - [Hatches](../multiblocks/hatches.md)
 - [Powering a Room of Machines](../tutorials/powering-machines.md)

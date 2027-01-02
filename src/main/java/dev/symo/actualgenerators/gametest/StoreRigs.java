@@ -16,9 +16,11 @@ import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.StorageRing;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import java.util.Arrays;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -26,6 +28,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The three stores as a test lays them: the cube Build lays, its near corner at a place, the
@@ -37,7 +40,20 @@ final class StoreRigs {
     }
 
     /** One store of a size; what stands inside goes in before the walls close round it. */
-    record Store(GameTestHelper helper, BlockPos corner, Block controller, int size) {
+    record Store(GameTestHelper helper, BlockPos corner, Block controller, int size, @Nullable StorageRing ring) {
+        /** The same with a closed band of a ring round its walls. */
+        Store with(@Nullable StorageRing ring) {
+            return new Store(helper, corner, controller, size, ring);
+        }
+
+        /** The places of the band, counted without asking the store: every spot of the walls' middle course. */
+        List<BlockPos> band() {
+            return BlockPos.betweenClosedStream(corner.above(size / 2), corner.offset(size - 1, size / 2, size - 1))
+                    .filter(pos -> pos.getX() == corner.getX() || pos.getX() == corner.getX() + size - 1
+                            || pos.getZ() == corner.getZ() || pos.getZ() == corner.getZ() + size - 1)
+                    .map(BlockPos::immutable).toList();
+        }
+
         BlockPos controllerPos() {
             return corner.offset(size / 2, 0, 0);
         }
@@ -79,6 +95,9 @@ final class StoreRigs {
             }
             var box = plan.box();
             BlockPos last = controllerPos();
+            if (ring != null) {
+                band().forEach(pos -> helper.setBlock(pos, ModBlocks.STORAGE_RINGS.get(ring).get()));
+            }
             for (BlockPos at : BlockPos.betweenClosed(box.min(), box.max())) {
                 BlockPos pos = corner.offset(at.subtract(box.min()));
                 Block wanted = plan.blockAt(box, at);
@@ -120,15 +139,15 @@ final class StoreRigs {
     }
 
     static Store tank(GameTestHelper helper, BlockPos corner, int size) {
-        return new Store(helper, corner, ModBlocks.STRATUM_TANK.get(), size);
+        return new Store(helper, corner, ModBlocks.STRATUM_TANK.get(), size, null);
     }
 
     static Store vault(GameTestHelper helper, BlockPos corner, int size) {
-        return new Store(helper, corner, ModBlocks.FLUX_VAULT.get(), size);
+        return new Store(helper, corner, ModBlocks.FLUX_VAULT.get(), size, null);
     }
 
     static Store depot(GameTestHelper helper, BlockPos corner, int size) {
-        return new Store(helper, corner, ModBlocks.DEPOT.get(), size);
+        return new Store(helper, corner, ModBlocks.DEPOT.get(), size, null);
     }
 
     /** A Crate with some of an item in it, put in as a hand or a pipe does. */

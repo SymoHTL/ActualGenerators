@@ -107,7 +107,7 @@ public final class VaultChargeTests {
                             helper.assertValueEqual(chargesOn(rack), fullRack(), "FE on the crystals of the rack's item" + when);
                         })
                         .thenExecuteAfter(STANDS, () -> {
-                            long room = FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0});
+                            long room = FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0}, null);
                             helper.assertValueEqual(rig.vault().energyStorage().capacity(), room, "FE the vault has room for" + when);
                             helper.assertValueEqual(rig.vault().energyStorage().stored(), full ? room : alone() / 2, "FE in it" + when);
                         });
@@ -155,7 +155,7 @@ public final class VaultChargeTests {
                     helper.setBlock(wall, ModBlocks.FLUX_GLASS.get());
                 })
                 .thenExecuteAfter(STANDS, () -> {
-                    long room = FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0});
+                    long room = FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0}, null);
                     helper.assertValueEqual(rig.vault().energyStorage().stored(), room, "FE in the vault that closed with one rack");
                 })
                 .thenSucceed();
@@ -203,7 +203,7 @@ public final class VaultChargeTests {
                             helper.assertValueEqual(held[1] + inRacks(helper, rig), full ? 2 * CELLS * alone() : held[0], "FE on the crystals of both racks" + when);
                         })
                         .thenExecuteAfter(STANDS, () -> {
-                            long room = FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0});
+                            long room = FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0}, null);
                             helper.assertValueEqual(open(helper, rig).energyStorage().stored() + inRacks(helper, rig), Math.min(room, held[0] - held[1]),
                                     "FE left in the controller and the other rack" + when);
                         });
@@ -227,7 +227,7 @@ public final class VaultChargeTests {
         StoreRigs.rack(helper, rig.inside(1, 0, 0), LEAD);
         rig.lay(HatchKind.ENERGY);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        long spare = FluxVaultBlockEntity.capacityOf(new int[]{2 * CELLS - 1, 0, 0, 0, 0}) - (2 * CELLS - 1) * alone();
+        long spare = FluxVaultBlockEntity.capacityOf(new int[]{2 * CELLS - 1, 0, 0, 0, 0}, null) - (2 * CELLS - 1) * alone();
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     rig.vault().energyStorage().setEnergy(rig.vault().energyStorage().capacity());
@@ -444,7 +444,7 @@ public final class VaultChargeTests {
                     .thenExecuteAfter(STANDS, () -> {
                         FluxVaultBlockEntity vault = rig.vault();
                         held[0] = vault.energyStorage().capacity();
-                        helper.assertValueEqual(held[0], FluxVaultBlockEntity.capacityOf(new int[]{racks * CELLS, 0, 0, 0, 0}), "the rig: FE it has room for");
+                        helper.assertValueEqual(held[0], FluxVaultBlockEntity.capacityOf(new int[]{racks * CELLS, 0, 0, 0, 0}, null), "the rig: FE it has room for");
                         vault.energyStorage().setEnergy(held[0]);
                         player.setPos(helper.absoluteVec(net.minecraft.world.phys.Vec3.atCenterOf(controller.north())));
                         player.setGameMode(stops || full ? GameType.SURVIVAL : GameType.CREATIVE);
@@ -475,7 +475,7 @@ public final class VaultChargeTests {
                         FluxVaultBlockEntity vault = EnergyBalanceTests.at(helper, rig.controllerPos(), FluxVaultBlockEntity.class);
                         helper.assertTrue(vault.isFormed(), "the vault stands once the build is done" + resize);
                         helper.assertValueEqual(vault.structure().sizeX(), resize.to(), "how wide it stands" + resize);
-                        long room = FluxVaultBlockEntity.capacityOf(new int[]{(resize.to() == 3 ? 1 : racks) * CELLS, 0, 0, 0, 0});
+                        long room = FluxVaultBlockEntity.capacityOf(new int[]{(resize.to() == 3 ? 1 : racks) * CELLS, 0, 0, 0, 0}, null);
                         helper.assertValueEqual(vault.energyStorage().capacity(), room, "FE it has room for" + resize);
                         helper.assertValueEqual(vault.energyStorage().stored(), Math.min(held[0], room), "FE in it" + resize);
                     });
@@ -533,7 +533,7 @@ public final class VaultChargeTests {
         StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
         StoreRigs.rack(helper, rig.inside(0, 0, 0), LEAD);
         rig.lay(HatchKind.ENERGY);
-        long much = 100 * FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0});
+        long much = 100 * FluxVaultBlockEntity.capacityOf(new int[]{CELLS, 0, 0, 0, 0}, null);
         ItemStack old = ModBlocks.FLUX_VAULT.toStack();
         old.set(ModDataComponents.ENERGY.get(), much);
         helper.startSequence()
@@ -601,17 +601,17 @@ public final class VaultChargeTests {
                 .thenExecuteAfter(STANDS, () -> {
                     FluxVaultBlockEntity vault = rig.vault();
                     // FE that comes in the same tick finds the room of the crystals that are left: the next look would cut the rest.
-                    vault.energyStorage().setEnergy(FluxVaultBlockEntity.capacityOf(new int[]{0, 6, 1, 0, 0}));
+                    vault.energyStorage().setEnergy(FluxVaultBlockEntity.capacityOf(new int[]{0, 6, 1, 0, 0}, null));
                     LogicPadTests.rightClick(helper, player, rig.inside(1, 0, 0), false);
                     helper.assertTrue(player.getInventory().countItem(crystal(NICKEL).getItem()) == 1 && vault.energyStorage().isFull(),
                             "a hand that takes the one crystal the vault can spare leaves it full at once");
                     player.getInventory().clearContent();
                     player.setItemInHand(InteractionHand.MAIN_HAND, crystal(NICKEL));
                     LogicPadTests.rightClick(helper, player, rig.inside(1, 0, 0), false);
-                    helper.assertValueEqual(vault.energyStorage().capacity(), FluxVaultBlockEntity.capacityOf(new int[]{0, 7, 1, 0, 0}),
+                    helper.assertValueEqual(vault.energyStorage().capacity(), FluxVaultBlockEntity.capacityOf(new int[]{0, 7, 1, 0, 0}, null),
                             "FE it has room for as soon as the crystal is back in");
                     // Room for four nickel crystals and the silver one: three of the seven can go.
-                    vault.energyStorage().setEnergy(FluxVaultBlockEntity.capacityOf(new int[]{0, 4, 1, 0, 0}));
+                    vault.energyStorage().setEnergy(FluxVaultBlockEntity.capacityOf(new int[]{0, 4, 1, 0, 0}, null));
                     FluxVaultMenu window = StoreCrystalTests.open(helper, player, rig);
                     StoreCrystalTests.press(window, player, FluxVaultMenu.takeButton(NICKEL, Take.STACK));
                     helper.assertValueEqual(window.getCarried().getCount(), 3, "nickel crystals of seven that a vault with room to spare gives");
@@ -648,7 +648,7 @@ public final class VaultChargeTests {
                     helper.assertValueEqual(rig.vault().crystalCount(), CELLS + 1, "the rig: crystals the vault counts at once");
                 })
                 .thenExecuteAfter(STANDS, () -> helper.assertValueEqual(rig.vault().energyStorage().stored(),
-                        FluxVaultBlockEntity.capacityOf(new int[]{CELLS + 1, 0, 0, 0, 0}), "FE in a full vault that lost a rack as a crystal came in"))
+                        FluxVaultBlockEntity.capacityOf(new int[]{CELLS + 1, 0, 0, 0, 0}, null), "FE in a full vault that lost a rack as a crystal came in"))
                 .thenSucceed();
     }
 
@@ -661,7 +661,7 @@ public final class VaultChargeTests {
         HeldChunks chunk = new HeldChunks(helper, -74_500, -71_900);
         StoreRigs.Store rig = StoreRigs.vault(helper, chunk.of(13, 100, 4), 5);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        long full = FluxVaultBlockEntity.capacityOf(new int[]{2 * CELLS, 0, 0, 0, 0});
+        long full = FluxVaultBlockEntity.capacityOf(new int[]{2 * CELLS, 0, 0, 0, 0}, null);
         chunk.hold(HeldChunks.TICKED);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
@@ -820,7 +820,7 @@ public final class VaultChargeTests {
         return new ItemStack(ModItems.fluxCrystals().get(kind).get());
     }
 
-    private static long inRacks(GameTestHelper helper, StoreRigs.Store rig) {
+    static long inRacks(GameTestHelper helper, StoreRigs.Store rig) {
         long fe = 0;
         for (BlockPos pos : rig.inside()) {
             if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof FluxRackBlockEntity rack) {

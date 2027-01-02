@@ -37,12 +37,15 @@ import dev.symo.actualgenerators.storage.CrystalChargerBlock;
 import dev.symo.actualgenerators.storage.DepotBlock;
 import dev.symo.actualgenerators.storage.FluxRackBlock;
 import dev.symo.actualgenerators.storage.FluxVaultBlock;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StorageRingBlock;
 import dev.symo.actualgenerators.storage.StratumTankBlock;
 import dev.symo.actualgenerators.storage.SurgeBankBlock;
 import dev.symo.actualgenerators.world.ArcPylonBlock;
 import dev.symo.actualgenerators.world.BlockShifterBlock;
 import dev.symo.actualgenerators.world.HarvesterBlock;
 import dev.symo.actualgenerators.world.PumpBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -53,6 +56,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -355,6 +359,21 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.NETHER_BRICKS)
                     .pushReaction(PushReaction.BLOCK));
+
+    /** One of each grade round a store's walls at half their height makes it hold many times as much. */
+    public static final Map<StorageRing, DeferredBlock<StorageRingBlock>> STORAGE_RINGS = storageRings();
+
+    private static Map<StorageRing, DeferredBlock<StorageRingBlock>> storageRings() {
+        Map<StorageRing, DeferredBlock<StorageRingBlock>> all = new EnumMap<>(StorageRing.class);
+        for (StorageRing ring : StorageRing.values()) {
+            all.put(ring, BLOCKS.registerBlock(ring.getSerializedName() + "_storage_ring", properties -> new StorageRingBlock(properties, ring), shell()));
+        }
+        return Collections.unmodifiableMap(all);
+    }
+
+    public static List<Block> storageRingsBestFirst() {
+        return STORAGE_RINGS.values().stream().<Block>map(DeferredBlock::get).toList().reversed();
+    }
 
     /** The Electric Blast Furnace's element, first grade: copper wound on refractory formers. */
     public static final DeferredBlock<HeatingCoilBlock> COPPER_HEATING_COIL = BLOCKS.registerBlock(

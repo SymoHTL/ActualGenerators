@@ -81,6 +81,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         add(ModBlocks.TESLA_ARRAY.get(), block -> itselfCarrying(block, ModDataComponents.NEXT_SEED.get()));
         // The stores: what a tank holds is on its item. A vault's charge goes into its crystals, a Depot's stock lies in its Crates.
         dropSelf(ModBlocks.FLUX_GLASS.get());
+        ModBlocks.STORAGE_RINGS.values().forEach(ring -> dropSelf(ring.get()));
         add(ModBlocks.FLUX_RACK.get(), block -> itselfCarrying(block, DataComponents.CONTAINER));
         add(ModBlocks.CRATE.get(), block -> itselfCarrying(block, ModDataComponents.CRATE.get()));
         add(ModBlocks.STRATUM_TANK.get(), block -> itselfCarrying(block, ModDataComponents.FLUID_LAYERS.get()));

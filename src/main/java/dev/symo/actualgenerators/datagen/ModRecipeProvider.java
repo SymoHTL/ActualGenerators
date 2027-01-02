@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModTags;
 import com.mojang.logging.LogUtils;
+import dev.symo.actualgenerators.storage.StorageRing;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.HolderLookup;
@@ -396,6 +397,41 @@ public class ModRecipeProvider extends RecipeProvider {
                 output.accept(id, keeping, advancement, conditions);
             }
         };
+    }
+
+    /**
+     * The Storage Rings, each built round the one below it and the first round a Machine Casing. A band is 8 to 32
+     * of them, so each grade is priced by the band: about ten things dug up a ring, then a hundred, then nine hundred.
+     */
+    private void storageRings(RecipeOutput output) {
+        machine(output, ring(StorageRing.STEEL), "SLS", "LFL", "SLS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('L', ModOres.LEAD.ingots())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        ring(output, StorageRing.TUNGSTEN, "TXT", "PRP", "TBT")
+                .define('T', ModOres.WOLFRAMITE.ingots())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+        ring(output, StorageRing.DARMSTADTIUM, "DMD", "MRM", "DMD")
+                .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
+                .define('M', ModItems.BEAM_MAGNET.get())
+                .save(output);
+        // StorageRing.EXOTIC_MATTER: its recipe goes here, round a Darmstadtium ring, with the material it is made of.
+    }
+
+    private static ItemLike ring(StorageRing grade) {
+        return ModItems.STORAGE_RINGS.get(grade).get();
+    }
+
+    /** A ring round the one below it, which is the R of the pattern. */
+    private static ShapedRecipeBuilder ring(RecipeOutput output, StorageRing grade, String top, String middle, String bottom) {
+        ItemLike below = ring(StorageRing.values()[grade.ordinal() - 1]);
+        return ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ring(grade)).pattern(top).pattern(middle).pattern(bottom)
+                .define('R', below)
+                .unlockedBy("has_ring", has(below));
     }
 
     /** One rung of the hatch ladder: four of the metal round the hatch below, the machine tiers' own shape. */
@@ -947,14 +983,15 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('C', ModItems.CAPACITANCE_CAGE.get())
                 .unlockedBy("has_cage", has(ModItems.CAPACITANCE_CAGE.get()))
                 .save(output);
+        // A Crate and a Depot take nothing that steel does not come before: a Depot can be a base's first store.
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.CRATE.get())
-                .pattern("SPS")
-                .pattern("PCP")
-                .pattern("SPS")
+                .pattern("SGS")
+                .pattern("GCG")
+                .pattern("SGS")
                 .define('S', ModTags.Items.INGOTS_STEEL)
-                .define('P', ModItems.POLYMER.get())
+                .define('G', ModItems.FLUX_GLASS.get())
                 .define('C', Tags.Items.CHESTS_WOODEN)
-                .unlockedBy("has_polymer", has(ModItems.POLYMER.get()))
+                .unlockedBy("has_steel", has(ModTags.Items.INGOTS_STEEL))
                 .save(output);
         machine(output, ModItems.STRATUM_TANK.get(), " T ", "GFG", " T ")
                 .define('T', ModItems.DISTILLATION_TRAY.get())
@@ -971,12 +1008,12 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('L', ModOres.LEAD.storage())
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
-        machine(output, ModItems.DEPOT.get(), "PHP", "PFP", "PCP")
+        machine(output, ModItems.DEPOT.get(), "FHF", "FFF", "FCF")
                 .define('H', Blocks.HOPPER)
-                .define('P', ModItems.POLYMER_DECKING.get())
                 .define('C', ModItems.CRATE.get())
                 .unlockedBy("has_casing", hasCasing())
                 .save(keepingWhatAHatchCarries(output));
+        storageRings(output);
 
         // The four that work in a box of the world: what each does
         // with a block, said by the vanilla things that do it.

@@ -1,0 +1,15 @@
+{
+  "hot": true,
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "frame": "actualgenerators:block/exotic_matter_storage_ring_formed",
+    "hot": "actualgenerators:block/exotic_matter_storage_ring_hot",
+    "hot_alone": "actualgenerators:block/exotic_matter_storage_ring_hot_alone",
+    "hot_left_end": "actualgenerators:block/exotic_matter_storage_ring_hot_left_end",
+    "hot_right_end": "actualgenerators:block/exotic_matter_storage_ring_hot_right_end",
+    "panel": "actualgenerators:block/exotic_matter_storage_ring_formed",
+    "particle": "actualgenerators:block/exotic_matter_storage_ring_formed",
+    "top": "actualgenerators:block/exotic_matter_storage_ring_top_formed"
+  },
+  "top_map": "nw"
+}

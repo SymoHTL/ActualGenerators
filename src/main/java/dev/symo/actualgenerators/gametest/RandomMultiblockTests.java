@@ -11,6 +11,8 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.StorageRing;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,6 +22,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -32,6 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -94,6 +98,7 @@ public final class RandomMultiblockTests {
         List<String> wrong = new ArrayList<>();
         int[] tick = {0};
         int[] stood = {0};
+        int[] rings = {0};
         Rig[] rig = {null};
         int rounds = all.size() * RandomClickTests.ROUNDS;
         helper.startSequence().thenExecuteFor(ROUND * rounds, () -> {
@@ -113,15 +118,17 @@ public final class RandomMultiblockTests {
             }
             if (now == ROUND - 1) {
                 stood[0] += rig[0].stood ? 1 : 0;
+                rings[0] += rig[0].rings;
                 rig[0].clear();
             }
         }).thenExecute(() -> {
-            ActualGenerators.LOGGER.info("[random] multiblocks: {} boxes played, {} stood at one time or another, {} went wrong",
-                    rounds, stood[0], wrong.size());
+            ActualGenerators.LOGGER.info("[random] multiblocks: {} boxes played, {} stood at one time or another, {} Storage Rings put into walls by hand, {} went wrong",
+                    rounds, stood[0], rings[0], wrong.size());
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " boxes went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
             helper.assertTrue(ConfigAtItsEdge.inUse() || stood[0] * 2 > rounds, "most boxes stand at one time or another: " + stood[0] + " of " + rounds);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || rings[0] > 0, "no Storage Ring was put into a wall by hand");
         }).thenSucceed();
     }
 
@@ -196,6 +203,8 @@ public final class RandomMultiblockTests {
         private final boolean backAgain;
         private String before = "";
         private boolean stood;
+        /** Storage Rings that took the place of a clicked block. */
+        private int rings;
         private String wrong;
         /** The box as it was at some moments before the kill, the newest last; and whether the kill left blocks of different ones. */
         private final Deque<Map<BlockPos, Stood>> moments = new ArrayDeque<>();
@@ -244,6 +253,11 @@ public final class RandomMultiblockTests {
             });
             if (plan.block() == ModBlocks.DEPOT.get()) {
                 give(ModBlocks.CRATE.toStack(20));
+            }
+            if (plan.hasRings()) {
+                // Enough for a band of a small one or two, and of the better grade for a part of one.
+                give(ModBlocks.STORAGE_RINGS.get(StorageRing.STEEL).toStack(30));
+                give(ModBlocks.STORAGE_RINGS.get(StorageRing.TUNGSTEN).toStack(10));
             }
             ModBlocks.allHatches().forEach(hatch -> give(new ItemStack(hatch.get(), 2)));
             give(new ItemStack(Items.DIRT, 20));
@@ -495,7 +509,41 @@ public final class RandomMultiblockTests {
             return "pipes " + out + " out at " + short_(at);
         }
 
+        /** A sneak-click with a Storage Ring, mostly on a place of the band: it takes that block's place, or it is refused. */
+        private String ring() {
+            Block ring = ModBlocks.STORAGE_RINGS.get(random.nextInt(4) == 0 ? StorageRing.TUNGSTEN : StorageRing.STEEL).get();
+            MultiblockControllerBlockEntity standing = standing();
+            Structure box = standing == null ? null : standing.structure();
+            BlockPos at = somewhere();
+            if (box != null && random.nextInt(4) != 0) {
+                List<BlockPos> band = List.copyOf(standing.band(box.min(), box.max()).places());
+                at = band.get(random.nextInt(band.size()));
+            }
+            BlockState there = level.getBlockState(at);
+            int slot = player.getInventory().findSlotMatchingItem(new ItemStack(ring));
+            // Against anything else it is laid as any block is, beside it.
+            if (slot < 0 || !(there.getBlock() instanceof MultiblockCasingBlock) || there.is(ring)) {
+                return "no ring for " + named(there) + " at " + short_(at);
+            }
+            ItemStack inHand = player.getMainHandItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND, player.getInventory().getItem(slot));
+            player.getInventory().setItem(slot, inHand);
+            player.setShiftKeyDown(true);
+            player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+            player.setShiftKeyDown(false);
+            if (!level.getBlockState(at).is(ring)) {
+                return "is refused a ring at " + short_(at);
+            }
+            rings++;
+            changed.addLast(new Change(at, there.getBlock()));
+            return "puts a ring in for " + named(there) + " at " + short_(at);
+        }
+
         private String act() {
+            if (plan.hasRings() && random.nextInt(6) == 0) {
+                return ring();
+            }
             int chance = random.nextInt(155);
             BlockPos at = somewhere();
             if (chance >= 125) {
@@ -710,6 +758,9 @@ public final class RandomMultiblockTests {
             all.append(standing == null ? "no controller" : box == null ? "nothing stands"
                     : "stands from " + short_(box.min()) + " to " + short_(box.max()) + " with "
                     + box.hatches().stream().map(this::short_).sorted().toList() + box.redstoneHatches().stream().map(this::short_).sorted().toList());
+            if (box != null && standing instanceof StoreBlockEntity store) {
+                all.append("\nholds by ").append(store.ring()).append(" of ").append(store.rings()).append(" rings");
+            }
             for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
                 BlockState there = level.getBlockState(at);
                 if (!there.isAir()) {

@@ -58,7 +58,8 @@ public final class SavesOfBeforeTests {
     public static void whatAnOlderVersionSavedIsReadWithNothingLost(GameTestHelper helper) {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         Map<ResourceLocation, Resource> files = helper.getLevel().getServer().getResourceManager()
-                .listResources(FOLDER, file -> file.getNamespace().equals(ActualGenerators.MODID));
+                .listResources(FOLDER, file -> file.getNamespace().equals(ActualGenerators.MODID)
+                        && !file.getPath().startsWith(FOLDER + "/" + StandingStores.FOLDER));
         everyFileIsRead(files.keySet());
         Set<String> retired = FrozenIdTests.retired();
         Map<String, String> wrong = new LinkedHashMap<>();
@@ -88,7 +89,7 @@ public final class SavesOfBeforeTests {
     private static void everyFileIsRead(Set<ResourceLocation> read) {
         Path folder = ModList.get().getModFileById(ActualGenerators.MODID).getFile().findResource("data", ActualGenerators.MODID, FOLDER);
         try (Stream<Path> there = Files.list(folder)) {
-            List<String> unread = there.map(file -> file.getFileName().toString())
+            List<String> unread = there.filter(Files::isRegularFile).map(file -> file.getFileName().toString())
                     .filter(name -> read.stream().noneMatch(file -> file.getPath().equals(FOLDER + "/" + name))).toList();
             if (read.isEmpty() || !unread.isEmpty()) {
                 throw new GameTestAssertException(read.size() + " files of older saves are read, and these are not: " + unread);

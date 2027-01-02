@@ -5,17 +5,17 @@
     "C": {
       "tag": "c:chests/wooden"
     },
-    "P": {
-      "item": "actualgenerators:polymer"
+    "G": {
+      "item": "actualgenerators:flux_glass"
     },
     "S": {
       "tag": "c:ingots/steel"
     }
   },
   "pattern": [
-    "SPS",
-    "PCP",
-    "SPS"
+    "SGS",
+    "GCG",
+    "SGS"
   ],
   "result": {
     "count": 1,

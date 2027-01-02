@@ -481,6 +481,8 @@ public final class MultiblockPreviewRenderer {
         private BlockState[] ownSeen = new BlockState[0];
         private boolean[] ownDown = new boolean[0];
         private @Nullable Object standingKey;
+        /** What Build would lay round its band for the one who looks, as of the last look. */
+        private MultiblockControllerBlockEntity.Round round = MultiblockControllerBlockEntity.Round.NONE;
         /** The boxes that share a wall with the standing one, as of the last look. */
         private List<MultiblockControllerBlockEntity> beside = List.of();
         /** The controllers of the boxes that stand where the picture is. */
@@ -530,7 +532,8 @@ public final class MultiblockPreviewRenderer {
                 min = corners[0];
                 max = corners[1];
                 label = controller.previewLabel(wanted.width(), wanted.height(), wanted.depth());
-                shape = shapeOf(controller, min, max);
+                round = controller.round(Minecraft.getInstance().player, wanted.width(), wanted.height(), wanted.depth());
+                shape = shapeOf(controller, round, min, max);
                 shell = shape.stream().filter(spot -> spot.need() == Requirement.SHELL).map(Spot::pos).toList();
                 nearShell = new Near(shell);
                 seen = new BlockState[shape.size()];
@@ -544,11 +547,20 @@ public final class MultiblockPreviewRenderer {
                 return;
             }
             checkedAt = now;
+            MultiblockControllerBlockEntity.Round laid = controller.round(Minecraft.getInstance().player, wanted.width(), wanted.height(), wanted.depth());
+            if (laid.block() != round.block()) {
+                // Another bag: rings where the glass was, or the other way round.
+                round = laid;
+                shape = shapeOf(controller, round, min, max);
+                java.util.Arrays.fill(seen, null);
+                java.util.Arrays.fill(ownSeen, null);
+                baked = 0;
+            }
             read(level, controller);
         }
 
         /** Which positions the structure cares about, and what it wants at each. Fixed per size. */
-        private static List<Spot> shapeOf(MultiblockControllerBlockEntity controller, BlockPos min, BlockPos max) {
+        private static List<Spot> shapeOf(MultiblockControllerBlockEntity controller, MultiblockControllerBlockEntity.Round round, BlockPos min, BlockPos max) {
             BlockPos at = controller.getBlockPos();
             List<Spot> spots = new ArrayList<>();
             for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
@@ -561,7 +573,7 @@ public final class MultiblockPreviewRenderer {
                 }
                 Block block = need == Requirement.SHELL
                         ? controller.shellCasing()
-                        : need == Requirement.SPECIAL ? controller.specialCasing(min, max, pos) : null;
+                        : need == Requirement.SPECIAL ? round.at(pos) != null ? round.at(pos) : controller.specialCasing(min, max, pos) : null;
                 if (need != Requirement.INTERIOR && block == null) {
                     continue;
                 }
@@ -636,7 +648,7 @@ public final class MultiblockPreviewRenderer {
                     if (there != ownSeen[i]) {
                         ownSeen[i] = there;
                         ownDown[i] = controller.aloneIn(standing, beside, pos, there)
-                                && !controller.keepsInRebuild(min, max, pos, there);
+                                && !controller.staysInRebuild(round, min, max, pos, there);
                     }
                     if (ownDown[i]) {
                         down.add(pos);
@@ -660,7 +672,7 @@ public final class MultiblockPreviewRenderer {
             if (spot.need() == Requirement.INTERIOR) {
                 return controller.interiorAccepts(pos, there) ? RIGHT : standingOwn(controller, pos, there) ? OWN : WRONG;
             }
-            if (controller.isRight(min, max, pos, there, around)) {
+            if (controller.isRight(round, min, max, pos, there, around)) {
                 return RIGHT;
             }
             if (there.isAir()) {
