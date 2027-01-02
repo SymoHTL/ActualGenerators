@@ -11,9 +11,9 @@ import org.joml.Matrix4f;
 
 /**
  * The pieces every window of ours is painted with: a steel frame, dark glass in it, thin light lines, and a glow on
- * what is on. Nothing here is a texture: every piece is plain quads of one render type, so a whole window's ground
- * goes to the graphics card in one draw when it is painted inside {@link #together}. The numbers are in {@link
- * WindowColours}; which piece stands where is a window's own matter ({@link Chrome}).
+ * what is on. Nothing here is a texture: every piece is plain quads of one render type, so a whole window's ground goes
+ * to the graphics card in one draw when it is painted inside {@link #together}. The numbers are in
+ * {@link WindowColours}; which piece stands where is a window's own matter ({@link Chrome}).
  *
  * <p>What moves (a bar's stripes, the shine on the energy) moves here only, by the clock of the client, and only while the
  * machine works: nothing is sent for it.

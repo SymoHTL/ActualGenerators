@@ -1591,9 +1591,9 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
 }
 tasks.named('check') { dependsOn checkPadWindowsDrawThroughChrome }
 
-// What a held mouse goes on with (a scrollbar, text being chosen) is one piece of code, client/HeldMouse, and the
-// three screens every window of ours is built on bring it the clicks. They draw a window where it stands from its
-// first frame, with no opening animation, so none of them asks for the time or moves what it draws.
+// What a held mouse goes on with (a scrollbar, text being chosen) is one piece of code, client/HeldMouse, and the three
+// screens every window of ours is built on bring it the clicks. They draw a window where it stands from its first
+// frame, with no opening animation, so none of them asks for the time or moves what it draws.
 def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') {
     def sources = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '*.java' }
     def bases = ['WindowScreen.java', 'SlotlessScreen.java', 'DialogScreen.java']
@@ -1662,9 +1662,9 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
 }
 tasks.named('check') { dependsOn checkWindowsShareTheirParts }
 
-// Escape and the back key go one window back: menu/Windows opens every window of ours and keeps the way, and
-// WindowScreen (with slots) and SlotlessScreen (without) hear Escape. A window opened or a screen written past them
-// closes everything at once.
+// Escape and the back key go one window back: menu/Windows opens every window of ours and keeps the
+// way, and WindowScreen (with slots) and SlotlessScreen (without) hear Escape. A window opened or a screen written past
+// them closes everything at once.
 def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
     def base = 'src/main/java/dev/symo/actualgenerators'
     def sources = fileTree(base) {
@@ -1815,14 +1815,15 @@ def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') 
 }
 tasks.named('check') { dependsOn checkTheGuideNamesEveryItem }
 
-// GuideME reads a page's tags only in a client, and a tag it cannot read is a red line in the page:
-// interactive="true" drew "interactive should be {true} or {false}" over eleven scenes, and nothing
-// here had read a tag. This reads every tag of every page the way GuideME's compilers do. The
-// tables are GuideME's own, read off the jar named below (getTagNames of every TagCompiler, and the
-// attribute names its MdxAttrs.getBoolean / getFloat / getInt calls ask for): a boolean is {true}
-// or {false} and nothing else, a number parses. Raising guideme_version is red here until the
-// tables are read again. What a tag, a link or the front matter names must be there: an item or
-// block of ours by the model or block state runData wrote, a page by its file.
+// GuideME reads a page's tags only in a client, and a tag it cannot read is a red line in the
+// page: interactive="true" drew "interactive should be {true} or {false}" over eleven scenes,
+// and nothing here had read a tag. This reads every tag of every page the
+// way GuideME's compilers do. The tables are GuideME's own, read off the jar named below
+// (getTagNames of every TagCompiler, and the attribute names its MdxAttrs.getBoolean /
+// getFloat / getInt calls ask for): a boolean is {true} or {false} and nothing else, a
+// number parses. Raising guideme_version is red here until the tables are read again. What a
+// tag, a link or the front matter names must be there: an item or block of ours by the model
+// or block state runData wrote, a page by its file.
 def checkTheGuidePagesParse = tasks.register('checkTheGuidePagesParse') {
     def guide = 'assets/actualgenerators/guides/actualgenerators/guide'
     def pages = fileTree("src/main/resources/${guide}") { include '**/*.md' }
@@ -2019,10 +2020,10 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
 }
 tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
 
-// Where the game has a word for a thing, both languages use the game's word for it: a word of our own in its place
-// does not sound like standard English or German. The German said "Ausdörrung" for what the game calls
-// "Verdorrung". Each pair stands in the game's own en_us and de_de (1.21.1); a line of ours whose English says the
-// left one has to say the right one in German. The end of a German word is left open.
+// Where the game has a word for a thing, both languages use the game's word for it: a word of our own in its place does
+// not sound like standard English or German. The German said "Ausdörrung" for what the game calls "Verdorrung". Each
+// pair stands in the game's own en_us and de_de (1.21.1); a line of ours whose English says the left one has to say the
+// right one in German. The end of a German word is left open.
 def checkGermanUsesTheGamesWords = tasks.register('checkGermanUsesTheGamesWords') {
     def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
     def german = file('src/generated/resources/assets/actualgenerators/lang/de_de.json')
@@ -2090,13 +2091,14 @@ def checkGermanUsesTheGamesWords = tasks.register('checkGermanUsesTheGamesWords'
 tasks.named('check') { dependsOn checkGermanUsesTheGamesWords }
 
 
-// The rules an agent works by stay short and true. CLAUDE.md loads into every session and had grown
-// to 165,000 bytes, read before the first word of every task; a rule for one part of the code lives
-// in .claude/rules/ and loads with the files its "paths:" name. What this reads: the size of each
-// file, that nothing is pulled in with an @ (an import loads at the start like the file it stands
-// in), that every rule file is in CLAUDE.md's table and every path pattern still matches a file (one
-// that matches nothing never loads), and that every file, test, check and code name they mention is
-// still there.
+// The working documents (CLAUDE.md, .claude/, design/, knowledge/, TODO.md) are kept out of this
+// repository: .gitignore names them and checkNothingPrivateIsTracked holds it. Where they lie in the
+// working tree, this check reads them; where they do not, it says NOT RUN. CLAUDE.md loads into every
+// session, so it stays short; a rule for one part of the code lives in .claude/rules/ and loads with the files its
+// "paths:" name. What this reads: the size of each file, that nothing is pulled in with
+// an @ (an import loads at the start like the file it stands in), that every rule file is in
+// CLAUDE.md's table and every path pattern still matches a file (one that matches nothing never
+// loads), and that every file, test, check and code name they mention is still there.
 def checkTheInstructionFilesStayTrue = tasks.register('checkTheInstructionFilesStayTrue') {
     def root = projectDir
     def main = file('CLAUDE.md')
@@ -2108,6 +2110,10 @@ def checkTheInstructionFilesStayTrue = tasks.register('checkTheInstructionFilesS
     def ruleLimit = 20000
     inputs.files(everything)
     doLast {
+        if (!main.exists()) {
+            logger.lifecycle("checkTheInstructionFilesStayTrue: NOT RUN, CLAUDE.md is not in this tree")
+            return
+        }
         def wrong = []
         def paths = everything.files.collect { root.toPath().relativize(it.toPath()).toString().replace('\\', '/') } as Set
         def names = paths.collect { it.substring(it.lastIndexOf('/') + 1) } as Set
@@ -2203,6 +2209,39 @@ def checkTheInstructionFilesStayTrue = tasks.register('checkTheInstructionFilesS
     }
 }
 tasks.named('check') { dependsOn checkTheInstructionFilesStayTrue }
+
+// The repository is public. No working document is tracked, and no tracked text quotes a person: no
+// name beside a date or a quotation, no date followed by a quotation.
+def checkNothingPrivateIsTracked = tasks.register('checkNothingPrivateIsTracked') {
+    def root = projectDir
+    outputs.upToDateWhen { false }
+    doLast {
+        def listing = new ProcessBuilder('git', 'ls-files', '-z').directory(root).redirectErrorStream(true).start()
+        def tracked = listing.inputStream.getText('UTF-8').split('\0').findAll { !it.isEmpty() }
+        if (listing.waitFor() != 0 || tracked.size() < 100) {
+            throw new GradleException("checkNothingPrivateIsTracked: git listed ${tracked.size()} files, so nothing was checked")
+        }
+        def wrong = tracked.findAll { it ==~ /(design|knowledge|\.claude|art\/mockups\/candidates)\/.*|TODO\.md|CLAUDE\.md/ }
+                .collect { "${it} is a working document and is tracked" }
+        def read = 0
+        tracked.findAll { it ==~ /.*\.(java|py|gradle|properties|md|txt|yml|toml|json|html|cfg|js)/ && !it.startsWith('src/generated/') }.each { path ->
+            def f = new File(root, path)
+            if (!f.exists()) return
+            read++
+            f.getText('UTF-8').replace('\r\n', '\n').split('\n').eachWithIndex { line, i ->
+                if (line =~ /\bSymo('s)?\b(?!HTL)/ && !(line =~ /mod_authors=|Copyright|github\.com/)
+                        || line =~ /20\d\d-\d\d-\d\d\)?[,:]? *["\u201c]/) {
+                    wrong << "${path}:${i + 1} names or quotes a person"
+                }
+            }
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkNothingPrivateIsTracked: ${wrong.size()} place(s):\n    " + wrong.take(60).join('\n    '))
+        }
+        logger.lifecycle("checkNothingPrivateIsTracked: ${tracked.size()} tracked files, ${read} of them read, none private")
+    }
+}
+tasks.named('check') { dependsOn checkNothingPrivateIsTracked }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }

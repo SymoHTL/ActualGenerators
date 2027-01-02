@@ -512,11 +512,11 @@ public final class LinkOverlayRenderer {
     private static final int DIM_ALPHA = 0x60;
 
     /**
-     * What a pad does, the way a name tag is put in the world: a column a channel in the channel's
-     * color, a triangle up where the pad sends on it and one down where it receives. Dim on a pad
-     * that is paused, and on one that is on no network yet: what it would do. Drawn as quads, so no
-     * font has to have the glyph: a plate in the plates' pass and three strips a triangle in the
-     * pass after it.
+     * What a pad does, the way a name tag is put in the world: a column a channel in the
+     * channel's color, a triangle up where the pad sends on it and one down where it receives.
+     * Dim on a pad that is paused, and on one
+     * that is on no network yet: what it would do. Drawn as quads, so no font has to have the
+     * glyph: a plate in the plates' pass and three strips a triangle in the pass after it.
      */
     private static void arrows(PoseStack pose, MultiBufferSource buffers, Camera camera, Vec3 cam, Vec3 at,
                                PadLook look, boolean dim, Font.DisplayMode mode, boolean plates) {

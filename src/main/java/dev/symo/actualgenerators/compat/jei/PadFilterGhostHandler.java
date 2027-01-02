@@ -19,10 +19,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * Dragging an ingredient out of JEI onto the pad window's filter slot puts it on the Filter in the slot, without
- * opening the filter. Only a slot that holds a Filter is a target. On the fluids tab an item holding a fluid lands
- * as that fluid, and on the chemicals tab one holding a chemical as that chemical, the way a right click writes it
- * in the filter's own window.
+ * Dragging an ingredient out of JEI onto the pad window's filter slot puts it on the Filter in
+ * the slot, without opening the filter. Only a slot that
+ * holds a Filter is a target. On the fluids tab an item holding a fluid lands as that fluid, and
+ * on the chemicals tab one holding a chemical as that chemical, the way a right click writes it in the filter's own window.
  */
 public class PadFilterGhostHandler implements IGhostIngredientHandler<LogicPadScreen> {
 

@@ -9,10 +9,10 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.IItemDecorator;
 
 /**
- * The bar of a stack of {@link StackedBar} items, over its number and before its picture. An item's picture lies
- * 150 before the window and the game looks at depths again before it asks a decorator, so a bar that is not moved
- * forward is behind the picture, as the energy bar of a Flux Crystal once was in the hotbar. The game writes the
- * number 200 before it.
+ * The bar of a stack of {@link StackedBar} items, over its number and before its picture. An item's picture lies 150
+ * before the window and the game looks at depths again before it asks a decorator, so a bar that is not moved forward is
+ * behind the picture, as the energy bar of a Flux Crystal once was in the hotbar. The game writes the number 200 before
+ * it.
  */
 final class StackBar implements IItemDecorator {
     @Override
