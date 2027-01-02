@@ -309,7 +309,7 @@ public final class PropHandlersTests {
                 }
                 machine.setRedstoneMode(mode);
                 MachineConfigSnapshot copy = MachineConfigSnapshot.copyOf(machine);
-                if (machine.hasWork() && copy.redstoneMode() != mode.ordinal() || machine.hasSides() && copy.sideModes().size() != sides.size()) {
+                if (machine.heedsRedstone() && copy.redstoneMode() != mode.ordinal() || machine.hasSides() && copy.sideModes().size() != sides.size()) {
                     wrong.add(name + ": set to " + mode + " and " + sides + ", the copy says " + copy);
                 }
                 RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -60,6 +61,10 @@ public final class Numbers {
     /** A place in the world: "-1204 64 2310". */
     public static String place(int x, int y, int z) {
         return unmarked(x) + " " + unmarked(y) + " " + unmarked(z);
+    }
+
+    public static String place(BlockPos pos) {
+        return place(pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** The sides of a box of blocks: "5×7×5". None is ever a thousand long. */

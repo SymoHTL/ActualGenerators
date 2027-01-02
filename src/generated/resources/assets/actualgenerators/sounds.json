@@ -1,4 +1,28 @@
 {
+  "cell.builds": {
+    "sounds": [
+      {
+        "attenuation_distance": 32,
+        "name": "actualgenerators:cell_builds"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.cell.builds"
+  },
+  "cell.cracks": {
+    "sounds": [
+      {
+        "attenuation_distance": 32,
+        "name": "actualgenerators:cell_cracks"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.cell.cracks"
+  },
+  "cell.passes": {
+    "sounds": [
+      "actualgenerators:cell_passes"
+    ],
+    "subtitle": "subtitles.actualgenerators.cell.passes"
+  },
   "chamber.crack": {
     "sounds": [
       "actualgenerators:chamber_crack"
@@ -53,6 +77,51 @@
     ],
     "subtitle": "subtitles.actualgenerators.furnace.breath"
   },
+  "hole.born": {
+    "sounds": [
+      {
+        "attenuation_distance": 160,
+        "name": "actualgenerators:hole_born"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.hole.born"
+  },
+  "hole.breaks_out": {
+    "sounds": [
+      {
+        "attenuation_distance": 160,
+        "name": "actualgenerators:hole_breaks_out"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.hole.breaks_out"
+  },
+  "hole.eats": {
+    "sounds": [
+      {
+        "attenuation_distance": 32,
+        "name": "actualgenerators:hole_eats"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.hole.eats"
+  },
+  "hole.ends": {
+    "sounds": [
+      {
+        "attenuation_distance": 160,
+        "name": "actualgenerators:hole_ends"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.hole.ends"
+  },
+  "hole.hum": {
+    "sounds": [
+      {
+        "attenuation_distance": 32,
+        "name": "actualgenerators:hole_hum"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.hole.hum"
+  },
   "machine.hum": {
     "sounds": [
       "actualgenerators:machine_hum"
@@ -64,6 +133,15 @@
       "actualgenerators:multiblock_forms"
     ],
     "subtitle": "subtitles.actualgenerators.multiblock.forms"
+  },
+  "pebble.splits": {
+    "sounds": [
+      {
+        "attenuation_distance": 32,
+        "name": "actualgenerators:pebble_splits"
+      }
+    ],
+    "subtitle": "subtitles.actualgenerators.pebble.splits"
   },
   "plant.bubble": {
     "sounds": [
@@ -82,6 +160,12 @@
       "actualgenerators:rig_work"
     ],
     "subtitle": "subtitles.actualgenerators.rig.work"
+  },
+  "slingshot.shot": {
+    "sounds": [
+      "actualgenerators:slingshot_shot"
+    ],
+    "subtitle": "subtitles.actualgenerators.slingshot.shot"
   },
   "tap.steam": {
     "sounds": [

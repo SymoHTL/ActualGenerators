@@ -260,4 +260,12 @@ public final class AsPlayer {
         block.playerDestroy(level, player, pos, goes, null, before);
         return true;
     }
+
+    /**
+     * Whether something at this place could be taken down for a stand-in, for what has to know before it begins. Asked about
+     * air: whoever hears the question and takes blocks down by themselves finds none, and what stands there stays.
+     */
+    public static boolean couldBreak(ServerLevel level, ServerPlayer player, GameType mode, BlockPos pos) {
+        return !isRefused(level, player, mode, pos, Blocks.AIR.defaultBlockState());
+    }
 }

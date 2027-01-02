@@ -125,6 +125,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.LONSDALEITE_NUGGET.get());
                         output.accept(ModItems.LONSDALEITE_BLOCK.get());
                         output.accept(ModItems.QUARK_GLUE.get());
+                        output.accept(ModItems.CONTAINMENT_CELL.get());
+                        output.accept(ModItems.SLINGSHOT.get());
+                        output.accept(ModItems.COMPOUND_PEBBLE.get());
+                        output.accept(ModItems.EXOTIC_MATTER.get());
                         output.accept(ModItems.MAGNET.get());
                         output.accept(ModItems.HAMMER.get());
                         output.accept(ModItems.WRENCH.get());

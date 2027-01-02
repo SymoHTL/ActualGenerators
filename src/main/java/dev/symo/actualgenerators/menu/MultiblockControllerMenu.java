@@ -192,7 +192,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     private static final int SECONDS_A_MINUTE = 60;
 
     /** In seconds up to two minutes, in minutes past that; a part of one counts whole, so a short operation reads the same all through. */
-    private static Component timeLeft(int ticks) {
+    protected static Component timeLeft(int ticks) {
         int seconds = Math.ceilDiv(ticks, TICKS_A_SECOND);
         boolean minutes = seconds > 2 * SECONDS_A_MINUTE;
         return Component.translatable(minutes ? "gui.actualgenerators.time_left.minutes" : "gui.actualgenerators.time_left.seconds",
@@ -420,7 +420,15 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         // something does. The eye and the steppers are there only while nothing stands: once a
         // structure does, the row's place is the machine's own (the ramp, a bar, its lines) and
         // a size is changed through the Resize tab's popover.
+        if (!showsBuildTab()) {
+            return List.of();
+        }
         return formed() ? List.of(MachineLayout.BUILD_TAB) : List.of(MachineLayout.MULTIBLOCK_ROW, MachineLayout.BUILD_TAB);
+    }
+
+    /** Whether the window has anything of building and resizing: not where nobody lays the blocks. */
+    public final boolean showsBuildTab() {
+        return machine.isBuiltOfBlocks();
     }
 
     @Override

@@ -35,6 +35,7 @@ check() is run before anything is written:
 - `check_derrick`, `check_beam`, `check_glass`: the girders meet at the corners and leave the lattice
   open; the beam is in the middle of its tube and meets itself at a bend; glass is seen through and its
   frame is closed;
+- `check_projector`: a corner of a Containment Cell runs on into the magnets beside it and has its light;
 - `check_controllers`: a controller in a wall has the edge of that wall, each has a light, and no two
   have nearly the same front.
 """
@@ -307,8 +308,11 @@ def detector(textures):
 CRYOSTAT = {"A": (108, 154, 240), "B": (50, 94, 200), "C": (36, 70, 160), "D": (18, 36, 96), "F": (164, 200, 250), "M": (216, 143, 92), "N": (138, 71, 41)}
 
 
+MAGNET_PANEL = [letter * SIZE for letter in "BBBBBA542DCBBBBB"]
+
+
 def magnet(textures):
-    panel = [letter * SIZE for letter in "BBBBBA542DCBBBBB"]
+    panel = MAGNET_PANEL
     top = lay(lay(["B" * SIZE] * SIZE, DIMPLE, 4, 4), DIMPLE, 10, 10)
     add(textures, "beam_magnet", *both(nodes(panel), CRYOSTAT))
     add(textures, "beam_magnet_top", *both(nodes(top), CRYOSTAT))
@@ -318,6 +322,27 @@ def magnet(textures):
         lay(panel, [".5553.", "..42..", "..42..", ".bttb.", ".bssb."], 5, 4),  # a relief valve
         lay(panel, ["FFFFFFFF", "AFFAFAFA", ".FA.F.A.", ".A..A..."], 4, 9),  # frost
     ), stuff=CRYOSTAT)
+
+
+# A corner of a Containment Cell: a magnet with a lens in it, in which the field begins.
+LENS = [
+    "..b5544b..",
+    ".b5bbbb3b.",
+    "b5bvwwvb2b",
+    "5bvwxxwvb3",
+    "4bwxyyxwb3",
+    "4bwxyyxwb2",
+    "4bvwxxwvb2",
+    "b3bvwwvb1b",
+    ".b2bbbb1b.",
+    "..b3221b..",
+]
+
+
+def projector(textures):
+    panel = [letter * SIZE for letter in "BBBBBA542DCBBBBB"]
+    for name, rows in (("containment_projector", nodes(panel)), ("containment_projector_panel", panel)):
+        add(textures, name, *both(lay(rows, LENS, 3, 3), CRYOSTAT, first="violet"))
 
 
 # Black glass between two white rails, and in it the beam. Down the picture is across the tube.
@@ -645,6 +670,7 @@ SHELLS = {
     "pressure_casing": (nodes(["B" * SIZE] * SIZE), flange(SHEET_PANEL), SHEET),
     "refractory_bricks": (BRICK_ALONE, BRICK_FRAME, BRICK),
     "polymer_decking": (nodes(DECK_PANEL), rim(DECK_PANEL, line="D"), DECK),
+    "beam_magnet": (nodes(MAGNET_PANEL), rim(MAGNET_PANEL, line="D"), CRYOSTAT),
 }
 # The Tesla Array stands in a deck, and is white like any machine while it is no part of one.
 ALONE_IN = {"tesla_array": "machine_casing"}
@@ -773,6 +799,21 @@ CONTROLLERS = {
         "cbkkkkkkkkbc",
         "ccabbbbbbacc",
     ]),
+    # A black ball, the ring of light round it, and its disc seen from the side.
+    "containment_cell": ("beam_magnet", "violet", None, [
+        "abbbbbbbbbba",
+        "bkkkkkkkkkkb",
+        "bkkkwxxwkkkb",
+        "bkkwykkywkkb",
+        "bkkxkkkkxkkb",
+        "bwxykkkkyxwb",
+        "bxyzzzzzzyxb",
+        "bkwwxyyxwwkb",
+        "bkkkwkkwkkkb",
+        "bkkkkwwkkkkb",
+        "bkkkkkkkkkkb",
+        "abbbbbbbbbba",
+    ]),
     # A column with a cut drawn off at every tray.
     "refinery": ("machine_casing", "teal", None, [
         "abbbbbbbbbba",
@@ -877,7 +918,7 @@ def controllers(textures):
 def everything():
     """name -> image, all of them."""
     textures = {}
-    for part in (casings, chimney, tray, detector, magnet, tube, cage, derrick, pipe, tesla, coils, rings, glasses, controllers):
+    for part in (casings, chimney, tray, detector, magnet, projector, tube, cage, derrick, pipe, tesla, coils, rings, glasses, controllers):
         part(textures)
     return textures
 
@@ -900,7 +941,7 @@ LAMP_AT_THE_END = ("machine_casing", "extreme_temperature_casing")
 
 def plates(textures):
     """The walls that have a plate and an edge, by name."""
-    return [name.removesuffix("_panel") for name in textures if name.endswith("_panel")]
+    return [name.removesuffix("_panel") for name in textures if name.endswith("_panel") and name != "containment_projector_panel"]
 
 
 def check_ends(textures):
@@ -943,6 +984,14 @@ def check_details(textures):
             looks = [own.tobytes() for own, _ in pictures]
             assert looks not in seen, f"{name} is another detail over again"
             seen.append(looks)
+
+
+def check_projector(textures):
+    """A corner of a cell runs on into the magnets beside it, and no two pictures of a magnet show a lens."""
+    plate, own = textures["beam_magnet_panel"], textures["containment_projector_panel"]
+    off = [spot for spot in AROUND if plate.getpixel(spot) != own.getpixel(spot)]
+    assert not off, f"containment_projector_panel is not beam_magnet_panel at {off[0]}"
+    assert "containment_projector_panel_glow" in textures, "containment_projector_panel: no light in its lens"
 
 
 def column(image, x):
@@ -1059,6 +1108,7 @@ def check(textures, stuffs=STUFFS):
     check_details(textures)
     check_runs(textures)
     check_rings(textures)
+    check_projector(textures)
     check_controllers(textures)
 
 
@@ -1103,6 +1153,8 @@ CASES = [
     ("a groove that stops at one side", "a groove breaks off", dot("drill_pipe", 4, 0, "5")),
     ("a pipe's cut end in two colors", "its cut end is 2 colors", dot("drill_pipe", 13, 7, "5")),
     ("a pixel out of the cross", "the cross is broken", dot("derrick_frame_panel", 3, 3, CLEAR)),
+    ("a corner that does not run on", "containment_projector_panel is not beam_magnet_panel", dot("containment_projector_panel", 15, 3, "5")),
+    ("a corner without a light", "no light in its lens", lambda textures: textures.pop("containment_projector_panel_glow") and None),
     ("a girder along every block", "derrick_frame_panel: a line at every block's edge", line("derrick_frame_panel", 0, "5")),
     ("a hole in the derrick's leg", "a hole in a leg", dot("derrick_frame", 0, 9, CLEAR)),
     ("the lattice filled in", "is no lattice", swap("derrick_frame", lambda textures: paint(["B" * SIZE] * SIZE, GIRDER))),

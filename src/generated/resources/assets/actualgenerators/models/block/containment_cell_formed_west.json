@@ -1,0 +1,12 @@
+{
+  "front": "west",
+  "loader": "actualgenerators:connected_casing",
+  "textures": {
+    "end_frame": "actualgenerators:block/beam_magnet_top_formed",
+    "end_panel": "actualgenerators:block/beam_magnet_top_panel",
+    "frame": "actualgenerators:block/beam_magnet_formed",
+    "front": "actualgenerators:block/containment_cell_front_formed",
+    "panel": "actualgenerators:block/beam_magnet_panel",
+    "particle": "actualgenerators:block/beam_magnet_formed"
+  }
+}

@@ -21,6 +21,7 @@ recipes.
 | <ItemLink id="scintillator_crystal" /> | <ItemLink id="growth_chamber" /> |
 | <ItemLink id="darmstadtium_ingot" />, <ItemLink id="quark_glue" /> | <ItemLink id="particle_collider" /> |
 | <ItemLink id="lonsdaleite" /> | <ItemLink id="growth_chamber" /> |
+| <ItemLink id="exotic_matter" /> | [Black holes](../multiblocks/black-hole.md) |
 
 ## Pages
 
@@ -28,6 +29,7 @@ recipes.
 - [Metals and Dusts](metals.md): how to make each ingot and dust
 - [Components](components.md): Silicon, Polymer, Circuit Boards, Lithium Carbonate and Corium
 - [Lonsdaleite](lonsdaleite.md): Compressed Diamonds and the hardest gem
+- [Exotic Matter](exotic-matter.md): how to make it with a Slingshot
 - [Metals of Other Mods](other-mods.md): which materials are interchangeable
 
 ## See also

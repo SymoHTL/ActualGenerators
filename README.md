@@ -14,6 +14,7 @@ Pads, which move items, fluids and energy without pipes.
 - **Logic Pads.** Small pads on your machines that send items, fluids, energy and redstone signals to each other. They
   have channels, filters and labels, and they work with Applied Energistics 2 and Refined Storage.
 - **World machines.** Single blocks that mine, pump, harvest crops and kill mobs in an area you choose.
+- **A black hole.** The largest Particle Collider creates it, and a Containment Cell holds it.
 - **Storage.** The Flux Vault for energy, the Stratum Tank for fluids and the Depot for items.
 - **Tools and armor.** Powered tools and the Arc Suit, both with modules.
 

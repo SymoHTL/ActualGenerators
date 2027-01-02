@@ -24,6 +24,11 @@ public final class RefusedPlaces {
         return !places.isEmpty() && (places.has(now, pos) || isWhole(ChunkPos.asLong(BlockPos.of(pos))));
     }
 
+    /** Whether that very place was refused, whatever its chunk did. */
+    public boolean hasPlace(long now, long pos) {
+        return places.has(now, pos);
+    }
+
     /** Whether a chunk refused often enough to be left alone altogether. */
     public boolean isWhole(long chunk) {
         return inChunk.get(chunk) >= A_CHUNK;

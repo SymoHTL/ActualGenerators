@@ -1,0 +1,39 @@
+{
+  "ambientocclusion": false,
+  "elements": [
+    {
+      "faces": {
+        "north": {
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          },
+          "texture": "#pane"
+        },
+        "south": {
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          },
+          "texture": "#pane"
+        }
+      },
+      "from": [
+        0,
+        0,
+        15.95
+      ],
+      "shade": false,
+      "to": [
+        16,
+        16,
+        15.95
+      ]
+    }
+  ],
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "pane": "actualgenerators:block/containment_field",
+    "particle": "actualgenerators:block/containment_field"
+  }
+}

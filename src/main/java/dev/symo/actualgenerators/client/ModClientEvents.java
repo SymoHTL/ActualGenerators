@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.compat.Doors;
 import dev.symo.actualgenerators.compat.guideme.GuideCompat;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.hole.PebbleFlight;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.item.PictureRows;
@@ -23,6 +24,7 @@ import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModCreativeTabs;
+import dev.symo.actualgenerators.registry.ModEntities;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -31,6 +33,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -52,6 +55,7 @@ import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactori
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -85,6 +89,20 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
         InventoryMessage.register(event);
+        BlackHoleView.register(event);
+    }
+
+    /** What draws a black hole with the light round it bent. */
+    @SubscribeEvent
+    public static void registerShaders(RegisterShadersEvent event) {
+        HoleShader.register(event);
+    }
+
+    /** A black hole is drawn with the world and not as an entity: it bends what is behind it, and one in a cell is none. */
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.BLACK_HOLE.get(), NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHOT_PEBBLE.get(), PebbleRenderer::new);
     }
 
     @SubscribeEvent
@@ -97,6 +115,7 @@ public final class ModClientEvents {
         event.register(ModMenus.CORROSION_CELL.get(), MachineScreen<CorrosionCellMenu>::new);
         event.register(ModMenus.HYDROSTATIC_GENERATOR.get(), HydrostaticGeneratorScreen::new);
         event.register(ModMenus.GEOTHERMAL_TAP.get(), GeothermalTapScreen::new);
+        event.register(ModMenus.CONTAINMENT_CELL.get(), ContainmentCellScreen::new);
         event.register(ModMenus.REDSTONE_HATCH.get(), RedstoneHatchScreen::new);
         event.register(ModMenus.HATCH.get(), HatchScreen::new);
         event.register(ModMenus.PHOTOVORE.get(), PhotovoreScreen::new);
@@ -231,6 +250,11 @@ public final class ModClientEvents {
                     ItemProperties.register(tool.get(), GearPower.SHOWN_CRYSTAL, (stack, level, entity, seed) -> GearPower.shownValue(stack));
                 }
             }
+            // By the names a bow has, and with the time its own config gives it.
+            ItemProperties.register(ModItems.SLINGSHOT.get(), ResourceLocation.withDefaultNamespace("pulling"),
+                    (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1 : 0);
+            ItemProperties.register(ModItems.SLINGSHOT.get(), ResourceLocation.withDefaultNamespace("pull"),
+                    (stack, level, entity, seed) -> entity != null && entity.getUseItem() == stack ? PebbleFlight.drawn(entity.getTicksUsingItem()) : 0);
             // A piece without a crystal of its own shows the one in the chestplate of whoever looks at it: the same one
             // component read a piece a frame. The item in a frame or a recipe is looked at by nobody.
             for (var piece : ModItems.arcSuit()) {

@@ -1,0 +1,188 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_north"
+      },
+      "when": {
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_north_east"
+      },
+      "when": {
+        "east": "true",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_north_west"
+      },
+      "when": {
+        "north": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_north_up"
+      },
+      "when": {
+        "north": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_east"
+      },
+      "when": {
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_east_north"
+      },
+      "when": {
+        "east": "true",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_east_south"
+      },
+      "when": {
+        "east": "true",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_east_up"
+      },
+      "when": {
+        "east": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_south"
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_south_east"
+      },
+      "when": {
+        "east": "true",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_south_west"
+      },
+      "when": {
+        "south": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_south_up"
+      },
+      "when": {
+        "south": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_west"
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_west_north"
+      },
+      "when": {
+        "north": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_west_south"
+      },
+      "when": {
+        "south": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_west_up"
+      },
+      "when": {
+        "up": "true",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_up"
+      },
+      "when": {
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_up_north"
+      },
+      "when": {
+        "north": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_up_east"
+      },
+      "when": {
+        "east": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_up_south"
+      },
+      "when": {
+        "south": "true",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "actualgenerators:block/containment_field_up_west"
+      },
+      "when": {
+        "up": "true",
+        "west": "true"
+      }
+    }
+  ]
+}

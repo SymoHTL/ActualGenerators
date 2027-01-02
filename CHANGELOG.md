@@ -53,12 +53,18 @@ guide is in English.
   mobs, everything or players only). A tier makes their area
   larger, up to 33 blocks an edge, and has them take up to 14 times as much at once; the upgrades make them faster, up to 126 blocks or
   plants a tick, and the config limits how many blocks they work in a tick. What they gather lies in sixteen slots.
+- The **Black Hole**: it destroys everything within 11 blocks and pulls everything within 24. What it takes makes it
+  larger, and too much at once makes it collapse. A **Containment Cell**, used on it, closes a force field around it
+  that things pass through and nobody else does. The cell requires 2,000,000 FE a tick and starts with a full
+  buffer, feeds the hole through Item Hatches and says its size as a redstone signal. A **Compound Pebble**, shot past the
+  hole with the **Slingshot**, can split in two: the hole gets smaller, and one half comes out as **Exotic Matter**.
+  It leaves alone what its owner may not break, unbreakable blocks, and what two tags for modpacks list.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
   Racks**, four Flux Crystals of any metal to a rack), the **Stratum Tank** (up to eight fluids in layers behind its
   glass) and the **Depot** (items in **Crates**, an ingot, its block and its nuggets counted as one). The larger one is,
   the more each block in it holds, up to 20 times as much: 140 TFE, 1.76 million buckets and 449 million items. A closed band of
-  **Storage Rings** round the walls multiplies that, Steel by 3, Tungsten by 10 and Darmstadtium by 40; taken off again it
-  takes nothing with it. Hatches in the floor and the crown, walls of **Flux Glass** or
+  **Storage Rings** round the walls multiplies that, Steel by 3, Tungsten by 10, Darmstadtium by 40 and Exotic Matter by
+  1,000,000; taken off again it takes nothing with it. Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
   you carry with one key.
 - Tools and armor run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or

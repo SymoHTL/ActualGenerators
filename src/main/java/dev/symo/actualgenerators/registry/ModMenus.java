@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
+import dev.symo.actualgenerators.menu.ContainmentCellMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.CrystalChargerMenu;
@@ -55,6 +56,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<GeothermalTapMenu>> GEOTHERMAL_TAP =
             MENUS.register("geothermal_tap", () -> IMenuTypeExtension.create(GeothermalTapMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ContainmentCellMenu>> CONTAINMENT_CELL =
+            MENUS.register("containment_cell", () -> IMenuTypeExtension.create(ContainmentCellMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<RedstoneHatchMenu>> REDSTONE_HATCH =
             MENUS.register("redstone_hatch", () -> IMenuTypeExtension.create(RedstoneHatchMenu::new));

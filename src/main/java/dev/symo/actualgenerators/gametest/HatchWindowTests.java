@@ -59,7 +59,7 @@ public final class HatchWindowTests {
     public static void everyLineOfAHatchFitsWhateverItIsLetInto(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         Map<Block, MultiblockControllerBlockEntity> controllers = new LinkedHashMap<>();
-        for (MultiblockPlan plan : MultiblockPlan.all()) {
+        for (MultiblockPlan plan : MultiblockPlan.standing()) {
             controllers.put(plan.block(), (MultiblockControllerBlockEntity) ((EntityBlock) plan.block())
                     .newBlockEntity(BlockPos.ZERO, plan.block().defaultBlockState()));
         }

@@ -25,6 +25,7 @@ import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import dev.symo.actualgenerators.registry.ModSounds;
 import com.mojang.logging.LogUtils;
+import dev.symo.actualgenerators.registry.ModEntities;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -52,6 +53,7 @@ public class ActualGenerators {
         ModArmorMaterials.register(modEventBus);
         ModItems.register(modEventBus);
         ModBlockEntities.register(modEventBus);
+        ModEntities.register(modEventBus);
         ModDataComponents.register(modEventBus);
         ModAttachments.register(modEventBus);
         ModMenus.register(modEventBus);

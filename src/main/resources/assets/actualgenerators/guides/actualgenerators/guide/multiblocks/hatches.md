@@ -96,7 +96,8 @@ Stratum Tank or a Depot.
 ## Redstone Hatch
 
 In **Control** mode, a redstone signal at the hatch works like a signal at the controller. In the other modes, the
-hatch outputs a signal. It can show that the machine is working or how full its energy buffer is.
+hatch outputs a signal. It can show that the machine is working, how full its energy buffer is, or the size of the black
+hole in a [Containment Cell](containment-cell.md).
 
 ## Add-Ons
 

@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
@@ -55,6 +56,15 @@ public final class ModTags {
 
         private static TagKey<Item> ours(String name) {
             return ItemTags.create(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name));
+        }
+    }
+
+    public static final class Entities {
+        /** Whoever and whatever a black hole neither pulls at nor hurts nor eats. */
+        public static final TagKey<EntityType<?>> BLACK_HOLE_IMMUNE = TagKey.create(Registries.ENTITY_TYPE,
+                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "black_hole_immune"));
+
+        private Entities() {
         }
     }
 
@@ -130,6 +140,9 @@ public final class ModTags {
 
         /** Blocks a Block Shifter leaves standing and never sets, whatever it could do with them. */
         public static final TagKey<Block> BLOCK_SHIFTER_REFUSED = tag("block_shifter_refused");
+
+        /** What a black hole leaves standing, in a cell or not, and what no cell closes over: what a wither cannot break either, and what a pack adds. */
+        public static final TagKey<Block> BLACK_HOLE_IMMUNE = tag("black_hole_immune");
 
         /** Plants a Harvester takes at the last value of their {@code age} and sets back to the first: nether wart. */
         public static final TagKey<Block> HARVESTED_AT_FULL_AGE = tag("harvested_at_full_age");

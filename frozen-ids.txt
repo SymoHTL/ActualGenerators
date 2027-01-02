@@ -6,6 +6,7 @@
 # Checked by gametest/FrozenIdTests on every gametest run; written by
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
 # From the day the pack world is made a line here is never deleted: the id stays registered.
+config client black_hole.bentLight boolean
 config client overlay.lines boolean
 config client overlay.pads boolean
 config client overlay.reach boolean
@@ -24,6 +25,39 @@ config server arc_pylon.mobsPerArc int
 config server arc_pylon.tank int
 config server arc_pylon.ticksPerOperation int
 config server arc_pylon.transferRate int
+config server black_hole.apart int
+config server black_hole.bornSize double
+config server black_hole.cellBreakTicks int
+config server black_hole.cellBreaksAbove double
+config server black_hole.cellEnergyPerTick long
+config server black_hole.cellFedPerTick int
+config server black_hole.cellFedUpTo double
+config server black_hole.cellHoldsAtMost double
+config server black_hole.cellTicksHeld int
+config server black_hole.damage int
+config server black_hole.fadesBelow double
+config server black_hole.pebbleBent double
+config server black_hole.pebbleEaten double
+config server black_hole.pebbleFallsInWithin double
+config server black_hole.pebbleSplitLeast double
+config server black_hole.pebbleSplitMost double
+config server black_hole.pebbleSplitsFarthest double
+config server black_hole.pebbleSplitsHalf double
+config server black_hole.pebbleSplitsHalfPerPercent double
+config server black_hole.pebbleSplitsMove double
+config server black_hole.pebbleSplitsNearest double
+config server black_hole.piledUpAtMost int
+config server black_hole.pull double
+config server black_hole.pullRange int
+config server black_hole.reach int
+config server black_hole.reachWhenBrokenOut int
+config server black_hole.sizePerBlockOrItem double
+config server black_hole.slingshotDrawTicks int
+config server black_hole.slingshotFastest double
+config server black_hole.slingshotSlowest double
+config server black_hole.swallowedPerTickAndPercent double
+config server black_hole.ticksPerBlock int
+config server black_hole.ticksPerPercentLost int
 config server block_shifter.baseTicks int
 config server block_shifter.blocksOfABook int
 config server block_shifter.blocksPerBook int
@@ -316,6 +350,10 @@ minecraft:block actualgenerators:chemical_reactor
 minecraft:block actualgenerators:collision_timer
 minecraft:block actualgenerators:compressed_diamond
 minecraft:block actualgenerators:constantan_heating_coil
+minecraft:block actualgenerators:containment_base
+minecraft:block actualgenerators:containment_cell
+minecraft:block actualgenerators:containment_field
+minecraft:block actualgenerators:containment_projector
 minecraft:block actualgenerators:copper_heating_coil
 minecraft:block actualgenerators:corium
 minecraft:block actualgenerators:corrosion_cell
@@ -431,6 +469,7 @@ minecraft:block actualgenerators:wolframite_ore
 minecraft:block_entity_type actualgenerators:arc_pylon
 minecraft:block_entity_type actualgenerators:block_shifter
 minecraft:block_entity_type actualgenerators:chemical_reactor
+minecraft:block_entity_type actualgenerators:containment_cell
 minecraft:block_entity_type actualgenerators:corrosion_cell
 minecraft:block_entity_type actualgenerators:crate
 minecraft:block_entity_type actualgenerators:crude_blast_furnace
@@ -482,6 +521,8 @@ minecraft:data_component_type actualgenerators:slots
 minecraft:data_component_type actualgenerators:spring_height
 minecraft:data_component_type actualgenerators:suit_look
 minecraft:data_component_type actualgenerators:tuning
+minecraft:entity_type actualgenerators:black_hole
+minecraft:entity_type actualgenerators:shot_pebble
 minecraft:fluid actualgenerators:corium
 minecraft:fluid actualgenerators:corium_flowing
 minecraft:fluid actualgenerators:drilling_mud
@@ -519,10 +560,12 @@ minecraft:item actualgenerators:chemical_reactor
 minecraft:item actualgenerators:circuit_board
 minecraft:item actualgenerators:coal_dust
 minecraft:item actualgenerators:collision_timer
+minecraft:item actualgenerators:compound_pebble
 minecraft:item actualgenerators:compressed_diamond
 minecraft:item actualgenerators:config_card
 minecraft:item actualgenerators:constantan_heating_coil
 minecraft:item actualgenerators:constantan_ingot
+minecraft:item actualgenerators:containment_cell
 minecraft:item actualgenerators:copper_dust
 minecraft:item actualgenerators:copper_heating_coil
 minecraft:item actualgenerators:corium_bucket
@@ -564,6 +607,7 @@ minecraft:item actualgenerators:energy_output_hatch
 minecraft:item actualgenerators:energy_upgrade
 minecraft:item actualgenerators:ethanol_bucket
 minecraft:item actualgenerators:ethylene_bucket
+minecraft:item actualgenerators:exotic_matter
 minecraft:item actualgenerators:exotic_matter_storage_ring
 minecraft:item actualgenerators:extreme_temperature_casing
 minecraft:item actualgenerators:feeder_module
@@ -674,6 +718,7 @@ minecraft:item actualgenerators:silver_dust
 minecraft:item actualgenerators:silver_flux_crystal
 minecraft:item actualgenerators:silver_ingot
 minecraft:item actualgenerators:silver_ore
+minecraft:item actualgenerators:slingshot
 minecraft:item actualgenerators:soft_soles_module
 minecraft:item actualgenerators:spawner_siphon
 minecraft:item actualgenerators:speed_upgrade
@@ -710,6 +755,7 @@ minecraft:item actualgenerators:wrench
 minecraft:menu actualgenerators:arc_pylon
 minecraft:menu actualgenerators:block_shifter
 minecraft:menu actualgenerators:chemical_reactor
+minecraft:menu actualgenerators:containment_cell
 minecraft:menu actualgenerators:corrosion_cell
 minecraft:menu actualgenerators:crude_blast_furnace
 minecraft:menu actualgenerators:crystal_charger
@@ -763,6 +809,9 @@ minecraft:recipe_type actualgenerators:drilling
 minecraft:recipe_type actualgenerators:growing
 minecraft:recipe_type actualgenerators:reacting
 minecraft:recipe_type actualgenerators:refining
+minecraft:sound_event actualgenerators:cell.builds
+minecraft:sound_event actualgenerators:cell.cracks
+minecraft:sound_event actualgenerators:cell.passes
 minecraft:sound_event actualgenerators:chamber.crack
 minecraft:sound_event actualgenerators:chamber.work
 minecraft:sound_event actualgenerators:collider.beam
@@ -771,11 +820,18 @@ minecraft:sound_event actualgenerators:collider.strike
 minecraft:sound_event actualgenerators:crusher.work
 minecraft:sound_event actualgenerators:electric_furnace.work
 minecraft:sound_event actualgenerators:furnace.breath
+minecraft:sound_event actualgenerators:hole.born
+minecraft:sound_event actualgenerators:hole.breaks_out
+minecraft:sound_event actualgenerators:hole.eats
+minecraft:sound_event actualgenerators:hole.ends
+minecraft:sound_event actualgenerators:hole.hum
 minecraft:sound_event actualgenerators:machine.hum
 minecraft:sound_event actualgenerators:multiblock.forms
+minecraft:sound_event actualgenerators:pebble.splits
 minecraft:sound_event actualgenerators:plant.bubble
 minecraft:sound_event actualgenerators:rig.clank
 minecraft:sound_event actualgenerators:rig.work
+minecraft:sound_event actualgenerators:slingshot.shot
 minecraft:sound_event actualgenerators:tap.steam
 minecraft:sound_event actualgenerators:tesla.work
 minecraft:sound_event actualgenerators:tool.link
@@ -797,6 +853,7 @@ number hatch_signal 2 WORKING
 number hatch_signal 3 ENERGY
 number hatch_signal 4 ITEMS
 number hatch_signal 5 EFFICIENCY
+number hatch_signal 6 SIZE
 number modules/arc_boots 0 DAMPER
 number modules/arc_boots 1 SPRING
 number modules/arc_boots 2 SOFT_SOLES
@@ -904,6 +961,28 @@ state actualgenerators:collision_timer formed=false
 state actualgenerators:collision_timer formed=true
 state actualgenerators:constantan_heating_coil formed=false
 state actualgenerators:constantan_heating_coil formed=true
+state actualgenerators:containment_base edge=false
+state actualgenerators:containment_base edge=true
+state actualgenerators:containment_base formed=false
+state actualgenerators:containment_base formed=true
+state actualgenerators:containment_cell facing=east
+state actualgenerators:containment_cell facing=north
+state actualgenerators:containment_cell facing=south
+state actualgenerators:containment_cell facing=west
+state actualgenerators:containment_cell formed=false
+state actualgenerators:containment_cell formed=true
+state actualgenerators:containment_field east=false
+state actualgenerators:containment_field east=true
+state actualgenerators:containment_field north=false
+state actualgenerators:containment_field north=true
+state actualgenerators:containment_field south=false
+state actualgenerators:containment_field south=true
+state actualgenerators:containment_field up=false
+state actualgenerators:containment_field up=true
+state actualgenerators:containment_field west=false
+state actualgenerators:containment_field west=true
+state actualgenerators:containment_projector formed=false
+state actualgenerators:containment_projector formed=true
 state actualgenerators:copper_heating_coil formed=false
 state actualgenerators:copper_heating_coil formed=true
 state actualgenerators:corium level=0

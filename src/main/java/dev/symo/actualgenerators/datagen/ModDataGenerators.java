@@ -50,9 +50,12 @@ public final class ModDataGenerators {
         generator.addProvider(event.includeServer(), new ModRecipeProvider(output, registries));
         generator.addProvider(event.includeServer(), new CuriosSlotProvider(output));
         generator.addProvider(event.includeServer(), new ModGameTestStructureProvider(output));
-        // The ores' veins and the biome modifier each is added by: worldgen is data.
-        generator.addProvider(event.includeServer(), new DatapackBuiltinEntriesProvider(
-                output, registries, ModOreGeneration.BUILDER, Set.of(ActualGenerators.MODID)));
+        // The ores' veins and the biome modifier each is added by, and what a black hole does to whoever falls in: all of that is data.
+        DatapackBuiltinEntriesProvider data = new DatapackBuiltinEntriesProvider(
+                output, registries, ModOreGeneration.BUILDER, Set.of(ActualGenerators.MODID));
+        generator.addProvider(event.includeServer(), data);
+        generator.addProvider(event.includeServer(), new ModDamageTagsProvider(output, data.getRegistryProvider(), existingFileHelper));
+        generator.addProvider(event.includeServer(), new ModEntityTagsProvider(output, registries, existingFileHelper));
         generator.addProvider(event.includeServer(), new LootTableProvider(
                 output,
                 Set.of(),

@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.network.BeamPayload;
+import dev.symo.actualgenerators.network.EatenBlocksPayload;
+import dev.symo.actualgenerators.network.HoleEventPayload;
 import dev.symo.actualgenerators.network.InventoryNewsPayload;
 import dev.symo.actualgenerators.network.WorkLightPayload;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -48,6 +50,16 @@ public final class ClientHooks {
     /** What a Particle Collider in sight does just now. */
     public static void showBeam(BeamPayload beam) {
         ColliderLights.hear(beam);
+    }
+
+    /** A black hole in sight began, broke out or is gone. */
+    public static void showHoleEvent(HoleEventPayload event) {
+        BlackHoleView.befell(event);
+    }
+
+    /** What a black hole in sight just ate. */
+    public static void showEatenBlocks(EatenBlocksPayload eaten) {
+        BlackHoleView.ate(eaten);
     }
 
     /** Whether that is the world on the screen: a mod that shows a building in one of its own puts our blocks there too. */

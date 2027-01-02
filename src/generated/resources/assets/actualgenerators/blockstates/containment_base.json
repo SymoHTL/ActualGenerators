@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "edge=false,formed=false": {
+      "model": "actualgenerators:block/extreme_temperature_casing"
+    },
+    "edge=false,formed=true": {
+      "model": "actualgenerators:block/containment_floor_formed"
+    },
+    "edge=true,formed=false": {
+      "model": "actualgenerators:block/beam_magnet"
+    },
+    "edge=true,formed=true": {
+      "model": "actualgenerators:block/containment_base_formed"
+    }
+  }
+}

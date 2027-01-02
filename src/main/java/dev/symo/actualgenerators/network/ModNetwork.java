@@ -68,6 +68,8 @@ public final class ModNetwork {
         registrar.playToClient(ChannelNamesPayload.TYPE, ChannelNamesPayload.STREAM_CODEC, ChannelNamesPayload::handle);
         registrar.playToClient(ArcPayload.TYPE, ArcPayload.STREAM_CODEC, ArcPayload::handle);
         registrar.playToClient(BeamPayload.TYPE, BeamPayload.STREAM_CODEC, BeamPayload::handle);
+        registrar.playToClient(HoleEventPayload.TYPE, HoleEventPayload.STREAM_CODEC, HoleEventPayload::handle);
+        registrar.playToClient(EatenBlocksPayload.TYPE, EatenBlocksPayload.STREAM_CODEC, EatenBlocksPayload::handle);
         registrar.playToClient(WorkLightPayload.TYPE, WorkLightPayload.STREAM_CODEC, WorkLightPayload::handle);
         registrar.playToClient(TankFluidsPayload.TYPE, TankFluidsPayload.STREAM_CODEC, TankFluidsPayload::handle);
         registrar.playToClient(DepotListPayload.TYPE, DepotListPayload.STREAM_CODEC, DepotListPayload::handle);

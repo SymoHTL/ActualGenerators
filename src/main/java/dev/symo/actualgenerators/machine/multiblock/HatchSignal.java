@@ -16,7 +16,9 @@ public enum HatchSignal {
     /** Out: how full the controller's item slots are, nought to fifteen. */
     ITEMS,
     /** Out: the controller's efficiency, nought to fifteen. */
-    EFFICIENCY;
+    EFFICIENCY,
+    /** Out: how large the black hole in a Containment Cell is, nought for none and one to fifteen for any. */
+    SIZE;
 
     private static final HatchSignal[] VALUES = values();
 

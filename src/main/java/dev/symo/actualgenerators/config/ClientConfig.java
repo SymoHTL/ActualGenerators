@@ -26,6 +26,9 @@ public final class ClientConfig {
     /** Bolts onto the cages, and the thunder with them. */
     public static final ModConfigSpec.BooleanValue STORM_BOLTS;
 
+    /** The world behind a black hole bent, and its disc with it. */
+    public static final ModConfigSpec.BooleanValue BENT_LIGHT;
+
     /** How loud the machines are, in per cent of what each is drawn at. */
     private static final ModConfigSpec.IntValue MACHINE_VOLUME;
 
@@ -50,6 +53,12 @@ public final class ClientConfig {
                 .define("rain", true);
         STORM_BOLTS = BUILDER.comment("Draw bolts onto the cages, and the thunder with them.")
                 .define("bolts", true);
+        BUILDER.pop();
+
+        BUILDER.push("black_hole");
+        BENT_LIGHT = BUILDER.comment("Draw a black hole with the light round it bent. Off: a black ball and a flat disc, which costs next to nothing.",
+                        "A shader pack gets the ball and the disc either way.")
+                .define("bentLight", true);
         BUILDER.pop();
 
         BUILDER.push("sounds");

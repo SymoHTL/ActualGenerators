@@ -866,6 +866,14 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
+     * Whether a redstone signal holds its work. One that works and may never be held has no redstone button either, and no Config Card
+     * gives it a mode.
+     */
+    public boolean heedsRedstone() {
+        return hasWork();
+    }
+
+    /**
      * What this machine sounds like while it works, or null for one that makes no noise. Asked once
      * a beat, so a pitch that follows the work follows it here.
      */
@@ -1815,7 +1823,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** Whether its redstone mode lets it work now; asked by itself for what happens to a machine between two ticks of it. */
     protected final boolean mayRun() {
-        return !hasWork() || redstoneMode.canRun(powerUnread ? readPower() : powered);
+        return !heedsRedstone() || redstoneMode.canRun(powerUnread ? readPower() : powered);
     }
 
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */

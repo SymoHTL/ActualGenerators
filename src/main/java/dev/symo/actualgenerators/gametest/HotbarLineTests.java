@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.PadArea;
@@ -74,8 +75,15 @@ public class HotbarLineTests {
     private static final Supplier<Stream<Component>> HATCH = items(HatchBlockItem.class::isInstance);
     private static final Supplier<Stream<Component>> CONTROLLER = items(item -> item instanceof BlockItem block && block.getBlock() instanceof MultiblockControllerBlock);
     private static final Supplier<Stream<Component>> TIER = () -> Arrays.stream(MachineTier.values()).map(MachineTier::displayName);
+    private static final Supplier<Stream<Component>> BLOCK = items(BlockItem.class::isInstance);
+    private static final Supplier<Stream<Component>> PLACE = () -> Stream.of(Component.literal(Numbers.place(-88_888, -88, -88_888)));
     /** Where a line has a name in it and not a number, whose names those are, place by place: the longest of ours is measured. */
     private static final Map<String, List<Supplier<Stream<Component>>>> NAMES = Map.ofEntries(
+            Map.entry("message.actualgenerators.black_hole.another", List.of(PLACE)),
+            Map.entry("message.actualgenerators.black_hole.protected", List.of(PLACE)),
+            Map.entry("message.actualgenerators.containment_cell.in_the_way", List.of(BLOCK, PLACE)),
+            Map.entry("message.actualgenerators.containment_cell.protected", List.of(PLACE)),
+            Map.entry("message.actualgenerators.containment_cell.outside", List.of(PLACE)),
             Map.entry("message.actualgenerators.gear.empty", List.of(GEAR)),
             Map.entry("message.actualgenerators.gear.low", List.of(GEAR)),
             Map.entry("message.actualgenerators.gear.no_crystal", List.of(GEAR)),

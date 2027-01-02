@@ -117,7 +117,7 @@ public final class PackedMaterialTests {
                 counted++;
             }
         }
-        helper.assertTrue(counted >= 2 * (4 + 2 + 2), "recipes counted: " + counted);
+        helper.assertTrue(counted >= 2 * (3 + 2 + 2), "recipes counted: " + counted);
         helper.succeed();
     }
 

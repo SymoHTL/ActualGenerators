@@ -484,6 +484,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private int intakeBuiltFor;
 
     /**
+     * Whether a player builds it of its blocks. One that comes as a single item has no Build and no Resize tab and no hologram, and no plan
+     * in the recipe viewer's calculator.
+     */
+    public boolean isBuiltOfBlocks() {
+        return true;
+    }
+
+    /** Whether the energy hatches in its walls make its buffer larger by what their grade lends. */
+    protected boolean takesLentEnergy() {
+        return true;
+    }
+
+    /**
      * What an item input hatch of this controller pulls of its own accord ({@link HatchIntake}):
      * worked out once, and again only when the recipes are reloaded or {@link #intakeKey()}
      * changes. Pipes, pads and hands put anything in whatever this says.
@@ -784,6 +797,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 yield level(slots.count(), slots.capacity());
             }
             case EFFICIENCY -> isFormed() ? level(efficiencyPermille(), 1000) : 0;
+            case SIZE -> 0;
         };
     }
 
@@ -828,6 +842,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     public void requestRevalidation() {
         revalidate = true;
         wake();
+    }
+
+    /** Whether a look is still to come: the one before met a chunk that is not there, or there has been none. */
+    protected final boolean owesALook() {
+        return revalidate || lookOwed;
     }
 
     /** Whether it looks on its next tick; for a test that a change was heard, whatever else is laid nearby. */
@@ -1884,6 +1903,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * hatch's tank), the same as its loot table gives a pickaxe. Read before the block goes.
      */
     public static ItemStack asItem(BlockState state, @Nullable BlockEntity entity) {
+        if (entity instanceof HatchBlockEntity hatch && hatch.isBuiltIn()) {
+            return ItemStack.EMPTY;
+        }
         ItemStack stack = new ItemStack(state.getBlock());
         if (entity != null && !stack.isEmpty()) {
             stack.applyComponents(entity.collectComponents());
@@ -2660,7 +2682,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */
     private boolean sumHatchBonuses(Level level, @Nullable Structure box) {
         long energyLent = 0;
-        if (box != null) {
+        if (box != null && takesLentEnergy()) {
             for (BlockPos pos : box.hatches()) {
                 HatchBlockEntity hatch = ownHatch(level, pos);
                 energyLent = LongMath.saturatedAdd(energyLent, hatch == null ? 0 : hatch.energyBonus());

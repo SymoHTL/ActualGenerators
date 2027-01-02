@@ -44,6 +44,9 @@ import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import com.mojang.logging.LogUtils;
+import dev.symo.actualgenerators.hole.CellShape;
+import dev.symo.actualgenerators.hole.ContainmentCellBlockEntity;
+import dev.symo.actualgenerators.hole.HoleMass;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -137,6 +140,7 @@ public final class BenchStations {
                 new Stored("flux_vault", HatchKind.ENERGY),
                 new Stored("stratum_tank", HatchKind.FLUID),
                 new Stored("depot", HatchKind.ITEM),
+                new Cell(),
                 new MachineHall(),
                 new HologramStation(),
                 new HallStation("pipez", "pipez", PipeBenchmark.Pipez::new, "matched"),
@@ -1665,6 +1669,67 @@ public final class BenchStations {
                 return phase().equals(STORM) ? "no storm stands over it" : "a storm stands over it";
             }
             return underItsRating(meter, array.ratedEnergyPerTick());
+        }
+    }
+
+    // ------------------------------------------------------------------ a black hole
+
+    /** A Containment Cell with a large hole in it, which nobody feeds and whose power never runs down: what holding one costs, and drawing it. */
+    private static final class Cell extends Station {
+        private static final double LARGE = 80;
+        private static final BlockPos MIDDLE = CORNER.offset(CellShape.HALF, CellShape.HALF, CellShape.HALF);
+        private long used;
+        private int ticks;
+
+        Cell() {
+            super("containment_cell", "holding");
+        }
+
+        @Override
+        public Vec3i claim() {
+            return new Vec3i(CellShape.SIZE + 4, CellShape.SIZE + 4, CellShape.SIZE + 4);
+        }
+
+        @Override
+        void raise(GameTestHelper helper) {
+            HoleRigs.lay(helper.getLevel(), helper.absolutePos(MIDDLE), Direction.NORTH);
+            cell().takeIn(new HoleMass(LARGE), new UUID(0, 1), ModItems.CONTAINMENT_CELL.toStack());
+        }
+
+        private ContainmentCellBlockEntity cell() {
+            return EnergyBalanceTests.at(helper(), CellShape.controller(MIDDLE, Direction.NORTH), ContainmentCellBlockEntity.class);
+        }
+
+        @Override
+        void opened() {
+            used = 0;
+            ticks = 0;
+        }
+
+        @Override
+        void tick() {
+            MachineEnergyStorage charge = cell().energyStorage();
+            used += charge.capacity() - charge.stored();
+            ticks++;
+            charge.setEnergy(charge.capacity());
+            cell().mass().resize(LARGE);
+        }
+
+        @Override
+        String report() {
+            return String.format(Locale.ROOT, "a hole of %.0f %%, %,.0f FE a tick", LARGE, ticks == 0 ? 0 : (double) used / ticks);
+        }
+
+        @Override
+        @Nullable String fault() {
+            return !cell().isFormed() ? "the cell is not whole" : !cell().holdsOne() ? "it let its hole go" : used == 0 ? "it used no power" : null;
+        }
+
+        /** Wiped block by block a cell lets its hole out, which would go on with the ground. */
+        @Override
+        void clear() {
+            BlockPos min = CellShape.min(helper().absolutePos(MIDDLE));
+            BlockPos.betweenClosed(min, min.offset(CellShape.SIZE - 1, CellShape.SIZE - 1, CellShape.SIZE - 1)).forEach(pos -> helper().getLevel().removeBlockEntity(pos));
         }
     }
 

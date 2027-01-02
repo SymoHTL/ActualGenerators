@@ -1,0 +1,41 @@
+{
+  "ambientocclusion": false,
+  "elements": [
+    {
+      "faces": {
+        "north": {
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          },
+          "rotation": 90,
+          "texture": "#pane"
+        },
+        "south": {
+          "neoforge_data": {
+            "block_light": 15,
+            "sky_light": 15
+          },
+          "rotation": 270,
+          "texture": "#pane"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0.030000191
+      ],
+      "shade": false,
+      "to": [
+        16,
+        16,
+        0.030000191
+      ]
+    }
+  ],
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "pane": "actualgenerators:block/containment_field_edge",
+    "particle": "actualgenerators:block/containment_field_edge"
+  }
+}

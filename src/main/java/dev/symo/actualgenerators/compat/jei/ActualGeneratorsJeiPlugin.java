@@ -246,6 +246,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 Component.translatable("jei.actualgenerators.linking_tool"));
         registration.addItemStackInfo(ModItems.FILTER.get().getDefaultInstance(),
                 Component.translatable("jei.actualgenerators.filter"));
+        // What it takes, and no more: how it is done is there to be found out.
+        registration.addItemStackInfo(ModItems.EXOTIC_MATTER.get().getDefaultInstance(),
+                Component.translatable("jei.actualgenerators.exotic_matter"));
         Fits.pages().forEach((item, page) -> registration.addItemStackInfo(item.getDefaultInstance(), page.toArray(Component[]::new)));
     }
 

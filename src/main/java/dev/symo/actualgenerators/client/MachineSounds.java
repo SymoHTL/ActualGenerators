@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ClientConfig;
+import dev.symo.actualgenerators.hole.BlackHoles;
+import dev.symo.actualgenerators.hole.Hole;
 import dev.symo.actualgenerators.machine.HeardMachines;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.SoundPlace;
@@ -124,9 +126,14 @@ public final class MachineSounds {
         }
     }
 
-    /** Whether the machine heard there is still one: its block, or a multiblock that stands and has its middle there. */
+    /** Whether what is heard there is still there: a machine's block, a loose black hole, or a multiblock that stands and has its middle there. */
     private static boolean stands(ClientLevel level, SoundPlace place) {
         if (place.near() <= 0) {
+            for (Hole hole : BlackHoles.in(level)) {
+                if (hole.isLoose() && hole.middle().distanceToSqr(place.at()) < 1) {
+                    return true;
+                }
+            }
             return level.getBlockState(BlockPos.containing(place.at())).getBlock() instanceof MachineBlock;
         }
         for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers(level)) {

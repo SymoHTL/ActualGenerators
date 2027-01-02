@@ -141,6 +141,9 @@ public final class WrenchOnMachinesTests {
         ServerPlayer player = wrenchInHand(helper);
         int held = 0;
         for (MachineBlock block : machines()) {
+            if (block == ModBlocks.CONTAINMENT_CELL.get()) {
+                continue; // One block of it alone is nothing: ContainmentCellTests.anEmptyCellIsOneItem.
+            }
             stand(helper, block);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
             player.gameMode.destroyBlock(helper.absolutePos(SPOT));

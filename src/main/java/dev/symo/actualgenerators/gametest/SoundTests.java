@@ -365,7 +365,7 @@ public final class SoundTests {
         Set<Block> kinds = new HashSet<>();
         int heard = 0;
         double furthest = 0;
-        for (MultiblockPlan plan : MultiblockPlan.all()) {
+        for (MultiblockPlan plan : MultiblockPlan.standing()) {
             for (MultiblockPlan size : plan.sizes()) {
                 Structure box = size.box();
                 BlockPos front = BlockPos.betweenClosedStream(box.min(), box.max()).filter(pos -> size.blockAt(box, pos) == size.block())

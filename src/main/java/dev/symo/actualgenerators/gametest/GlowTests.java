@@ -400,7 +400,7 @@ public final class GlowTests {
         BlockPos controller = helper.absolutePos(MACHINE);
         Set<String> wrong = new TreeSet<>();
         Set<Block> kinds = new HashSet<>();
-        for (MultiblockPlan plan : MultiblockPlan.all()) {
+        for (MultiblockPlan plan : MultiblockPlan.standing()) {
             for (MultiblockPlan size : MultiblockPlanTests.withTheirRings(plan.sizes(), StorageRing.STEEL)) {
                 Structure box = size.box();
                 BlockPos front = BlockPos.betweenClosedStream(box.min(), box.max()).filter(pos -> size.blockAt(box, pos) == size.block())

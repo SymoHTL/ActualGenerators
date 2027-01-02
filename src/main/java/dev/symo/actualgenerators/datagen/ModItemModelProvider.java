@@ -59,6 +59,17 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.LONSDALEITE.get());
         basicItem(ModItems.LONSDALEITE_NUGGET.get());
         basicItem(ModItems.QUARK_GLUE.get());
+        basicItem(ModItems.CONTAINMENT_CELL.get());
+        basicItem(ModItems.EXOTIC_MATTER.get());
+        basicItem(ModItems.COMPOUND_PEBBLE.get());
+        // Drawn in three pictures, as a bow is.
+        ItemModelBuilder slingshot = withExistingParent("slingshot", mcLoc("item/handheld")).texture("layer0", modLoc("item/slingshot"));
+        float[] drawn = {0, 0.65F, 0.9F};
+        for (int stage = 0; stage < drawn.length; stage++) {
+            String path = "item/slingshot/pulling_" + stage;
+            slingshot.override().predicate(mcLoc("pulling"), 1).predicate(mcLoc("pull"), drawn[stage])
+                    .model(withExistingParent(path, mcLoc("item/handheld")).texture("layer0", modLoc(path))).end();
+        }
         basicItem(ModItems.MAGNET.get());
         basicItem(ModItems.IRON_DUST.get());
         basicItem(ModItems.COPPER_DUST.get());

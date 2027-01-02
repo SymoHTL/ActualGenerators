@@ -146,8 +146,15 @@ public final class MultiblockPlan {
         return null;
     }
 
-    /** One plan a controller of the mod, in registry order. */
+    /** One plan a controller of the mod that a player builds out of blocks, in registry order. */
     public static List<MultiblockPlan> all() {
+        List<MultiblockPlan> plans = standing();
+        plans.removeIf(plan -> !plan.controller.isBuiltOfBlocks());
+        return plans;
+    }
+
+    /** The same with what comes as one item and is no building of a player's: every multiblock that can stand somewhere. */
+    public static List<MultiblockPlan> standing() {
         List<MultiblockPlan> plans = new ArrayList<>();
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             MultiblockPlan plan = of(entry.get());

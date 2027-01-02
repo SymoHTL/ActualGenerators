@@ -9,6 +9,8 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
+import dev.symo.actualgenerators.hole.BlackHoles;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -24,14 +26,17 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -267,7 +272,27 @@ public final class Showroom {
                 .then(Commands.literal("go").then(Commands.argument("place", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(places(), builder))
                         .executes(context -> go(context, StringArgumentType.getString(context, "place")))))
+                .then(Commands.literal("hole").executes(Showroom::hole))
                 .then(Commands.literal("frames").executes(Showroom::frames)));
+    }
+
+    private static final double HOLE_AHEAD = 24;
+
+    /** A black hole where the player looks, with all it takes to catch it: how one begins without a collider that makes it. */
+    private static int hole(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        ServerLevel level = player.serverLevel();
+        Vec3 middle = BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(HOLE_AHEAD))).getCenter();
+        Component no = BlackHoles.mayOpen(level, middle, player.getUUID());
+        if (no != null) {
+            context.getSource().sendFailure(no);
+            return 0;
+        }
+        for (ItemStack tool : List.of(ModItems.CONTAINMENT_CELL.toStack(), ModItems.SLINGSHOT.toStack(), ModItems.COMPOUND_PEBBLE.toStack(64))) {
+            player.getInventory().placeItemBackInInventory(tool);
+        }
+        BlackHoles.born(level, middle, new BoundingBox(BlockPos.containing(middle)), player.getUUID());
+        return 1;
     }
 
     @SubscribeEvent

@@ -47,6 +47,8 @@ public final class WorldStages {
 
     /** Everything the world can hide. The lights first: a tank's fluid and a ghost write their depth, and would hide a light behind them. */
     private static void beforeTheGlass(RenderLevelStageEvent event) {
+        // First of all: it bends what it finds, and what is drawn over it lies before it or is hidden by it.
+        BlackHoleView.render(event);
         TeslaStormRenderer.before(event);
         WorldLight.before(event);
         StratumTankRenderer.render(event);

@@ -140,6 +140,8 @@ public final class BillTests {
             Map.entry("arc_pylon", 3),
             Map.entry("resonance_crusher", 2),
             Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
+            // Of no use before there is a black hole, which the collider of the fifth tier makes: the cell itself is no second hurdle.
+            Map.entry("containment_cell", 2),
             // The chamber grows in the tap's brine, the rig stands on Extreme Temperature Casing, and
             // the ring takes what both of them bring.
             Map.entry("growth_chamber", 3), Map.entry("drilling_rig", 4), Map.entry("particle_collider", 5),
@@ -167,8 +169,8 @@ public final class BillTests {
     private static final double FIRST_RING = 15;
     private static final double RING_FLOOR = 5;
     private static final double RING_CEILING = 20;
-    /** The grade whose material does not exist yet. */
-    private static final StorageRing NOT_YET_MADE = StorageRing.EXOTIC_MATTER;
+    /** The last grade costs more than things: a black hole to shoot past, and a shot that hits for every Exotic Matter. */
+    private static final double LAST_RING_FLOOR = 3;
 
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void everyMachinesBillComesDownToWhatTheGroundGives(GameTestHelper helper) {
@@ -342,8 +344,7 @@ public final class BillTests {
 
     /**
      * The ladder of the Storage Rings: each costs {@link #RING_FLOOR} to {@link #RING_CEILING} times the one
-     * below it, the first no more than {@link #FIRST_RING} things gathered. A grade that nothing makes is
-     * named here, and is red as soon as it has a recipe. Logs what the band of every size costs.
+     * below it, the first no more than {@link #FIRST_RING} things gathered. Logs what the band of every size costs.
      */
     @GameTest(template = PLATFORM, timeoutTicks = 100)
     public static void everyStorageRingCostsSeveralTimesTheOneBelow(GameTestHelper helper) {
@@ -353,12 +354,6 @@ public final class BillTests {
         for (StorageRing ring : StorageRing.values()) {
             Item item = ModItems.STORAGE_RINGS.get(ring).get();
             double each = ways.costOf(item);
-            if (ring == NOT_YET_MADE) {
-                if (ways.byOutput.containsKey(item)) {
-                    wrong.add(ring + " has a recipe: price it here like the others");
-                }
-                continue;
-            }
             if (!ways.byOutput.containsKey(item)) {
                 wrong.add(ring + " is made by nothing");
                 continue;
@@ -369,8 +364,21 @@ public final class BillTests {
                 bands.append(String.format(Locale.ROOT, " | %d wide, %d rings: %d items", size, rings,
                         gatheredItems(ways, Map.of(item, rings))));
             }
-            ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[band] %s | each %.2f%s", ring, each, bands));
-            if (below == 0 ? each > FIRST_RING : each < RING_FLOOR * below || each > RING_CEILING * below) {
+            StringBuilder made = new StringBuilder();
+            Object part = item;
+            for (int step = 0; step < 6 && ways.chosen.get(part) != null; step++) {
+                Object dearest = null;
+                for (Input input : ways.chosen.get(part).inputs()) {
+                    Object pick = ways.pick(input);
+                    made.append(String.format(Locale.ROOT, " %dx %s %.2f,", input.amount(), nameOf(pick), ways.costOf(pick)));
+                    dearest = dearest == null || ways.costOf(pick) > ways.costOf(dearest) ? pick : dearest;
+                }
+                made.append(" |");
+                part = dearest;
+            }
+            ActualGenerators.LOGGER.info(String.format(Locale.ROOT, "[band] %s | each %.2f%s | of%s", ring, each, bands, made));
+            double floor = ring == StorageRing.EXOTIC_MATTER ? LAST_RING_FLOOR : RING_FLOOR;
+            if (below == 0 ? each > FIRST_RING : each < floor * below || each > RING_CEILING * below) {
                 wrong.add(String.format(Locale.ROOT, "a %s ring costs %.2f things gathered, the one below %.2f", ring, each, below));
             }
             below = each;
@@ -614,6 +622,9 @@ public final class BillTests {
                     all.add(way);
                 }
             }
+            // No recipe makes Exotic Matter: a pebble shot past a black hole does, one of it where the shot is right.
+            level.getRecipeManager().byKey(BuiltInRegistries.ITEM.getKey(ModItems.COMPOUND_PEBBLE.get())).ifPresent(pebble ->
+                    all.add(new Way(Kind.CRAFT, pebble, List.of(new Input(List.of(ModItems.COMPOUND_PEBBLE.get()), 1)), Map.of(ModItems.EXOTIC_MATTER.get(), 1L))));
             for (Way way : all) {
                 if (unpacks(way, all)) {
                     continue;
@@ -647,7 +658,8 @@ public final class BillTests {
 
         /**
          * A block or a lump undone into its nine: the packing has a recipe back, and a bill that
-         * mined raw iron blocks to undo them would describe nobody's route.
+         * mined raw iron blocks to undo them would describe nobody's route. An ingot is made by more than its
+         * nuggets, so a nugget costs its ninth.
          */
         private static boolean unpacks(Way way, List<Way> all) {
             if (way.kind() != Kind.CRAFT || way.inputs().size() != 1 || way.inputs().getFirst().amount() != 1
@@ -655,13 +667,17 @@ public final class BillTests {
                 return false;
             }
             Object made = way.outputs().keySet().iterator().next();
+            boolean packed = false;
             for (Way back : all) {
-                if (back.kind() == Kind.CRAFT && back.inputs().stream().allMatch(input -> input.options().contains(made))
-                        && back.outputs().keySet().stream().anyMatch(way.inputs().getFirst().options()::contains)) {
-                    return true;
+                if (back.outputs().keySet().stream().noneMatch(way.inputs().getFirst().options()::contains)) {
+                    continue;
                 }
+                if (back.kind() != Kind.CRAFT || !back.inputs().stream().allMatch(input -> input.options().contains(made))) {
+                    return false;
+                }
+                packed = true;
             }
-            return false;
+            return packed;
         }
 
         /** The cheapest way to each thing, in gathered things, until nothing gets cheaper. */

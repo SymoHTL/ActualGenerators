@@ -66,9 +66,12 @@ crystals.
 <RecipeFor id="steel_storage_ring" />
 <RecipeFor id="tungsten_storage_ring" />
 </Row>
+<Row>
 <RecipeFor id="darmstadtium_storage_ring" />
+<RecipeFor id="exotic_matter_storage_ring" />
+</Row>
 
-The Exotic Matter Storage Ring has no recipe yet.
+The last ring needs [Exotic Matter](../materials/exotic-matter.md), which comes from a black hole.
 
 ## See also
 

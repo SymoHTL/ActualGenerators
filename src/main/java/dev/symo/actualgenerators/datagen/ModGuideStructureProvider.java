@@ -3,8 +3,10 @@ package dev.symo.actualgenerators.datagen;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.MultiblockRigs;
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.hole.CellShape;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
@@ -101,6 +103,7 @@ public class ModGuideStructureProvider implements DataProvider {
             write(output, "flux_vault", store(ModBlocks.FLUX_VAULT.get(), HatchKind.ENERGY, 0));
             write(output, "depot", store(ModBlocks.DEPOT.get(), HatchKind.ITEM, 0));
             write(output, "storage_rings", store(ModBlocks.STRATUM_TANK.get(), HatchKind.FLUID, 1));
+            write(output, "containment_cell", cell());
         });
     }
 
@@ -292,6 +295,22 @@ public class ModGuideStructureProvider implements DataProvider {
                 } else if (kind == HatchKind.ITEM) {
                     structure.put(x, 1, z, formed(ModBlocks.CRATE.get()).setValue(CrateBlock.FILL, (x + z) % 4));
                 }
+            }
+        }
+        return structure;
+    }
+
+    /** A Containment Cell as its item lays it, and a hatch for power and one for things in the edge of its base. */
+    private static Structure cell() {
+        Structure structure = new Structure(CellShape.SIZE, CellShape.SIZE, CellShape.SIZE);
+        BlockPos middle = new BlockPos(CellShape.HALF, CellShape.HALF, CellShape.HALF);
+        Map<BlockPos, BlockState> hatches = Map.of(
+                new BlockPos(0, 0, 1), formed(ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get()).setValue(HatchBlock.FACING, Direction.WEST),
+                new BlockPos(3, 0, 0), formed(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get()));
+        for (BlockPos at : BlockPos.betweenClosed(0, 0, 0, CellShape.SIZE - 1, CellShape.SIZE - 1, CellShape.SIZE - 1)) {
+            BlockState state = hatches.getOrDefault(at, CellShape.block(middle, Direction.NORTH, at.immutable()));
+            if (!state.isAir()) {
+                structure.put(at.getX(), at.getY(), at.getZ(), state.hasProperty(MultiblockCasingBlock.FORMED) ? state.setValue(MultiblockCasingBlock.FORMED, true) : state);
             }
         }
         return structure;

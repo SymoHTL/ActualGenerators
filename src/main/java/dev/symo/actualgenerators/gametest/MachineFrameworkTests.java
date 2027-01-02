@@ -795,6 +795,8 @@ public final class MachineFrameworkTests {
      */
     private static final Map<String, String> READS_THE_SAME_FOR_ONE = Map.ofEntries(
             Map.entry("block.actualgenerators.logic_pad.face", "a face's name"),
+            Map.entry("death.attack.actualgenerators.black_hole", "a player's name"),
+            Map.entry("death.attack.actualgenerators.black_hole.player", "a player's name"),
             Map.entry("gui.actualgenerators.picker.title.pad", "a face's name"),
             Map.entry("jade.actualgenerators.link.pad", "a face's name"),
             Map.entry("jade.actualgenerators.link.pad.foreign", "a face's name"),
@@ -1081,6 +1083,7 @@ public final class MachineFrameworkTests {
                 ModBlocks.GROWTH_CHAMBER,
                 ModBlocks.DRILLING_RIG,
                 ModBlocks.PARTICLE_COLLIDER,
+                ModBlocks.CONTAINMENT_CELL,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
                 ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR,
@@ -1194,8 +1197,10 @@ public final class MachineFrameworkTests {
             assertNothingOverlaps(helper, "statistics of " + (counted == null ? "a network" : "a block that counts " + counted),
                     StatisticsMenu.chrome(StatisticsMenu.pages(counted)), List.of(), StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
         }
-        assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
-                RedstoneHatchMenu.WIDTH + MachineLayout.BAY_WIDTH, RedstoneHatchMenu.HEIGHT);
+        for (int rows = 1; rows <= HatchSignal.values().length; rows++) {
+            assertNothingOverlaps(helper, "redstone_hatch with " + rows + " rows", RedstoneHatchMenu.chrome(rows), List.of(),
+                    RedstoneHatchMenu.WIDTH + MachineLayout.BAY_WIDTH, RedstoneHatchMenu.height(rows));
+        }
 
         helper.succeed();
     }
@@ -2116,6 +2121,7 @@ public final class MachineFrameworkTests {
                 ModBlocks.FLUX_VAULT.get(), ModBlocks.DEPOT.get())) {
             fresh.put(controller, Halt.NOT_FORMED);
         }
+        fresh.put(ModBlocks.CONTAINMENT_CELL.get(), Halt.NO_HOLE);
         // Stores: nothing they do stops, so there is nothing to say.
         fresh.put(ModBlocks.SURGE_BANK.get(), Halt.NONE);
         fresh.put(ModBlocks.ENERGY_INJECTOR.get(), Halt.NONE);
@@ -2998,11 +3004,12 @@ public final class MachineFrameworkTests {
                     words(language, failures, measured, RedstoneHatchMenu.TITLE)
                             .fitsSqueezed(name + " title", RedstoneHatchMenu.titleLine(title));
                     for (HatchSignal mode : HatchSignal.values()) {
-                        PadWindowTests.LineCheck row = words(language, failures, measured, RedstoneHatchMenu.row(mode.ordinal()));
-                        PadWindowText.Line modeName = RedstoneHatchMenu.modeName(mode);
+                        MachineLayout.Box place = RedstoneHatchMenu.row(mode.ordinal());
+                        PadWindowTests.LineCheck row = words(language, failures, measured, place);
+                        PadWindowText.Line modeName = RedstoneHatchMenu.modeName(place, mode);
                         row.fitsAsWritten(name + ", the name of " + mode, modeName);
                         for (int level = 0; level <= 15; level++) {
-                            PadWindowText.Line gives = RedstoneHatchMenu.levelLine(mode, level);
+                            PadWindowText.Line gives = RedstoneHatchMenu.levelLine(place, level);
                             row.fitsAsWritten(name + ", the level of " + mode, gives);
                             if (modeName.box().overlaps(gives.box())) {
                                 failures.putIfAbsent(name + " row " + mode, name + ": " + modeName.box() + " and " + gives.box()

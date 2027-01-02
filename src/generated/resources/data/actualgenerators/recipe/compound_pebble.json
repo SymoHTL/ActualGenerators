@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:nuggets/lonsdaleite"
+    },
+    {
+      "tag": "c:nuggets/darmstadtium"
+    },
+    {
+      "item": "actualgenerators:quark_glue"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:compound_pebble"
+  }
+}

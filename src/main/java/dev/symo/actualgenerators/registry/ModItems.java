@@ -2,11 +2,14 @@ package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.hole.ContainmentCellItem;
+import dev.symo.actualgenerators.hole.SlingshotItem;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.HammerItem;
+import dev.symo.actualgenerators.item.HintItem;
 import dev.symo.actualgenerators.item.ItemEnergyStorage;
 import dev.symo.actualgenerators.item.LinkUpgradeItem;
 import dev.symo.actualgenerators.item.LinkingToolItem;
@@ -37,6 +40,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -385,6 +389,22 @@ public final class ModItems {
 
     /** What is left of two things that collide far faster than they hold together. */
     public static final DeferredItem<Item> QUARK_GLUE = ITEMS.registerSimpleItem("quark_glue");
+
+    /**
+     * What is left of a pebble whose other half fell into a black hole: matter with negative mass. Nothing that holds a hole open may
+     * burn up in a puddle of lava, so it does not burn, and no hole eats it ({@link dev.symo.actualgenerators.hole.HoleFare}).
+     */
+    public static final DeferredItem<HintItem> EXOTIC_MATTER =
+            ITEMS.registerItem("exotic_matter", HintItem::new, new Item.Properties().fireResistant().rarity(Rarity.EPIC));
+
+    /** One half of it falls into a black hole and the other one gets away, where it passes just right. */
+    public static final DeferredItem<HintItem> COMPOUND_PEBBLE = ITEMS.registerItem("compound_pebble", HintItem::new);
+
+    public static final DeferredItem<SlingshotItem> SLINGSHOT = ITEMS.registerItem("slingshot", SlingshotItem::new, new Item.Properties().stacksTo(1));
+
+    /** Used while looking at a loose black hole: closes round it. Comes back when the cell is empty and taken down. */
+    public static final DeferredItem<ContainmentCellItem> CONTAINMENT_CELL = ITEMS.registerItem("containment_cell",
+            properties -> new ContainmentCellItem(ModBlocks.CONTAINMENT_CELL.get(), properties), new Item.Properties().stacksTo(16).fireResistant());
 
     /** Quartz reduced with carbon in the Electric Blast Furnace. Under {@code c:silicon}. */
     public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");

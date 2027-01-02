@@ -113,6 +113,40 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue COLLIDER_CLIMB_TICKS;
     public static final ModConfigSpec.IntValue COLLIDER_FALL_FACTOR;
 
+    public static final ModConfigSpec.DoubleValue HOLE_BORN_SIZE;
+    public static final ModConfigSpec.DoubleValue HOLE_SIZE_PER_THING;
+    public static final ModConfigSpec.IntValue HOLE_SHRINK_TICKS;
+    public static final ModConfigSpec.DoubleValue HOLE_FADE_SIZE;
+    public static final ModConfigSpec.DoubleValue HOLE_SWALLOW_PER_PERCENT;
+    public static final ModConfigSpec.IntValue HOLE_PILED_UP;
+    public static final ModConfigSpec.IntValue HOLE_REACH;
+    public static final ModConfigSpec.IntValue HOLE_TICKS_PER_BLOCK;
+    public static final ModConfigSpec.IntValue HOLE_APART;
+    public static final ModConfigSpec.IntValue HOLE_PULL_RANGE;
+    public static final ModConfigSpec.DoubleValue HOLE_PULL;
+    public static final ModConfigSpec.IntValue HOLE_DAMAGE;
+    public static final ModConfigSpec.LongValue CELL_ENERGY_PER_TICK;
+    public static final ModConfigSpec.IntValue CELL_TICKS_HELD;
+    public static final ModConfigSpec.DoubleValue CELL_HOLDS_AT_MOST;
+    public static final ModConfigSpec.DoubleValue CELL_FED_UP_TO;
+    public static final ModConfigSpec.IntValue CELL_FED_PER_TICK;
+    public static final ModConfigSpec.DoubleValue CELL_BREAKS_ABOVE;
+    public static final ModConfigSpec.IntValue CELL_BREAK_TICKS;
+    public static final ModConfigSpec.IntValue HOLE_REACH_BROKEN_OUT;
+    public static final ModConfigSpec.DoubleValue PEBBLE_FALLS_IN;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SPLITS_NEAREST;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SPLITS_FARTHEST;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SPLITS_MOVE;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SPLITS_HALF;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SPLITS_HALF_PER_PERCENT;
+    public static final ModConfigSpec.DoubleValue PEBBLE_GROWS;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SHRINKS_LEAST;
+    public static final ModConfigSpec.DoubleValue PEBBLE_SHRINKS_MOST;
+    public static final ModConfigSpec.IntValue SLINGSHOT_DRAW_TICKS;
+    public static final ModConfigSpec.DoubleValue SLINGSHOT_SLOWEST;
+    public static final ModConfigSpec.DoubleValue SLINGSHOT_FASTEST;
+    public static final ModConfigSpec.DoubleValue PEBBLE_BENT;
+
     public static final ModConfigSpec.IntValue MULTIBLOCK_BUILD_PER_TICK;
     /** What a hatch of each grade lends the controller behind it, by tier ordinal. */
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> HATCH_ENERGY_CAPACITY;
@@ -793,6 +827,107 @@ public final class ServerConfig {
                 "the beam slows down in the ticks it is not driven.");
         COLLIDER_CLIMB_TICKS = BUILDER.defineInRange("climbTicks", 1200, 1, 72_000);
         COLLIDER_FALL_FACTOR = BUILDER.defineInRange("fallFactor", 5, 0, 1000);
+
+        BUILDER.pop();
+
+        BUILDER.push("black_hole");
+
+        BUILDER.comment("How large a black hole is when it is born, in per cent of the largest there is.");
+        HOLE_BORN_SIZE = BUILDER.defineInRange("bornSize", 30.0, 0.1, 100.0);
+
+        BUILDER.comment("What every block and every item it eats adds to its size, in per cent.");
+        HOLE_SIZE_PER_THING = BUILDER.defineInRange("sizePerBlockOrItem", 0.02, 0.0, 100.0);
+
+        BUILDER.comment("Ticks in which it loses one per cent by itself, loose or in a cell. Counted while its chunk is loaded, whoever is near.");
+        HOLE_SHRINK_TICKS = BUILDER.defineInRange("ticksPerPercentLost", 72_000, 1, Integer.MAX_VALUE);
+
+        BUILDER.comment("A black hole smaller than this, in per cent, fades away with a flash.");
+        HOLE_FADE_SIZE = BUILDER.defineInRange("fadesBelow", 5.0, 0.0, 100.0);
+
+        BUILDER.comment(
+                "How many blocks or items it swallows in a tick for every per cent of its size. What it eats",
+                "faster than that piles up.");
+        HOLE_SWALLOW_PER_PERCENT = BUILDER.defineInRange("swallowedPerTickAndPercent", 0.25, 0.0, 1_000.0);
+
+        BUILDER.comment("With more than this many blocks piled up it falls in on itself and is gone.");
+        HOLE_PILED_UP = BUILDER.defineInRange("piledUpAtMost", 600, 1, 1_000_000);
+
+        BUILDER.comment("How many blocks from its middle a loose black hole eats, and never further.");
+        HOLE_REACH = BUILDER.defineInRange("reach", 11, 2, 16);
+
+        BUILDER.comment("Ticks in which a loose black hole eats one block further.");
+        HOLE_TICKS_PER_BLOCK = BUILDER.defineInRange("ticksPerBlock", 40, 1, 72_000);
+
+        BUILDER.comment("No black hole is made this many blocks from another one.");
+        HOLE_APART = BUILDER.defineInRange("apart", 32, 0, 128);
+
+        BUILDER.comment("How far a loose black hole pulls at items, mobs and players, in blocks.");
+        HOLE_PULL_RANGE = BUILDER.defineInRange("pullRange", 24, 0, 64);
+
+        BUILDER.comment(
+                "How much faster each tick whatever is right beside it gets, in blocks a tick. Half as far as it",
+                "pulls it is a quarter of that, and nothing at the end of its range. Gravity is 0.08.");
+        HOLE_PULL = BUILDER.defineInRange("pull", 0.15, 0.0, 4.0);
+
+        BUILDER.comment("The damage every 10 ticks to mobs and players that touch it.");
+        HOLE_DAMAGE = BUILDER.defineInRange("damage", 1_000, 0, 1_000_000);
+
+        BUILDER.comment("FE a Containment Cell takes every tick while it holds a black hole.");
+        CELL_ENERGY_PER_TICK = BUILDER.defineInRange("cellEnergyPerTick", 2_000_000L, 0L, 1_000_000_000_000L);
+
+        BUILDER.comment("For how many ticks a Containment Cell holds without power. It comes with that much and never holds more.");
+        CELL_TICKS_HELD = BUILDER.defineInRange("cellTicksHeld", 12_000, 1, 1_728_000);
+
+        BUILDER.comment("The largest black hole a Containment Cell can be put round, in per cent.");
+        CELL_HOLDS_AT_MOST = BUILDER.defineInRange("cellHoldsAtMost", 80.0, 0.0, 100.0);
+
+        BUILDER.comment("An Item Hatch of a Containment Cell feeds its black hole up to this size, in per cent, and then no further.");
+        CELL_FED_UP_TO = BUILDER.defineInRange("cellFedUpTo", 80.0, 0.0, 100.0);
+
+        BUILDER.comment("How many items a tick the Item Hatches of a Containment Cell feed to it.");
+        CELL_FED_PER_TICK = BUILDER.defineInRange("cellFedPerTick", 1, 1, 64);
+
+        BUILDER.comment("A black hole larger than this, in per cent, breaks the force field of its cell.");
+        CELL_BREAKS_ABOVE = BUILDER.defineInRange("cellBreaksAbove", 90.0, 0.0, 100.0);
+
+        BUILDER.comment("After how many ticks above that size the force field is broken. Below it the field heals twice as fast.");
+        CELL_BREAK_TICKS = BUILDER.defineInRange("cellBreakTicks", 200, 1, 72_000);
+
+        BUILDER.comment("How many blocks from its middle a black hole that broke out of its cell eats at once.");
+        HOLE_REACH_BROKEN_OUT = BUILDER.defineInRange("reachWhenBrokenOut", 3, 1, 16);
+
+        BUILDER.comment("A pebble that comes nearer to the middle of a black hole than this falls in, in times the radius of the black ball.");
+        PEBBLE_FALLS_IN = BUILDER.defineInRange("pebbleFallsInWithin", 1.9, 1.0, 32.0);
+
+        BUILDER.comment(
+                "How far from the middle a pebble splits is a number every black hole keeps to itself: somewhere between",
+                "these two, in times the radius of the ball, and another one after every pebble that split.");
+        PEBBLE_SPLITS_NEAREST = BUILDER.defineInRange("pebbleSplitsNearest", 2.8, 1.0, 32.0);
+        PEBBLE_SPLITS_FARTHEST = BUILDER.defineInRange("pebbleSplitsFarthest", 6.0, 1.0, 32.0);
+
+        BUILDER.comment("How far the new place is from the one before at the least, in times the radius.");
+        PEBBLE_SPLITS_MOVE = BUILDER.defineInRange("pebbleSplitsMove", 0.8, 0.0, 32.0);
+
+        BUILDER.comment("How far to either side of that place a pebble still splits, in times the radius, and what every per cent of size adds to it.");
+        PEBBLE_SPLITS_HALF = BUILDER.defineInRange("pebbleSplitsHalf", 0.55, 0.0, 16.0);
+        PEBBLE_SPLITS_HALF_PER_PERCENT = BUILDER.defineInRange("pebbleSplitsHalfPerPercent", 0.006, 0.0, 1.0);
+
+        BUILDER.comment("What a pebble that falls in adds to the size of a black hole, in per cent.");
+        PEBBLE_GROWS = BUILDER.defineInRange("pebbleEaten", 2.0, 0.0, 100.0);
+
+        BUILDER.comment("What a pebble that splits takes off it, in per cent: at least this, and at most.");
+        PEBBLE_SHRINKS_LEAST = BUILDER.defineInRange("pebbleSplitLeast", 3.0, 0.0, 100.0);
+        PEBBLE_SHRINKS_MOST = BUILDER.defineInRange("pebbleSplitMost", 6.0, 0.0, 100.0);
+
+        BUILDER.comment("How long the Slingshot is drawn until it is drawn all the way, in ticks.");
+        SLINGSHOT_DRAW_TICKS = BUILDER.defineInRange("slingshotDrawTicks", 20, 1, 1_200);
+
+        BUILDER.comment("How many blocks a tick what it shoots flies: hardly drawn, and drawn all the way.");
+        SLINGSHOT_SLOWEST = BUILDER.defineInRange("slingshotSlowest", 0.5, 0.05, 4.0);
+        SLINGSHOT_FASTEST = BUILDER.defineInRange("slingshotFastest", 1.6, 0.05, 4.0);
+
+        BUILDER.comment("How strongly a black hole bends the way of what a Slingshot shot. More bends it more.");
+        PEBBLE_BENT = BUILDER.defineInRange("pebbleBent", 2.0, 0.0, 16.0);
 
         BUILDER.pop();
 

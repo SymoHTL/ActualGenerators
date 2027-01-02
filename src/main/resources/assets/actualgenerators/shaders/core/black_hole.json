@@ -1,0 +1,18 @@
+{
+  "vertex": "actualgenerators:black_hole",
+  "fragment": "actualgenerators:black_hole",
+  "samplers": [
+    { "name": "Frame" },
+    { "name": "FrameDepth" }
+  ],
+  "uniforms": [
+    { "name": "ToWorld", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "ToScreen", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "Middle", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+    { "name": "Ball", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "DiscEnd", "type": "float", "count": 1, "values": [ 9.0 ] },
+    { "name": "Bends", "type": "float", "count": 1, "values": [ 15.0 ] },
+    { "name": "Clock", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "Beyond", "type": "float", "count": 3, "values": [ 0.5, 0.6, 0.9 ] }
+  ]
+}

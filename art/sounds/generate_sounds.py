@@ -302,6 +302,94 @@ def rig_clank():
     return faded(room(out, 1.0, 0.18), 0.001, 0.25)
 
 
+# ---------------------------------------------------------------- the black hole
+
+def hole_hum():
+    """Three low notes that are no chord, as loud at every moment; the game plays it deeper the larger the hole is."""
+    out = silence(4.0)
+    for pitch, gain in ((41, 0.8), (61.75, 0.45), (83, 0.25)):
+        wrap(out, held(4.0, pitch, wobble=0.0008, wobble_waves=3), 0, gain)
+    wrap(out, steady(hiss(4.0, 401), lambda x: low(low(x, 150), 200)), 0, 0.5)
+    return steady(warm(out, 1.6), lambda x: low(room(x, 2.0, 0.3), 700))
+
+
+def boom(seconds, seed, brightest, deep=90, weight=1.5):
+    """A blow that starts as all there is to hear and sinks until only the ground is left."""
+    rush = low(low(noise(seconds, seed, seconds * 0.24, 0.004), lambda t: 40 + brightest * math.exp(-t * 4.5 / seconds * 1.6)), 2600)
+    fall = tone(seconds, lambda t: 22 + (deep - 22) * math.exp(-t * 5 / seconds), decay=seconds * 0.3, attack=0.004)
+    return add(shaped(rush, lambda t: 2.4), warm(fall, 2.6), 0, weight)
+
+
+def hole_born():
+    """Nothing at all for half a second, and then everything."""
+    out = add(silence(4.0), boom(3.4, 411, 1400), 0.55, 1.0)
+    add(out, high(noise(0.05, 412, 0.008, 0.0002), 700), 0.55, 0.9)
+    return faded(room(warm(out, 1.7), 2.6, 0.3), 0.001, 0.9)
+
+
+def hole_breaks_out():
+    """Glass that gives, and the same blow, shorter and sharper."""
+    out = silence(2.4)
+    for at, seed in ((0.0, 421), (0.03, 422), (0.08, 423)):
+        add(out, high(struck(0.4, 1450 + 260 * (seed - 421), ((1, 0.5, 0.05), (1.63, 0.35, 0.035), (2.71, 0.2, 0.02)), seed, 0.5), 900), at, 0.5)
+    add(out, boom(2.1, 424, 2500, 80), 0.1, 1.0)
+    return faded(room(warm(out, 1.7), 2.0, 0.28), 0.001, 0.6)
+
+
+def hole_ends():
+    """Everything is drawn in, and what comes back is small."""
+    out = silence(2.8)
+    drawn_in = swept(0.7, 431, lambda t: 160 + 1700 * (t / 0.7) ** 2)
+    add(out, shaped(drawn_in, lambda t: (t / 0.7) ** 2 * min(1.0, (0.7 - t) / 0.01)), 0, 2.6)
+    add(out, boom(1.9, 432, 900, 70), 0.72, 1.0)
+    return faded(room(warm(out, 1.6), 2.2, 0.3), 0.001, 0.7)
+
+
+def hole_eats():
+    """Something falls in: a note that is drawn down and out of hearing."""
+    out = tone(0.55, lambda t: 40 + 130 * math.exp(-t * 6), "triangle", 0.18, 0.006)
+    add(out, low(noise(0.3, 441, 0.07, 0.01), lambda t: 900 * math.exp(-t * 9) + 80), 0, 0.7)
+    return faded(room(low(out, 900), 1.2, 0.22), 0.001, 0.25)
+
+
+def cell_cracks():
+    """A pane that holds still gives a little more."""
+    out = silence(0.45)
+    for at, pitch, gain in ((0.0, 2050, 1.0), (0.035, 2720, 0.6), (0.06, 1630, 0.5)):
+        add(out, high(struck(0.25, pitch, ((1, 0.6, 0.03), (1.47, 0.4, 0.02), (2.63, 0.2, 0.012)), int(pitch), 0.7), 800), at, gain)
+    return faded(room(out, 0.8, 0.2), 0.001, 0.15)
+
+
+def cell_passes():
+    """Something goes through the force field: a drop on water, turned upside down."""
+    out = tone(0.2, lambda t: 1500 - 1900 * t, "sine", 0.05, 0.004)
+    add(out, tone(0.2, lambda t: 760 - 900 * t, "sine", 0.07, 0.004), 0, 0.5)
+    return faded(room(out, 0.9, 0.25), 0.001, 0.1)
+
+
+def cell_builds():
+    """The field comes up: a tone that climbs for as long as the cell takes to stand."""
+    rising = tone(1.9, lambda t: 190 * 2 ** (1.9 * t / 1.9), "triangle", attack=0.15)
+    add(rising, tone(1.9, lambda t: 286 * 2 ** (1.9 * t / 1.9), "sine", attack=0.3), 0, 0.5)
+    out = shaped(low(rising, 1500), lambda t: 0.55 + 0.45 * math.sin(TAU * 9 * t) ** 2)
+    return faded(room(out, 1.4, 0.25), 0.02, 0.5)
+
+
+def slingshot_shot():
+    """A band lets go: a dry slap and the string that shivers after it."""
+    out = low(struck(0.3, 310, ((1, 0.8, 0.045), (2.01, 0.3, 0.02)), 451, 0.4), 1800)
+    add(out, band(noise(0.05, 452, 0.012, 0.0004), 1300, 1.0), 0, 0.9)
+    return faded(room(out, 0.5, 0.12), 0.001, 0.12)
+
+
+def pebble_splits():
+    """A hit: two clear notes one after the other, the second above the first."""
+    out = silence(0.75)
+    add(out, struck(0.6, 880, ((1, 0.8, 0.16), (2.0, 0.3, 0.1), (3.01, 0.12, 0.05)), 461, 0.2), 0, 1.0)
+    add(out, struck(0.55, 1320, ((1, 0.8, 0.2), (2.0, 0.3, 0.1)), 462, 0.1), 0.09, 0.9)
+    return faded(room(out, 1.5, 0.3), 0.001, 0.3)
+
+
 LOOP, STRIKE = "loop", "strike"
 # name of the file: (how it is heard, what makes it, the text beside it)
 CLIPS = {
@@ -320,6 +408,16 @@ CLIPS = {
     "chamber_work": (LOOP, chamber_work, "Growth Chamber"),
     "chamber_crack": (STRIKE, chamber_crack, "Growth Chamber, shaken"),
     "machine_hum": (LOOP, machine_hum, "Every other machine, quiet"),
+    "hole_hum": (LOOP, hole_hum, "A black hole (deeper the larger)"),
+    "hole_born": (STRIKE, hole_born, "A black hole is born: silence first"),
+    "hole_breaks_out": (STRIKE, hole_breaks_out, "A black hole breaks out of its cell"),
+    "hole_ends": (STRIKE, hole_ends, "A black hole falls in on itself"),
+    "hole_eats": (STRIKE, hole_eats, "Something falls into a black hole"),
+    "cell_cracks": (STRIKE, cell_cracks, "Containment Cell, the field gives"),
+    "cell_passes": (STRIKE, cell_passes, "Containment Cell, something goes through the field"),
+    "cell_builds": (STRIKE, cell_builds, "Containment Cell, it builds itself"),
+    "slingshot_shot": (STRIKE, slingshot_shot, "Slingshot"),
+    "pebble_splits": (STRIKE, pebble_splits, "A pebble splits at a black hole"),
     "tool_link": (STRIKE, tool_link, "A pad or an injector linked"),
     "tool_unlink": (STRIKE, tool_unlink, "Unlinked"),
 }
@@ -392,8 +490,9 @@ def wrong_with(name, kind, path, drawn, even=False):
     if top < 0.3 or top >= 0.999:
         return f"{name}: its loudest is {top:.2f}"
     if kind == STRIKE:
-        if len(samples) > LONGEST_STRIKE * RATE:
-            return f"{name}: {len(samples) / RATE:.2f} s of something heard once, and {LONGEST_STRIKE} is the longest"
+        longest = TAKES_ITS_TIME.get(name, LONGEST_STRIKE)
+        if len(samples) > longest * RATE:
+            return f"{name}: {len(samples) / RATE:.2f} s of something heard once, and {longest} is the longest"
         last = max(abs(value) for value in samples[-200:]) / top
         if last > 0.02:
             return f"{name}: ends at {last:.0%} of its loudest, which clicks"
@@ -415,9 +514,11 @@ def wrong_with(name, kind, path, drawn, even=False):
 
 
 # Loops whose beat comes from what is seen in the game, so there may be none in the clip.
-EVEN = {"collider_beam"}
+EVEN = {"collider_beam", "hole_hum"}
 # A strike has to be heard as one single sound, and one of 2.2 seconds was not.
 LONGEST_STRIKE = 1.0
+# What happens once and is over, and no machine ever strikes twice: as long as it takes.
+TAKES_ITS_TIME = {"hole_born": 4.0, "hole_breaks_out": 2.4, "hole_ends": 2.8, "cell_builds": 1.9}
 
 
 def check(folder, drawn):

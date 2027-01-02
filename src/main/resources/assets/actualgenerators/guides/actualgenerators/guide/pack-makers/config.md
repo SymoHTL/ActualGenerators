@@ -39,6 +39,7 @@ navigation:
 | `logic_pads` | Range, speed per tier, energy cost |
 | `statistics` | What networks and stores count |
 | `corium` | Damage |
+| `black_hole` | Black holes, the Containment Cell and the Slingshot |
 
 ## Energy Tiers
 

@@ -55,6 +55,7 @@ final class WorldLight implements LightQuads {
             ArcRenderer.light(light, event);
             TeslaStormRenderer.light(light, event);
             ColliderLights.light(light, event);
+            BlackHoleView.light(light, event);
             light.upload();
             if (lit && !light.whole) {
                 draw(event, ModRenderTypes.CLOUD);

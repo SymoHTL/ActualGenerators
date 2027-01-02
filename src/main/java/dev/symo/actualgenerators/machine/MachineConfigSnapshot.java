@@ -168,7 +168,7 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
         }
         return new MachineConfigSnapshot(
                 machine.hasSides() ? machine.sideConfig().toOrdinals() : List.of(),
-                machine.hasWork() ? machine.redstoneMode().ordinal() : NO_MODE,
+                machine.heedsRedstone() ? machine.redstoneMode().ordinal() : NO_MODE,
                 machine.learned(), Optional.of(kindOf(machine)), settings, fitted, filters, contents.leftBehind(), Set.of(), Optional.empty());
     }
 
@@ -250,7 +250,7 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
         if (machine.hasSides() && !sideModes.isEmpty()) {
             parts.add(CardPart.SIDES);
         }
-        if (machine.hasWork() && redstoneMode != NO_MODE) {
+        if (machine.heedsRedstone() && redstoneMode != NO_MODE) {
             parts.add(CardPart.REDSTONE);
         }
         if (kind.isEmpty() || isOf(machine)) {
@@ -285,7 +285,7 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
         if (machine.hasSides() && carries(CardPart.SIDES)) {
             machine.takeSides(sideModes);
         }
-        if (machine.hasWork() && redstoneMode != NO_MODE && carries(CardPart.REDSTONE)) {
+        if (machine.heedsRedstone() && redstoneMode != NO_MODE && carries(CardPart.REDSTONE)) {
             machine.setRedstoneMode(RedstoneMode.byOrdinal(redstoneMode));
         }
         for (CardContents.Setting setting : CardContents.of(machine).settings()) {

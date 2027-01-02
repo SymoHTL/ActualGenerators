@@ -122,6 +122,11 @@ public final class BenchStationTests {
         BenchStations.prove(helper, "depot");
     }
 
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 500)
+    public static void theContainmentCellHoldsItsHoleAtItsStation(GameTestHelper helper) {
+        BenchStations.prove(helper, "containment_cell");
+    }
+
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 700)
     public static void everyMachineOfTheHallRuns(GameTestHelper helper) {
         BenchStations.prove(helper, "machine_hall");

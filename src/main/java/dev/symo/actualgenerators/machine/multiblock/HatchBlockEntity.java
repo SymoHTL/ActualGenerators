@@ -89,6 +89,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private static final String KEY_ITEMS = "Items";
     private static final String KEY_TANK = "Tank";
     private static final String KEY_FILTER = "Filter";
+    private static final String KEY_BUILT_IN = "BuiltIn";
     /** How many markers a face can wear, none among them, and the bits of one. */
     public static final int MARKERS = IoMode.values().length + 1;
     private static final int MARKER_BITS = 3;
@@ -98,6 +99,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private @Nullable BlockPos controllerPos;
     private HatchSignal mode = HatchSignal.CONTROL;
     private int emitted;
+    /** It came with a structure that is one item, and goes back into that one. */
+    private boolean builtIn;
     /** The slots of an item hatch, as many as its grade says; none on any other kind. */
     private final MachineItemHandler items;
     /** The tank of a fluid hatch, as big as its grade says; nothing fits in any other kind's. */
@@ -824,6 +827,17 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
     }
 
+    /** Lets it into a structure that is one item: whoever takes it out has no hatch in hand, for the item brings a new one along. */
+    public void buildIn(HatchSignal says) {
+        builtIn = true;
+        setMode(says);
+        setChanged();
+    }
+
+    public boolean isBuiltIn() {
+        return builtIn;
+    }
+
     /** The level this hatch gives off on every side. */
     public int emitted() {
         return emitted;
@@ -903,6 +917,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         tag.putInt(KEY_MODE, mode.ordinal());
         tag.putInt(KEY_EMITTED, emitted);
+        if (builtIn) {
+            tag.putBoolean(KEY_BUILT_IN, true);
+        }
         tag.put(KEY_ITEMS, items.serializeNBT(registries));
         tag.put(KEY_FILTER, filter.serializeNBT(registries));
         tag.put(KEY_TANK, tank.writeToNBT(registries, new CompoundTag()));
@@ -913,7 +930,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         super.loadAdditional(tag, registries);
         controllerPos = tag.contains(KEY_CONTROLLER, Tag.TAG_LONG) ? BlockPos.of(tag.getLong(KEY_CONTROLLER)) : null;
         mode = HatchSignal.byOrdinal(tag.getInt(KEY_MODE));
-        emitted = tag.getInt(KEY_EMITTED);
+        emitted = Math.clamp(tag.getInt(KEY_EMITTED), 0, 15);
+        builtIn = tag.getBoolean(KEY_BUILT_IN);
         keepToOwnWay();
         OversizedStacks.load(tag, KEY_ITEMS, items, registries);
         OversizedStacks.load(tag, KEY_FILTER, filter, registries);

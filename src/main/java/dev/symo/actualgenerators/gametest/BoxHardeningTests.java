@@ -906,7 +906,7 @@ public final class BoxHardeningTests {
     }
 
     /** Binds a tag to this, and with {@code more} to what it held as well; the answer puts every tag back as it was. */
-    private static <T> Runnable withTag(Registry<T> registry, TagKey<T> tag, boolean more, Holder<T> to) {
+    static <T> Runnable withTag(Registry<T> registry, TagKey<T> tag, boolean more, Holder<T> to) {
         Map<TagKey<T>, List<Holder<T>>> before = new HashMap<>();
         registry.getTags().forEach(pair -> before.put(pair.getFirst(), pair.getSecond().stream().toList()));
         List<Holder<T>> bound = new ArrayList<>(more ? before.getOrDefault(tag, List.of()) : List.of());

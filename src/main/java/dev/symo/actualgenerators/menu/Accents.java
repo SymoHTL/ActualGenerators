@@ -44,6 +44,7 @@ public final class Accents {
             Map.entry("flux_vault", 0xFF4FD0E8),
             Map.entry("stratum_tank", 0xFF6FA5EA),
             Map.entry("depot", 0xFFD8A860),
+            Map.entry("containment_cell", 0xFF8A63E8),
             // The hatches, by what goes through them, whatever they are made of.
             Map.entry("item_input_hatch", 0xFFC8B08A),
             Map.entry("item_output_hatch", 0xFFC8B08A),

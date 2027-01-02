@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.worldgen;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.registry.ModDamageTypes;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderSet;
@@ -96,7 +97,8 @@ public final class ModOreGeneration {
     public static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.CONFIGURED_FEATURE, ModOreGeneration::configured)
             .add(Registries.PLACED_FEATURE, ModOreGeneration::placed)
-            .add(NeoForgeRegistries.Keys.BIOME_MODIFIERS, ModOreGeneration::modifiers);
+            .add(NeoForgeRegistries.Keys.BIOME_MODIFIERS, ModOreGeneration::modifiers)
+            .add(Registries.DAMAGE_TYPE, ModDamageTypes::all);
 
     private ModOreGeneration() {
     }

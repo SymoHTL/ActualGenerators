@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A redstone hatch's window: one row per thing it can do, the chosen one lit, and the level it is
- * giving off. Nothing to hold, so no inventory under it.
+ * A redstone hatch's window: one row per thing its controller has to say, the chosen one lit, and the level it is
+ * giving off. Nothing to hold, so no inventory under it. It is as tall as it has rows.
  */
 public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWindow {
     public static final int DATA_MODE = 0;
@@ -33,16 +34,32 @@ public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWin
     public static final int WIDTH = MachineLayout.WIDTH;
     public static final int ROW_HEIGHT = 17;
     private static final int ROW_Y = MachineLayout.CONTENT.y() + 3;
-    /** The glass under the rows. */
-    public static final MachineLayout.Box GLASS = new MachineLayout.Box("content", MachineLayout.CONTENT.x(), MachineLayout.CONTENT.y(),
-            MachineLayout.CONTENT.width(), HatchSignal.values().length * ROW_HEIGHT + 5);
-    public static final int HEIGHT = GLASS.y() + GLASS.height() + 5;
-
     public static final MachineLayout.Box TITLE = WindowText.TITLE;
 
-    /** A mode's row: a button the width of the window, and its id is the mode's ordinal. */
-    public static MachineLayout.Box row(int mode) {
-        return new MachineLayout.Box("mode " + mode, 8, ROW_Y + mode * ROW_HEIGHT, 160, ROW_HEIGHT - 1);
+    /** The glass under so many rows. */
+    public static MachineLayout.Box glass(int rows) {
+        return new MachineLayout.Box("content", MachineLayout.CONTENT.x(), MachineLayout.CONTENT.y(),
+                MachineLayout.CONTENT.width(), rows * ROW_HEIGHT + 5);
+    }
+
+    public static int height(int rows) {
+        return glass(rows).y() + glass(rows).height() + 5;
+    }
+
+    /** What the hatch may do in this controller's walls, air for none; the one it is set to stays on the list whatever it is. */
+    public static List<HatchSignal> modes(Block controller, HatchSignal chosen) {
+        List<HatchSignal> modes = new ArrayList<>();
+        for (HatchSignal mode : HatchSignal.values()) {
+            if (mode == chosen || (controller instanceof MultiblockControllerBlock has ? has.says(mode) : mode != HatchSignal.SIZE)) {
+                modes.add(mode);
+            }
+        }
+        return modes;
+    }
+
+    /** A row from the top: a button the width of the window. The button's id is the mode's ordinal. */
+    public static MachineLayout.Box row(int row) {
+        return new MachineLayout.Box("row " + row, 8, ROW_Y + row * ROW_HEIGHT, 160, ROW_HEIGHT - 1);
     }
 
     /** Room at the right of a row for the level it gives off; the mode's name has the rest less a gap. */
@@ -54,25 +71,23 @@ public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWin
     }
 
     /** A mode's name, at the left of its row. */
-    public static PadWindowText.Line modeName(HatchSignal mode) {
-        MachineLayout.Box row = row(mode.ordinal());
+    public static PadWindowText.Line modeName(MachineLayout.Box row, HatchSignal mode) {
         return PadWindowText.line(PadWindowText.part(row, "name", 5, 4, row.width() - 10 - LEVEL_WIDTH - NAME_GAP, 8),
                 PadWindowText.Tone.LIGHT, Component.translatable(mode.key()));
     }
 
     /** What the chosen mode gives off, at the right of its row. */
-    public static PadWindowText.Line levelLine(HatchSignal mode, int level) {
-        MachineLayout.Box row = row(mode.ordinal());
+    public static PadWindowText.Line levelLine(MachineLayout.Box row, int level) {
         return PadWindowText.aligned(PadWindowText.part(row, "level", row.width() - 5 - LEVEL_WIDTH, 4, LEVEL_WIDTH, 8),
                 PadWindowText.Align.RIGHT, 0, PadWindowText.Tone.LIGHT,
                 Component.translatable("gui.actualgenerators.hatch.level", Numbers.grouped(level)));
     }
 
-    /** Everything the window draws, for the layout test. */
-    public static List<MachineLayout.Box> chrome() {
+    /** Everything the window draws with so many rows, for the layout test. */
+    public static List<MachineLayout.Box> chrome(int rows) {
         List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.HEADER_PICTURE, TITLE, CONTROLLER_TAB));
-        for (int mode = 0; mode < HatchSignal.values().length; mode++) {
-            boxes.add(row(mode));
+        for (int row = 0; row < rows; row++) {
+            boxes.add(row(row));
         }
         return boxes;
     }
@@ -121,6 +136,10 @@ public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWin
         return HatchSignal.byOrdinal(data.get(DATA_MODE));
     }
 
+    public List<HatchSignal> modes() {
+        return modes(controllerBlock(), mode());
+    }
+
     /** What the hatch is giving off, nought to fifteen. */
     public int level() {
         return data.get(DATA_LEVEL);
@@ -137,7 +156,7 @@ public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWin
             HatchWindow.openController(player, hatch);
             return true;
         }
-        if (id < 0 || id >= HatchSignal.values().length) {
+        if (id < 0 || id >= HatchSignal.values().length || !modes().contains(HatchSignal.byOrdinal(id))) {
             return false;
         }
         hatch.setMode(HatchSignal.byOrdinal(id));

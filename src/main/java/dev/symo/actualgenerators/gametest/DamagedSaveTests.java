@@ -123,7 +123,7 @@ public final class DamagedSaveTests {
     }
 
     /** A block that stands, its save, and what is still to be done to it. */
-    private record Patient(ServerLevel level, BlockPos at, CompoundTag saved, Deque<Damage> left) {
+    private record Patient(ServerLevel level, BlockPos at, CompoundTag saved, Deque<Damage> left, Runnable mend) {
     }
 
     @GameTest(template = "empty", batch = "damagedSaves", timeoutTicks = 12_000)
@@ -225,7 +225,7 @@ public final class DamagedSaveTests {
             for (int pair = 0; pair < PAIRS * RandomClickTests.ROUNDS; pair++) {
                 left.add(both(single.get(random.nextInt(single.size())), single.get(random.nextInt(single.size()))));
             }
-            patients.add(new Patient(level, where.get(block), saved, left));
+            patients.add(new Patient(level, where.get(block), saved, left, HoleRigs.mending(level, where.get(block))));
         });
         return patients;
     }
@@ -473,6 +473,7 @@ public final class DamagedSaveTests {
             if (whole != null) {
                 set(level, whole);
             }
+            patient.mend().run();
         }
         long took = System.nanoTime() - began;
         return took > SLOW_NANOS ? "it held the server up for more than a second, " + when : null;

@@ -543,7 +543,7 @@ public final class MachineCardTests {
             }
             // An empty slot is as much on the card as a full one.
             boolean upgrades = keys.stream().anyMatch(onTheCard(player).fitted()::containsKey);
-            if (window.head().parts().contains(CardPart.UPGRADES) != upgrades || window.head().parts().contains(CardPart.REDSTONE) != other.hasWork()
+            if (window.head().parts().contains(CardPart.UPGRADES) != upgrades || window.head().parts().contains(CardPart.REDSTONE) != other.heedsRedstone()
                     || window.head().parts().contains(CardPart.SIDES) != other.hasSides()) {
                 wrong.add(name + ": the switches are " + window.head().parts());
             }
@@ -551,7 +551,7 @@ public final class MachineCardTests {
             give(player, ModItems.SPEED_UPGRADE.get(), 2);
             give(player, ModItems.STACK_UPGRADE.get(), 1);
             MachineRun.now(player, onTheCard(player), other);
-            if (other.hasWork() && other.redstoneMode() != RedstoneMode.WITH_SIGNAL) {
+            if (other.heedsRedstone() && other.redstoneMode() != RedstoneMode.WITH_SIGNAL) {
                 wrong.add(name + ": its redstone mode is " + other.redstoneMode());
             }
             int speed = keys.contains("speed") ? in(other, "speed").getCount() : 0;

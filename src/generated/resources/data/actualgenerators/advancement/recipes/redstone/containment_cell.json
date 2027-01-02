@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_darmstadtium": {
+      "conditions": {
+        "items": [
+          {
+            "items": "#c:ingots/darmstadtium"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "actualgenerators:containment_cell"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_darmstadtium"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "actualgenerators:containment_cell"
+    ]
+  }
+}

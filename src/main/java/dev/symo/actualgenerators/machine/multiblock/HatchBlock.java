@@ -29,8 +29,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
+import java.util.List;
 
 /**
  * A casing with a way through it.
@@ -176,6 +179,13 @@ public class HatchBlock extends BaseEntityBlock {
         if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
             hatch.tellOfSignal(level);
         }
+    }
+
+    /** Nothing, of one that came with a structure which is one item. */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        return params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof HatchBlockEntity hatch && hatch.isBuiltIn()
+                ? List.of() : super.getDrops(state, params);
     }
 
     /** A broken hatch spills its slots, like any machine; a formed-state flip keeps the entity and drops nothing. */

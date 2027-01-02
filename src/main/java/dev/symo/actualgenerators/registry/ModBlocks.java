@@ -11,6 +11,10 @@ import dev.symo.actualgenerators.generator.ImpactDynamoBlock;
 import dev.symo.actualgenerators.generator.PhotovoreBlock;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlock;
 import dev.symo.actualgenerators.generator.TeslaArrayBlock;
+import dev.symo.actualgenerators.hole.ContainmentBaseBlock;
+import dev.symo.actualgenerators.hole.ContainmentCellBlock;
+import dev.symo.actualgenerators.hole.ContainmentFieldBlock;
+import dev.symo.actualgenerators.hole.ContainmentProjectorBlock;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -594,6 +598,34 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.COPPER)
                     .pushReaction(PushReaction.BLOCK));
+
+    /** What holds a black hole, and the front of it. One item puts all of it there, and none of it drops. */
+    public static final DeferredBlock<ContainmentCellBlock> CONTAINMENT_CELL = BLOCKS.registerBlock(
+            "containment_cell",
+            ContainmentCellBlock::new,
+            shell().noLootTable());
+    public static final DeferredBlock<ContainmentBaseBlock> CONTAINMENT_BASE = BLOCKS.registerBlock(
+            "containment_base",
+            ContainmentBaseBlock::new,
+            shell().noLootTable());
+    public static final DeferredBlock<ContainmentProjectorBlock> CONTAINMENT_PROJECTOR = BLOCKS.registerBlock(
+            "containment_projector",
+            ContainmentProjectorBlock::new,
+            shell().noLootTable());
+    /** A wall that only whoever lives finds there. Solid by word, or the first water that runs over it takes it away. */
+    public static final DeferredBlock<ContainmentFieldBlock> CONTAINMENT_FIELD = BLOCKS.registerBlock(
+            "containment_field",
+            ContainmentFieldBlock::new,
+            seenThrough(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.NONE)
+                    .strength(-1.0F, 3_600_000.0F)
+                    .noLootTable()
+                    .sound(SoundType.AMETHYST)
+                    .lightLevel(state -> 8)
+                    .forceSolidOn()
+                    .dynamicShape()
+                    .randomTicks()
+                    .pushReaction(PushReaction.BLOCK)));
 
     /**
      * Shell blocks: heavy, and never moved by a piston. A piston that could push a casing out of

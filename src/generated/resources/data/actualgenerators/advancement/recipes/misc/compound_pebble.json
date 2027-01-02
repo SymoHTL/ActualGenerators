@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_quark_glue": {
+      "conditions": {
+        "items": [
+          {
+            "items": "actualgenerators:quark_glue"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "actualgenerators:compound_pebble"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_quark_glue"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "actualgenerators:compound_pebble"
+    ]
+  }
+}

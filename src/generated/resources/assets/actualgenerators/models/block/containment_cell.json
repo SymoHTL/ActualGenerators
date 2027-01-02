@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "bottom": "actualgenerators:block/beam_magnet_top",
+    "front": "actualgenerators:block/containment_cell_front",
+    "side": "actualgenerators:block/beam_magnet",
+    "top": "actualgenerators:block/beam_magnet_top"
+  }
+}

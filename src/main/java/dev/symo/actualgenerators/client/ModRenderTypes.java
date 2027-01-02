@@ -82,6 +82,14 @@ public final class ModRenderTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
+    /** The ball of a black hole in its plain form: black, and in the way of whatever is behind it. */
+    static final RenderType BLACK_BALL = create(ActualGenerators.MODID + "_black_ball",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
     /** The depth of what {@link #CLOUD} has just drawn, for Fabulous graphics, which sort their layers by it. */
     static final RenderType CLOUD_DEPTH = create(ActualGenerators.MODID + "_storm_depth",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, true,

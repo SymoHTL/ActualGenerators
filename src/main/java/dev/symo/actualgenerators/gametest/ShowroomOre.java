@@ -113,12 +113,17 @@ public final class ShowroomOre extends ShowroomFactory.Hall {
 
     // ------------------------------------------------------------------ from raw ore to ingot
 
-    /** The gold comes first, so that its few pieces are not at the end of a long queue. */
+    /**
+     * The gold comes first, so that its few pieces are not at the end of a long queue, and copper and iron by turns: behind twelve
+     * stacks of copper the first iron ingot came anywhere from tick 770 to 3736.
+     */
     private void dug(GameTestHelper helper) {
         IItemHandler chest = ShowroomStations.chest(helper, DUG);
         ShowroomStations.stock(chest, 0, 1, () -> new ItemStack(Items.RAW_GOLD, RAW_GOLD));
-        ShowroomStations.stock(chest, 1, 13, () -> new ItemStack(Items.RAW_COPPER, 64));
-        ShowroomStations.stock(chest, 13, 25, () -> new ItemStack(Items.RAW_IRON, 64));
+        for (int slot = 1; slot < 25; slot += 2) {
+            ShowroomStations.stock(chest, slot, slot + 1, () -> new ItemStack(Items.RAW_IRON, 64));
+            ShowroomStations.stock(chest, slot + 1, slot + 2, () -> new ItemStack(Items.RAW_COPPER, 64));
+        }
         ShowroomStations.stock(chest, 25, 35, () -> new ItemStack(Items.COAL, 64));
         ShowroomStations.stock(chest, 35, 45, () -> new ItemStack(Items.CLAY_BALL, 64));
         ShowroomStations.stock(chest, 45, 54, () -> new ItemStack(ModItems.CALCITE_BLEND.get(), 64));

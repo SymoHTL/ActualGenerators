@@ -58,7 +58,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -89,14 +88,6 @@ import java.util.function.UnaryOperator;
 @PrefixGameTestTemplate(false)
 public final class CraftingTests {
     private static final String EMPTY = "empty";
-    /**
-     * What has no use before the Compound Pebble has its recipe, which takes one of it. The pebble's two nuggets are not here: each is part
-     * of a thing that is used. Gone from here with that recipe: {@link #everyMaterialOfOursIsUsed} is red for what is used and still here.
-     */
-    private static final Set<Supplier<Item>> WAITS_FOR_THE_PEBBLE = Set.of(ModItems.QUARK_GLUE);
-
-    /** No recipe makes these yet: the last Storage Ring waits for the material it is made of. One that can be had leaves the list. */
-    private static final Set<String> NOT_YET = Set.of("exotic_matter_storage_ring");
 
     private CraftingTests() {
     }
@@ -108,10 +99,7 @@ public final class CraftingTests {
 
         for (var holder : ModItems.ITEMS.getEntries()) {
             Item item = holder.get();
-            boolean waits = NOT_YET.contains(holder.getId().getPath());
-            if (waits && reach.has(item)) {
-                missing.add(holder.getId() + " not any more: it can be made, take it off NOT_YET");
-            } else if (!waits && !reach.has(item)) {
+            if (!reach.has(item)) {
                 missing.add(holder.getId() + " (" + reach.why(item) + ")");
             }
         }
@@ -176,8 +164,8 @@ public final class CraftingTests {
                     break;
                 }
             }
-            if (used == WAITS_FOR_THE_PEBBLE.stream().anyMatch(waits -> waits.get() == item)) {
-                unused.add(holder.getId().getPath() + (used ? " (but it is used, and no longer waits for a recipe)" : ""));
+            if (!used) {
+                unused.add(holder.getId().getPath());
             }
         }
         helper.assertTrue(unused.isEmpty(), "no recipe takes " + unused
@@ -472,6 +460,10 @@ public final class CraftingTests {
                 }
                 if (tapWaitsFor() == null) {
                     grew |= fluids.add(ModFluids.THERMAL_BRINE.source().get());
+                }
+                // Shot at a black hole.
+                if (has(ModItems.SLINGSHOT.get()) && has(ModItems.COMPOUND_PEBBLE.get())) {
+                    grew |= have.add(ModItems.EXOTIC_MATTER.get());
                 }
                 if (has(ModItems.ARC_PYLON.get())) {
                     grew |= fluids.add(ModFluids.LIQUID_EXPERIENCE.source().get());

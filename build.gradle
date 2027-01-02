@@ -622,7 +622,7 @@ def checkWhatIsDrawnIsSeenThroughGlass = tasks.register('checkWhatIsDrawnIsSeenT
         }
         // What is seen through walls is an overlay and no thing of the world, and F1 hides the game's overlay. The things of the world
         // are named: whatever else is drawn outside the question stays on the screen with F1 on.
-        def things = ['TeslaStormRenderer', 'WorldLight', 'StratumTankRenderer'] as Set
+        def things = ['TeslaStormRenderer', 'WorldLight', 'StratumTankRenderer', 'BlackHoleView'] as Set
         ['beforeTheGlass', 'throughWalls', 'afterTheGlass'].each { method ->
             def body = code =~ /(?s)void\s+${method}\(RenderLevelStageEvent \w+\)\s*\{(.*?)\n    \}/
             body.find()

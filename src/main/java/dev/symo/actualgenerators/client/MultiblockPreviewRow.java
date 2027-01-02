@@ -103,6 +103,9 @@ final class MultiblockPreviewRow {
      * while the resize popover is up.
      */
     void renderBuildTab(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (!menu.showsBuildTab()) {
+            return;
+        }
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         MachineLayout.Box tab = MachineLayout.BUILD_TAB;
@@ -112,7 +115,7 @@ final class MultiblockPreviewRow {
 
     /** @return true if the click was the tab's */
     boolean clickBuildTab(double mouseX, double mouseY, int button) {
-        if (button != 0 || !Chrome.isOver(mouseX, mouseY, screen.getGuiLeft(), screen.getGuiTop(), MachineLayout.BUILD_TAB)) {
+        if (button != 0 || !isOverBuildTab(mouseX, mouseY)) {
             return false;
         }
         screen.playClick();
@@ -138,9 +141,13 @@ final class MultiblockPreviewRow {
         return true;
     }
 
+    private boolean isOverBuildTab(double mouseX, double mouseY) {
+        return menu.showsBuildTab() && Chrome.isOver(mouseX, mouseY, screen.getGuiLeft(), screen.getGuiTop(), MachineLayout.BUILD_TAB);
+    }
+
     /** @return true if the tooltip was drawn */
     boolean renderBuildTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (!Chrome.isOver(mouseX, mouseY, screen.getGuiLeft(), screen.getGuiTop(), MachineLayout.BUILD_TAB)) {
+        if (!isOverBuildTab(mouseX, mouseY)) {
             return false;
         }
         List<Component> lines = new java.util.ArrayList<>();
@@ -283,7 +290,7 @@ final class MultiblockPreviewRow {
         if (renderBuildTooltip(graphics, mouseX, mouseY)) {
             return true;
         }
-        if (menu.formed() && !resizing()) {
+        if (!menu.showsBuildTab() || menu.formed() && !resizing()) {
             return false;
         }
         int left = screen.getGuiLeft();
@@ -346,12 +353,12 @@ final class MultiblockPreviewRow {
         if (clickBuildTab(mouseX, mouseY, button)) {
             return true;
         }
-        return !menu.formed() && clickRow(mouseX, mouseY, button);
+        return menu.showsPreviewRow() && clickRow(mouseX, mouseY, button);
     }
 
     /** The eye, where there is one: on the row, and on the resize popover, which has it in the same place. */
     @Nullable Turn eye() {
-        return menu.formed() && !resizing() ? null : Turn.toggle(MachineLayout.PREVIEW_BUTTON, PRESS_EYE, MultiblockPreview.isShown(controller()));
+        return !menu.showsPreviewRow() && !resizing() ? null : Turn.toggle(MachineLayout.PREVIEW_BUTTON, PRESS_EYE, MultiblockPreview.isShown(controller()));
     }
 
     void pressEye() {

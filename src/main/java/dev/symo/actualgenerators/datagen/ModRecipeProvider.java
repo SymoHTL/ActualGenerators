@@ -434,7 +434,10 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
                 .define('M', ModItems.BEAM_MAGNET.get())
                 .save(output);
-        // StorageRing.EXOTIC_MATTER: its recipe goes here, round a Darmstadtium ring, with the material it is made of.
+        ring(output, StorageRing.EXOTIC_MATTER, "EDE", "DRD", "EDE")
+                .define('E', ModItems.EXOTIC_MATTER.get())
+                .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
+                .save(output);
     }
 
     private static ItemLike ring(StorageRing grade) {
@@ -993,6 +996,33 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .define('I', Tags.Items.INGOTS_IRON)
                 .unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
+                .save(output);
+        // A fork and a string: what makes a shot dear is what it shoots.
+        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.SLINGSHOT.get())
+                .pattern("ISI")
+                .pattern(" I ")
+                .pattern(" W ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('S', Tags.Items.STRINGS)
+                .define('W', Tags.Items.RODS_WOODEN)
+                .unlockedBy("has_string", has(Tags.Items.STRINGS))
+                .save(output);
+        // Light and hard on one side, heavy on the other, and what holds the two together until a black hole takes them apart.
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.COMPOUND_PEBBLE.get())
+                .requires(ModTags.Items.NUGGETS_LONSDALEITE)
+                .requires(ModTags.Items.NUGGETS_DARMSTADTIUM)
+                .requires(ModItems.QUARK_GLUE.get())
+                .unlockedBy("has_quark_glue", has(ModItems.QUARK_GLUE.get()))
+                .save(output);
+        // Magnets and casing, what its base is made of, round the metal that made the hole.
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.CONTAINMENT_CELL.get())
+                .pattern("MXM")
+                .pattern("XDX")
+                .pattern("MXM")
+                .define('M', ModItems.BEAM_MAGNET.get())
+                .define('X', ModItems.EXTREME_TEMPERATURE_CASING.get())
+                .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
+                .unlockedBy("has_darmstadtium", has(ModTags.Items.INGOTS_DARMSTADTIUM))
                 .save(output);
         // Its plate for the heat, Polymer for the piping: the tap opens with the plants.
         machine(output, ModItems.GEOTHERMAL_TAP.get(), " G ", "CFC", " G ")

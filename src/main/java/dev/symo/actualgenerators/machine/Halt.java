@@ -96,7 +96,11 @@ public enum Halt {
     /** What is in the collider collides at a lower speed than its slider is set to; the number is that speed, in TeV. */
     TOO_FAST,
     /** What is in the collider would make a black hole, and none may open here. */
-    NO_BLACK_HOLE;
+    NO_BLACK_HOLE,
+    /** A Containment Cell with no black hole in it any more. */
+    NO_HOLE,
+    /** A Containment Cell whose black hole is larger than it can hold: it is cracking. */
+    TOO_LARGE;
 
     private static final Halt[] VALUES = values();
 
@@ -111,7 +115,7 @@ public enum Halt {
     public boolean isCalm() {
         return switch (this) {
             case NONE, REDSTONE, NO_INPUT, BUFFER_FULL, LOOKING, NOTHING_RIPE, NO_TARGET, NO_IMPACT,
-                 FILTER_LEAVES_NOTHING -> true;
+                 FILTER_LEAVES_NOTHING, NO_HOLE -> true;
             default -> false;
         };
     }

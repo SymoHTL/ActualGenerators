@@ -46,6 +46,8 @@ import java.util.TreeSet;
 @PrefixGameTestTemplate(false)
 public final class BlockGeometryTests {
     private static final String EMPTY = "empty";
+    /** The faces of a Containment Cell's force field, the only ones light goes half through. */
+    private static final String LIGHT = "block/containment_field";
     /** The game's own cubes we build on: six faces of one quad each, all of them culled. */
     private static final Set<String> CUBES = Set.of("minecraft:block/cube_all", "minecraft:block/cube_column",
             "minecraft:block/orientable_with_bottom");
@@ -200,7 +202,7 @@ public final class BlockGeometryTests {
      * Every block of ours, in every state: a full block hides what is behind it, a face against the
      * next block is dropped where that hides it, a side of a block is one quad, only what has holes
      * is drawn with them, and nothing is on the translucent layer, which the client sorts again as
-     * one walks. The back of every Logic Pad was drawn against the wall it is on.
+     * one walks, but a {@link #LIGHT force field}: that is light and no matter, and there are 69 of it in a cell. The back of every Logic Pad was drawn against the wall it is on.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void everyBlockDrawsOnlyWhatIsSeen(GameTestHelper helper) {
@@ -270,10 +272,11 @@ public final class BlockGeometryTests {
         boolean holes = model.has("elements") ? hasHoles(model.getAsJsonArray("elements"), textures)
                 : textures.values().stream().anyMatch(texture -> hasHoles(texture, 0, 0, 16, 16));
         boolean drawnWithHoles = connected ? is(model, "see_through") : layer != null;
-        if (layer != null && !layer.startsWith("minecraft:cutout")) {
+        boolean light = name.startsWith(LIGHT);
+        if (light ? !"minecraft:translucent".equals(layer) : layer != null && !layer.startsWith("minecraft:cutout")) {
             wrong.add(name + " is drawn on " + layer);
         }
-        if (holes != drawnWithHoles) {
+        if (holes != drawnWithHoles && !light) {
             wrong.add(name + (holes ? " has holes and is drawn without them" : " has no holes and is drawn on " + (connected ? "cutout" : layer)));
         }
         if (connected || !model.has("elements")) {

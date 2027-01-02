@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.hole.ContainmentCellBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -157,6 +158,9 @@ public final class ModBlockEntities {
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>
             TESLA_ARRAY = registerMachine("tesla_array", TeslaArrayBlockEntity::new, ModBlocks.TESLA_ARRAY);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ContainmentCellBlockEntity>>
+            CONTAINMENT_CELL = registerMachine("containment_cell", ContainmentCellBlockEntity::new, ModBlocks.CONTAINMENT_CELL);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HatchBlockEntity>> HATCH =
             BLOCK_ENTITIES.register("hatch",

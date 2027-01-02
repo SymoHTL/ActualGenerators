@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": {
+      "tag": "c:ingots/darmstadtium"
+    },
+    "E": {
+      "item": "actualgenerators:exotic_matter"
+    },
+    "R": {
+      "item": "actualgenerators:darmstadtium_storage_ring"
+    }
+  },
+  "pattern": [
+    "EDE",
+    "DRD",
+    "EDE"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:exotic_matter_storage_ring"
+  }
+}

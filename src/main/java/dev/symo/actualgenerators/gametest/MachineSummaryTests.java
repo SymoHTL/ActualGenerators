@@ -53,8 +53,8 @@ public final class MachineSummaryTests {
     private MachineSummaryTests() {
     }
 
-    /** What does no work of its own: it holds something and hands it on, whatever redstone says. */
-    private static final Set<String> ONLY_HOLDS = Set.of("depot", "energy_injector", "flux_vault", "stratum_tank", "surge_bank");
+    /** What does no work of its own: it holds something and hands it on, whatever redstone says. A black hole is held or it is loose. */
+    private static final Set<String> ONLY_HOLDS = Set.of("containment_cell", "depot", "energy_injector", "flux_vault", "stratum_tank", "surge_bank");
 
     /**
      * A block without work has no redstone button, so nobody sees or changes what stands there: a Config Card brings no
@@ -76,12 +76,12 @@ public final class MachineSummaryTests {
             }
             helper.setBlock(CORNER, state);
             if (helper.getBlockEntity(CORNER) instanceof MachineBlockEntity machine) {
-                asked[machine.hasWork() ? 1 : 0]++;
+                asked[machine.heedsRedstone() ? 1 : 0]++;
                 String name = entry.getId().getPath();
                 RedstoneMode fresh = machine.redstoneMode();
                 harvester.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
                 MachineConfigSnapshot.copyOf(harvester).applyTo(machine);
-                RedstoneMode pasted = machine.hasWork() ? RedstoneMode.WITH_SIGNAL : fresh;
+                RedstoneMode pasted = machine.heedsRedstone() ? RedstoneMode.WITH_SIGNAL : fresh;
                 if (machine.redstoneMode() != pasted) {
                     wrong.add(name + " holds " + machine.redstoneMode() + " after a Harvester's card, not " + pasted);
                 }
@@ -89,7 +89,7 @@ public final class MachineSummaryTests {
                 machine.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
                 harvester.setRedstoneMode(RedstoneMode.WITHOUT_SIGNAL);
                 MachineConfigSnapshot.copyOf(machine).applyTo(harvester);
-                RedstoneMode carried = machine.hasWork() ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
+                RedstoneMode carried = machine.heedsRedstone() ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
                 if (harvester.redstoneMode() != carried) {
                     wrong.add("the Harvester holds " + harvester.redstoneMode() + " after the card of " + name + ", not " + carried);
                 }
@@ -131,7 +131,7 @@ public final class MachineSummaryTests {
         helper.assertTrue(single >= 25, "machines of ours asked, only " + single);
 
         GameTestSequence sequence = helper.startSequence();
-        List<MultiblockPlan> plans = MultiblockPlan.all();
+        List<MultiblockPlan> plans = MultiblockPlan.standing();
         for (MultiblockPlan each : plans) {
             MultiblockPlan plan = each.sizes().getFirst();
             Structure box = plan.box();

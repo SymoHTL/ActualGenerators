@@ -41,6 +41,7 @@ These tags start with `actualgenerators:`.
 | `block_shifter_refused` | Blocks that the Block Shifter does not break or place. It includes `c:relocation_not_supported`. |
 | `harvested_at_full_age` | Plants that the Harvester cuts at their highest `age` and replants. By default, nether wart and cocoa. Crops that extend the vanilla crop block do not need this tag. |
 | `harvested_as_column` | Plants that the Harvester cuts down to the lowest block. By default, sugar cane, cactus and bamboo. |
+| `black_hole_immune` | Blocks that a black hole does not destroy. It includes `minecraft:wither_immune`. Unbreakable blocks and blocks with at least the blast resistance of bedrock do not need this tag. |
 | `pad_host_stand_ins` | Temporary blocks that another mod places while it moves a block. Logic Pads stay attached to them. |
 
 | Other tag | Effect |
@@ -50,6 +51,7 @@ These tags start with `actualgenerators:`.
 | `endless_in_large_pools` (fluids) | Fluids a Pump can take from a large pool without removing it. By default, water and lava. |
 | `thermal_brine` (fluids) | Brines that the Refinery turns into Thermal Sludge. By default, only the Thermal Brine of this mod. |
 | `purified` (effects) | Effects that the Purification Module removes |
+| `black_hole_immune` (entities) | Entities that a black hole does not pull or destroy |
 
 ## See also
 

@@ -29,6 +29,9 @@ Sizes are width × height × depth. Larger sizes have a larger batch size. The b
 
 All of them except the Crude Blast Furnace accept [upgrades](../upgrades/index.md).
 
+A [Black Hole](black-hole.md) is not a machine, but you need a multiblock to create it and a
+[Containment Cell](containment-cell.md) to hold it.
+
 ## Generators
 
 | Multiblock | What it does | Sizes |

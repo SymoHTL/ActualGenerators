@@ -1,0 +1,4 @@
+// 1.21.1	2027-01-02T15:46:13.9317905	Tags for minecraft:entity_type mod id actualgenerators
+53a8612c69d7ffd906742cce1d19dde2389e3864 data/actualgenerators/tags/entity_type/black_hole_immune.json
+f6ddc088f2e6a0934a8a30878aca8f850cdabf1c data/c/tags/entity_type/capturing_not_supported.json
+f6ddc088f2e6a0934a8a30878aca8f850cdabf1c data/c/tags/entity_type/teleporting_not_supported.json

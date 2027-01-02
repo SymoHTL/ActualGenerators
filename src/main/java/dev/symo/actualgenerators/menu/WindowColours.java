@@ -97,6 +97,8 @@ public final class WindowColours {
     public static final int LIGHT_HIGH = 0xFFFFE08A;
     public static final int FIELD_LOW = 0xFF3A3FA0;
     public static final int FIELD_HIGH = 0xFFA9B4FF;
+    public static final int HOLE_LOW = 0xFF2F1A5E;
+    public static final int HOLE_HIGH = 0xFFA583F5;
     /** The striped bar of a machine at work, and its stripes where it has not come to yet. */
     public static final int PROGRESS = 0xFF4FCB6B;
     public static final int PROGRESS_DARK = 0xFF2C8A47;

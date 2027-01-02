@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.hole.ContainmentCellItem;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -69,7 +70,10 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 
-/** No item is ever lost: the ways an item, or what is in or on it, was gone without anybody having used it. */
+/**
+ * No item is ever lost: the ways an item, or what is in or on it, was gone without anybody having used it. The one thing that may do that is
+ * a black hole, and only to what it eats ({@link BlackHoleTests#aHoleLeavesWhatItsOwnerMayNotBreak}).
+ */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class NothingIsLostTests {
@@ -218,7 +222,8 @@ public final class NothingIsLostTests {
         List<FluidStack> water = List.of(new FluidStack(Fluids.WATER, 1_000));
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             ItemStack stack = new ItemStack(entry.get(), Math.min(3, new ItemStack(entry.get()).getMaxStackSize()));
-            if (!stack.isEmpty()) {
+            // A Containment Cell is laid nowhere: it closes round a black hole, and ContainmentCellTests.aCellThatCannotCloseIsGivenBack has the claim.
+            if (!stack.isEmpty() && !(stack.getItem() instanceof ContainmentCellItem)) {
                 all.add(stack);
                 ItemStack carrying = stack.copyWithCount(1);
                 carrying.set(ModDataComponents.FLUIDS.get(), water.stream().map(SimpleFluidContent::copyOf).toList());
@@ -400,7 +405,9 @@ public final class NothingIsLostTests {
         int looked = 0;
         for (Block block : BuiltInRegistries.BLOCK) {
             if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(ActualGenerators.MODID) || !(block instanceof EntityBlock)
-                    || !(block.asItem() instanceof BlockItem) || block == ModBlocks.LOGIC_PAD.get()) {
+                    || !(block.asItem() instanceof BlockItem) || block == ModBlocks.LOGIC_PAD.get()
+                    // Comes down in one piece and never as a drop of its block: ContainmentCellTests.anEmptyCellIsOneItem gives it a name.
+                    || block == ModBlocks.CONTAINMENT_CELL.get()) {
                 continue;
             }
             looked++;

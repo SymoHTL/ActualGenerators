@@ -15,12 +15,14 @@ import dev.symo.actualgenerators.storage.CrateBlock;
 import dev.symo.actualgenerators.world.ArcPylonBlock;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.symo.actualgenerators.hole.ContainmentBaseBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
@@ -54,7 +56,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
     /** The wall a hatch's own texture is rimmed as ({@code MultiblockCasingBlock.surface}). */
     private static final String HATCH_WALL = "machine_casing";
     /** The walls a hatch is let into besides {@link #HATCH_WALL}, each rimming it with its own plate and its own edge. */
-    private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing", "pressure_casing"};
+    private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing", "pressure_casing",
+            ContainmentBaseBlock.SURFACE};
     /** Cracked brick, scorched brick, band tensioner (the sight hole was sent back). */
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
     /** Clamp, lead, thermocouple; while the furnace works all of them glow, and these are not seen. */
@@ -84,10 +87,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
     /** Flux Glass: a double glint, a short one low in a corner. */
     private static final int[] PANE_SHARES = {78, 13, 9};
     private static final int[] NO_DETAILS = {};
+    /** How far out in its block a pane of a force field lies, in pixels: a hair inside, or it fights with what stands beside the cell. */
+    private static final float FIELD_OUT = 15.95F;
     private static final List<String> SEE_THROUGH = List.of("see_through");
     private static final List<String> LOWEST_COURSE_ONLY = List.of("lowest_course_only");
     /** The walls of {@link #HATCH_JOINS} whose floor and lid are another plate than their sides: {@code <name>_top_panel}. */
-    private static final Set<String> WALLS_WITH_ENDS = Set.of("pressure_casing");
+    private static final Set<String> WALLS_WITH_ENDS = Set.of("pressure_casing", ContainmentBaseBlock.SURFACE);
 
 
     public ModBlockStateProvider(PackOutput output, ExistingFileHelper existingFileHelper) {
@@ -279,6 +284,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
         // A ring round their walls: read along the wall, and lit in the color of its grade while the store stands.
         ModBlocks.STORAGE_RINGS.values().forEach(ring -> column(ring.get(), ring.getId().getPath(), NO_DETAILS, true, false));
 
+        containmentCell();
+
         // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
         // Formed, its sides wear detail tiles, and glow while the furnace works.
         column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil", HEATING_COIL_SHARES, true, false);
@@ -295,6 +302,95 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/machine_casing"));
         // The array's controller stands in the deck, so it wears the deck: plate, detail tiles and all.
         controller(ModBlocks.TESLA_ARRAY.get(), "tesla_array", arrayIdle, "tesla_array_front_formed", "polymer_decking", CASING_SHARES);
+    }
+
+    /**
+     * The Containment Cell: a base in the magnets and the plate of the collider it comes out of, the controller let into it, the
+     * projectors at the corners, and the field as panes on the outside of its blocks, with a bright line where two of them meet.
+     */
+    private void containmentCell() {
+        String magnet = ContainmentBaseBlock.SURFACE;
+        ModelFile edge = models().getExistingFile(modLoc("block/" + magnet));
+        ModelFile edgeFormed = withEnds(connected("containment_base_formed", magnet + "_formed", magnet + "_panel", null, null, null, null,
+                TANK_SHARES, null), magnet);
+        String plate = "extreme_temperature_casing";
+        ModelFile floor = models().getExistingFile(modLoc("block/" + plate));
+        ModelFile floorFormed = connected("containment_floor_formed", plate + "_formed", plate + "_panel", null, null, null, null, NO_DETAILS, null);
+        getVariantBuilder(ModBlocks.CONTAINMENT_BASE.get()).forAllStates(state -> {
+            boolean formed = state.getValue(MultiblockCasingBlock.FORMED);
+            return ConfiguredModel.builder().modelFile(state.getValue(ContainmentBaseBlock.EDGE)
+                    ? formed ? edgeFormed : edge : formed ? floorFormed : floor).build();
+        });
+
+        String projector = "containment_projector";
+        ModelFile loose = models().cubeAll(projector, modLoc("block/" + projector));
+        ModelFile formed = withEnds(connected(projector + "_formed", magnet + "_formed", projector + "_panel", null, null, null, null, NO_DETAILS, null), magnet);
+        getVariantBuilder(ModBlocks.CONTAINMENT_PROJECTOR.get()).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose).build());
+
+        String cell = "containment_cell";
+        ModelFile idle = models().orientableWithBottom(cell, modLoc("block/" + magnet), modLoc("block/" + cell + "_front"),
+                modLoc("block/" + magnet + "_top"), modLoc("block/" + magnet + "_top"));
+        controller(ModBlocks.CONTAINMENT_CELL.get(), cell, idle, cell + "_front_formed", magnet, NO_DETAILS);
+        forceField();
+    }
+
+    private void forceField() {
+        ResourceLocation pane = modLoc("block/containment_field");
+        ResourceLocation line = modLoc("block/containment_field_edge");
+        Block field = ModBlocks.CONTAINMENT_FIELD.get();
+        MultiPartBlockStateBuilder builder = getMultipartBuilder(field);
+        List<Direction> sides = List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP);
+        for (Direction side : sides) {
+            builder.part().modelFile(pane("containment_field_" + side.getSerializedName(), pane, side, null)).addModel()
+                    .condition(PipeBlock.PROPERTY_BY_DIRECTION.get(side), true).end();
+            for (Direction other : sides) {
+                if (other.getAxis() != side.getAxis()) {
+                    builder.part().modelFile(pane("containment_field_" + side.getSerializedName() + "_" + other.getSerializedName(), line, side, other)).addModel()
+                            .condition(PipeBlock.PROPERTY_BY_DIRECTION.get(side), true).condition(PipeBlock.PROPERTY_BY_DIRECTION.get(other), true).end();
+                }
+            }
+        }
+    }
+
+    /**
+     * A pane on one side of a block, seen from both of its sides and lit by itself.
+     *
+     * @param towards the edge its picture's top is at, or null for a picture that lies any way
+     */
+    private ModelFile pane(String name, ResourceLocation texture, Direction side, @Nullable Direction towards) {
+        float out = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? FIELD_OUT : 16 - FIELD_OUT;
+        // The line lies a hair further out than the pane it is on.
+        float at = towards == null ? out : side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? out + 0.02F : out - 0.02F;
+        Direction.Axis axis = side.getAxis();
+        BlockModelBuilder model = models().getBuilder(name).renderType("translucent").ao(false)
+                .texture("pane", texture).texture("particle", texture);
+        var element = model.element()
+                .from(axis == Direction.Axis.X ? at : 0, axis == Direction.Axis.Y ? at : 0, axis == Direction.Axis.Z ? at : 0)
+                .to(axis == Direction.Axis.X ? at : 16, axis == Direction.Axis.Y ? at : 16, axis == Direction.Axis.Z ? at : 16)
+                .shade(false);
+        for (Direction face : new Direction[]{side, side.getOpposite()}) {
+            element.face(face).texture("#pane").emissivity(15, 15).rotation(towards == null ? ModelBuilder.FaceRotation.ZERO : turned(face, towards)).end();
+        }
+        element.end();
+        return model;
+    }
+
+    /** How a face's picture is turned so that its top is at that edge of the block. */
+    private static ModelBuilder.FaceRotation turned(Direction face, Direction towards) {
+        // The way the top, the right, the bottom and the left of a picture point on that face, as the game lays one.
+        Direction top = face.getAxis() != Direction.Axis.Y ? Direction.UP : face == Direction.UP ? Direction.NORTH : Direction.SOUTH;
+        Direction right = switch (face) {
+            case UP, DOWN -> Direction.EAST;
+            default -> face.getCounterClockWise();
+        };
+        if (towards == top) {
+            return ModelBuilder.FaceRotation.ZERO;
+        }
+        if (towards == right) {
+            return ModelBuilder.FaceRotation.CLOCKWISE_90;
+        }
+        return towards == top.getOpposite() ? ModelBuilder.FaceRotation.UPSIDE_DOWN : ModelBuilder.FaceRotation.COUNTERCLOCKWISE_90;
     }
 
     /** A controller that wears one wall's plate all round and its own front: {@code <name>_front}, and {@code _front_formed}. */

@@ -24,6 +24,11 @@ public abstract class MultiblockControllerBlock extends MachineBlock {
         registerDefaultState(getStateDefinition().any().setValue(FACING, Direction.NORTH).setValue(FORMED, false));
     }
 
+    /** What a redstone hatch in its walls may be set to: whatever this controller has something to say about. */
+    public boolean says(HatchSignal mode) {
+        return mode != HatchSignal.SIZE;
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);

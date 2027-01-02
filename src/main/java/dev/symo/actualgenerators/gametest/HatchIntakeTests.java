@@ -26,6 +26,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -33,6 +34,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -727,6 +730,39 @@ public final class HatchIntakeTests {
                 List.of(new Door(hatches.itemOut(), hatches.itemOut().north(), sink())),
                 held -> only(held, "the smallest particle_collider", item("lead_ingot")),
                 300);
+    }
+
+    /**
+     * Beside a drawer of Exotic Matter and dirt the hatch of a Containment Cell pulls the dirt alone: a hole eats anything but its own matter,
+     * and what nobody eats would stop the hatch for good.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300, batch = "cell_pulls")
+    public static void containmentCellPullsOnlyWhatItUses(GameTestHelper helper) {
+        HoleRigs.Place place = HoleRigs.Place.at(helper, -81_000, -81_600);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-cell-puller");
+        BlockPos at = place.middle().offset(1, -2, -2);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(ModItems.EXOTIC_MATTER.get()), new ItemStack(Items.DIRT));
+        double[] size = new double[1];
+        helper.startSequence()
+                .thenExecute(() -> HoleRigs.close(helper, place, 30, Direction.NORTH))
+                .thenExecuteAfter(HoleRigs.CLOSED, () -> {
+                    helper.assertTrue(HoleRigs.letIn(player, at, new ItemStack(ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).get())).consumesAction(),
+                            "the rig: a hatch goes in");
+                    ForeignInventories.install(helper, at.north().subtract(helper.absolutePos(BlockPos.ZERO)), drawer);
+                    ((HatchBlockEntity) level.getBlockEntity(at)).setAuto(true);
+                    size[0] = HoleRigs.cell(level, place, Direction.NORTH).mass().size();
+                })
+                .thenExecuteAfter(100, () -> {
+                    IItemHandler hatch = ((HatchBlockEntity) level.getBlockEntity(at)).items();
+                    for (int slot = 0; slot < hatch.getSlots(); slot++) {
+                        helper.assertFalse(hatch.getStackInSlot(slot).is(ModItems.EXOTIC_MATTER.get()), "it pulled Exotic Matter, which no hole eats");
+                    }
+                    double more = HoleRigs.cell(level, place, Direction.NORTH).mass().size() - size[0];
+                    helper.assertTrue(more > 1, "the dirt in the drawer makes the hole larger, but it grew by " + more);
+                    place.clear(level);
+                })
+                .thenSucceed();
     }
 
     // ------------------------------------------------------------------ the rig

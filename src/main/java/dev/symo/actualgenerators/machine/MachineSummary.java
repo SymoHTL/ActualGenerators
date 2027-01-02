@@ -3,9 +3,11 @@ package dev.symo.actualgenerators.machine;
 import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.hole.ContainmentCellBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.menu.ContainmentCellMenu;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
@@ -70,6 +72,9 @@ public final class MachineSummary {
     private static final String KEY_RING = "Ring";
     /** FE a vault has no room for without its ring. */
     private static final String KEY_SEALED = "Sealed";
+    /** The black hole in a Containment Cell in tenths of a per cent, and the signal for that. */
+    private static final String KEY_HOLE = "HoleSize";
+    private static final String KEY_HOLE_SIGNAL = "HoleSignal";
 
     /** What the bar behind a line shows; whoever draws it picks the colour by this. */
     public enum Bar {
@@ -138,6 +143,14 @@ public final class MachineSummary {
     }
 
     private static void tellOfTheBox(CompoundTag data, MultiblockControllerBlockEntity controller) {
+        if (controller instanceof ContainmentCellBlockEntity cell) {
+            // It is always the same box, and nobody builds it: what is in it is all there is to say.
+            if (cell.holdsOne()) {
+                data.putInt(KEY_HOLE, cell.holeTenths());
+                data.putInt(KEY_HOLE_SIGNAL, cell.signal());
+            }
+            return;
+        }
         // Whether the box stands is the first thing a player at a controller wants to know,
         // and the blockstate alone does not say how big it came out.
         data.putBoolean(KEY_FORMED, controller.isFormed());
@@ -202,6 +215,10 @@ public final class MachineSummary {
             if (why != null) {
                 lines.add(new Line(why));
             }
+        }
+        if (data.contains(KEY_HOLE)) {
+            lines.add(new Line(ContainmentCellMenu.sizeLine(data.getInt(KEY_HOLE))));
+            lines.add(new Line(ContainmentCellMenu.signalLine(data.getInt(KEY_HOLE_SIGNAL))));
         }
         if (data.contains(KEY_FORMED)) {
             lines.add(box(data));

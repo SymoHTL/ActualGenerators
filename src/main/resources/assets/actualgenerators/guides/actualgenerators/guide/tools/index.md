@@ -18,6 +18,7 @@ These tools help you build, mine and fight. Some of them use energy.
 | <ItemLink id="arc_cutter" /> | Powered axe and shears |
 | <ItemLink id="arc_caster" /> | Powered ranged weapon |
 | [Arc Suit](arc-suit.md) | Powered armor |
+| <ItemLink id="slingshot" /> | Shoots pebbles at a black hole |
 
 ## Installing a Flux Crystal
 

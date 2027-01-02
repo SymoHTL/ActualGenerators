@@ -5,6 +5,9 @@
 protocol 19
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
+enum hole.Catching$Came GOES_ON, DONE, REFUSED
+enum hole.CellShape$Part EDGE, FLOOR, PROJECTOR, FIELD, INSIDE
+enum hole.PebbleFlight$Goes ON, IN, PAST, CAUGHT
 enum item.gear.ArcCutterItem$Cut ONE_LOG, WHOLE_TREE
 enum item.gear.Gait WALK, SPRINT
 enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, STUN, FEED, CURE, UNDYING, REACH, HEAT, LEAP, HUSH
@@ -32,7 +35,7 @@ enum logistics.SignalSource SIGNAL, COMPARATOR, STOCK
 enum logistics.StandingPads$Why OUT_OF_REACH, SYSTEM_OFF, NO_POWER, NO_RECEIVER, NO_ROOM, NO_SENDER, PAUSED, REDSTONE, EMPTY, WAITING, UNSET, UNLOADED, UNCLEAR
 enum machine.AsPlayer$Break REFUSED, GONE, MINE
 enum machine.CardPart SIDES, REDSTONE, WORK, LEARNED, NETWORK, FILTER, UPGRADES
-enum machine.Halt NONE, REDSTONE, NOT_FORMED, NO_INPUT, NO_RECIPE, TOO_LITTLE, NO_ROOM, NO_POWER, BUFFER_FULL, NO_FUEL, NO_ITEM_INPUT_HATCH, NO_ITEM_OUTPUT_HATCH, NO_FLUID_INPUT_HATCH, NO_FLUID_OUTPUT_HATCH, NO_ENERGY_HATCH, NO_HEAT, TOO_COLD, NO_SPAWNER, NO_LIGHT, NO_WATER, NO_POCKET, POCKET_SPENT, NO_SKY, NO_IMPACT, NO_CRYSTAL, NO_ORE, NO_MUD, RING_TOO_SMALL, LOOKING, CLAIMED, NOTHING_TO_BREAK, NO_FREE_SPOT, NO_SOURCE, NOT_ENDLESS, NOTHING_RIPE, NO_TARGET, FILTERED, PVP_OFF, HATCH_TAKEN, CANNOT_STAND, PEACEFUL, FILTER_LEAVES_NOTHING, TOOL_WORN, INGREDIENT_MISSING, TOO_SLOW, TOO_FAST, NO_BLACK_HOLE
+enum machine.Halt NONE, REDSTONE, NOT_FORMED, NO_INPUT, NO_RECIPE, TOO_LITTLE, NO_ROOM, NO_POWER, BUFFER_FULL, NO_FUEL, NO_ITEM_INPUT_HATCH, NO_ITEM_OUTPUT_HATCH, NO_FLUID_INPUT_HATCH, NO_FLUID_OUTPUT_HATCH, NO_ENERGY_HATCH, NO_HEAT, TOO_COLD, NO_SPAWNER, NO_LIGHT, NO_WATER, NO_POCKET, POCKET_SPENT, NO_SKY, NO_IMPACT, NO_CRYSTAL, NO_ORE, NO_MUD, RING_TOO_SMALL, LOOKING, CLAIMED, NOTHING_TO_BREAK, NO_FREE_SPOT, NO_SOURCE, NOT_ENDLESS, NOTHING_RIPE, NO_TARGET, FILTERED, PVP_OFF, HATCH_TAKEN, CANNOT_STAND, PEACEFUL, FILTER_LEAVES_NOTHING, TOOL_WORN, INGREDIENT_MISSING, TOO_SLOW, TOO_FAST, NO_BLACK_HOLE, NO_HOLE, TOO_LARGE
 enum machine.IoMode DISABLED, INPUT, OUTPUT, BOTH, NONE
 enum machine.MachineSummary$Bar NONE, PROGRESS, RAMP, SPEED
 enum machine.MachineTier NONE, IRON, GOLD, DIAMOND, NETHERITE, ULTIMATE
@@ -43,7 +46,7 @@ enum machine.UpgradeType ENERGY, SPEED, OVERCLOCK, STACK
 enum machine.multiblock.CoilPiece NONE, PLAIN, RING_X, RING_Z, CORNER_NE, CORNER_SE, CORNER_SW, CORNER_NW
 enum machine.multiblock.HatchDirection INPUT, OUTPUT
 enum machine.multiblock.HatchKind ITEM, ENERGY, REDSTONE, FLUID
-enum machine.multiblock.HatchSignal CONTROL, FORMED, WORKING, ENERGY, ITEMS, EFFICIENCY
+enum machine.multiblock.HatchSignal CONTROL, FORMED, WORKING, ENERGY, ITEMS, EFFICIENCY, SIZE
 enum machine.multiblock.MultiblockControllerBlockEntity$Extent WIDTH, HEIGHT, DEPTH
 enum machine.multiblock.MultiblockControllerBlockEntity$Requirement SHELL, SPECIAL, INTERIOR, FREE
 enum machine.multiblock.MultiblockControllerBlockEntity$Walk BUILD, REBUILD, PLAN
@@ -61,6 +64,7 @@ enum menu.PadWindowText$Tone TEXT, MUTED, LIGHT, SOFT, BAD, ALERT, NAME, FADED, 
 enum menu.StatisticsMenu$Page ITEMS, FLUIDS, ENERGY, CHEMICALS, PADS, STORED
 enum menu.WhatFits NUMBER, PRIORITY, TICKS, PERCENT, SLOTS, MOD, TAG, NAME
 enum menu.WindowAnswer NONE, EXPORTED, IMPORTED, IMPORT_BAD, TOO_BIG, LOCKED, LABELS_FULL, FILTER_BUSY, TOO_MANY_EMPTY, CLAIMED, LABEL_GONE, CHARGE_NEEDS_THEM, NOT_YOURS, HEIR_FULL, NO_SUCH_PLAYER, PLAYERS_FULL, SLOT_BUSY
+enum network.HoleEventPayload$Kind BORN, BROKE_OUT, FELL_IN, FADED
 enum processing.BeamNews$What NOTHING, INSERTION, COLLISION
 enum processing.BlastMode ALLOYS, SMELTING
 enum processing.ChemicalPlantBlockEntity$Note NONE, SHAKEN, DRILLING_DOWN, SHARED, BEAM_TOO_SLOW, BLACK_HOLE
@@ -125,6 +129,9 @@ record network.ClipboardPayload text: java.lang.String
 record network.CreateNetworkPayload containerId: int, name: java.lang.String
 record network.DeletePadLabelPayload containerId: int, label: java.lang.String
 record network.DepotListPayload containerId: int, rows: java.util.List<menu.DepotMenu$Row>
+record network.EatenBlocksPayload hole: int, blocks: java.util.List<network.EatenBlocksPayload$Eaten>
+record network.EatenBlocksPayload$Eaten pos: net.minecraft.core.BlockPos, state: net.minecraft.world.level.block.state.BlockState
+record network.HoleEventPayload at: org.joml.Vector3f, kind: network.HoleEventPayload$Kind
 record network.ImportPadConfigPayload containerId: int, text: java.lang.String
 record network.InventoryNewsPayload taken: network.InventoryNewsPayload$Told, back: network.InventoryNewsPayload$Told, fell: int
 record network.InventoryNewsPayload$Kind item: net.minecraft.world.item.Item, name: java.lang.String, count: int

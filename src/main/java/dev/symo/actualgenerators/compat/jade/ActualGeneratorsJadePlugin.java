@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.compat.jade;
 
+import dev.symo.actualgenerators.hole.BlackHoleEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
@@ -44,6 +45,7 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(MachineStatusProvider.INSTANCE, MachineBlock.class);
         registration.registerBlockComponent(HatchStatusProvider.INSTANCE, HatchBlock.class);
         registration.registerBlockComponent(LogicPadStatusProvider.INSTANCE, LogicPadBlock.class);
+        registration.registerEntityComponent(BlackHoleProvider.INSTANCE, BlackHoleEntity.class);
         registration.registerEnergyStorageClient(MachineEnergyView.INSTANCE);
         registration.registerFluidStorageClient(TankFluidView.INSTANCE);
         // The upper half of a machine two blocks tall has nothing to say of its own.

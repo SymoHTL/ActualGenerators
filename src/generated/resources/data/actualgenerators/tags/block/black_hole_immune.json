@@ -1,0 +1,13 @@
+{
+  "values": [
+    "#minecraft:wither_immune",
+    {
+      "id": "#lootr:containers",
+      "required": false
+    },
+    {
+      "id": "#minecolonies:indestructible",
+      "required": false
+    }
+  ]
+}

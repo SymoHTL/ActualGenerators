@@ -406,7 +406,7 @@ public final class ConnectedTextureTests {
     public static void everyHatchWearsThePlateOfEveryWallItGoesInto(GameTestHelper helper) {
         Looks looks = new Looks();
         Set<Block> walls = new HashSet<>();
-        for (MultiblockPlan plan : MultiblockPlan.all()) {
+        for (MultiblockPlan plan : MultiblockPlan.standing()) {
             walls.add(MultiblockRigs.shellOf(plan.block()));
         }
         List<Block> hatches = new ArrayList<>();

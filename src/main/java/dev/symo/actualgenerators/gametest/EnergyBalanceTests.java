@@ -24,6 +24,7 @@ import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.hole.ContainmentCellBlockEntity;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.EnergyTier;
@@ -894,6 +895,32 @@ public final class EnergyBalanceTests {
             }
         }
         helper.succeed();
+    }
+
+    /** The Containment Cell: what it takes a tick to hold a hole, whatever that one's size, and how long what it comes with lasts. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "cell_rate")
+    public static void containmentCellRate(GameTestHelper helper) {
+        HoleRigs.Place place = HoleRigs.Place.at(helper, -81_000, -82_000);
+        HoleRigs.close(helper, place, 30, Direction.NORTH);
+        long[] before = new long[1];
+        GameTestSequence sequence = helper.startSequence().thenExecuteAfter(HoleRigs.CLOSED, () -> {
+        });
+        for (int size : new int[] {30, 80}) {
+            sequence.thenExecute(() -> {
+                        ContainmentCellBlockEntity cell = HoleRigs.cell(helper.getLevel(), place, Direction.NORTH);
+                        cell.mass().resize(size);
+                        before[0] = cell.energyStorage().stored();
+                    })
+                    .thenExecuteAfter(40, () -> {
+                        ContainmentCellBlockEntity cell = HoleRigs.cell(helper.getLevel(), place, Direction.NORTH);
+                        long perTick = (before[0] - cell.energyStorage().stored()) / 40;
+                        note("containment_cell", size == 30 ? "bare" : "max", String.format(Locale.ROOT,
+                                "a hole of %d %%: takes %,d FE/t, holds %,d FE, %,d ticks with no cable", size, perTick, cell.energyStorage().capacity(),
+                                cell.energyStorage().capacity() / Math.max(1, perTick)));
+                        helper.assertValueEqual(perTick, ServerConfig.CELL_ENERGY_PER_TICK.get(), "FE a tick for a hole of " + size + " %");
+                    });
+        }
+        sequence.thenExecute(() -> place.clear(helper.getLevel())).thenSucceed();
     }
 
     /** The Stratum Tank and the Depot take no power: their number is what a block of room is worth, more in a larger one. */

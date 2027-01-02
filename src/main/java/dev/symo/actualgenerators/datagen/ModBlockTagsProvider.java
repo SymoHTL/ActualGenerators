@@ -59,6 +59,13 @@ public class ModBlockTagsProvider extends BlockTagsProvider {
         // not be moved. Packs add their own.
         tag(ModTags.Blocks.BLOCK_SHIFTER_REFUSED).addTag(Tags.Blocks.RELOCATION_NOT_SUPPORTED).add(ModBlocks.ARC_PYLON.get());
 
+        // What a black hole does not eat and no Containment Cell closes over, beside what nobody can break: a wither's list is where
+        // mods put their reinforced blocks, graves and dungeon walls. The two others say the same of their own blocks in tags of
+        // their own. Packs add their own.
+        tag(ModTags.Blocks.BLACK_HOLE_IMMUNE).addTag(BlockTags.WITHER_IMMUNE)
+                .addOptionalTag(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("lootr", "containers"))
+                .addOptionalTag(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecolonies", "indestructible"));
+
         // What a Harvester cuts beside crops, bushes, vines, melons and trees, which it knows by
         // what they are. Packs add their own.
         tag(ModTags.Blocks.HARVESTED_AT_FULL_AGE).add(Blocks.NETHER_WART, Blocks.COCOA);
