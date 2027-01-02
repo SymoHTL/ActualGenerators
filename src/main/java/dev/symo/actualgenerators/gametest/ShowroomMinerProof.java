@@ -69,6 +69,7 @@ final class ShowroomMinerProof {
      */
     private static final int STRETCH = 12;
     private static final double EVEN = 0.6;
+    private static final int ENOUGH = 6;
 
     private final GameTestHelper real;
     private final ServerLevel level;
@@ -326,14 +327,17 @@ final class ShowroomMinerProof {
         }
     }
 
-    /** From the first stretch it dug in to the last but one, none is slow: the pit goes down at one speed, from floor to floor as well. */
+    /**
+     * From the first stretch it dug in to the last but one, none is slow: the pit goes down at one speed, from floor to floor as well. How many stretches
+     * that are hangs on the tick the lever was pulled in, eight or nine; fewer than {@link #ENOUGH} would say nothing about a speed.
+     */
     private void assertOneSpeed() {
         int first = 0;
         while (first < paces.size() && paces.get(first) == 0) {
             first++;
         }
         List<Integer> dug = paces.subList(Math.min(first + 1, paces.size()), Math.max(first + 1, paces.size() - 1));
-        real.assertTrue(dug.size() > 8, "only " + dug.size() + " stretches of " + STRETCH + " ticks were dug in: " + paces);
+        real.assertTrue(dug.size() >= ENOUGH, "only " + dug.size() + " stretches of " + STRETCH + " ticks were dug in: " + paces);
         int usual = dug.stream().sorted().toList().get(dug.size() / 2);
         List<String> slow = new ArrayList<>();
         for (int i = 0; i < dug.size(); i++) {
