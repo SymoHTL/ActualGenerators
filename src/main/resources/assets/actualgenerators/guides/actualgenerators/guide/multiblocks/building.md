@@ -22,7 +22,7 @@ Every multiblock has a controller. It shows you a preview of the structure and c
 5. Place the blocks by hand, or click the **Build** tab to place them from your inventory.
 6. Replace some of the casings with [hatches](hatches.md).
 
-![The Build tab with the list of missing blocks](../pictures/build-tab.png)
+![The Build tab and its list of missing blocks](../pictures/build-tab.png)
 
 The machine is ready as soon as the last block is placed.
 

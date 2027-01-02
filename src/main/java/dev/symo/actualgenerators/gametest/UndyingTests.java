@@ -98,7 +98,10 @@ public final class UndyingTests {
         helper.assertValueEqual(player.getHealth(), 8.0F, "health after " + after);
     }
 
-    /** Everything that hurts, so much of it that nobody lives, and endless amounts too. What goes past a Totem kills: the void and /kill. */
+    /**
+     * Everything that hurts, so much of it that nobody lives, and endless amounts too. What goes past a Totem kills: the void and /kill.
+     * Lightning does nothing to whoever wears the suit, so there is no death to be saved from and nothing is paid.
+     */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void whateverWouldKillLeavesFourHearts(GameTestHelper helper) {
         List<Holder.Reference<DamageType>> types = helper.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).holders()
@@ -107,6 +110,7 @@ public final class UndyingTests {
         ServerPlayer player = wearer(helper);
         ItemStack crystal = full(LEAD);
         int kills = 0;
+        int bolts = 0;
         for (Holder.Reference<DamageType> type : types) {
             for (float amount : new float[] {200, 1.0E9F, Float.MAX_VALUE, Float.POSITIVE_INFINITY}) {
                 String what = amount + " of " + type.key().location();
@@ -121,6 +125,11 @@ public final class UndyingTests {
                     kills++;
                     helper.assertTrue(player.isDeadOrDying(), what + " kills whatever one wears");
                     player = wearer(helper);
+                } else if (source.is(DamageTypeTags.IS_LIGHTNING)) {
+                    bolts++;
+                    helper.assertValueEqual(player.getHealth(), 20.0F, "health after " + what);
+                    helper.assertValueEqual(charge(player), fe(1_000_000), "FE left in the crystal after " + what);
+                    helper.assertValueEqual(rests(helper, player), 0, "ticks it rests after " + what);
                 } else {
                     standsAgain(helper, player, what);
                     helper.assertValueEqual(charge(player), fe(1_000_000 - PRICE), "FE left in the crystal after " + what);
@@ -129,6 +138,7 @@ public final class UndyingTests {
             }
         }
         helper.assertValueEqual(kills, 8, "the rig: blows of the void and of /kill");
+        helper.assertTrue(bolts >= 4, "the rig: " + bolts + " strikes of lightning");
         helper.succeed();
     }
 

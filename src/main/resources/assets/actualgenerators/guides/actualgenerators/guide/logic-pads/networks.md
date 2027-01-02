@@ -49,7 +49,7 @@ Upgrades in an Energy Injector on the network extend the reach. Each Link Range 
 | <Number of="logic_pads.maxRangeUpgrades" /> Link Range Upgrades | The whole dimension |
 | 1 Unbound Link Card | All dimensions |
 
-If a network has several Energy Injectors, only the one with the longest reach counts. Pads and Energy Injectors only
+If a network has several Energy Injectors, only the longest reach among them counts. Pads and Energy Injectors only
 work while their chunks are loaded.
 
 ## Crafting

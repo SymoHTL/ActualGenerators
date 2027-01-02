@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -663,8 +664,8 @@ public final class ConnectedTextureTests {
                 CompoundTag scene = structure(file);
                 ListTag extent = scene.getList("size", Tag.TAG_INT);
                 MultiblockPlan same = plan.sizes().stream().filter(size -> {
-                    Structure box = size.box();
-                    return box.sizeX() == extent.getInt(0) && box.sizeY() == extent.getInt(1) && box.sizeZ() == extent.getInt(2);
+                    BoundingBox stands = whatStands(size);
+                    return stands.getXSpan() == extent.getInt(0) && stands.getYSpan() == extent.getInt(1) && stands.getZSpan() == extent.getInt(2);
                 }).findFirst().orElse(null);
                 if (same == null) {
                     wrong.add(file + " is " + extent + ", which no size of it is");
@@ -680,10 +681,11 @@ public final class ConnectedTextureTests {
                             NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), palette.getCompound(block.getInt("state"))));
                 }
                 Structure box = same.box();
+                BoundingBox stands = whatStands(same);
                 Block wall = MultiblockRigs.shellOf(plan.block());
-                for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                for (BlockPos pos : BlockPos.betweenClosed(stands.minX(), stands.minY(), stands.minZ(), stands.maxX(), stands.maxY(), stands.maxZ())) {
                     BlockState laid = same.stateAt(box, pos);
-                    BlockState drawn = shown.get(pos.subtract(box.min()));
+                    BlockState drawn = shown.get(pos.offset(-stands.minX(), -stands.minY(), -stands.minZ()));
                     if (Objects.equals(laid, drawn) || laid == null && (drawn.isAir() || drawn.getBlock() instanceof LiquidBlock)) {
                         continue;
                     }
@@ -703,6 +705,14 @@ public final class ConnectedTextureTests {
                 + String.join("; ", new ArrayList<>(wrong).subList(0, Math.min(wrong.size(), 6))));
         helper.assertTrue(scenes >= 22, "scenes looked at: " + scenes);
         helper.succeed();
+    }
+
+    /** The smallest box round the blocks Build lays. An array is kept in a square its deck does not fill. */
+    private static BoundingBox whatStands(MultiblockPlan plan) {
+        Structure box = plan.box();
+        List<BlockPos> laid = BlockPos.betweenClosedStream(box.min(), box.max()).filter(pos -> plan.stateAt(box, pos) != null)
+                .map(BlockPos::immutable).toList();
+        return BoundingBox.encapsulatingPositions(laid).orElseThrow();
     }
 
     private static CompoundTag structure(String name) {
