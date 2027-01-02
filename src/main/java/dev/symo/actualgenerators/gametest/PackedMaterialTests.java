@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -46,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import static dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.MAX_STOP;
 import static dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity.MIN_STOP;
@@ -96,7 +98,8 @@ public final class PackedMaterialTests {
 
     /**
      * Nobody gets a diamond for nothing: whatever is crafted of or into one of the packed things, of whatever is cheapest in each of its
-     * slots, there is as much in what comes out as in what went in at the most.
+     * slots, there is as much in what comes out as in what went in at the most. A recipe of another mod is looked at when it takes or
+     * makes a thing of ours; what it makes of diamonds alone is its own affair.
      */
     @GameTest(template = EMPTY)
     public static void noRecipeGivesMoreOfThemThanWentIn(GameTestHelper helper) {
@@ -105,7 +108,7 @@ public final class PackedMaterialTests {
             for (RecipeHolder<CraftingRecipe> holder : helper.getLevel().getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
                 ItemStack result = holder.value().getResultItem(helper.getLevel().registryAccess());
                 long out = worth(chain, result) * result.getCount();
-                if (out == 0) {
+                if (out == 0 || !isOurAffair(holder, result)) {
                     continue;
                 }
                 long in = holder.value().getIngredients().stream().filter(ingredient -> !ingredient.isEmpty())
@@ -116,6 +119,12 @@ public final class PackedMaterialTests {
         }
         helper.assertTrue(counted >= 2 * (4 + 2 + 2), "recipes counted: " + counted);
         helper.succeed();
+    }
+
+    private static boolean isOurAffair(RecipeHolder<CraftingRecipe> holder, ItemStack result) {
+        return holder.id().getNamespace().equals(ActualGenerators.MODID)
+                || Stream.concat(Stream.of(result), holder.value().getIngredients().stream().flatMap(ingredient -> Arrays.stream(ingredient.getItems())))
+                .anyMatch(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(ActualGenerators.MODID));
     }
 
     /** How many of the first of a chain are in one of this. */

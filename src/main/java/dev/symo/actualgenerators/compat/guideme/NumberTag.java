@@ -7,6 +7,7 @@ import guideme.compiler.PageCompiler;
 import guideme.compiler.tags.FlowTagCompiler;
 import guideme.document.flow.LytFlowParent;
 import guideme.libs.mdast.mdx.model.MdxJsxElementFields;
+import net.minecraft.client.resources.language.I18n;
 
 import java.util.Set;
 
@@ -40,6 +41,7 @@ final class NumberTag extends FlowTagCompiler {
             return ConfigSum.written(from, unit);
         }
         double to = ConfigSum.of(last);
-        return from == to ? ConfigSum.written(to, unit) : ConfigSum.written(from, "") + " to " + ConfigSum.written(to, unit);
+        return from == to ? ConfigSum.written(to, unit)
+                : I18n.get("guide.actualgenerators.range", ConfigSum.written(from, ""), ConfigSum.written(to, unit));
     }
 }
