@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -11,6 +13,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.WorldFilter;
 import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModTags;
@@ -37,6 +40,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CaveVines;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -52,6 +56,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +70,9 @@ import java.util.TreeMap;
  * vine keep standing without their berries, a melon goes and its stem stays, and of a sugar cane
  * only the lowest block does. A tree comes down whole, leaves too, and saplings stand where the
  * ones it grew from stood: those the machine saw, or as many as its feet say, one or a dark oak's four.
+ *
+ * <p>An entry of the Filter in it means a plant where it fits the plant, its seed or anything it drops, and a tree where it fits
+ * its logs, its leaves or its sapling. A tree that was begun is finished, whatever lies in the slot by then.
  */
 public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private static final List<String> MODES = List.of("harvest");
@@ -82,6 +90,8 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private static final int MOST_LEFT_ALONE = 1024;
     /** So many saplings are remembered, by where they stand; the first ones are forgotten for more. */
     private static final int MOST_PLANTED = 1024;
+    /** What a plant gives is rolled so often before its Filter is asked: what it gives one time in twenty is among it. */
+    private static final int ROLLS = 64;
 
     /** What the tree being felled grows from, kept because its leaves are gone before its last log is. */
     private @Nullable ResourceLocation sapling;
@@ -103,6 +113,18 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     /** Logs that are no tree, and ripe plants that gave nothing. */
     @NotSaved("looked at again after a load")
     private final LeftAlone leftAlone = new LeftAlone();
+    /** Feet of trees that its Filter turns down: such a tree is followed once. */
+    @NotSaved("looked at again after a load")
+    private @Nullable LeftAlone sparedTrees;
+    /** What those trees grow from: such a sapling is nothing to wait for. */
+    @NotSaved("looked at again after a load")
+    private Set<Block> sparedSaplings = Set.of();
+    /** Whether the last pass saw something that is on its way and that its Filter lets it have: then it waits for that. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean sawGrowing;
+    /** The same of the pass under way alone. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean sawGrowingNow;
     @NotSaved("this tick's share of logs followed")
     private int logsFollowed;
     @NotSaved("this tick's share of logs followed")
@@ -202,19 +224,123 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     protected @Nullable BlockPos target(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isRipe(state)) {
             remember(pos, state.getBlock());
+            if (!sparedSaplings.contains(state.getBlock())) {
+                grows();
+            }
             return null;
         }
-        if (state.getBlock() instanceof AttachedStemBlock) {
-            BlockPos fruit = pos.relative(state.getValue(AttachedStemBlock.FACING));
-            return box().isInside(fruit) && LiveChunks.isThereAround(level, fruit) && holdsItsFruit(level, pos, state, fruit) ? pos : null;
-        }
-        if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
-            return secondOf(level, pos, state.getBlock());
-        }
-        if (state.is(BlockTags.LOGS)) {
+        if (state.is(BlockTags.LOGS) && !state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
             return treeOf(level, pos, state);
         }
-        return leftAlone.has(level.getGameTime(), pos.asLong()) ? null : pos;
+        BlockPos ripe = pos;
+        if (state.getBlock() instanceof AttachedStemBlock) {
+            BlockPos fruit = pos.relative(state.getValue(AttachedStemBlock.FACING));
+            if (!box().isInside(fruit) || !LiveChunks.isThereAround(level, fruit) || !holdsItsFruit(level, pos, state, fruit)) {
+                return null;
+            }
+        } else if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
+            ripe = secondOf(level, pos, state.getBlock());
+        } else if (leftAlone.has(level.getGameTime(), pos.asLong())) {
+            return null;
+        }
+        if (!letsPlant(level, pos, state)) {
+            if (ripe != null) {
+                turnDown();
+            }
+            return null;
+        }
+        if (ripe == null) {
+            grows();
+        }
+        return ripe;
+    }
+
+    // ------------------------------------------------------------------ what its Filter says
+
+    /** A tree as its Filter is asked about it; any other plant goes by its block. */
+    private record Wood(Block log, @Nullable Block leaf) {
+    }
+
+    /** Whether its Filter lets it have a plant that is ripe, as it stands there. */
+    private boolean letsPlant(ServerLevel level, BlockPos pos, BlockState ripe) {
+        WorldFilter filter = worldFilter();
+        Boolean known = filter.about(ripe.getBlock(), PadAction.IN);
+        return known != null ? known : filter.ask(ripe.getBlock(), PadAction.IN, plantOf(level, pos, ripe));
+    }
+
+    /** The plant, its seed and what it gives; the fruit too of a stem that has one. */
+    private WorldThing plantOf(ServerLevel level, BlockPos pos, BlockState ripe) {
+        WorldThing plant = WorldThing.ofBlock(ripe.getBlock(), WorldThing.itemOf(level, pos, ripe));
+        BlockState gives = ripe;
+        if (ripe.getBlock() instanceof AttachedStemBlock) {
+            gives = level.getBlockState(pos.relative(ripe.getValue(AttachedStemBlock.FACING)));
+            plant.andBlock(gives.getBlock());
+        }
+        FakePlayer placer = standIn(level);
+        ItemStack hoe = new ItemStack(Items.IRON_HOE);
+        for (int roll = 0; roll < ROLLS; roll++) {
+            plant.andItems(Block.getDrops(gives, level, pos, null, placer, hoe));
+        }
+        return plant;
+    }
+
+    private boolean letsTree(ServerLevel level, TreeFeller.Tree tree) {
+        BlockPos foot = tree.feet().getFirst();
+        BlockState log = level.getBlockState(foot);
+        WorldFilter filter = worldFilter();
+        Wood wood = new Wood(log.getBlock(), tree.leaf());
+        Boolean known = filter.about(wood, PadAction.IN);
+        return known != null ? known : filter.ask(wood, PadAction.IN, WorldThing.ofBlock(log.getBlock(), WorldThing.itemOf(level, foot, log))
+                .andBlock(tree.leaf()).andBlock(saplingOf(tree)));
+    }
+
+    /** What a tree grew from: the kind seen at its foot, or the one its leaves say. */
+    private @Nullable Block saplingOf(TreeFeller.Tree tree) {
+        Block seen = blockOf(planted.get(tree.feet().getFirst()));
+        return seen != null ? seen : TreeFeller.saplingOf(tree.leaf());
+    }
+
+    private void grows() {
+        sawGrowing = true;
+        sawGrowingNow = true;
+    }
+
+    /** Only with a Filter in it, and until the first that says enough: without one nothing is ever turned down. */
+    @Override
+    protected boolean tells(BlockState state) {
+        return !sawGrowingNow && (state.getBlock() instanceof StemBlock || grownUp(state) != null);
+    }
+
+    @Override
+    protected void seen(ServerLevel level, BlockState state) {
+        BlockState ripe = grownUp(state);
+        // What a stem will bear it does not say before it does.
+        if (ripe == null || letsPlant(level, worldPosition, ripe)) {
+            grows();
+        }
+    }
+
+    /** What a young plant is once it is ripe; null for anything else. */
+    private static @Nullable BlockState grownUp(BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof CropBlock crop) {
+            return crop.isMaxAge(state) ? null : crop.getStateForAge(crop.getMaxAge());
+        }
+        if (block instanceof SweetBerryBushBlock) {
+            return state.setValue(SweetBerryBushBlock.AGE, SweetBerryBushBlock.MAX_AGE);
+        }
+        if (block instanceof CaveVines) {
+            return state.setValue(BlockStateProperties.BERRIES, true);
+        }
+        IntegerProperty age = state.is(ModTags.Blocks.HARVESTED_AT_FULL_AGE) ? ageOf(state) : null;
+        return age == null ? null : state.setValue(age, age.getPossibleValues().stream().max(Integer::compare).orElse(0));
+    }
+
+    /** A pass found nothing: what it saw is what the machine waits for. */
+    @Override
+    protected boolean lookFurther(ServerLevel level, int budget) {
+        sawGrowing = sawGrowingNow;
+        return false;
     }
 
     /**
@@ -243,6 +369,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (!TreeFeller.isFoot(level, pos, state) || leftAlone.has(level.getGameTime(), pos.asLong())) {
             return null;
         }
+        if (sparedTrees != null && sparedTrees.has(level.getGameTime(), pos.asLong())) {
+            turnDown();
+            return null;
+        }
         if (logsFollowed(level) >= LOGS_A_TICK) {
             lookAgainSoon();
             return null;
@@ -250,9 +380,22 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         TreeFeller.Tree tree = TreeFeller.treeAt(level, pos, mostLogs());
         logsFollowed += tree.touching().size();
         if (tree.isGrown()) {
-            return tree.feet().getFirst();
+            if (letsTree(level, tree)) {
+                return tree.feet().getFirst();
+            }
+            if (sparedTrees == null) {
+                sparedTrees = new LeftAlone();
+                sparedSaplings = new HashSet<>();
+            }
+            tree.feet().forEach(foot -> leaveAlone(sparedTrees, level, foot));
+            Block grewFrom = saplingOf(tree);
+            if (grewFrom != null) {
+                sparedSaplings.add(grewFrom);
+            }
+            turnDown();
+            return null;
         }
-        leaveAlone(level, pos);
+        leaveAlone(leftAlone, level, pos);
         // Wood that was followed to its end is no tree from any of its feet, and is not followed from each.
         boolean whole = tree.touching().size() < mostLogs();
         for (BlockPos log : whole ? tree.touching() : tree.feet()) {
@@ -263,11 +406,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return null;
     }
 
-    private void leaveAlone(ServerLevel level, BlockPos pos) {
-        if (leftAlone.size() > MOST_LEFT_ALONE) {
-            leftAlone.forgetOld(level.getGameTime());
+    private static void leaveAlone(LeftAlone these, ServerLevel level, BlockPos pos) {
+        if (these.size() > MOST_LEFT_ALONE) {
+            these.forgetOld(level.getGameTime());
         }
-        leftAlone.add(level.getGameTime(), pos.asLong());
+        these.add(level.getGameTime(), pos.asLong());
     }
 
     /** How many logs it followed from one to the next this tick, to find out whether they are a tree. */
@@ -290,7 +433,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     protected Halt nothingToDo() {
-        return Halt.NOTHING_RIPE;
+        return hasTurnedDown() && !sawGrowing ? Halt.FILTER_LEAVES_NOTHING : Halt.NOTHING_RIPE;
     }
 
     /** The tree it is at comes down whole, whatever its area is now: half of one would never go. */
@@ -298,6 +441,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     protected void startOver() {
         super.startOver();
         leftAlone.clear();
+        sparedTrees = null;
+        sparedSaplings = Set.of();
+        sawGrowing = false;
         if (fellingFrom != null) {
             again(fellingFrom);
         }
@@ -309,6 +455,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
      */
     @Override
     protected void passBegins(ServerLevel level) {
+        sawGrowingNow = worldFilter().isBlank();
         if (fellingFrom == null || !LiveChunks.isThere(level, fellingFrom)) {
             return;
         }
@@ -351,7 +498,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             if (!LiveChunks.isThereAround(level, fruit) || !holdsItsFruit(level, pos, state, fruit)) {
                 return Outcome.GONE;
             }
-            return take(level, fruit, level.getBlockState(fruit), Blocks.AIR.defaultBlockState(), false);
+            return !letsPlant(level, pos, state) ? Outcome.GONE
+                    : take(level, fruit, level.getBlockState(fruit), Blocks.AIR.defaultBlockState(), false);
+        }
+        if (!letsPlant(level, pos, state)) {
+            return Outcome.GONE;
         }
         if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
             return cutColumn(level, pos, block);
@@ -403,7 +554,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (after.is(state.getBlock())) {
             if (harvest.isEmpty()) {
                 // A plant that gives its fruit only to a hand: to set it back would be to throw the fruit away.
-                leaveAlone(level, pos);
+                leaveAlone(leftAlone, level, pos);
                 return Outcome.GONE;
             }
             if (berries) {
@@ -467,7 +618,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (!foot.equals(fellingFrom)) {
             stopFelling();
             TreeFeller.Tree tree = TreeFeller.treeAt(level, foot, mostLogs());
-            if (!tree.isGrown()) {
+            if (!tree.isGrown() || !letsTree(level, tree)) {
                 return Outcome.GONE;
             }
             List<BlockPos> roots = TreeFeller.rootsOf(level, tree, mostLogs());

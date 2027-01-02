@@ -114,8 +114,19 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         return 1;
     }
 
-    /** The area or the mode is another one: everything it had found or begun was for the old one. */
+    /** The area, the mode or the Filter is another one: everything it had found or begun was for the old one. */
     protected abstract void startOver();
+
+    @Override
+    protected boolean takesAFilter() {
+        return true;
+    }
+
+    @Override
+    protected void filterChanged() {
+        startOver();
+        super.filterChanged();
+    }
 
     // ------------------------------------------------------------------ how much of it in one tick
 

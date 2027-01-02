@@ -64,9 +64,14 @@ holes. If the slot is empty, the holes stay open. Drain also removes the water f
 The tank holds one fluid at a time. The fluid can leave the Pump on every side. Stack and Tier Upgrades increase
 the size of the tank.
 
+## Filter
+
+A [Filter](index.md) controls which fluids the Pump collects. Add the fluid or a bucket of it. **Drain** also removes the
+water from waterlogged blocks only if the Filter allows water.
+
 ## Troubleshooting
 
-<Status ids="no_power, not_endless, no_source, no_room, cannot_stand, claimed" />
+<Status ids="no_power, not_endless, no_source, no_room, cannot_stand, filter_leaves_nothing, claimed" />
 
 ## Crafting
 

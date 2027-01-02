@@ -21,6 +21,8 @@ public final class Layers {
     public static final float LIGHT = 250.0F;
     /** What the game lifts a window's slots by: the item in one stands at 250, its number at 300. */
     public static final float SLOT = 100.0F;
+    /** What lies on the item in a slot and is drawn after all of the slots. */
+    public static final float ON_SLOT = SLOT + ON_ITEM;
     /**
      * What lies over a window, slots and all, and under the tooltips at 400: a popover, a list. Over every shadowed word
      * too: a shadow puts its text 0.03 above the ground it sits on, which is how the ramp's percentage once showed

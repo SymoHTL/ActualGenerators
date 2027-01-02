@@ -126,6 +126,16 @@ final class Chrome {
         graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
     }
 
+    /** The pencil on an item that a click there opens: over the item, on a dark ground that lights under the mouse. */
+    static void pencil(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int mouseX, int mouseY) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, Layers.ON_SLOT);
+        Paint.fill(graphics, left + box.x(), top + box.y(), box.width(), box.height(), WindowColours.PANEL);
+        glyph(graphics, Icons.PENCIL, left + box.x() + 1, top + box.y() + 1,
+                isOver(mouseX, mouseY, left, top, box) ? WindowColours.INK_LIGHT : WindowColours.INK_ASIDE);
+        graphics.pose().popPose();
+    }
+
     /** An item at half its size, eight pixels of the window. */
     static void small(GuiGraphics graphics, ItemStack stack, int x, int y) {
         graphics.pose().pushPose();

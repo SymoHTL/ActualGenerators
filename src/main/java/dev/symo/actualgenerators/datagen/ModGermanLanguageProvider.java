@@ -204,6 +204,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.everything", "Alles: auch zahme, benannte und junge Kreaturen und jeden Spieler");
         add("gui.actualgenerators.area.mode.players", "Nur Spieler, dich eingeschlossen");
         add("gui.actualgenerators.block_shifter.book", "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab. Mit einem Ultimativen Stufen-Upgrade nutzt es sich nie ab.");
+        add("gui.actualgenerators.block_shifter.tool", "Beliebiges Werkzeug: baut die Blöcke ab, für die es gemacht ist, und nutzt sich ab wie in deiner Hand. Andere Blöcke werden ohne es abgebaut.");
         add("gui.actualgenerators.block_shifter.blocks", "Blöcke zum Setzen");
         add("gui.actualgenerators.block_shifter.learning", "Der erste seiner Art dauert länger");
         add("gui.actualgenerators.block_shifter.batch", "%s Blöcke auf einmal");
@@ -434,6 +435,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.cannot_stand", "Block hält dort nicht");
         add("gui.actualgenerators.halt.peaceful", "Friedlich: kein Spawn");
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
+        add("gui.actualgenerators.halt.filter_leaves_nothing", "Filter lässt nichts zu");
+        add("gui.actualgenerators.halt.tool_worn", "Werkzeug abgenutzt");
         add("gui.actualgenerators.halt.redstone.help.with_signal", "Sie läuft nur mit einem Redstone-Signal. Gib ihr eins oder klick auf den Knopf mit dem Hebel.");
         add("gui.actualgenerators.halt.redstone.help.without_signal", "Sie steht still, solange sie ein Redstone-Signal bekommt. Nimm es weg oder klick auf den Knopf mit dem Hebel.");
         add("gui.actualgenerators.halt.not_formed.help", "Ihre Struktur ist nicht fertig. Das Auge zeigt, was fehlt, und der Reiter mit den Blöcken und dem Plus baut es.");
@@ -484,6 +487,12 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_target.help", "In ihrer Zone ist nichts, das sie treffen darf. Der Modus-Knopf sagt, was sie trifft.");
         add("gui.actualgenerators.halt.filtered.help", "Der Filter in jeder Ausgabeluke hält das zurück. Ändere einen oder setz eine Luke ohne Filter.");
         add("gui.actualgenerators.halt.pvp_off.help", "Auf diesem Server können Spieler einander nicht verletzen. Wähl mit dem Modus-Knopf ein anderes Ziel.");
+        add("gui.actualgenerators.halt.filter_leaves_nothing.help",
+                "Der Filter erlaubt nichts von dem, was da ist. Trag es mit In ein oder nimm den Filter heraus.");
+        add("gui.actualgenerators.halt.filter_leaves_nothing.help.both_ways",
+                "Der Filter erlaubt keinen Block zum Abbauen (In) oder keinen zum Setzen (Out). Ändere ihn oder nimm ihn heraus.");
+        add("gui.actualgenerators.halt.tool_worn.help",
+                "Der nächste Block würde das Werkzeug zerbrechen. Reparier es, leg ein anderes hinein oder lass den Slot leer.");
         add("gui.actualgenerators.halt.cannot_stand.help", "Was in ihrem Slot liegt, hält in den Löchern nicht. Leg einen vollen Block hinein, etwa Erde oder Stein.");
         add("gui.actualgenerators.halt.peaceful.help", "Dieser Spawner erzeugt Monster. Erhöhe die Schwierigkeit oder nimm einen Spawner für Tiere.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Ihre Luke steckt in einer geteilten Wand und arbeitet für die andere Maschine. Gib dieser eine eigene.");
@@ -937,6 +946,13 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.filter.listed", "Laut Filter");
         add("gui.actualgenerators.hatch.filter.slot", "Filter");
         add("gui.actualgenerators.hatch.filter.slot.hint", "Ein Filter hier sagt, was durchdarf");
+        add("gui.actualgenerators.filter_slot.busy", "Filter ist offen");
+        add("gui.actualgenerators.filter_slot.block_shifter", "Ein Filter hier bestimmt, welche Blöcke sie abbaut (In) und setzt (Out).");
+        add("gui.actualgenerators.filter_slot.pump", "Ein Filter hier bestimmt, welche Flüssigkeiten sie aufnimmt. Ein Eimer steht für seine Flüssigkeit.");
+        add("gui.actualgenerators.filter_slot.harvester", "Ein Filter hier bestimmt, welche Pflanzen sie erntet. Trag die Pflanze, ihren Samen oder ihren Ertrag ein, beim Baum Stamm oder Setzling.");
+        add("gui.actualgenerators.filter_slot.arc_pylon", "Ein Filter hier bestimmt, welche Kreaturen er angreift. Ein Spawn-Ei steht für seine Kreatur.");
+        add("gui.actualgenerators.filter_slot.photovore", "Ein Filter hier bestimmt, welche Lichtquellen er verbraucht.");
+        add("gui.actualgenerators.filter_slot.impact_dynamo", "Ein Filter hier bestimmt, welche fallenden Blöcke er fängt.");
         add("item.actualgenerators.holds_energy", "Enthält %s FE");
         add("item.actualgenerators.holds_crystals", "%s× %s");
         add("item.actualgenerators.holds_items", "Enthält %1$s %2$s");
@@ -1425,7 +1441,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.full.one", "Der Filter ist voll: %s Eintrag");
         add("item.actualgenerators.filter.too_heavy", "Nicht hinzugefügt: zu viele Daten für einen Filter");
         add("item.actualgenerators.filter.has_all", "Alles darin steht schon auf der Liste");
-        add("item.actualgenerators.filter.hint", "Rechtsklick zum Bearbeiten; schleichen und Rechtsklick auf Kiste, Tank oder Pad, um den Inhalt einzutragen; craften zum Kopieren oder Leeren");
+        add("item.actualgenerators.filter.has_it", "%s steht schon auf der Liste");
+        add("item.actualgenerators.filter.hint", "Rechtsklick zum Bearbeiten; schleichen und Rechtsklick auf Kiste, Tank oder Pad trägt den Inhalt ein, auf einen anderen Block oder eine Kreatur diese selbst; craften zum Kopieren oder Leeren");
         add("item.actualgenerators.filter.pad_has_none", "Dieses Pad hat keinen eingestellten Filter");
         add("item.actualgenerators.filter.summary", "In: %s · Out: %s · Push: %s");
         add("item.actualgenerators.filter.took", "%s ergänzt -- jetzt %s / %s");

@@ -37,7 +37,7 @@ Click the mode button to change the mode.
 - **Place** puts blocks from the input slots into empty spots, starting at the bottom.
 - **Swap** replaces blocks with the blocks from the input slots.
 
-The Block Shifter has the mining level of a netherite pickaxe. It does not break chests, machines,
+Without a tool, the Block Shifter has the mining level of a netherite pickaxe. It does not break chests, machines,
 spawners and similar blocks.
 
 By default, blocks to place go in at the top, and broken blocks come out at the bottom.
@@ -53,9 +53,24 @@ Put an enchanted book with Silk Touch or Fortune into the book slot. The enchant
 machine breaks. Each book lasts for <Number of="block_shifter.blocksOfABook" unit="blocks" />. With an
 <ItemLink id="ultimate_tier_upgrade" />, it lasts forever.
 
+## Tools
+
+Put a tool into the tool slot to break blocks with it. All of its enchantments and special effects apply.
+
+- The tool wears as in your hand. The machine stops before it breaks.
+- Blocks that need another tool are broken without it.
+- A tool that runs on FE, such as the [Tuning Drill](../tools/tuning-drill.md), charges from the machine.
+
+If the tool and the book have the same enchantment, the higher level applies.
+
+## Filter
+
+A [Filter](index.md) controls which blocks it breaks (**In**) and places (**Out**). In Swap mode, turn off **Out**
+for the old block and **In** for the new one.
+
 ## Troubleshooting
 
-<Status ids="no_power, no_input, nothing_to_break, no_free_spot, no_room, claimed" />
+<Status ids="no_power, no_input, nothing_to_break, no_free_spot, no_room, filter_leaves_nothing, tool_worn, claimed" />
 
 ## Crafting
 

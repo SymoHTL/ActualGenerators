@@ -44,6 +44,21 @@ A Tier Upgrade increases the maximum size, the maximum offset and the batch size
 Tier Upgrades do not change the time per batch. Speed and Overclock Upgrades shorten it. A larger batch uses more
 energy per tick.
 
+## Filter
+
+Put a <ItemLink id="filter" /> into the **Filter** slot to choose what a world machine works on. Without a Filter, it
+works on everything. Right-click the Filter in the slot to change it.
+
+| Machine | What to add to the Filter |
+|---|---|
+| Block Shifter | Blocks to break (**In**) and to place (**Out**) |
+| Pump | The fluid, or a bucket of it |
+| Harvester | The plant, its seed or its drops. For a tree, its log or sapling |
+| Arc Pylon | The spawn egg of the mob |
+
+Sneak and right-click a block or a mob with a Filter in your hand to add it to the list. The
+[Photovore](../generators/photovore.md) and the [Impact Dynamo](../generators/impact-dynamo.md) have a Filter slot too.
+
 ## Output
 
 World machines store what they collect in their own slots or tank. Turn on **Auto-output** to move it into chests,
@@ -60,6 +75,7 @@ shows "Area is claimed".
 
 ## See also
 
+- [Filters](../logic-pads/filters.md)
 - [Tiers](../upgrades/tiers.md)
 - [An Automatic Farm](../tutorials/crop-farm.md)
 - [A Mob Farm](../tutorials/mob-farm.md)

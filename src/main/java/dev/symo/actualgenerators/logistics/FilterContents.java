@@ -730,7 +730,7 @@ public final class FilterContents {
     /**
      * Every item of {@code stacks} on the end of the list as an exact entry counting for everything, in
      * order: each once, none an exact item entry already lets through, until the list is full. What a
-     * filter crouch-used on a chest or a machine writes.
+     * filter used on a chest by a sneaking player or a machine writes.
      */
     public FilterContents withItemsOf(Iterable<ItemStack> stacks) {
         List<Entry> copy = new ArrayList<>(entries);
@@ -775,8 +775,8 @@ public final class FilterContents {
 
     /**
      * Another filter's entries on the end of this list, each as it is written there and none
-     * this list already has, until the list is full: a filter crouch-used on a pad, which adds
-     * to what is set and never writes over it.
+     * this list already has, until the list is full: a filter used on a pad by a sneaking player,
+     * which adds to what is set and never writes over it.
      */
     public FilterContents withEntriesOf(FilterContents other) {
         List<Entry> copy = new ArrayList<>(entries);
@@ -789,6 +789,11 @@ public final class FilterContents {
             }
         }
         return copy.size() == entries.size() ? this : new FilterContents(copy);
+    }
+
+    /** One more entry, unless the list has it: one for an item as {@link #withItemsOf} adds it, any other as {@link #withEntriesOf} does. */
+    public FilterContents withOne(Entry entry) {
+        return entry.kind() == Kind.EXACT && entry.isItem() ? withItemsOf(List.of(entry.item())) : withEntriesOf(new FilterContents(List.of(entry)));
     }
 
     /** Replaces a line; an empty entry removes it, an index past the end adds it. */
@@ -863,5 +868,29 @@ public final class FilterContents {
 
     public boolean allowsChemical(ResourceLocation chemical, PadAction action) {
         return chemicalRule(chemical, action).passes();
+    }
+
+    /**
+     * Whether a machine that works on the world may have this: with an Allow entry in it only what one of those fits, and never what
+     * a Block entry does. Every entry that is on for the action counts, whatever it pictures: a bucket says the fluid, a seed its
+     * plant. Keep, Amount and slots say nothing here. The whole list is walked; {@link WorldAnswers} keeps what came of it.
+     */
+    boolean allows(WorldThing thing, PadAction action) {
+        boolean namesSome = false;
+        boolean named = false;
+        for (Entry entry : entries) {
+            if (!entry.on(action)) {
+                continue;
+            }
+            if (entry.blacklist()) {
+                if (thing.fits(entry)) {
+                    return false;
+                }
+            } else {
+                namesSome = true;
+                named |= thing.fits(entry);
+            }
+        }
+        return named || !namesSome;
     }
 }

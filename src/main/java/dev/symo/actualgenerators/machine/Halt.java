@@ -84,7 +84,11 @@ public enum Halt {
     /** A Pump that drains, while the block in its slot can not stand in the holes: it goes on, and they stay open. */
     CANNOT_STAND,
     /** A Spawner Siphon in a world set to peaceful, on a spawner of mobs that do not stay there: it makes none, so there is nothing to deny. */
-    PEACEFUL;
+    PEACEFUL,
+    /** There is work for a machine that works on the world, and the Filter in it turns all of it down. */
+    FILTER_LEAVES_NOTHING,
+    /** The tool in a Block Shifter would break at the next block. */
+    TOOL_WORN;
 
     private static final Halt[] VALUES = values();
 
@@ -98,7 +102,8 @@ public enum Halt {
      */
     public boolean isCalm() {
         return switch (this) {
-            case NONE, REDSTONE, NO_INPUT, BUFFER_FULL, LOOKING, NOTHING_RIPE, NO_TARGET, NO_IMPACT -> true;
+            case NONE, REDSTONE, NO_INPUT, BUFFER_FULL, LOOKING, NOTHING_RIPE, NO_TARGET, NO_IMPACT,
+                 FILTER_LEAVES_NOTHING -> true;
             default -> false;
         };
     }

@@ -201,6 +201,11 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return filter;
     }
 
+    @Override
+    public @Nullable ItemStackHandler filterSlot() {
+        return kind() == HatchKind.ITEM || kind() == HatchKind.FLUID ? filter : null;
+    }
+
     /** Which entries of its Filter count for this hatch: those for In where it takes in, those for Out where it hands out, Push for neither. */
     public PadAction filterCounts() {
         return direction() == HatchDirection.INPUT ? PadAction.IN : PadAction.OUT;

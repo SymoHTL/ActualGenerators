@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -102,9 +103,17 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
                     ? new OutputSlot(machine.items(), slot, x, y, () -> !isDoor())
                     : new HatchSlot(machine.items(), slot, x, y, () -> !isDoor()));
         }
-        if (hasFilter()) {
-            addSlot(new FilterSlot(machine.filter(), FILTER_SLOT.x() + 1, FILTER_SLOT.y() + 1));
-        }
+    }
+
+    @Override
+    protected MachineLayout.Box filterSlotBox() {
+        return FILTER_SLOT;
+    }
+
+    @Override
+    public List<Component> filterSlotHint() {
+        return List.of(Component.translatable("gui.actualgenerators.hatch.filter.slot"),
+                Component.translatable("gui.actualgenerators.hatch.filter.slot.hint").withStyle(ChatFormatting.GRAY));
     }
 
     /** The frame of one of an item hatch's slots: as near to a square as three rows allow, a fourth would stand in the player's. */
@@ -116,14 +125,9 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
                 MachineLayout.PITCH, MachineLayout.PITCH);
     }
 
-    /** Whether this hatch has a slot for a Filter: one that passes items or fluids. */
-    public boolean hasFilter() {
-        return kind() == HatchKind.ITEM || kind() == HatchKind.FLUID;
-    }
-
     @Override
     protected int machineSlotCount() {
-        return machine.items().getSlots() + (hasFilter() ? 1 : 0);
+        return machine.items().getSlots();
     }
 
     /**
@@ -132,14 +136,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
      */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        int filter = machineSlotCount() - 1;
-        if (hasFilter() && index > filter && slots.get(index).getItem().getItem() instanceof FilterItem
-                && !slots.get(filter).hasItem()) {
-            moveItemStackTo(slots.get(index).getItem(), filter, filter + 1, false);
-            slots.get(index).setChanged();
-            return ItemStack.EMPTY;
-        }
-        if (machine.direction() == HatchDirection.OUTPUT && index >= slots.size() - Inventory.INVENTORY_SIZE) {
+        if (machine.direction() == HatchDirection.OUTPUT && index >= slots.size() - Inventory.INVENTORY_SIZE && !goesToTheFilterSlot(index)) {
             return ItemStack.EMPTY;
         }
         return super.quickMoveStack(player, index);
@@ -177,13 +174,6 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
         @Override
         public boolean mayPlace(ItemStack stack) {
             return isActive() && super.mayPlace(stack);
-        }
-    }
-
-    /** The slot for the pads' Filter. */
-    public static final class FilterSlot extends MachineSlot {
-        FilterSlot(IItemHandler handler, int x, int y) {
-            super(handler, 0, x, y);
         }
     }
 
@@ -319,7 +309,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     /** What passes this hatch: everything, the one thing its Filter names, or what is on the list. */
     public Component filterLine() {
         PadAction action = machine.filterCounts();
-        List<FilterContents.Entry> named = FilterItem.contents(slots.get(machineSlotCount() - 1).getItem()).entries().stream()
+        ItemStack filter = filterSlot() == null ? ItemStack.EMPTY : filterSlot().getItem();
+        List<FilterContents.Entry> named = FilterItem.contents(filter).entries().stream()
                 .filter(entry -> entry.on(action) && entry.isAbout(kind() == HatchKind.FLUID ? TransferKind.FLUID : TransferKind.ITEM))
                 .toList();
         if (named.isEmpty()) {

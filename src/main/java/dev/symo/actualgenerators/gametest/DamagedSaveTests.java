@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -12,6 +13,7 @@ import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,6 +54,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
@@ -236,6 +239,13 @@ public final class DamagedSaveTests {
         if (entity instanceof AreaMachineBlockEntity || entity instanceof EnergyInjectorBlockEntity || entity instanceof PhotovoreBlockEntity) {
             saved.putUUID("Placer", new UUID(1, 2));
         }
+        if (entity instanceof MachineBlockEntity machine && machine.filterSlot() != null) {
+            saved.put("Filter", slotWith(WorldFilterTests.filter(FilterContents.Entry.ofItem(new ItemStack(Items.STONE))), level));
+        }
+        if (entity instanceof BlockShifterBlockEntity) {
+            saved.put("Tool", slotWith(new ItemStack(Items.IRON_PICKAXE), level));
+            saved.put("Waiting", OversizedStacks.writeAll(List.of(new ItemStack(Items.COBBLESTONE, 100), new ItemStack(Items.DIRT)), level.registryAccess()));
+        }
         if (entity instanceof HarvesterBlockEntity) {
             saved.putString("Sapling", "minecraft:oak_sapling");
             saved.putLong("Foot", places[0]);
@@ -262,6 +272,12 @@ public final class DamagedSaveTests {
                 saved.putLongArray("Opened", new long[]{at.offset(-1, 0, -1).asLong(), at.offset(1, 2, 1).asLong()});
             }
         }
+    }
+
+    private static CompoundTag slotWith(ItemStack stack, ServerLevel level) {
+        ItemStackHandler slot = new ItemStackHandler(1);
+        slot.setStackInSlot(0, stack);
+        return slot.serializeNBT(level.registryAccess());
     }
 
     /** The names our block entities save under that no patient's save has: what the walk damages nothing of. */

@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
+import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadSummary;
@@ -150,7 +152,8 @@ public final class NetworkAccessTests {
         // What one of ours read off the block; a Flint and Steel only wears, and a block of ours was laid beside it.
         ItemStack held = player.getMainHandItem();
         boolean read = held.is(item.getItem()) && !ItemStack.isSameItemSameComponents(held, item)
-                && BuiltInRegistries.ITEM.getKey(held.getItem()).getNamespace().equals(ActualGenerators.MODID);
+                && BuiltInRegistries.ITEM.getKey(held.getItem()).getNamespace().equals(ActualGenerators.MODID)
+                && !listsItsKindAlone(held, stood);
         boolean turned = helper.getBlockState(at) != stood;
         boolean changed = turned || !before.equals(saved(helper, at));
         if (changed) {
@@ -159,6 +162,12 @@ public final class NetworkAccessTests {
         }
         helper.setBlock(at.above(), Blocks.AIR);
         return turned ? "turned it into " + helper.getBlockState(at) : changed ? "changed what it keeps" : opened ? "opened a window" : read ? "has it on the item now" : null;
+    }
+
+    /** A Filter lists which block it is, as anyone sees, and nothing of what that keeps. */
+    private static boolean listsItsKindAlone(ItemStack held, BlockState stood) {
+        return held.is(ModItems.FILTER.get())
+                && FilterItem.contents(held).entries().equals(List.of(FilterContents.Entry.ofItem(new ItemStack(stood.getBlock()))));
     }
 
     // ------------------------------------------------------------------ a network that was lost

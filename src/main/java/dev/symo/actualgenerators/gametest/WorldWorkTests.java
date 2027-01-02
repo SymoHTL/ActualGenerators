@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
@@ -20,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -34,10 +37,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -85,6 +90,20 @@ public final class WorldWorkTests {
         Supplier<BlockShifterBlockEntity> shifter = () -> EnergyBalanceTests.at(helper, AT, BlockShifterBlockEntity.class);
         IntSupplier stones = () -> count(helper, state -> state.is(Blocks.STONE));
         ways.add(of("a Block Shifter that breaks", WorldMachineRigs.blockShifter(helper, AT), stones));
+        Map<String, Supplier<ItemStack>> tools = new LinkedHashMap<>();
+        tools.put("a pickaxe", () -> new ItemStack(Items.DIAMOND_PICKAXE));
+        tools.put("a tool that takes it itself", () -> ShifterToolTests.tool(Items.DIAMOND_PICKAXE, ShifterToolTests.TAKES_IT_ITSELF));
+        tools.put("a tool that takes nine", () -> ShifterToolTests.tool(Items.DIAMOND_PICKAXE, ShifterToolTests.TAKES_NINE));
+        tools.put("a Tuning Drill", () -> GearRigs.fitted(GearTests.drill(TuningDrillItem.Mode.SINGLE, GearRigs.full(GearRigs.NICKEL)),
+                GearRigs.module(GearModule.INDUCTION)));
+        tools.put("a Tuning Drill on Face", () -> GearTests.drill(TuningDrillItem.Mode.FACE, GearRigs.full(GearRigs.NICKEL)));
+        tools.forEach((name, tool) -> {
+            EnergyBalanceTests.Rig breaking = WorldMachineRigs.blockShifter(helper, AT);
+            ways.add(new Way("a Block Shifter with " + name, breaking.place(), breaking.machine(), stones, () -> {
+                breaking.upkeep().run();
+                ((IItemHandlerModifiable) shifter.get().toolHandler()).setStackInSlot(0, tool.get());
+            }));
+        });
         EnergyBalanceTests.Rig swapping = WorldMachineRigs.swappingShifter(helper, AT, Blocks.BRICKS);
         ways.add(new Way("a Block Shifter that swaps", swapping.place(), swapping.machine(), stones, () -> {
             swapping.upkeep().run();

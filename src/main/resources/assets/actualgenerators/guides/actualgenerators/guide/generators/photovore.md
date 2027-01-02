@@ -50,9 +50,14 @@ Brighter and rarer blocks generate more energy. The output per tick applies with
 Speed and Overclock Upgrades make it consume blocks faster, but each block generates less energy. Stack
 Upgrades let it consume several blocks at once.
 
+## Filter
+
+Put a <ItemLink id="filter" /> into the **Filter** slot to choose which light sources the Photovore consumes. For
+example, add Torch and set it to **Block** to keep the torches in your base.
+
 ## Troubleshooting
 
-<Status ids="no_light, buffer_full, claimed" />
+<Status ids="no_light, filter_leaves_nothing, buffer_full, claimed" />
 
 ## Crafting
 
@@ -61,4 +66,5 @@ Upgrades let it consume several blocks at once.
 ## See also
 
 - [Generators Compared](index.md)
+- [Filters](../logic-pads/filters.md)
 - [Upgrades and Tiers](../upgrades/index.md)

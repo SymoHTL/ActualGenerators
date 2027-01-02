@@ -205,7 +205,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.FILTER.get(), "Filter");
         add("item.actualgenerators.filter.blank", "Blank: anything passes");
         add("item.actualgenerators.filter.summary", "In: %s \u00b7 Out: %s \u00b7 Push: %s");
-        add("item.actualgenerators.filter.hint", "Right-click to edit; sneak and right-click a chest, tank or pad to list its contents; craft to copy or clear");
+        add("item.actualgenerators.filter.hint", "Right-click to edit; sneak and right-click a chest, tank or pad to add its contents, or another block or a mob to add it; craft to copy or clear");
         add("item.actualgenerators.filter.took", "Added %s -- now %s / %s");
         add("item.actualgenerators.filter.took_nothing", "Nothing in it to add");
         add("item.actualgenerators.filter.pad_has_none", "This pad has no filter set");
@@ -213,6 +213,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.full.one", "The filter is full: %s entry");
         add("item.actualgenerators.filter.too_heavy", "Not added: the items' data is too big for one filter");
         add("item.actualgenerators.filter.has_all", "Everything in it is on the list already");
+        add("item.actualgenerators.filter.has_it", "%s is already on the list");
         add(ModItems.CONFIG_CARD.get(), "Config Card");
         add(ModItems.LEAD_FLUX_CRYSTAL.get(), "Lead Flux Crystal");
         add(ModItems.NICKEL_FLUX_CRYSTAL.get(), "Nickel Flux Crystal");
@@ -519,6 +520,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.cannot_stand", "Cannot be placed");
         add("gui.actualgenerators.halt.peaceful", "No mobs on Peaceful");
         add("gui.actualgenerators.halt.filtered", "Blocked by Filter");
+        add("gui.actualgenerators.halt.filter_leaves_nothing", "Filter leaves nothing");
+        add("gui.actualgenerators.halt.tool_worn", "Tool is worn out");
         // What to do about it: the status line's tooltip.
         add("gui.actualgenerators.halt.redstone.help.with_signal", "It runs only with a redstone signal. Give it one, or click the button with the lever.");
         add("gui.actualgenerators.halt.redstone.help.without_signal", "It stands still while it gets a redstone signal. Take the signal away, or click the button with the lever.");
@@ -570,6 +573,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_target.help", "Nothing in its area is a valid target. The mode button shows what it strikes.");
         add("gui.actualgenerators.halt.filtered.help", "The Filter in every output hatch blocks this. Change one, or add a hatch without a Filter.");
         add("gui.actualgenerators.halt.pvp_off.help", "Players cannot hurt each other on this server. Choose another target with the mode button.");
+        add("gui.actualgenerators.halt.filter_leaves_nothing.help",
+                "The Filter allows nothing that is here. Add a matching entry with In turned on, or take the Filter out.");
+        add("gui.actualgenerators.halt.filter_leaves_nothing.help.both_ways",
+                "The Filter allows no block to take (In) or none to place (Out). Change the Filter or take it out.");
+        add("gui.actualgenerators.halt.tool_worn.help",
+                "One more block would break the tool. Repair or replace it. The machine also works without a tool.");
         add("gui.actualgenerators.halt.cannot_stand.help", "The block in its slot cannot be placed in the holes, so they stay open. Put in a full block, such as Dirt or Stone.");
         add("gui.actualgenerators.halt.peaceful.help", "This spawner makes monsters. Raise the difficulty, or use a spawner of animals.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Its hatch is in a shared wall and works for the other machine. Give this one its own.");
@@ -652,6 +661,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.everything", "Everything: tamed, named and young mobs, all players too");
         add("gui.actualgenerators.area.mode.players", "Players only, you too");
         add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks and slowly wears out. With an Ultimate Tier Upgrade it never does.");
+        add("gui.actualgenerators.block_shifter.tool", "Any tool: breaks the blocks it is made for and wears as in your hand. Other blocks are broken without it.");
         add("gui.actualgenerators.block_shifter.blocks", "Blocks to place");
         add("gui.actualgenerators.block_shifter.learning", "The first of its kind takes longer");
         add("gui.actualgenerators.block_shifter.batch", "%s blocks at a time");
@@ -772,6 +782,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.filter.listed", "By its Filter");
         add("gui.actualgenerators.hatch.filter.slot", "Filter");
         add("gui.actualgenerators.hatch.filter.slot.hint", "Put a Filter here to say what may pass");
+        add("gui.actualgenerators.filter_slot.busy", "Filter is in use");
+        add("gui.actualgenerators.filter_slot.block_shifter", "Put a Filter here to choose which blocks it takes (In) and places (Out).");
+        add("gui.actualgenerators.filter_slot.pump", "Put a Filter here to choose which fluids it collects. A bucket stands for its fluid.");
+        add("gui.actualgenerators.filter_slot.harvester", "Put a Filter here to choose which plants it harvests. Add a plant, its seed or its drops. For a tree, add its log or sapling.");
+        add("gui.actualgenerators.filter_slot.arc_pylon", "Put a Filter here to choose which mobs it attacks. A spawn egg stands for its mob.");
+        add("gui.actualgenerators.filter_slot.photovore", "Put a Filter here to choose which light sources it consumes.");
+        add("gui.actualgenerators.filter_slot.impact_dynamo", "Put a Filter here to choose which falling blocks it catches.");
         add("item.actualgenerators.holds_energy", "Holds %s FE");
         add("item.actualgenerators.holds_crystals", "%s\u00d7 %s");
         add("item.actualgenerators.holds_items", "Holds %1$s %2$s");

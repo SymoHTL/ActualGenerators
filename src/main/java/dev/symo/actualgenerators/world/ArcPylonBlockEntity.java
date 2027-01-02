@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -10,6 +12,7 @@ import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
+import dev.symo.actualgenerators.machine.WorldFilter;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -26,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
@@ -154,6 +158,9 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private final LeftAlone unharmed = new LeftAlone();
     @NotSaved("a few ticks at most")
     private long nextFlash;
+    /** Whether the last look found somebody its mode strikes and its Filter does not. */
+    @NotSaved("for the reason a look gives when it finds nobody")
+    private boolean turnedDown;
 
     public ArcPylonBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ARC_PYLON.get(), pos, state,
@@ -287,7 +294,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         if (mode() == PLAYERS && !level.getServer().isPvpAllowed()) {
             return Halt.PVP_OFF;
         }
-        return refused.isEmpty() ? Halt.NO_TARGET : Halt.CLAIMED;
+        return !refused.isEmpty() ? Halt.CLAIMED : turnedDown ? Halt.FILTER_LEAVES_NOTHING : Halt.NO_TARGET;
     }
 
     private Vec3 ball() {
@@ -302,12 +309,22 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         Class<? extends LivingEntity> kind = mode() == PLAYERS || stuffed ? Player.class
                 : mode() == EVERYTHING ? LivingEntity.class : Mob.class;
         boolean pvp = level.getServer().isPvpAllowed();
+        turnedDown = false;
         List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, AABB.of(box()),
-                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && !mob.isInvulnerableTo(arc)
+                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && lets(mob.getType()) && !mob.isInvulnerableTo(arc)
                         && !refused.has(level.getGameTime(), mob.getId()) && !unharmed.has(level.getGameTime(), mob.getId()));
         Vec3 ball = ball();
         mobs.sort(Comparator.comparingDouble(mob -> mob.distanceToSqr(ball)));
         return mobs;
+    }
+
+    /** After its mode: what that spares a Filter does not bring back. A player is one kind like any other. */
+    private boolean lets(EntityType<?> kind) {
+        WorldFilter filter = worldFilter();
+        Boolean known = filter.about(kind, PadAction.IN);
+        boolean may = known != null ? known : filter.ask(kind, PadAction.IN, WorldThing.ofMob(kind));
+        turnedDown |= !may;
+        return may;
     }
 
     /** An armour stand is alive to the game, and neither a mob nor a player. */

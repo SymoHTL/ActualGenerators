@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -48,7 +49,8 @@ import java.util.function.Consumer;
  * rate for it.
  *
  * <p>A dynamo with nowhere to put the salvage, or with a full buffer, simply declines the catch
- * and lets the block land normally — which a player reads immediately as "it is backed up".
+ * and lets the block land normally — which a player reads immediately as "it is backed up". So it
+ * does with a block that the Filter in it keeps out.
  */
 public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuProvider {
     private static final String KEY_OUTPUT = "Output";
@@ -131,7 +133,15 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
             return Halt.BUFFER_FULL;
         }
         Block above = level.getBlockState(pos.above()).getBlock();
+        if (above instanceof Fallable && !filterLets(above.defaultBlockState(), PadAction.IN)) {
+            return Halt.FILTER_LEAVES_NOTHING;
+        }
         return above instanceof Fallable && !fits(new ItemStack(above)) ? Halt.NO_ROOM : Halt.NO_IMPACT;
+    }
+
+    @Override
+    protected boolean takesAFilter() {
+        return true;
     }
 
     private boolean fits(ItemStack salvage) {
@@ -172,7 +182,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         }
 
         int distance = (int) Math.min(Math.floor(fallDistance), maxFallDistance());
-        if (distance <= 0) {
+        if (distance <= 0 || !filterLets(falling.getBlockState(), PadAction.IN)) {
             return false;
         }
 

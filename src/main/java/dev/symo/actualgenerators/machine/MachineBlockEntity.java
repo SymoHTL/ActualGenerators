@@ -4,6 +4,8 @@ import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.menu.WindowBlock;
 import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.network.WorkLightPayload;
@@ -74,6 +76,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private static final String KEY_REDSTONE = "RedstoneMode";
     private static final String KEY_OVERCLOCK = "Overclock";
     private static final String KEY_WORKING = "Working";
+    private static final String KEY_FILTER = "Filter";
     /** In what a client is sent and never in a save. */
     private static final String KEY_LIT = "Lit";
 
@@ -114,6 +117,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             syncToClients();
         }
     };
+
+    /** The Filter of a machine that works on the world; null for every other. */
+    private final @Nullable WorldFilter worldFilter = takesAFilter() ? new WorldFilter(this) : null;
 
     private MachineTuning appliedTuning = MachineTuning.DEFAULT;
     /**
@@ -341,6 +347,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
         if (acceptsTier()) {
             card.upgrades("tier", tierSlot, 0);
+        }
+        if (worldFilter != null) {
+            card.filter("filter", worldFilter, 0);
         }
     }
 
@@ -640,6 +649,42 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             return false;
         }
         return true;
+    }
+
+    // ------------------------------------------------------------------ the Filter
+
+    /** Whether it has a slot for a Filter that says what of the world it may have. Asked while the machine is being made: a constant of its class. */
+    protected boolean takesAFilter() {
+        return false;
+    }
+
+    /** What the Filter in it says about the world; null where it has no slot for one. */
+    public final @Nullable WorldFilter worldFilter() {
+        return worldFilter;
+    }
+
+    /**
+     * The slot of its one Filter, which its window shows and opens in place; null for a block that has none. Closed to everything but a
+     * hand, as the upgrade slots are: no face, pipe or pad gets at it. A Config Card that is to carry the Filter along reads and writes here.
+     */
+    public @Nullable ItemStackHandler filterSlot() {
+        return worldFilter;
+    }
+
+    /** Whether the Filter lets it have this kind of block, for the action its entries count for here. */
+    protected final boolean filterLets(BlockState state, PadAction action) {
+        if (worldFilter == null || level == null) {
+            return true;
+        }
+        Boolean known = worldFilter.about(state.getBlock(), action);
+        return known != null ? known : worldFilter.ask(state.getBlock(), action,
+                WorldThing.ofBlock(state.getBlock(), WorldThing.itemOf(level, worldPosition, state)));
+    }
+
+    /** Another Filter lies in it, or what it says is another: always a hand's doing, and it waits for the next as for any other setting. */
+    protected void filterChanged() {
+        turnedByHand();
+        contentsChanged();
     }
 
     // ------------------------------------------------------------------ settings turned by hand
@@ -1820,6 +1865,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         tag.put(KEY_ENERGY, energyTag);
         tag.put(KEY_UPGRADES, upgrades.serializeNBT(registries));
         tag.put(KEY_TIER, tierSlot.serializeNBT(registries));
+        if (worldFilter != null) {
+            tag.put(KEY_FILTER, worldFilter.serializeNBT(registries));
+        }
         tag.put(KEY_SIDES, sideConfig.save());
         tag.putByte(KEY_REDSTONE, (byte) redstoneMode.ordinal());
         tag.putInt(KEY_OVERCLOCK, overclock.workedTicks());
@@ -1842,6 +1890,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         super.loadAdditional(tag, registries);
         OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
         OversizedStacks.load(tag, KEY_TIER, tierSlot, registries);
+        if (worldFilter != null) {
+            OversizedStacks.load(tag, KEY_FILTER, worldFilter, registries);
+        }
         if (tag.contains(KEY_SIDES) && hasSides()) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
         }
@@ -1897,7 +1948,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
-     * Drops the upgrade slots and the tier when the machine is broken. One that a claim takes back out as it is placed
+     * Drops the upgrade slots, the tier and the Filter when the machine is broken. One that a claim takes back out as it is placed
      * drops nothing: what is in it came out of its item, and the player still has that. The flag alone does not say so: it
      * stays on when another mod's block throws while the game takes a refused one back out.
      */
@@ -1930,6 +1981,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     protected void takeContents(Consumer<ItemStack> to) {
         takeAll(tierSlot, to);
         takeAll(upgrades, to);
+        if (worldFilter != null) {
+            takeAll(worldFilter, to);
+            worldFilter.forget();
+        }
     }
 
     /** The stacks themselves are emptied: no slot tells a machine that is just being broken of a change. */

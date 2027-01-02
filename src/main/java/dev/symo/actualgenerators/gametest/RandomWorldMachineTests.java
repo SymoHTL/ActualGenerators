@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -43,6 +44,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,8 +57,9 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Block Shifters and Pumps that work the same few blocks, while somebody builds, digs, pipes, turns their modes, takes them up
- * and lays them again, and while a claim refuses now and then or another mod is faster. Every block is somewhere: in the
+ * Block Shifters and Pumps that work the same few blocks, while somebody builds, digs, pipes, turns their modes, puts Filters and
+ * tools into them and takes them out, takes them up and lays them again, and while a claim refuses now and then or another mod is
+ * faster. Every block is somewhere: in the
  * world, in a machine, in a bag, on the floor or falling, and every bucket of lava is a source, in a tank or in a bucket.
  * And a machine that has come to rest has nothing left to do: loaded anew it finds nothing either.
  */
@@ -93,7 +96,7 @@ public final class RandomWorldMachineTests {
     public static void whatMachinesMoveInTheWorldIsAllThere(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         int[] tick = {0};
-        long[] did = new long[3];
+        long[] did = new long[4];
         Rig[] rig = {null};
         int rounds = World.values().length * RandomClickTests.ROUNDS;
         helper.startSequence().thenExecuteFor(ROUND * rounds, () -> {
@@ -115,17 +118,19 @@ public final class RandomWorldMachineTests {
                 did[0] += rig[0].allowed;
                 did[1] += rig[0].refused;
                 did[2] += rig[0].lookedAnew ? 1 : 0;
+                did[3] += rig[0].wornOff();
                 rig[0].over();
             }
         }).thenExecute(() -> {
             ActualGenerators.LOGGER.info("[random] world machines: {} places worked, {} blocks taken or set by a machine, {} refused it, {} looked at "
-                    + "anew, {} went wrong", rounds, did[0], did[1], did[2], wrong.size());
+                    + "anew, {} uses of a tool, {} went wrong", rounds, did[0], did[1], did[2], did[3], wrong.size());
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " places went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
             helper.assertTrue(ConfigAtItsEdge.inUse() || did[0] > 20L * rounds,
                     "the machines worked: " + did[0] + " blocks in " + rounds + " rounds");
             helper.assertTrue(ConfigAtItsEdge.inUse() || did[1] > 0, "a claim refused a machine some of it");
+            helper.assertTrue(ConfigAtItsEdge.inUse() || did[3] > 2L * rounds, "the tools worked: " + did[3] + " uses in " + rounds + " rounds");
         }).thenSucceed();
     }
 
@@ -157,6 +162,8 @@ public final class RandomWorldMachineTests {
         private boolean lookedAnew;
         private String looks = "";
         private int since;
+        /** What its tools had been used for at first. */
+        private int worn;
         private String wrong;
 
         Rig(GameTestHelper helper, World world, int round) {
@@ -196,6 +203,19 @@ public final class RandomWorldMachineTests {
             give(ModItems.IRON_TIER_UPGRADE.toStack());
             give(ModItems.NETHERITE_TIER_UPGRADE.toStack(3));
             give(ModItems.ULTIMATE_TIER_UPGRADE.toStack());
+            // One that lets the first two kinds through, one that takes the first and sets the second, one that turns them away.
+            FilterContents.Entry first = FilterContents.Entry.ofItem(new ItemStack(blocks.get(0)));
+            FilterContents.Entry second = FilterContents.Entry.ofItem(new ItemStack(blocks.get(1)));
+            give(WorldFilterTests.filter(first, second));
+            give(WorldFilterTests.filter(first.withDirections(true, false, false), second.withDirections(false, true, false)));
+            give(WorldFilterTests.filter(FilterContents.Entry.ofItem(new ItemStack(Items.BEDROCK))));
+            if (world != World.PUMPS) {
+                give(new ItemStack(Items.IRON_PICKAXE, 2));
+                ItemStack nearlyWorn = new ItemStack(Items.IRON_PICKAXE);
+                nearlyWorn.setDamageValue(nearlyWorn.getMaxDamage() - 4);
+                give(nearlyWorn);
+                worn = nearlyWorn.getDamageValue();
+            }
             NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, onBreak);
             NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, onPlace);
             expected = count();
@@ -354,8 +374,11 @@ public final class RandomWorldMachineTests {
                 setMode(machine);
                 return "sets " + machine.modes().get(machine.mode()) + " on the " + which;
             }
-            if (chance < 84) {
+            if (chance < 79) {
                 return "sets the area " + aim(machine) + " of the " + which;
+            }
+            if (chance < 84) {
+                return fit(machine) + which;
             }
             if (chance < 88) {
                 machine.energyStorage().setEnergy(random.nextInt(3) == 0 ? 0 : machine.energyStorage().capacity());
@@ -398,12 +421,36 @@ public final class RandomWorldMachineTests {
                         // One that has been at work for a while: it knows what it meets.
                         machine.applyLearned(blocks.stream().map(block -> "kind=" + BuiltInRegistries.BLOCK.getKey(block)).toList());
                         machine.tierSlot().setStackInSlot(0, take(ModItems.NETHERITE_TIER_UPGRADE.get(), 1));
+                        if (machine instanceof BlockShifterBlockEntity shifter) {
+                            ((IItemHandlerModifiable) shifter.toolHandler()).setStackInSlot(0, take(Items.IRON_PICKAXE, 1));
+                        }
                     }
                     setMode(machine);
                     return laid + ", " + machine.modes().get(machine.mode()) + " " + aim(machine) + ", " + pipeIn(machine.getBlockPos()) + "it";
                 }
             }
             return laid;
+        }
+
+        /** Another Filter or tool into its slot, or none; what was in there goes back into the bag. */
+        private String fit(AreaMachineBlockEntity machine) {
+            IItemHandlerModifiable slot = (IItemHandlerModifiable) (machine instanceof BlockShifterBlockEntity shifter && random.nextBoolean()
+                    ? shifter.toolHandler() : machine.filterSlot());
+            List<ItemStack> fitting = bag.stream().filter(stack -> !stack.isEmpty() && slot.isItemValid(0, stack)).toList();
+            ItemStack next = fitting.isEmpty() || random.nextInt(3) == 0 ? ItemStack.EMPTY : fitting.get(random.nextInt(fitting.size())).split(1);
+            ItemStack old = slot.extractItem(0, 1, false);
+            slot.setStackInSlot(0, next);
+            give(old);
+            return "puts " + next + " for " + old + " into the ";
+        }
+
+        /** How many uses its tools have lost, wherever they lie. */
+        private int wornOff() {
+            int now = bag.stream().filter(stack -> stack.is(Items.IRON_PICKAXE)).mapToInt(stack -> stack.getCount() * stack.getDamageValue()).sum();
+            for (AreaMachineBlockEntity machine : machines()) {
+                now += machine instanceof BlockShifterBlockEntity shifter ? shifter.toolHandler().getStackInSlot(0).getDamageValue() : 0;
+            }
+            return now - worn;
         }
 
         /** Lava is no endless pool, so a Pump that is to pump it only waits: that one now and then. */
@@ -614,6 +661,9 @@ public final class RandomWorldMachineTests {
                             all.add(slots.getStackInSlot(slot));
                         }
                     });
+                    if (machine instanceof BlockShifterBlockEntity shifter) {
+                        shifter.waiting().forEach(stack -> all.add(stack));
+                    }
                 } else {
                     dropsOf(there).forEach(stack -> all.add(stack));
                 }
@@ -631,9 +681,11 @@ public final class RandomWorldMachineTests {
             List<IItemHandler> slots = new ArrayList<>(List.of(machine.tierSlot(), machine.upgradeInventory()));
             if (machine instanceof AreaMachineBlockEntity area) {
                 slots.add(area.outputHandler());
+                slots.add(area.filterSlot());
             }
             if (machine instanceof BlockShifterBlockEntity shifter) {
                 slots.add(shifter.inputHandler());
+                slots.add(shifter.toolHandler());
             } else if (machine instanceof PumpBlockEntity pump) {
                 slots.add(pump.fillHandler());
             }

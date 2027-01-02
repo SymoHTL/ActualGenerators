@@ -414,7 +414,8 @@ public final class PlainSmeltingTests {
 
     /**
      * A reload that brings recipes: the furnace knows them at its next batch, and has forgotten them once they are gone again. Among
-     * them one for a bucketful, whose bucket comes back, and one for a stack that has a name, which its plain like has not.
+     * them one for a bucketful, whose bucket comes back, and one for a stack that has a name, which its plain like has not. The bucketful
+     * is lava: water is smelted by some mods already, and the first recipe is the one that counts.
      */
     @GameTest(template = ARENA, timeoutTicks = 400, batch = "smelts_what_a_pack_says")
     public static void whatAReloadBringsIsSmelted(GameTestHelper helper) {
@@ -424,7 +425,7 @@ public final class PlainSmeltingTests {
         named.set(DataComponents.CUSTOM_NAME, Component.literal("a"));
         RecipeManager with = new RecipeManager(level.registryAccess());
         List<RecipeHolder<?>> recipes = new ArrayList<>(real.getRecipes());
-        Map.of("dirt", smelts(Ingredient.of(Items.DIRT), Items.DIAMOND), "bucketful", smelts(Ingredient.of(Items.WATER_BUCKET), Items.ICE),
+        Map.of("dirt", smelts(Ingredient.of(Items.DIRT), Items.DIAMOND), "bucketful", smelts(Ingredient.of(Items.LAVA_BUCKET), Items.ICE),
                 "named", smelts(DataComponentIngredient.of(false, named), Items.EMERALD)).forEach((name, recipe) ->
                 recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "a_packs_" + name), recipe)));
         with.replaceRecipes(recipes);
@@ -440,7 +441,7 @@ public final class PlainSmeltingTests {
                 .thenExecuteAfter(WAIT, () -> {
                     helper.assertValueEqual(box.at(helper).halt(), Halt.NO_RECIPE, "what it says before the pack has its recipes");
                     Reload.swap(level.getServer(), with);
-                    box.put(helper, Items.WATER_BUCKET, 1);
+                    box.put(helper, Items.LAVA_BUCKET, 1);
                 })
                 .thenExecuteAfter(4 * (box.ticks() + 1) + WAIT, () -> {
                     Reload.swap(level.getServer(), real);

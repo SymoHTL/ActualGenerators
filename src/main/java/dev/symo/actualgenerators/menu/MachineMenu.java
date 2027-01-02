@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LiveChunks;
@@ -14,6 +15,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import dev.symo.actualgenerators.stats.CountedBlock;
 import net.minecraft.core.BlockPos;
@@ -27,6 +29,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -62,7 +65,7 @@ import java.util.List;
  * FE amounts, which are longs, reassembled with {@link #huge}. Anything that is really a fraction
  * is sent as permille rather than as two tick counts.
  */
-public abstract class MachineMenu<T extends MachineBlockEntity> extends AbstractContainerMenu implements Turns {
+public abstract class MachineMenu<T extends MachineBlockEntity> extends AbstractContainerMenu implements Turns, WindowAnswer.Holder, FilterHost {
     // --- synced value indices, shared by every machine ---
     /** FE currently stored: a long, so four slots, least significant first. */
     public static final int DATA_ENERGY = 0;
@@ -102,6 +105,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int BUTTON_CYCLE_REDSTONE_BACK = 3;
     /** Opens what went through the block over time, where it is one that counts ({@link #hasStatistics}). */
     public static final int BUTTON_STATISTICS = 4;
+    /** Opens the Filter in its slot, which stays there ({@link #opensFilter}). */
+    public static final int BUTTON_FILTER = 5;
     /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}: the face's mode one on. See {@link #sideButton}. */
     public static final int BUTTON_SIDES_START = 100;
     /** The same faces, the mode one back: a right click. */
@@ -129,8 +134,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     protected final ContainerData data;
     private final Player player;
     private final ContainerLevelAccess access;
+    private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
+    private final DataSlot answer;
     private int upgradeSlotCount;
     private int tierSlotCount;
+    /** The slot for the block's Filter, in the window of one that has it. */
+    private @Nullable FilterSlot filterSlot;
     /**
      * Whether the upgrade panel is out. A screen's own business: the server never hears of it
      * and keeps it true, so a layout test sees the panel and a slot's rules are the same with
@@ -150,11 +159,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         this.access = ContainerLevelAccess.create(machine.getLevel(), machine.getBlockPos());
 
         addMachineSlots();
+        addFilterSlot();
         addUpgradeSlots();
         addTierSlot();
         PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, windowHeight() - PLAYER_INVENTORY_UP,
                 windowHeight() - HOTBAR_UP, PlayerSlots.NONE_LOCKED);
         addDataSlots(data);
+        answer = addDataSlot(answers.slot(player));
     }
 
     /** Machine-specific slots. Added first so their indices are stable and low. */
@@ -162,6 +173,80 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     /** The block a player must still be standing near for the menu to stay open. */
     protected abstract Block machineBlock();
+
+    // ------------------------------------------------------------------ the Filter
+
+    /** The slot for the block's one Filter, after the machine's own slots and before the upgrades. */
+    public static final class FilterSlot extends MachineSlot {
+        FilterSlot(IItemHandler handler, int x, int y) {
+            super(handler, 0, x, y);
+        }
+
+        /** The pencil on the Filter that lies here: a click on it opens the Filter, as a right click on the slot does. */
+        public MachineLayout.Box pencil() {
+            return new MachineLayout.Box("filter pencil", x + 7, y + 7, 9, 9);
+        }
+    }
+
+    private void addFilterSlot() {
+        if (machine.filterSlot() instanceof IItemHandler filters) {
+            MachineLayout.Box frame = filterSlotBox();
+            filterSlot = new FilterSlot(filters, frame.x() + 1, frame.y() + 1);
+            addSlot(filterSlot);
+        }
+    }
+
+    /** Where the Filter's slot stands: first in the bottom row, where nothing else of a machine does. */
+    protected MachineLayout.Box filterSlotBox() {
+        return new MachineLayout.Box("filter slot", MachineLayout.column(0), MachineLayout.row(3), MachineLayout.PITCH, MachineLayout.PITCH);
+    }
+
+    /** The slot for the block's Filter; null in the window of a block that has none. */
+    public @Nullable FilterSlot filterSlot() {
+        return filterSlot;
+    }
+
+    /** What the empty slot says it is for: its name, and what a Filter says to this machine. */
+    public List<Component> filterSlotHint() {
+        return List.of(ModItems.FILTER.get().getDescription(), Component.translatable("gui.actualgenerators.filter_slot."
+                + BuiltInRegistries.BLOCK.getKey(machineBlock()).getPath()).withStyle(ChatFormatting.GRAY));
+    }
+
+    /** Whether a right click with nothing in the hand opens a Filter: one lies in the slot. */
+    public boolean opensFilter() {
+        return filterSlot != null && filterSlot.getItem().getItem() instanceof FilterItem && getCarried().isEmpty();
+    }
+
+    /** The window of the Filter in the slot, while it stays there; leads back to this one. */
+    private boolean openFilter(Player player) {
+        FilterSlot slot = filterSlot;
+        if (!(player instanceof ServerPlayer serverPlayer) || slot == null || !opensFilter()) {
+            return false;
+        }
+        if (FilterMenu.isOpen(serverPlayer.server, slot.getItemHandler(), slot.getSlotIndex())) {
+            WindowAnswer.tell(player, WindowAnswer.SLOT_BUSY);
+            return true;
+        }
+        Windows.openFrom(serverPlayer, Windows.of(machine), viewer -> FilterMenu.open(viewer, this, slot));
+        return true;
+    }
+
+    @Override
+    public void writeFilter(int slot, ItemStack written) {
+        if (filterSlot != null) {
+            filterSlot.set(written);
+        }
+    }
+
+    /** Whether the thing in that slot of the player's goes where the block's Filter goes: it is one, and none lies there. */
+    protected final boolean goesToTheFilterSlot(int index) {
+        return filterSlot != null && !filterSlot.hasItem() && slots.get(index).getItem().getItem() instanceof FilterItem;
+    }
+
+    @Override
+    public WindowAnswer.Shown answers() {
+        return answers;
+    }
 
     /**
      * One slot per upgrade type the machine can use, each a row of the upgrade panel under the
@@ -854,6 +939,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     /** The one line that says why the machine stands, amber when it only waits, or that it works; null when there is nothing to say. */
     public @Nullable TextLine statusLine() {
+        WindowAnswer answered = WindowAnswer.byOrdinal(answer.get());
+        if (answered != WindowAnswer.NONE) {
+            return new TextLine(MachineLayout.status(windowHeight()), answered.words().withStyle(style -> style.withColor(HALT_COLOUR)), true);
+        }
         Halt halt = halt();
         if (halt == Halt.NONE && !isWorking()) {
             return null;
@@ -1110,6 +1199,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             Windows.openFrom(serverPlayer, Windows.of(machine), this::openStatistics);
             return true;
         }
+        if (id == BUTTON_FILTER) {
+            return openFilter(player);
+        }
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;
         }
@@ -1183,11 +1275,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     /**
      * A double click gathers no upgrade that is fitted: the game asks every slot, those in the closed panel as well, and
-     * whether it is closed only the client knows. The click itself, asked with nothing in the hand, may begin on one.
+     * whether it is closed only the client knows. Nor the Filter that is at work. The click itself, asked with nothing in
+     * the hand, may begin on one.
      */
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return (stack.isEmpty() || !(slot instanceof UpgradeSlot) && !(slot instanceof TierSlot)) && super.canTakeItemForPickAll(stack, slot);
+        return (stack.isEmpty() || !(slot instanceof UpgradeSlot) && !(slot instanceof TierSlot) && !(slot instanceof FilterSlot)) && super.canTakeItemForPickAll(stack, slot);
     }
 
     @Override
@@ -1199,8 +1292,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        int machineSlots = machineSlotCount() + upgradeSlotCount + tierSlotCount;
+        int machineSlots = machineSlotCount() + (filterSlot == null ? 0 : 1) + upgradeSlotCount + tierSlotCount;
 
+        if (filterSlot != null && index >= machineSlots && goesToTheFilterSlot(index)) {
+            // One of them, and the click is over: the next would go in among the cargo.
+            moveItemStackTo(stack, machineSlotCount(), machineSlotCount() + 1, false);
+            slot.setChanged();
+            return ItemStack.EMPTY;
+        }
         if (index < machineSlots) {
             // Machine or upgrade slot -> player inventory.
             if (!moveItemStackTo(stack, machineSlots, slots.size(), true)) {
@@ -1213,7 +1312,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             int own = machineSlotCount();
             boolean hasItsOwnSlot = false;
             for (int panel = own; panel < machineSlots; panel++) {
-                hasItsOwnSlot |= slots.get(panel).mayPlace(stack);
+                hasItsOwnSlot |= slots.get(panel) != filterSlot && slots.get(panel).mayPlace(stack);
             }
             if (!moveItemStackTo(stack, hasItsOwnSlot ? own : 0, machineSlots, false)) {
                 return ItemStack.EMPTY;

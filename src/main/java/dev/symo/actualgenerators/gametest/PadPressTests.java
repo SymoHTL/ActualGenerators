@@ -382,7 +382,7 @@ public final class PadPressTests {
         pad.setCarried(ItemStack.EMPTY);
         FilterMenu filter = open(player, pad);
         FilterMenu seen = new FilterMenu(filter.containerId, player.getInventory(), LogicPadTests.openedWith(player));
-        helper.assertTrue(seen.isInAPad() && seen.slots.size() == filter.slots.size(), "the player's game builds the same window");
+        helper.assertTrue(seen.isInABlock() && seen.slots.size() == filter.slots.size(), "the player's game builds the same window");
         helper.assertTrue(filter.slots.stream().noneMatch(each -> each.container != player.getInventory() && (each.isActive() || each.mayPickup(player))),
                 "no hand reaches the Filter in it");
 
@@ -597,7 +597,7 @@ public final class PadPressTests {
 
     /** With this player among those the server has, for as long as this takes: no join is run for a test player. */
     @SuppressWarnings("unchecked")
-    private static void whileOnline(GameTestHelper helper, ServerPlayer player, Runnable what) {
+    static void whileOnline(GameTestHelper helper, ServerPlayer player, Runnable what) {
         List<ServerPlayer> players;
         try {
             Field field = PlayerList.class.getDeclaredField("players");
@@ -615,7 +615,7 @@ public final class PadPressTests {
     }
 
     private static FilterMenu open(ServerPlayer player, LogicPadMenu pad) {
-        if (!pad.clickMenuButton(player, LogicPadMenu.BUTTON_FILTER) || !(player.containerMenu instanceof FilterMenu filter) || !filter.isInAPad()) {
+        if (!pad.clickMenuButton(player, LogicPadMenu.BUTTON_FILTER) || !(player.containerMenu instanceof FilterMenu filter) || !filter.isInABlock()) {
             throw new GameTestAssertException("the right click on the Filter opened " + player.containerMenu.getClass().getSimpleName());
         }
         return filter;

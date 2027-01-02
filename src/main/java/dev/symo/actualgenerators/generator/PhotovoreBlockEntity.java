@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -78,6 +79,9 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     /** Whether the last sweep found anything, which is what decides if the next one may be immediate. */
     @NotSaved("says only whether the next scan may come at once, and a load scans at once")
     private boolean foundLast;
+    /** Whether the last scan found a light that its Filter keeps. */
+    @NotSaved("for the reason a scan gives when it finds none")
+    private boolean turnedDown;
     /** Who placed it; its meals are asked for in that player's name. Null for one no player placed. */
     @Nullable
     private UUID placer;
@@ -187,7 +191,30 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     private Halt whyNoLight() {
-        return refused.isEmpty() ? Halt.NO_LIGHT : Halt.CLAIMED;
+        return !refused.isEmpty() ? Halt.CLAIMED : turnedDown ? Halt.FILTER_LEAVES_NOTHING : Halt.NO_LIGHT;
+    }
+
+    // ------------------------------------------------------------------ its Filter
+
+    @Override
+    protected boolean takesAFilter() {
+        return true;
+    }
+
+    /** What it had in mind was picked by the old one. */
+    @Override
+    protected void filterChanged() {
+        food.clear();
+        foundLast = false;
+        nextScanTick = 0;
+        turnedDown = false;
+        super.filterChanged();
+    }
+
+    /** With its Filter out of the slot for a moment it would eat what that kept. */
+    @Override
+    protected boolean waitsWhileItIsSet() {
+        return true;
     }
 
     /**
@@ -204,7 +231,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         while (eaten < batch && !food.isEmpty()) {
             BlockPos target = food.remove(0);
             BlockState state = level.getBlockState(target);
-            if (!isFood(state) || !LiveChunks.isThereAround(level, target) || !mayEat(level, target, state)) {
+            if (!isFood(state) || !filterLets(state, PadAction.IN) || !LiveChunks.isThereAround(level, target) || !mayEat(level, target, state)) {
                 continue;
             }
             if (!level.destroyBlock(target, false)) {
@@ -298,6 +325,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     /** Sweeps the cube around the machine and remembers the nearest light, closest first. */
     private void scan(ServerLevel level, BlockPos origin) {
         refused.forgetOld(level.getGameTime());
+        turnedDown = false;
         int radius = radius();
         List<BlockPos> found = new ArrayList<>();
 
@@ -306,8 +334,14 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             if (candidate.equals(origin)) {
                 continue;
             }
-            if (isFood(level.getBlockState(candidate)) && !refused.has(level.getGameTime(), candidate.asLong())) {
+            BlockState state = level.getBlockState(candidate);
+            if (!isFood(state) || refused.has(level.getGameTime(), candidate.asLong())) {
+                continue;
+            }
+            if (filterLets(state, PadAction.IN)) {
                 found.add(candidate.immutable());
+            } else {
+                turnedDown = true;
             }
         }
 

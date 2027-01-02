@@ -44,8 +44,9 @@ import java.util.List;
  * slot that is not a slot has no vanilla packet.
  *
  * <p>A filter in the player's inventory stays there while its window is open, in a slot that is locked so the window
- * cannot be left pointing at whatever landed there next. One in a pad is opened from the pad's window and stays in the
- * pad: this window writes it back as a hand puts it in, and closes when another one lies there.
+ * cannot be left pointing at whatever landed there next. One in a block (a pad, a hatch or a machine that works on the
+ * world) is opened from the block's window and stays in the block: this window writes it back as a hand puts it in, and
+ * closes when another one lies there.
  */
 public class FilterMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
     /** Takes every entry off at once; the list page's bay tab, armed by its first click. */
@@ -402,16 +403,16 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         return on ? WindowColours.Look.lit(colour(action)) : new WindowColours.Look(WindowColours.EDGE, WindowColours.OFF);
     }
 
-    /** In place of a slot of the player's, in the opening packet too: the Filter lies in a pad. */
-    private static final int IN_A_PAD = PlayerSlots.NONE_LOCKED;
+    /** In place of a slot of the player's, in the opening packet too: the Filter lies in a block. */
+    private static final int IN_A_BLOCK = PlayerSlots.NONE_LOCKED;
 
     private final Inventory playerInventory;
     private final int hostSlot;
-    /** The pad's own slot, for a Filter in a pad: the last one of the window, which no click reaches. */
-    private final @Nullable Slot padSlot;
-    /** Server side, for a Filter in a pad: the pad's window it was opened from, which is asked whatever is the pad's to say. */
-    private final @Nullable LogicPadMenu pad;
-    /** Server side, for a Filter in a pad: the stack the window shows, and the list that was on it. */
+    /** The block's own slot, for a Filter in a block: the last one of the window, which no click reaches. */
+    private final @Nullable Slot blockSlot;
+    /** Server side, for a Filter in a block: the block's window it was opened from. */
+    private final @Nullable FilterHost host;
+    /** Server side, for a Filter in a block: the stack the window shows, and the list that was on it. */
     private ItemStack shown = ItemStack.EMPTY;
     private FilterContents shownList = FilterContents.EMPTY;
     private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
@@ -427,33 +428,33 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         this(containerId, playerInventory, hostSlot, null, new ItemStackHandler(1), 0);
     }
 
-    private FilterMenu(int containerId, Inventory playerInventory, int hostSlot, @Nullable LogicPadMenu pad, IItemHandler filters, int filterSlot) {
+    private FilterMenu(int containerId, Inventory playerInventory, int hostSlot, @Nullable FilterHost host, IItemHandler filters, int filterSlot) {
         super(ModMenus.FILTER.get(), containerId);
         this.playerInventory = playerInventory;
         this.hostSlot = hostSlot;
-        this.pad = pad;
+        this.host = host;
         PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y, hostSlot);
-        this.padSlot = hostSlot == IN_A_PAD ? addSlot(new PadSlot(filters, filterSlot)) : null;
-        if (padSlot != null) {
-            show(padSlot.getItem());
+        this.blockSlot = hostSlot == IN_A_BLOCK ? addSlot(new HeldSlot(filters, filterSlot)) : null;
+        if (blockSlot != null) {
+            show(blockSlot.getItem());
         }
         this.answer = addDataSlot(answers.slot(playerInventory.player));
     }
 
-    /** The Filter in a pad's slot, from that pad's window, which has asked whether the player may. */
-    static void open(ServerPlayer player, LogicPadMenu pad, LogicPadMenu.FilterSlot slot) {
+    /** The Filter in a block's slot, from that block's window, which has asked whether the player may. */
+    static void open(ServerPlayer player, FilterHost host, BlockSlot slot) {
         Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) ->
-                        new FilterMenu(id, inventory, IN_A_PAD, pad, slot.getItemHandler(), slot.getSlotIndex()), slot.getItem().getHoverName()),
-                buffer -> buffer.writeVarInt(IN_A_PAD));
+                        new FilterMenu(id, inventory, IN_A_BLOCK, host, slot.getItemHandler(), slot.getSlotIndex()), slot.getItem().getHoverName()),
+                buffer -> buffer.writeVarInt(IN_A_BLOCK));
     }
 
     /**
-     * Whether somebody has the Filter in this slot of a pad open. One at a time: a press names its entry by its place
+     * Whether somebody has the Filter in this slot of a block open. One at a time: a press names its entry by its place
      * on the list, and with two writing that place is another entry's by the time the press arrives.
      */
     static boolean isOpen(MinecraftServer server, IItemHandler filters, int slot) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (player.containerMenu instanceof FilterMenu window && window.pad != null && window.padSlot instanceof PadSlot open
+            if (player.containerMenu instanceof FilterMenu window && window.host != null && window.blockSlot instanceof HeldSlot open
                     && open.getItemHandler() == filters && open.getSlotIndex() == slot) {
                 return true;
             }
@@ -461,9 +462,9 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         return false;
     }
 
-    /** The pad's slot in this window: there so that the client is told what lies in it, and for no hand to reach. */
-    private static final class PadSlot extends BlockSlot {
-        PadSlot(IItemHandler filters, int index) {
+    /** The block's slot in this window: there so that the client is told what lies in it, and for no hand to reach. */
+    private static final class HeldSlot extends BlockSlot {
+        HeldSlot(IItemHandler filters, int index) {
             super(filters, index, 0, 0);
         }
 
@@ -485,25 +486,25 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
 
     // ------------------------------------------------------------------ readouts
 
-    /** Whether the Filter lies in a pad, whose window this one leads back to. */
-    public boolean isInAPad() {
-        return padSlot != null;
+    /** Whether the Filter lies in a block, whose window this one leads back to. */
+    public boolean isInABlock() {
+        return blockSlot != null;
     }
 
     /**
-     * The filter this window edits, read back from where it lies each time. For one in a pad, on the server, nothing
-     * once the pad is not the player's to change any more or another Filter lies there: taken out and put back by
-     * somebody, or written over by the pad's label.
+     * The filter this window edits, read back from where it lies each time. For one in a block, on the server, nothing
+     * once the block is not the player's to change any more or another Filter lies there: taken out and put back by
+     * somebody, or written over by a pad's label.
      */
     public ItemStack filter() {
-        ItemStack stack = padSlot == null ? playerInventory.getItem(hostSlot) : padSlot.getItem();
+        ItemStack stack = blockSlot == null ? playerInventory.getItem(hostSlot) : blockSlot.getItem();
         if (!(stack.getItem() instanceof FilterItem)) {
             return ItemStack.EMPTY;
         }
-        if (pad != null) {
-            // The label writes onto the Filter that lies there, so the same stack may hold another list.
+        if (host != null) {
+            // A pad's label writes onto the Filter that lies there, so the same stack may hold another list.
             FilterContents list = FilterItem.contents(stack);
-            if (!pad.stillValid(playerInventory.player) || stack != shown && !ItemStack.matches(stack, shown)
+            if (!host.stillValid(playerInventory.player) || stack != shown && !ItemStack.matches(stack, shown)
                     || list != shownList && !list.equals(shownList)) {
                 return ItemStack.EMPTY;
             }
@@ -518,22 +519,22 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     }
 
     /**
-     * Writes the filter where it lies. In a pad it is a new stack put in as a hand puts one in, since the pad and its
-     * label hear of a change only then; the old one is gone from the slot with it, so there is never a second Filter.
+     * Writes the filter where it lies. In a block it is a new stack put in as a hand puts one in, since the block and a
+     * pad's label hear of a change only then; the old one is gone from the slot with it, so there is never a second Filter.
      */
     private void write(FilterContents after) {
         ItemStack filter = filter();
-        if (padSlot == null) {
+        if (blockSlot == null) {
             FilterItem.setContents(filter, after);
             return;
         }
         ItemStack written = filter.copy();
         FilterItem.setContents(written, after);
         show(written);
-        if (pad != null) {
-            pad.writeFilter(padSlot.getSlotIndex(), written);
+        if (host != null) {
+            host.writeFilter(blockSlot.getSlotIndex(), written);
         } else {
-            padSlot.set(written);
+            blockSlot.set(written);
         }
     }
 
@@ -663,8 +664,8 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        if (pad != null) {
-            pad.handOn();
+        if (host != null) {
+            host.handOn();
         }
         if (refusedIn >= 0 && playerInventory.player.getServer() != null && playerInventory.player.getServer().getTickCount() != refusedIn) {
             refusedIn = -1;
@@ -681,8 +682,8 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
 
     @Override
     public void removed(Player player) {
-        if (pad != null) {
-            pad.publishOwed();
+        if (host != null) {
+            host.publishOwed();
         }
         super.removed(player);
     }

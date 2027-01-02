@@ -99,7 +99,7 @@ import java.util.function.ToIntFunction;
  * builders, so the layout test sees that no two boxes share a pixel and the text test that no
  * line leaves its box.
  */
-public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.Asks, Turns, WindowAnswer.Holder {
+public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.Asks, Turns, WindowAnswer.Holder, FilterHost {
     public static final int DATA_CHANNEL = 0;
     /** The kind whose tab is open, as an ordinal. */
     public static final int DATA_KIND = 1;
@@ -845,7 +845,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     /** A pad with settings nobody was told of yet hands them on. */
-    void publishOwed() {
+    @Override
+    public void publishOwed() {
         if (owed) {
             owed = false;
             publish();
@@ -857,7 +858,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     /** What is owed goes out a tick later: the game comes by {@link #broadcastChanges} after every click too, not only once a tick. */
-    void handOn() {
+    @Override
+    public void handOn() {
         if (owedSince != now()) {
             publishOwed();
         }
@@ -1236,7 +1238,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     /** The Filter in one slot of the pad, written over from its own window. */
-    void writeFilter(int slot, ItemStack written) {
+    @Override
+    public void writeFilter(int slot, ItemStack written) {
         slots.get(slot).set(written);
     }
 

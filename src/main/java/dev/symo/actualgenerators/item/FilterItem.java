@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -50,9 +51,10 @@ import java.util.List;
  *
  * <p>Use it to open it. A left click with something on the cursor writes that item into a slot, a
  * right click writes the fluid (or, with a mod that has them, the chemical) inside it, an empty
- * hand clears the slot. Crouch and use it on a
- * chest, a tank or a machine to put every item, fluid and chemical in it on the list, or on a pad to put the
- * pad's filter on the end of it. Craft a set one with a blank one to copy it onto both; craft a set
+ * hand clears the slot. Sneak and use it on a
+ * chest, a tank or a machine to put every item, fluid and chemical in it on the list, on a pad to put the
+ * pad's filter on the end of it, and on a block that holds nothing or on a mob to put that itself on the
+ * list, for the machines that work on the world. Craft a set one with a blank one to copy it onto both; craft a set
  * one on its own to blank it.
  */
 public class FilterItem extends Item {
@@ -117,13 +119,13 @@ public class FilterItem extends Item {
     }
 
     /**
-     * Crouch and use on a chest, a tank or a machine: every item, fluid and chemical in it goes on
+     * Sneak and use on a chest, a tank or a machine: every item, fluid and chemical in it goes on
      * the list as an exact entry, each once and none the list already lets through by an exact
      * entry, up to {@link FilterContents#MAX_ENTRIES}. The block is read through its item and fluid
      * capabilities, the whole of it where it has one for no side. On a pad, the pad's filter goes on
-     * the end ({@link #filterOn}), for a player who may use the pad. The list grows and is never
-     * written over; held as a stack, one filter comes off it with the list and the rest stay as they
-     * were.
+     * the end ({@link #filterOn}), for a player who may use the pad. A block that holds nothing of the
+     * kind goes on the list itself ({@link WorldThing#entryOf}). The list grows and is never written
+     * over; held as a stack, one filter comes off it with the list and the rest stay as they were.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
@@ -136,7 +138,7 @@ public class FilterItem extends Item {
         ItemStack held = context.getItemInHand();
         FilterContents before = contents(held);
         FilterContents after;
-        boolean empty;
+        String nothingThere;
         if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             PadFace face = padBlock.faceFor(context.getClickedFace());
             if (face == null) {
@@ -149,7 +151,7 @@ public class FilterItem extends Item {
                 return InteractionResult.CONSUME;
             }
             ItemStack onPad = filterOn(face);
-            empty = onPad.isEmpty();
+            nothingThere = onPad.isEmpty() ? "item.actualgenerators.filter.pad_has_none" : "";
             after = before.withEntriesOf(contents(onPad));
         } else {
             IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
@@ -162,7 +164,8 @@ public class FilterItem extends Item {
             }
             ChemicalStore chemicals = Chemicals.at(level, pos, context.getClickedFace());
             if (items == null && fluids == null && chemicals == null) {
-                return InteractionResult.PASS;
+                BlockState state = level.getBlockState(pos);
+                return learns(player, held, pos, WorldThing.entryOf(level, pos, state), state.getBlock().getName());
             }
             if (level.isClientSide) {
                 return InteractionResult.SUCCESS;
@@ -189,39 +192,61 @@ public class FilterItem extends Item {
                     gases.add(chemical);
                 }
             }
-            empty = inside.isEmpty() && tanks.isEmpty() && gases.isEmpty();
+            nothingThere = inside.isEmpty() && tanks.isEmpty() && gases.isEmpty() ? "item.actualgenerators.filter.took_nothing" : "";
             after = before.withItemsOf(inside).withFluidsOf(tanks).withChemicalsOf(gases).keptShallow(level.registryAccess());
         }
 
+        grow(player, held, pos, before, after, false, Numbers.sent(after.size() - before.size()), nothingThere.isEmpty()
+                ? nothingNew(after, Component.translatable("item.actualgenerators.filter.has_all")) : Component.translatable(nothingThere).withStyle(ChatFormatting.RED));
+        return InteractionResult.CONSUME;
+    }
+
+    /** The thing itself goes on the list: a block that holds nothing, or a mob. */
+    static InteractionResult learns(Player player, ItemStack held, BlockPos pos, FilterContents.Entry entry, Component name) {
+        if (player.level().isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        FilterContents before = contents(held);
+        FilterContents after = before.withOne(entry);
+        // The next click is at the next of them, and adds to the same list.
+        grow(player, held, pos, before, after, true, name, nothingNew(after, Component.translatable("item.actualgenerators.filter.has_it", name)));
+        return InteractionResult.CONSUME;
+    }
+
+    /** Why nothing came on the list: it is full, else it has all there is. */
+    private static Component nothingNew(FilterContents after, Component hasIt) {
+        return after.size() < FilterContents.MAX_ENTRIES ? hasIt : Component.translatable(Counted.key("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES),
+                Numbers.sent(FilterContents.MAX_ENTRIES)).withStyle(ChatFormatting.RED);
+    }
+
+    /**
+     * Writes the longer list on the Filter in the hand and says so, or says why it is no longer.
+     *
+     * @param stays whether of a stack the one with the list stays in the hand, or the others do
+     * @param what  how many came on it, or which one
+     * @param none  what it says when none did
+     */
+    private static void grow(Player player, ItemStack held, BlockPos pos, FilterContents before, FilterContents after, boolean stays, Object what,
+            Component none) {
+        Level level = player.level();
         int added = after.size() - before.size();
         boolean tooHeavy = added > 0 && !after.fits(level.registryAccess());
         if (added > 0 && !tooHeavy) {
-            if (held.getCount() > 1) {
-                ItemStack one = held.split(1);
-                setContents(one, after);
-                PadSnapshot.giveBack(player, one);
-            } else {
-                setContents(held, after);
-            }
+            ItemStack others = held.split(stays ? held.getCount() - 1 : 0);
+            ItemStack one = held.getCount() > 1 ? held.split(1) : held;
+            setContents(one, after);
+            PadSnapshot.giveBack(player, one == held ? others : one);
         }
         Component said;
         if (tooHeavy) {
             said = Component.translatable("item.actualgenerators.filter.too_heavy").withStyle(ChatFormatting.RED);
         } else if (added > 0) {
-            said = Component.translatable("item.actualgenerators.filter.took", Numbers.sent(added), Numbers.sent(after.size()), Numbers.sent(FilterContents.MAX_ENTRIES));
+            said = Component.translatable("item.actualgenerators.filter.took", what, Numbers.sent(after.size()), Numbers.sent(FilterContents.MAX_ENTRIES));
             level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6F, 1.4F);
-        } else if (empty) {
-            said = Component.translatable(level.getBlockEntity(pos) instanceof LogicPadBlockEntity
-                    ? "item.actualgenerators.filter.pad_has_none"
-                    : "item.actualgenerators.filter.took_nothing").withStyle(ChatFormatting.RED);
-        } else if (after.size() >= FilterContents.MAX_ENTRIES) {
-            said = Component.translatable(Counted.key("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES),
-                    Numbers.sent(FilterContents.MAX_ENTRIES)).withStyle(ChatFormatting.RED);
         } else {
-            said = Component.translatable("item.actualgenerators.filter.has_all");
+            said = none;
         }
         player.displayClientMessage(said, true);
-        return InteractionResult.CONSUME;
     }
 
     /**
@@ -240,7 +265,7 @@ public class FilterItem extends Item {
     }
 
     /**
-     * The filter a crouch-used filter reads off a pad: the one under the channel and kind the
+     * The filter that a filter used by a sneaking player reads off a pad: the one under the channel and kind the
      * pad's window last showed, else the pad's first set one in channel order, else nothing.
      */
     private static ItemStack filterOn(PadFace face) {

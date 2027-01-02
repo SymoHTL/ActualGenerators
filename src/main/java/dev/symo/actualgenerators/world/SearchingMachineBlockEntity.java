@@ -27,6 +27,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
@@ -36,7 +37,7 @@ import java.util.function.LongSupplier;
  * <p><b>It looks a slice a tick and then sleeps.</b> A pass goes through the box layer by layer
  * and chunk by chunk, at most {@code positionsPerTick} positions a tick, skips a section whose
  * palette holds nothing it wants without looking at one block of it, and stops as soon as it has
- * found a batch. After a pass that found nothing it does not look again until the game says that
+ * found a batch. What the Filter in it turns down is no find. After a pass that found nothing it does not look again until the game says that
  * something in the box changed ({@link AreaWatch}), or {@code lookAgainTicks} later for what the
  * game tells nobody. Where such a pass does find work, more of it is on its way: the next one comes
  * after {@value #SOON} ticks, or at once where looking is the small part of it ({@link #isRich}), and each that
@@ -80,7 +81,9 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         /** What it yields does not fit; it is tried again when something was taken out. */
         NO_ROOM,
         /** One position, more blocks than a tick may take: it goes on next tick and costs nothing more. */
-        MORE
+        MORE,
+        /** Not in this operation: it is the first of the next one. */
+        LATER
     }
 
     /** More than this stood in and the next pass finds the rest: these are asked every time an idle machine looks up. */
@@ -96,6 +99,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private final LongLinkedOpenHashSet stoodIn = new LongLinkedOpenHashSet();
     /** The positions of the operation under way, the ones not worked yet. */
     private final LongArrayList job = new LongArrayList();
+    @NotSaved("counted anew for every position")
+    private int stillToCome;
     /** How many the operation started with, or what {@link #leaveOfBatch} left of them: what a tick of it costs. */
     private int batch;
     private int progress;
@@ -154,6 +159,12 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     private boolean goesOn;
     @NotSaved("a claim is asked again after a load")
     private final RefusedPlaces refused = new RefusedPlaces();
+    /** Whether the last pass, or the one under way, found something that its Filter turns down: the reason where it finds nothing else. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean turnedDown;
+    /** The same of the pass under way alone. */
+    @NotSaved("for the reason a pass gives when it is through")
+    private boolean turnedDownNow;
     @NotSaved("told to AreaWatch again as it loads")
     private final AreaWatch.Watch watch = new AreaWatch.Watch(this);
 
@@ -169,6 +180,34 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     /** Whether a block might be of use, by its state alone: asked of a section's whole palette at once. */
     protected abstract boolean wanted(BlockState state);
+
+    /**
+     * Whether its Filter lets it have a block that is {@link #wanted}, where the block alone says so: each kind is asked about once
+     * ({@link WorldFilter}). What it turns down is never picked, so nothing is paid for it and no claim is asked.
+     */
+    protected boolean lets(BlockState state) {
+        return true;
+    }
+
+    /** Something in the area would be work, and its Filter says no. */
+    protected final void turnDown() {
+        turnedDown = true;
+        turnedDownNow = true;
+    }
+
+    /** Whether there is work in its area but for the Filter in it. */
+    protected final boolean hasTurnedDown() {
+        return turnedDown;
+    }
+
+    /** Whether a pass has to see this block to know whether there is any, though it does nothing with it. */
+    protected boolean tells(BlockState state) {
+        return false;
+    }
+
+    /** A pass came by a block of which {@link #tells} said yes. */
+    protected void seen(ServerLevel level, BlockState state) {
+    }
 
     /**
      * The position to work on for a block that is {@link #wanted}, or null when there is nothing to
@@ -327,7 +366,10 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 return Outcome.MORE;
             }
             BlockPos at = BlockPos.of(job.getLong(done));
-            Outcome outcome = LiveChunks.isThereAround(level, at) ? work(level, at, level.getBlockState(at)) : Outcome.GONE;
+            BlockState state = level.getBlockState(at);
+            stillToCome = job.size() - done - 1;
+            Outcome outcome = LiveChunks.isThereAround(level, at) && (!wanted(state) || lets(state)) ? work(level, at, state)
+                    : Outcome.GONE;
             if (outcome == Outcome.NO_ROOM) {
                 waits = true;
                 break;
@@ -336,6 +378,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 job.removeElements(0, done);
                 setChanged();
                 return Outcome.MORE;
+            }
+            if (outcome == Outcome.LATER) {
+                again(at);
+                done++;
+                continue;
             }
             if (outcome == Outcome.REFUSED) {
                 refused.add(level.getGameTime(), at);
@@ -372,7 +419,14 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 continue;
             }
             BlockState state = level.getBlockState(at);
-            BlockPos target = wanted(state) ? target(level, at, state) : null;
+            if (!wanted(state)) {
+                continue;
+            }
+            if (!lets(state)) {
+                turnDown();
+                continue;
+            }
+            BlockPos target = target(level, at, state);
             if (target == null || job.contains(target.asLong())) {
                 continue;
             }
@@ -402,6 +456,36 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             case GONE -> Outcome.GONE;
             case MINE -> null;
         };
+    }
+
+    /** How many positions of the operation come after the one at work: they are paid for as it is. */
+    protected final int stillToCome() {
+        return stillToCome;
+    }
+
+    /**
+     * These went along with the position at work, so as many of those still to come are done with: they themselves where they are
+     * among them, and the last ones of the operation for the others, which the next one begins with.
+     *
+     * @param others no more than {@link #stillToCome}
+     */
+    protected final void tookAlong(Collection<BlockPos> others) {
+        int next = job.size() - stillToCome;
+        int instead = 0;
+        for (BlockPos other : others) {
+            int at = job.lastIndexOf(other.asLong());
+            if (at >= next) {
+                job.removeLong(at);
+            } else {
+                instead++;
+            }
+            if (passFound.remove(other.asLong())) {
+                passGave++;
+            }
+        }
+        for (; instead > 0 && job.size() > next; instead--) {
+            again(BlockPos.of(job.removeLong(job.size() - 1)));
+        }
     }
 
     /** This pass left something out that a tick had no room for: the next one begins as soon as it is through. */
@@ -454,6 +538,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             refused.forgetOld(level.getGameTime());
             leaning.clear();
             stoodIn.clear();
+            turnedDownNow = false;
             passBegins(level);
         }
         BoundingBox box = box();
@@ -482,6 +567,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         if (tile >= tiles && budget > 0) {
             passing = false;
             lookedOnce = true;
+            turnedDown = turnedDownNow;
             if (isRich()) {
                 workedUntil = Math.max(workedUntil, level.getGameTime() + ticksOfAPass() + 1);
             }
@@ -514,6 +600,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return passGave > 0 && (long) passGave * POSITIONS_A_PLACE >= passRead;
     }
 
+    /** Whether a pass reads a section for this block: of what its Filter turns down the first one says all there is to say. */
+    private boolean isWorthReading(BlockState state) {
+        return wanted(state) ? !turnedDownNow || lets(state) : tells(state);
+    }
+
     /** One layer of the box inside one chunk; what it cost, in positions. */
     private int lookThrough(ServerLevel level, BoundingBox box, int chunkX, int chunkZ, int y) {
         if (level.isOutsideBuildHeight(y)) {
@@ -524,7 +615,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             return 1;
         }
         LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
-        if (!section.maybeHas(this::wanted)) {
+        if (!section.maybeHas(this::isWorthReading)) {
             return A_SECTION;
         }
         int fromX = Math.max(box.minX(), SectionPos.sectionToBlockCoord(chunkX));
@@ -535,8 +626,16 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         for (int z = fromZ; z <= toZ; z++) {
             for (int x = fromX; x <= toX; x++) {
                 BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
-                if (!wanted(state) || at.set(x, y, z).equals(worldPosition) || refused.has(level.getGameTime(), at.asLong())
+                if (!isWorthReading(state) || at.set(x, y, z).equals(worldPosition) || refused.has(level.getGameTime(), at.asLong())
                         || !LiveChunks.isThereAround(level, at)) {
+                    continue;
+                }
+                if (!wanted(state)) {
+                    seen(level, state);
+                    continue;
+                }
+                if (!lets(state)) {
+                    turnDown();
                     continue;
                 }
                 BlockPos target = target(level, at.immutable(), state);
@@ -564,7 +663,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             changed(pos, state);
         }
         if (watch.covers(pos) && !pos.equals(worldPosition) && (state == null || wanted(state))) {
-            note(pos.asLong());
+            if (state != null && !lets(state)) {
+                turnDown();
+            } else {
+                note(pos.asLong());
+            }
         }
     }
 
@@ -617,6 +720,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         goesOn = false;
         workedUntil = 0;
         refused.clear();
+        turnedDown = false;
+        turnedDownNow = false;
     }
 
     /** What it turned down may be of use now, for another reason than the world: another block to set, an empty tank. */

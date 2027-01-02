@@ -27,6 +27,8 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
     public static final int DATA_SIZE = AREA_DATA_SIZE + 3;
 
     private static final int BOOK_SLOT = 0;
+    private static final int TOOL_SLOT = 1;
+    private static final int FIRST_INPUT = 2;
 
     public BlockShifterMenu(int containerId, Inventory playerInventory, BlockShifterBlockEntity machine) {
         this(containerId, playerInventory, machine, new ShifterData(machine));
@@ -44,6 +46,7 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
     @Override
     protected void addMachineSlots() {
         addSlot(new WorkSlot(machine.bookHandler(), 0, 8, 23, () -> mode() != BlockShifterBlockEntity.PLACE));
+        addSlot(new WorkSlot(machine.toolHandler(), 0, 26, 23, () -> mode() != BlockShifterBlockEntity.PLACE));
         for (int index = 0; index < BlockShifterBlockEntity.INPUTS; index++) {
             addSlot(new WorkSlot(machine.inputHandler(), index, 8, 41 + index * 18,
                     () -> mode() != BlockShifterBlockEntity.BREAK));
@@ -53,12 +56,16 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
 
     @Override
     protected int machineSlotCount() {
-        return 1 + BlockShifterBlockEntity.INPUTS + machine.outputHandler().getSlots();
+        return FIRST_INPUT + BlockShifterBlockEntity.INPUTS + machine.outputHandler().getSlots();
     }
 
     @Override
     protected String haltWord(Halt why) {
-        return why == Halt.NO_INPUT ? "blocks" : super.haltWord(why);
+        return switch (why) {
+            case NO_INPUT -> "blocks";
+            case FILTER_LEAVES_NOTHING -> "both_ways";
+            default -> super.haltWord(why);
+        };
     }
 
     @Override
@@ -88,7 +95,11 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
             return new Hint(Items.ENCHANTED_BOOK.getDefaultInstance(),
                     Component.translatable("gui.actualgenerators.block_shifter.book"));
         }
-        return slot.index <= BlockShifterBlockEntity.INPUTS
+        if (slot.index == TOOL_SLOT) {
+            return new Hint(Items.IRON_PICKAXE.getDefaultInstance(),
+                    Component.translatable("gui.actualgenerators.block_shifter.tool"));
+        }
+        return slot.index < FIRST_INPUT + BlockShifterBlockEntity.INPUTS
                 ? new Hint(Items.STONE.getDefaultInstance(), Component.translatable("gui.actualgenerators.block_shifter.blocks"))
                 : null;
     }

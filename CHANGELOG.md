@@ -78,7 +78,11 @@ guide is in English.
   Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
-- Every item and fluid hatch has a slot for a Filter.
+- Every item and fluid hatch has a slot for a Filter, and so have the Block Shifter, the Pump, the Harvester, the Arc Pylon, the
+  Photovore and the Impact Dynamo: what the Filter does not allow is left alone. The Filter opens in its slot with a right click.
+- The Block Shifter has a slot for a tool, beside the one for a book. It breaks blocks with it as a hand does, with its enchantments and
+  all it does by itself, wears it by as much, stops before it breaks and charges one that runs on FE.
+- A Filter used while sneaking on a block that holds nothing, or on a mob, puts that block or mob on its list.
 - The **Wrench** turns a machine and, used while sneaking, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.

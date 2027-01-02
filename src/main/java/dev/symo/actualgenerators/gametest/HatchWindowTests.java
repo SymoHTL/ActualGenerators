@@ -87,9 +87,9 @@ public final class HatchWindowTests {
                     StoreTests.wide(window, HatchMenu.DATA_CONTROLLER_LO, 2, BuiltInRegistries.BLOCK.getId(into.getKey()));
                     String what = entry.getId().getPath() + (door ? ", a door of the " : " in the ") + BuiltInRegistries.BLOCK.getKey(into.getKey()).getPath();
                     doors += door ? 1 : 0;
-                    for (ItemStack filter : window.hasFilter() ? filters : List.of(ItemStack.EMPTY)) {
-                        if (window.hasFilter()) {
-                            window.slots.stream().filter(HatchMenu.FilterSlot.class::isInstance).forEach(slot -> slot.set(filter.copy()));
+                    for (ItemStack filter : window.filterSlot() != null ? filters : List.of(ItemStack.EMPTY)) {
+                        if (window.filterSlot() != null) {
+                            window.filterSlot().set(filter.copy());
                         }
                         for (Runnable figures : figures(window, entity)) {
                             figures.run();
@@ -148,8 +148,11 @@ public final class HatchWindowTests {
                             NeoForge.EVENT_BUS.unregister(claim);
                         }
                     }
-                    boolean told = LogicPadTests.heard(player).size() > heard
-                            && LogicPadTests.heard(player).getLast().equals("gui.actualgenerators.halt.claimed");
+                    // In the window where that has a line for it, else over the hotbar.
+                    own.broadcastChanges();
+                    boolean told = own instanceof dev.symo.actualgenerators.menu.MachineMenu<?> window
+                            ? window.statusLine() != null && window.statusLine().text().getString().equals(net.minecraft.network.chat.Component.translatable("gui.actualgenerators.halt.claimed").getString())
+                            : LogicPadTests.heard(player).size() > heard && LogicPadTests.heard(player).getLast().equals("gui.actualgenerators.halt.claimed");
                     if (isClaimed ? player.containerMenu != own || !told : !(player.containerMenu instanceof dev.symo.actualgenerators.menu.FluxVaultMenu) || told) {
                         wrong.add("the " + which + "'s, with the controller " + (isClaimed ? "in a claim" : "in none") + ", " + (told ? "says so and" : "says nothing and")
                                 + " leaves a " + player.containerMenu.getClass().getSimpleName() + " open");

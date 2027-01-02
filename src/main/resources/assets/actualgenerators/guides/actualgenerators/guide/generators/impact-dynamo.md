@@ -56,9 +56,14 @@ Anvils can break when they land. Use sand or gravel for an automatic setup.
 
 The dynamo accepts Energy Upgrades only.
 
+## Filter
+
+Put a <ItemLink id="filter" /> into the **Filter** slot to choose which falling blocks the dynamo catches. Other blocks
+land on top of it and generate nothing.
+
 ## Troubleshooting
 
-<Status ids="no_impact, no_room, buffer_full" />
+<Status ids="no_impact, no_room, filter_leaves_nothing, buffer_full" />
 
 ## Crafting
 

@@ -41,6 +41,9 @@ Click the mode button to choose the targets. The default mode is **Hostile mobs 
 
 **The modes "Everything" and "Players only" also hit you.** Players in Creative Mode take no damage.
 
+For single types of mobs, put a [Filter](index.md) into the Filter slot and add their spawn eggs. Set an entry to
+**Block** to protect a type of mob. Sneak and right-click a mob with the Filter to add it to the list.
+
 ## Drops and Experience
 
 Mobs drop the same items as if a player had killed them. The items go into the slots of the Arc Pylon. It stops
@@ -55,7 +58,7 @@ other mods that support liquid experience.
 
 ## Troubleshooting
 
-<Status ids="no_target, no_power, no_room, pvp_off, claimed" />
+<Status ids="no_target, no_power, no_room, filter_leaves_nothing, pvp_off, claimed" />
 
 ## Crafting
 

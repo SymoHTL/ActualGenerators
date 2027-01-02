@@ -5,7 +5,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,6 +40,21 @@ public final class AsPlayer {
     private static final int QUIET = Block.UPDATE_KNOWN_SHAPE;
     /** The game's own depth of neighbours telling neighbours. */
     private static final int UPDATE_LIMIT = 512;
+    /**
+     * Whether a kind of block does something of its own right before a player breaks it, as a tall flower does, which drops its item
+     * there. What every block does there is the puff and the sound that are not wanted here.
+     */
+    private static final ClassValue<Boolean> HAS_A_LAST_WORD = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> kind) {
+            try {
+                return kind.getMethod("playerWillDestroy", Level.class, BlockPos.class, BlockState.class, Player.class)
+                        .getDeclaringClass() != Block.class;
+            } catch (ReflectiveOperationException | LinkageError unknown) {
+                return true;
+            }
+        }
+    };
 
     /** What asking to break a block came to. */
     public enum Break {
@@ -199,9 +217,47 @@ public final class AsPlayer {
 
     /** The same for a stand-in, which has no game mode of its own. */
     public static Break breaking(ServerLevel level, ServerPlayer player, GameType mode, BlockPos pos, BlockState there) {
-        if (!level.mayInteract(player, pos) || CommonHooks.fireBlockBreak(level, mode, player, pos, there).isCanceled()) {
+        if (isRefused(level, player, mode, pos, there)) {
             return Break.REFUSED;
         }
         return level.getBlockState(pos).is(there.getBlock()) ? Break.MINE : Break.GONE;
+    }
+
+    private static boolean isRefused(ServerLevel level, ServerPlayer player, GameType mode, BlockPos pos, BlockState there) {
+        return !level.mayInteract(player, pos) || CommonHooks.fireBlockBreak(level, mode, player, pos, there).isCanceled();
+    }
+
+    /**
+     * A block broken with the tool in the hand of a stand-in, in the order the game breaks one for a player
+     * ({@code ServerPlayerGameMode.destroyBlock}): so the tool wears, and does to the block and to what it drops whatever it does in a
+     * hand. Nobody sees or hears the single block, for whoever breaks a whole batch tells of it once.
+     *
+     * <p>A tool with a way of its own to break answers the question by taking the block there and then and calling the
+     * game's own breaking off. To {@link #breaking} that is a refusal; here it counts as done once the block is another one.
+     *
+     * @param stays the block is left standing for {@link #swap} to put another into its place; what it drops has dropped
+     * @return false where it may not be broken, and stands
+     */
+    public static boolean breakingWithATool(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState there, boolean stays) {
+        boolean refused = isRefused(level, player, GameType.SURVIVAL, pos, there);
+        if (level.getBlockState(pos) != there) {
+            return true;
+        }
+        if (refused) {
+            return false;
+        }
+        Block block = there.getBlock();
+        BlockState goes = HAS_A_LAST_WORD.get(block.getClass()) ? block.playerWillDestroy(level, pos, there, player) : there;
+        ItemStack tool = player.getMainHandItem();
+        ItemStack before = tool.copy();
+        tool.mineBlock(level, goes, pos, player);
+        if (!stays) {
+            if (!goes.onDestroyedByPlayer(level, pos, player, true, level.getFluidState(pos))) {
+                return false;
+            }
+            block.destroy(level, pos, goes);
+        }
+        block.playerDestroy(level, player, pos, goes, null, before);
+        return true;
     }
 }

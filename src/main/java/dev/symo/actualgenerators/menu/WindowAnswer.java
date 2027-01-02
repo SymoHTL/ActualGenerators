@@ -31,7 +31,9 @@ public enum WindowAnswer {
     NOT_YOURS("picker.answer.not_yours", "message.actualgenerators.network.injector_not_yours", true),
     HEIR_FULL("picker.answer.heir_full", "message.actualgenerators.network.heir_full", true),
     NO_SUCH_PLAYER("picker.answer.no_such_player", "message.actualgenerators.network.no_such_player", true),
-    PLAYERS_FULL("picker.answer.players_full", "message.actualgenerators.network.players_full", true);
+    PLAYERS_FULL("picker.answer.players_full", "message.actualgenerators.network.players_full", true),
+    /** The same as {@link #FILTER_BUSY} in a machine's window, which has a shorter line for it. */
+    SLOT_BUSY("filter_slot.busy", "gui.actualgenerators.link.filter.busy", true);
 
     /** Three seconds. */
     public static final int TICKS = 60;
@@ -62,7 +64,12 @@ public enum WindowAnswer {
 
     /** The answer on a line of the window, in few words; red where it is a refusal. */
     public PadWindowText.Line line(MachineLayout.Box box) {
-        return PadWindowText.line(box, refusal ? PadWindowText.Tone.BAD : PadWindowText.Tone.GOOD, Component.translatable(line));
+        return PadWindowText.line(box, refusal ? PadWindowText.Tone.BAD : PadWindowText.Tone.GOOD, words());
+    }
+
+    /** The same few words, for a window that draws its lines itself. */
+    MutableComponent words() {
+        return Component.translatable(line);
     }
 
     /** The whole of it, for the line's tooltip. */

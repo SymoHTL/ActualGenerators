@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.WorldThing;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.CardContents;
 import dev.symo.actualgenerators.machine.EnergyTier;
@@ -13,6 +15,7 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.WorldFilter;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModTags;
@@ -198,6 +201,15 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
                 || state.getBlock() instanceof BucketPickup || state.getBlock() instanceof LiquidBlockContainer);
     }
 
+    /** By the fluid, and not by the block it stands in: a Filter that lets water out lets it out of kelp as well. */
+    @Override
+    protected boolean lets(BlockState state) {
+        Fluid fluid = state.getFluidState().getType();
+        WorldFilter filter = worldFilter();
+        Boolean known = filter.about(fluid, PadAction.IN);
+        return known != null ? known : filter.ask(fluid, PadAction.IN, WorldThing.ofFluid(fluid));
+    }
+
     private static FluidStack bucketOf(FluidState source) {
         return new FluidStack(source.getType(), FluidType.BUCKET_VOLUME);
     }
@@ -290,7 +302,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (sawAnotherFluid) {
             return Halt.NO_ROOM;
         }
-        return mode() == PUMP && sawSource ? Halt.NOT_ENDLESS : Halt.NO_SOURCE;
+        return mode() == PUMP && sawSource ? Halt.NOT_ENDLESS : hasTurnedDown() ? Halt.FILTER_LEAVES_NOTHING : Halt.NO_SOURCE;
     }
 
     /** The sources of the pool that is too small to pump from. */
@@ -308,7 +320,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     @Override
     public Halt halt() {
         Halt why = super.halt();
-        return (why == Halt.NONE || why == Halt.NO_SOURCE) && mode() == DRAIN && doesNotStand != null
+        return (why == Halt.NONE || why == Halt.NO_SOURCE || why == Halt.FILTER_LEAVES_NOTHING) && mode() == DRAIN && doesNotStand != null
                 && fill.getStackInSlot(0).is(doesNotStand) ? Halt.CANNOT_STAND : why;
     }
 

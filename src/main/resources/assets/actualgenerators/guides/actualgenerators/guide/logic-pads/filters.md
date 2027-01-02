@@ -44,10 +44,14 @@ A new entry has **In**, **Out** and **Push** turned on.
 ## Filling and Copying a Filter
 
 - Sneak and right-click a chest, tank or machine with a Filter to add everything inside it to the list.
+- Sneak and right-click any other block with a Filter to add the block to the list.
+- Sneak and right-click a mob with a Filter to add the mob to the list.
 - Craft a Filter together with an empty one to copy it.
 - Craft a Filter alone to clear it.
 
-[Hatches](../multiblocks/hatches.md) for items and fluids also have a Filter slot.
+[Hatches](../multiblocks/hatches.md) for items and fluids also have a Filter slot. So do the
+[world machines](../world/index.md), the [Photovore](../generators/photovore.md) and the
+[Impact Dynamo](../generators/impact-dynamo.md).
 
 ## Crafting
 

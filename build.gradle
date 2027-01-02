@@ -727,6 +727,31 @@ def checkTheClaimIsAskedOneWay = tasks.register('checkTheClaimIsAskedOneWay') {
 }
 tasks.named('check') { dependsOn checkTheClaimIsAskedOneWay }
 
+// No machine does its work through a stand-in with something in its hand, but for the Block Shifter: a tool's own code runs in a
+// hand alone. So a tool breaks a block for a machine in one place (world/ToolAtWork), and one machine alone asks for it. Not
+// seen: a machine that fills its stand-in's hand by itself and breaks a block past AsPlayer.
+def checkOneMachineAloneUsesATool = tasks.register('checkOneMachineAloneUsesATool') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
+    inputs.files(sources)
+    doLast {
+        def users = [:].withDefault { [] as Set }
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            [~/\bAsPlayer\s*\.\s*breakingWithATool\s*\(/, ~/\bToolAtWork\s*\.\s*on\s*\(/].each { pattern ->
+                if (code =~ pattern) {
+                    users[pattern.pattern()] << file.name
+                }
+            }
+        }
+        def found = users.values().collect { it.toSorted() }.toSorted { it.toString() }
+        if (found != [['BlockShifterBlockEntity.java'], ['ToolAtWork.java']]) {
+            throw new GradleException("checkOneMachineAloneUsesATool: a tool breaks blocks for ${users}, and should for the Block Shifter alone")
+        }
+        logger.lifecycle("checkOneMachineAloneUsesATool: a tool breaks blocks for the Block Shifter and for no other machine")
+    }
+}
+tasks.named('check') { dependsOn checkOneMachineAloneUsesATool }
+
 // What anything of ours takes out of a player's inventory by itself is told to the player (menu/InventoryNews), so it
 // is taken there and nowhere else. Read: a slot of the inventory emptied by name, and a stack that was read out of a
 // slot of it and then made smaller. Not seen: an inventory handed on under another name, and a stack handed on to
@@ -1172,6 +1197,7 @@ def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
             'FilterScreen.java'       : [2, 'one of what the mouse holds, and leaves the box typed in'],
             'FluxVaultScreen.java'    : [2, 'puts in one, takes one out'],
             'LogicPadScreen.java'     : [1, 'a bigger step, opens the Filter'],
+            'MachineScreen.java'      : [1, 'opens the Filter in its slot'],
             'MultiblockPreviewRow.java': [1, 'a bigger step'],
     ]
     inputs.files(sources)

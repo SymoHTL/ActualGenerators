@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * What one item, fluid or chemical is called, in small letters, for {@link NamePattern}: its id, the name a
+ * What one item, fluid, chemical, block or mob is called, in small letters, for {@link NamePattern}: its id, the name a
  * player reads and what is written on it. Each is read when the first entry asks for it and once
  * only, however many entries ask.
  *
@@ -49,6 +49,11 @@ final class ThingNames {
 
     static ThingNames of(ResourceLocation chemical) {
         return new ThingNames(chemical, () -> Chemicals.name(chemical), List::of);
+    }
+
+    /** What stands in the world and is no item: a block, a mob. */
+    static ThingNames of(ResourceLocation id, Supplier<Component> called) {
+        return new ThingNames(id, called, List::of);
     }
 
     ResourceLocation id() {

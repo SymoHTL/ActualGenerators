@@ -127,6 +127,11 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
         return super.rampFill().down(taller());
     }
 
+    @Override
+    protected MachineLayout.Box filterSlotBox() {
+        return super.filterSlotBox().down(taller());
+    }
+
     /** The popover an area is set in: over the slots and the bottom row, clear of the window's name and of the status line. */
     public MachineLayout.Box areaPanel() {
         return MachineLayout.content(windowHeight());
@@ -213,7 +218,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     public List<Component> statusTooltip() {
         List<Component> lines = super.statusTooltip();
         return switch (halt()) {
-            case NOTHING_TO_BREAK, NO_FREE_SPOT, NO_SOURCE, NOTHING_RIPE, NO_TARGET ->
+            case NOTHING_TO_BREAK, NO_FREE_SPOT, NO_SOURCE, NOTHING_RIPE, NO_TARGET, FILTER_LEAVES_NOTHING ->
                     Stream.concat(lines.stream(), Stream.of(whereItLies().copy().withStyle(ChatFormatting.GRAY))).toList();
             default -> lines;
         };

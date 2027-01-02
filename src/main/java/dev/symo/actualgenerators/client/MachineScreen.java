@@ -130,6 +130,9 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     @Override
     protected final void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderWindow(graphics, mouseX, mouseY, partialTick);
+        if (menu.opensFilter()) {
+            Chrome.pencil(graphics, leftPos, topPos, menu.filterSlot().pencil(), isOverFilter() ? mouseX : -1, mouseY);
+        }
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);
         }
@@ -168,6 +171,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.upgradeItem(upgradeSlot.upgradeType()).toStack());
             } else if (slot instanceof MachineMenu.TierSlot) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.IRON_TIER_UPGRADE.toStack());
+            } else if (slot == menu.filterSlot()) {
+                Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.FILTER.toStack());
             }
         }
     }
@@ -286,6 +291,10 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (menu.hasGauge() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.GAUGE_FILL)) {
             Chrome.tooltip(graphics, font, gaugeTooltip(), mouseX, mouseY);
+            return true;
+        }
+        if (isOverFilter() && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+            Chrome.tooltip(graphics, font, menu.filterSlotHint(), mouseX, mouseY);
             return true;
         }
         MachineMenu.UpgradeSlot upgrade = hoveredUpgradeSlot(mouseX, mouseY);
@@ -820,6 +829,21 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
                 || menu.extraChrome().stream().anyMatch(box -> box.x() >= MachineLayout.WIDTH && Chrome.isOver(mouseX, mouseY, leftPos, topPos, box));
     }
 
+    /** Whether the mouse is on the Filter's slot, with nothing open over it. */
+    private boolean isOverFilter() {
+        return hoveredSlot != null && hoveredSlot == menu.filterSlot();
+    }
+
+    /** With the click that opens the Filter in its slot. */
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
+        if (menu.opensFilter() && isOverFilter()) {
+            lines.add(Component.translatable("gui.actualgenerators.link.filter.slot.open").withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
     private boolean overStatistics(double mouseX, double mouseY) {
         return menu.hasStatistics() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.statisticsTab());
     }
@@ -857,6 +881,11 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             return true;
         }
         if (sideConfigOpen && clickKindTab(mouseX, mouseY)) {
+            return true;
+        }
+        if (menu.opensFilter() && isOverFilter() && (button == 1 || button == 0 && !hasShiftDown()
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.filterSlot().pencil()))) {
+            pressButton(MachineMenu.BUTTON_FILTER);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
