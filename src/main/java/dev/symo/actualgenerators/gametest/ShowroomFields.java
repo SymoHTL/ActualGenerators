@@ -67,7 +67,7 @@ final class ShowroomFields {
             helper.setBlock(corner.offset(COLUMNS - 1, 0, z), Blocks.WATER);
         }
         BlockPos at = corner.offset(COLUMNS / 2, 0, -1);
-        helper.setBlock(at, ModBlocks.BLOCK_SHIFTER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        helper.setBlock(at, ModBlocks.BLOCK_SHIFTER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.SOUTH));
         BlockShifterBlockEntity shifter = EnergyBalanceTests.at(helper, at, BlockShifterBlockEntity.class);
         shifter.tierSlot().setStackInSlot(0, new ItemStack(ModItems.IRON_TIER_UPGRADE.get()));
         ShowroomStations.upgrade(helper, at, UpgradeType.STACK, SHIFTER_STACKS);

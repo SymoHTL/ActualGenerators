@@ -44,11 +44,7 @@ import java.util.UUID;
 public final class ShowroomWorld extends BenchStations.Station {
     public static final String WORLD = "showroom_world";
 
-    // The trough, from the west: water, the hole it runs into, the stone, lava.
-    private static final BlockPos WATER = new BlockPos(3, 2, 4);
-    private static final BlockPos HOLE = WATER.east();
-    private static final BlockPos STONE = HOLE.east();
-    private static final BlockPos LAVA = STONE.east();
+    private static final BlockPos STONE = new BlockPos(5, 2, 4);
     private static final BlockPos SHIFTER = STONE.south();
 
     private static final BlockPos HARVESTER = new BlockPos(16, 2, 5);
@@ -104,22 +100,33 @@ public final class ShowroomWorld extends BenchStations.Station {
         LogicPadTests.manager(helper).wake(network);
     }
 
-    /** Lava that runs up to water turns to cobblestone; the glass lets a player see it do so. */
     private void cobblestone(GameTestHelper helper, UUID network) {
-        for (BlockPos at : List.of(WATER, HOLE, STONE, LAVA)) {
+        ShowroomStations.send(onTop(helper, trough(helper, STONE), network), ShowroomStations.COBBLE, TransferKind.ITEM);
+    }
+
+    /**
+     * A trough round the place where the stone comes, from the west: water, the hole it runs into, the stone, lava. Lava that runs up
+     * to water turns to cobblestone, and the glass lets a player see it do so. Hands back the Block Shifter that digs it, south of it.
+     */
+    static BlockPos trough(GameTestHelper helper, BlockPos stone) {
+        BlockPos hole = stone.west();
+        BlockPos water = hole.west();
+        BlockPos lava = stone.east();
+        BlockPos shifter = stone.south();
+        for (BlockPos at : List.of(water, hole, stone, lava)) {
             helper.setBlock(at.below(2), Blocks.STONE);
             helper.setBlock(at.below(), Blocks.STONE);
             helper.setBlock(at.north(), Blocks.GLASS);
             helper.setBlock(at.south(), Blocks.GLASS);
         }
-        helper.setBlock(WATER.west(), Blocks.GLASS);
-        helper.setBlock(LAVA.east(), Blocks.GLASS);
-        helper.setBlock(HOLE.below(), Blocks.AIR);
-        helper.setBlock(SHIFTER, ModBlocks.BLOCK_SHIFTER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
-        helper.setBlock(STONE, Blocks.COBBLESTONE);
-        helper.setBlock(WATER, Blocks.WATER);
-        helper.setBlock(LAVA, Blocks.LAVA);
-        ShowroomStations.send(onTop(helper, SHIFTER, network), ShowroomStations.COBBLE, TransferKind.ITEM);
+        helper.setBlock(water.west(), Blocks.GLASS);
+        helper.setBlock(lava.east(), Blocks.GLASS);
+        helper.setBlock(hole.below(), Blocks.AIR);
+        helper.setBlock(shifter, ModBlocks.BLOCK_SHIFTER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
+        helper.setBlock(stone, Blocks.COBBLESTONE);
+        helper.setBlock(water, Blocks.WATER);
+        helper.setBlock(lava, Blocks.LAVA);
+        return shifter;
     }
 
     private void field(GameTestHelper helper, UUID network) {

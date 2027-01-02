@@ -45,7 +45,7 @@ public final class ExtremeLake extends ExtremeBuild {
     private static final BlockPos TANK = new BlockPos(STORES, 2, 5);
     private static final int VAULT_SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(STORES, 2, 16);
-    private static final Vec3i SIZE = new Vec3i(STORES + STORE_SIZE + 2, DEEP + 5, BASIN.getZ() + FAR_WALL + 1);
+    private static final Vec3i SIZE = withAnArray(new Vec3i(STORES + STORE_SIZE + 2, DEEP + 5, BASIN.getZ() + FAR_WALL + 1));
     private static final BlockPos LEVER_PAD_ON = BASIN.offset(MIDDLE, 0, 0);
     private static final BlockPos LEVER = LEVER_PAD_ON.offset(1, 0, -1);
     /** What a Pump with everything in it drains in a tick, once its Overclock Upgrades are warm. */
@@ -121,6 +121,7 @@ public final class ExtremeLake extends ExtremeBuild {
         tank.lay(HatchKind.FLUID);
         ShowroomStations.take(pad("Tank in", tank.crown(), Direction.UP), FLUID, TransferKind.FLUID, 0);
         power(helper, DARMSTADTIUM);
+        fedByAnArray(helper);
         ShowroomStations.send(pad("Lever", LEVER_PAD_ON, Direction.NORTH), LEVER_CHANNEL, TransferKind.REDSTONE);
         lever(helper, LEVER, Direction.SOUTH, false);
         int north = 8;

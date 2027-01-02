@@ -79,6 +79,7 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -90,6 +91,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The showroom's first two stations ({@code bench/Showroom}; the plants are {@link ShowroomPlants}, the machines
@@ -179,9 +182,9 @@ public final class ShowroomStations {
 
     private static final BlockPos PLATE = new BlockPos(2, 2, 2);
     /**
-     * Eleven by eleven, 36,300 FE a tick at full depth. Set two in from the chunk's corner the
-     * plate runs from four to fourteen in it, so eleven is the widest that stays in the one pocket
-     * chunk; the room around it reaches into the next.
+     * Eleven by eleven, 19,521 FE a tick at full depth. Set two in from
+     * the chunk's corner the plate runs from four to fourteen in it, so eleven is the widest that
+     * stays in the one pocket chunk; the room around it reaches into the next.
      */
     private static final int PLATE_SIZE = 11;
 
@@ -934,6 +937,8 @@ public final class ShowroomStations {
                         "east of the stores Block Shifters wait round a chunk; pull the lever and they dig it down to the bedrock", false),
                 new Site("world", "the machines that work an area", new ShowroomWorld(base), ShowroomWorld::originBeside, 0,
                         "the Block Shifter, the Harvester and the Arc Pylon stand west of the base; the Pump is among the plants", false),
+                new Site("generators", "the generators fed by the mod alone", new ShowroomGenerators(), ShowroomGenerators::originBeside, 0,
+                        "south of them every generator that works on the world is fed by blocks of this mod alone; a sign at each says how", false),
                 new Site("stores", "the stores", new ShowroomStores(base), at -> ShowroomStores.originBeside(at, size), 0,
                         "the Flux Vault, the Stratum Tank and the Depot stand east of the base", false),
                 new Site("mods", "the other mods' rigs", new ShowroomMods(base), at -> ShowroomMods.originBeside(at, size), 180,
@@ -949,6 +954,82 @@ public final class ShowroomStations {
                         "a lake of lava stands west of the mob farm; pull its lever and one Pump drains it", false)));
         factory.halls().forEach(hall -> sites.add(Site.hall(hall)));
         return sites;
+    }
+
+    // ------------------------------------------------------------------ the power of every place
+
+    /** Ticks the power of the showroom's places is counted over: more than the slowest of them, a Photovore that waits for its next torch, needs for one meal. */
+    private static final int COUNTED = 500;
+    private static final String BASE_NETWORK = "base, tap, plants, world, stores";
+    private static final String FACTORY_NETWORK = "factory";
+
+    /**
+     * One book for everything on the base's network, one for the Factory and one for the generators on their own. What an extreme
+     * build takes is counted where its lever is pulled ({@link ExtremeBuildTests}).
+     */
+    private static Map<String, PowerBook> books(ServerLevel level, Base base, Tap tap, List<Site> sites) {
+        Map<String, List<BenchStations.Station>> places = new LinkedHashMap<>();
+        places.put(BASE_NETWORK, new ArrayList<>(List.of(base, tap)));
+        for (Site site : sites) {
+            String on = switch (site.station()) {
+                case ExtremeBuild own -> null;
+                case ShowroomGenerators own -> own.name();
+                case ShowroomFactory.Hall hall -> FACTORY_NETWORK;
+                default -> BASE_NETWORK;
+            };
+            if (on != null) {
+                places.computeIfAbsent(on, name -> new ArrayList<>()).add(site.station());
+            }
+        }
+        Map<String, PowerBook> books = new LinkedHashMap<>();
+        places.forEach((name, stations) -> books.put(name, new PowerBook(name, level, stations)));
+        return books;
+    }
+
+    /** No Flux Vault of the showroom lives on what it was filled with: a generator or a creative source fills each. */
+    private static void assertEveryVaultIsFed(ServerLevel level, Collection<BenchStations.Station> stations) {
+        LinkNetworkManager networks = LinkNetworkManager.get(level.getServer());
+        List<String> unfed = stations.stream().flatMap(station -> PowerBook.unfed(level, station, networks).stream()).toList();
+        if (!unfed.isEmpty()) {
+            throw new GameTestAssertException("Flux Vaults of the showroom that nothing fills, so they go empty: " + String.join(", ", unfed));
+        }
+    }
+
+    /** A visitor reads a Block Shifter by its face: the area of each lies before it, or at least reaches there. */
+    private static void assertTheShiftersFaceTheirWork(ServerLevel level, Collection<BenchStations.Station> stations) {
+        List<String> wrong = stations.stream().flatMap(station -> PowerBook.turnedAway(level, station).stream()).toList();
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException("Block Shifters of the showroom that turn their back on their area: " + String.join(", ", wrong));
+        }
+    }
+
+    /**
+     * The base and the Factory run for ever. On the base's network what nobody has to bring anything to (the sky, the water, the
+     * spawner) makes more than every machine there spends but the two Crystal Chargers, which have a chest of crystals to fill and
+     * are done then. In the Factory, which digs its own stone, all that is made is more than all that is spent. What the pads take
+     * for carrying is in neither sum, so what lies in the stores may not fall either. What other mods' machines take is in no book
+     * of ours, so with them it is the Factory's vault alone that says it.
+     */
+    private static void assertThePowerLasts(Map<String, PowerBook> books, boolean withMods) {
+        if (withMods) {
+            return;
+        }
+        Set<String> lasting = Stream.of(ModBlocks.TESLA_ARRAY, ModBlocks.HYDROSTATIC_GENERATOR, ModBlocks.SPAWNER_SIPHON)
+                .map(block -> block.get().getName().getString()).collect(Collectors.toSet());
+        Set<String> apart = Stream.of(ModBlocks.CRYSTAL_CHARGER, ModBlocks.PARTICLE_COLLIDER)
+                .map(block -> block.get().getName().getString()).collect(Collectors.toSet());
+        PowerBook onTheBase = books.get(BASE_NETWORK);
+        assertEnough(BASE_NETWORK, onTheBase, onTheBase.made(lasting::contains), onTheBase.spent(name -> !apart.contains(name)));
+        PowerBook inTheFactory = books.get(FACTORY_NETWORK);
+        assertEnough(FACTORY_NETWORK, inTheFactory, inTheFactory.made(any -> true), inTheFactory.spent(any -> true));
+    }
+
+    private static void assertEnough(String place, PowerBook book, long made, long spent) {
+        if (spent <= 0 || made < spent || book.lost() > 0) {
+            throw new GameTestAssertException(String.format(Locale.ROOT,
+                    "the power of %s does not last: %,d FE a tick are made there for ever, %,d are spent, and its stores hold %+,d FE after %d ticks",
+                    place, made, spent, -book.lost(), COUNTED));
+        }
     }
 
     /** On ground of their own: the extreme builds reach further west of the base than the next of the bench's stations stands. */
@@ -1077,7 +1158,20 @@ public final class ShowroomStations {
                     .thenWaitUntil(mods::assertJobsDone)
                     .thenExecute(mods::assertJobsDelivered);
         }
-        sequence.thenExecute(() -> factory.power().assertItKeepsUp())
+        Map<String, PowerBook> books = new LinkedHashMap<>();
+        sequence.thenExecute(() -> {
+                    assertEveryVaultIsFed(level, stations.values());
+                    assertTheShiftersFaceTheirWork(level, stations.values());
+                    books.putAll(books(level, base, tap, sites));
+                })
+                .thenExecuteFor(COUNTED, () -> books.values().forEach(PowerBook::count))
+                .thenExecute(() -> {
+                    books.values().forEach(PowerBook::row);
+                    assertThePowerLasts(books, withMods);
+                    sites.stream().map(Site::station).filter(ShowroomGenerators.class::isInstance).map(ShowroomGenerators.class::cast)
+                            .forEach(station -> station.assertTheyGoOn(books.get(ShowroomGenerators.GENERATORS)));
+                })
+                .thenExecute(() -> factory.power().assertItKeepsUp())
                 .thenExecute(() -> assertTheWindowsSayIt(level, all))
                 .thenExecute(() -> factory.power().pullTheLever())
                 .thenWaitUntil(() -> factory.power().assertTheArrayRuns())

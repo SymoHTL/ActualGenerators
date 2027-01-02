@@ -103,7 +103,9 @@ public final class ExtremeFarm extends ExtremeBuild {
     private static final BlockPos DEPOT = new BlockPos(BASIN + 2, 2, 1);
     private static final int VAULT_SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(BASIN + 2, 2, 11);
-    private static final Vec3i SIZE = new Vec3i(BASIN + 2 + DEPOT_SIZE + 1, 12, BASIN);
+    /** The row of lanterns between the basin and the Tesla Array: any nearer to the glass and they would melt the ice behind it. */
+    private static final int LANTERNS = BASIN + 4;
+    private static final Vec3i SIZE = withAnArray(new Vec3i(BASIN + 2 + DEPOT_SIZE + 1, 12, LANTERNS + 1));
 
     /** Past the machines that work an area. */
     private static final int FROM_THE_BASE = 30;
@@ -332,6 +334,11 @@ public final class ExtremeFarm extends ExtremeBuild {
         crates(helper, depot);
         ShowroomStations.take(pad("Depot in", depot.crown(), Direction.UP), STORE, TransferKind.ITEM, 0);
         power(helper, SILVER);
+        fedByAnArray(helper);
+        for (int x = LAMPS_APART / 2; x < BASIN; x += LAMPS_APART) {
+            helper.setBlock(new BlockPos(x, 2, LANTERNS), Blocks.LANTERN);
+        }
+        lightGround(helper, at -> at.getZ() > LANTERNS);
     }
 
     /** Beside the pad at the Energy Acceptor, which hands its signal to the Harvester and takes power only while it has it. */

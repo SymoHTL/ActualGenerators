@@ -39,6 +39,7 @@ public final class ExtremeFarmTests {
         long[] lay = new long[1];
         int[] held = new int[1];
         int[] idle = new int[1];
+        PowerBook[] power = new PowerBook[1];
         ExtremeBuildTests.standing(helper, farm, PLACE)
                 .thenExecute(() -> {
                     helper.assertValueEqual(ripe(farm), (long) farm.crops().size(), "crops that stand ripe while the lever is off");
@@ -46,8 +47,12 @@ public final class ExtremeFarmTests {
                     ExtremeBuildTests.pull(farm);
                 })
                 .thenIdle(ExtremeBuildTests.WARMUP)
-                .thenExecute(() -> lay[0] = farm.depot().depot().held())
+                .thenExecute(() -> {
+                    lay[0] = farm.depot().depot().held();
+                    power[0] = ExtremeBuildTests.book(farm);
+                })
                 .thenExecuteFor(WATCHED, () -> {
+                    power[0].count();
                     held[0] += Movers.isEmpty(farm.harvester().outputHandler()) ? 0 : 1;
                     idle[0] += farm.harvester().displayedEnergyRate() == 0 || farm.harvester().halt() != Halt.NONE ? 1 : 0;
                 })
@@ -55,6 +60,8 @@ public final class ExtremeFarmTests {
                     long came = farm.depot().depot().held() - lay[0];
                     LOGGER.info("[showroom] the extreme farm: {} items in {} ticks into the Depot, {} of {} crops ripe", came, WATCHED,
                             ripe(farm), farm.crops().size());
+                    power[0].row();
+                    power[0].assertTheVaultsAreKeptFull();
                     helper.assertValueEqual(idle[0], 0, "ticks of " + WATCHED + " in which its window said that it does nothing");
                     helper.assertValueEqual(held[0], 0, "ticks of " + WATCHED + " after which something lay in the Harvester's slots and not in the Depot");
                     helper.assertTrue(came > A_TICK * WATCHED * 3 / 4, "in " + WATCHED + " ticks only " + came + " items came into the Depot");

@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -49,8 +51,12 @@ abstract class ExtremeBuild extends BenchStations.Station {
     /** Nobody is told: what is laid first knows nothing yet of what belongs beside it. */
     static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final int RANGE = 3;
+    /** The channel a build's own Tesla Array fills the vault on. Another than {@link #POWER}, or the vault would give to itself. */
+    private static final int SOURCE = 15;
+    /** The size of that array: under a clear sky it makes more than twice what one machine with every upgrade takes. */
+    private static final int ARRAY = 2;
     /** Light falls by one a block, so that lamps this far apart leave no spot dark. */
-    private static final int LAMPS_APART = 7;
+    static final int LAMPS_APART = 7;
 
     final ShowroomStations.Watch watch = new ShowroomStations.Watch();
     private final Map<PadFace, String> pads = new LinkedHashMap<>();
@@ -58,6 +64,9 @@ abstract class ExtremeBuild extends BenchStations.Station {
     private final int colour;
     private final List<String> channels;
     private @Nullable UUID network;
+    /** The controller of its own Tesla Array, or null for a build without one. */
+    private @Nullable BlockPos array;
+    private boolean sourceless;
 
     /** {@code title} is what its network is called; the channels are named from the first on, "Power" among them. */
     ExtremeBuild(String name, String title, int colour, String... channels) {
@@ -134,6 +143,52 @@ abstract class ExtremeBuild extends BenchStations.Station {
         }
     }
 
+    /** The ground a build takes together with its Tesla Array, which stands behind it with a way all round. */
+    static Vec3i withAnArray(Vec3i build) {
+        TeslaShape.Layout layout = TeslaShape.layout(ARRAY);
+        return new Vec3i(build.getX(), Math.max(build.getY(), layout.height() + 3), build.getZ() + 2 * layout.apothem() + 3);
+    }
+
+    /** For a run that reads what a build takes off its vault: nothing fills that one. Said before it is built. */
+    final void withoutSource() {
+        sourceless = true;
+    }
+
+    /** A Tesla Array behind the build fills the vault, under a clear sky as well. */
+    final void fedByAnArray(GameTestHelper helper) {
+        if (sourceless) {
+            return;
+        }
+        BlockPos centre = new BlockPos(claim().getX() / 2, 2, claim().getZ() - 2 - TeslaShape.layout(ARRAY).apothem());
+        ShowroomStations.ArrayDoors doors = ShowroomStations.array(helper, centre, ARRAY);
+        // No lantern of the ground reaches the top of a rod or of the middle one's foot. A torch in the ring of cages is no roof over a rod.
+        for (TeslaShape.Rod rod : TeslaShape.layout(ARRAY).rods()) {
+            helper.setBlock(centre.offset(TeslaShape.rotate(rod.x(), rod.z(), Direction.NORTH)).above(rod.top()), Blocks.TORCH);
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(centre.relative(side, TeslaShape.centreSide(ARRAY) / 2 + 1).above(TeslaShape.centreCoils(ARRAY) / 3 + 1), Blocks.TORCH);
+        }
+        BlockPos controller = MultiblockRigs.arrayPos(centre, ARRAY);
+        array = controller;
+        if (network != null) {
+            LogicPadTests.manager(helper).setChannelName(network, SOURCE, "From the array");
+        }
+        ShowroomStations.send(pad("Tesla Array", doors.power(), Direction.EAST), SOURCE, TransferKind.ENERGY);
+        ShowroomStations.take(pad("Vault in", vault().crown(), Direction.UP), SOURCE, TransferKind.ENERGY, 0);
+        ShowroomStations.sign(helper, controller.offset(2, 0, -1), 8, "Tesla Array:", "it fills the", "Flux Vault, in", "any weather");
+    }
+
+    /** A creative source on the roof fills the vault of a build that takes more than any generator makes, and a sign says so. */
+    final void fedByACreativeSource(GameTestHelper helper, BlockPos sign) {
+        if (sourceless) {
+            return;
+        }
+        StoreRigs.Store vault = vault();
+        helper.setBlock(vault.crown().above(), CreativeSource.BLOCK);
+        vault.hatch(vault.crown()).setAuto(true);
+        ShowroomStations.sign(helper, sign, 8, "Creative source", "on the vault,", "as no array", "makes so much");
+    }
+
     /** A Depot of Crates as the class that lays it has filled them, for one that has: every spot left open gets an empty one. */
     static void crates(GameTestHelper helper, StoreRigs.Store depot) {
         for (BlockPos at : depot.inside()) {
@@ -195,6 +250,9 @@ abstract class ExtremeBuild extends BenchStations.Station {
         watch.see("a block behind every pad that takes and gives what the pad moves", shut.isEmpty(), now,
                 shut.size() + ": " + String.join(", ", shut.subList(0, Math.min(shut.size(), 5))));
         watch.stands("the Flux Vault", vault().vault(), now);
+        if (array != null) {
+            watch.stands("the Tesla Array that fills it", EnergyBalanceTests.at(helper, array, TeslaArrayBlockEntity.class), now);
+        }
         look(helper, now);
         BlockPos spot = darkSpot(helper);
         watch.see("light on every spot", spot == null, now, spot == null ? "" : "none at " + spot.toShortString());
@@ -224,6 +282,7 @@ abstract class ExtremeBuild extends BenchStations.Station {
         GameTestHelper helper = helper();
         helper.getLevel().getEntitiesOfClass(Entity.class, room(), one -> !(one instanceof Player)).forEach(Entity::discard);
         pads.clear();
+        array = null;
         UUID gone = network;
         network = null;
         if (gone != null) {

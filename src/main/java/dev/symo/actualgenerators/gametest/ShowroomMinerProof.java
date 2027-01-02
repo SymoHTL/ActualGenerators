@@ -57,6 +57,8 @@ final class ShowroomMinerProof {
     private static final int WATCHED = 60;
     /** Ticks until what was on its way from a machine to the Depot lies there. */
     private static final int UNDERWAY = 60;
+    /** So many chunks the miner's vault has to pay for at least. */
+    private static final int VAULTS_WORTH = 10;
     /** What Fortune III makes of an ore is 2.2 on the average; a chunk's worth of them never makes so little by chance. */
     private static final double FORTUNE = 1.7;
     /** One jumps a block and a quarter, and not over a fence. */
@@ -194,6 +196,7 @@ final class ShowroomMinerProof {
                 })
                 .thenExecute(() -> {
                     row();
+                    assertTheVaultPaysForIt();
                     assertFloorAfterFloor();
                     assertOneSpeed();
                     assertNothingElseChanged();
@@ -389,6 +392,13 @@ final class ShowroomMinerProof {
             held += miner.pump(digger).energyStorage().stored();
         }
         return held;
+    }
+
+    /** Nothing fills the miner's vault, since a chunk is dug once: what that takes is next to nothing of what it holds. */
+    private void assertTheVaultPaysForIt() {
+        long took = power - power();
+        real.assertTrue(took > 0 && took * VAULTS_WORTH < power, "the chunk took " + took + " of the " + power + " FE its Flux Vault and machines held, more than one in "
+                + VAULTS_WORTH);
     }
 
     /** Every machine works in the one chunk, a Pump in all its columns, and between them the Shifters reach each block of it once. */

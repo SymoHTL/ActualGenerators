@@ -132,6 +132,7 @@ public final class ExtremeCrushers extends ExtremeBuild {
         crates(helper, dust);
         ShowroomStations.take(pad("Dust in", dust.crown(), Direction.UP), DUST, TransferKind.ITEM, 0);
         power(helper, DARMSTADTIUM);
+        fedByACreativeSource(helper, LEVER.east(3));
 
         PadFace starts = pad("Lever", WALL, Direction.WEST);
         ShowroomStations.send(starts, LEVER_CHANNEL, TransferKind.REDSTONE);

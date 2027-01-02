@@ -17,7 +17,6 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.DepotStock;
-import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,18 +37,19 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
  * The showroom's station for the three stores, east of the base, each five wide with Flux Glass
  * walls. The vault's power comes off the base's network; the items run on one of their own,
- * {@link #NETWORK}, since the base's sixteen channels are all taken once other mods are there. The Flux Vault takes the power the machines leave over and charges
- * Lead Flux Crystals in a Crystal Charger at its floor; the Stratum Tank takes the Thermal Brine
+ * {@link #NETWORK}, since the base's sixteen channels are all taken once other mods are there. The Flux Vault stands there charged, takes
+ * the power the base's machines leave over and charges Lead Flux Crystals in a Crystal Charger at its floor; the Stratum Tank takes the Thermal Brine
  * the Growth Chamber leaves over and fills a cauldron with water out of three fluids; the Depot
  * takes a chest of goods and the charged crystals, and hands iron back out as nuggets. Beside
  * it stands a chest with the tools and the Arc Suit, ready to be used.
  *
- * <p>Built once and left alone, as the base is: the water, the lava and the charge of one rack's
+ * <p>Built once and left alone, as the base is: the water, the lava and the charge of the racks'
  * crystals are there before the stores stand, and go over to them as they form.
  */
 public final class ShowroomStores extends BenchStations.Station {
@@ -62,8 +62,8 @@ public final class ShowroomStores extends BenchStations.Station {
     private static final int EMPTIES = 1;
     private static final int NUGGETS = 2;
 
-    /** What the vault's pad fills it up to: a bottomless store would take the base's power for good. */
-    private static final int KEEP_FE = 50_000_000;
+    /** Empty Lead Flux Crystals in the chest beside the vault, one to a slot. */
+    private static final int WAITING = 54;
 
     private static final int SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(2, 2, 4);
@@ -83,8 +83,8 @@ public final class ShowroomStores extends BenchStations.Station {
     private final ShowroomStations.Watch watch = new ShowroomStations.Watch();
     private final List<PadFace> pads = new ArrayList<>();
     private @Nullable UUID network;
-    /** What the vault held at the last look; below nought before the first. */
-    private long held = -1;
+    /** What the vault holds at the first look less what its charger's crystals take, or null before that. */
+    private @Nullable Long spare;
 
     public ShowroomStores(ShowroomStations.Base base) {
         super(STORES, "running");
@@ -141,17 +141,15 @@ public final class ShowroomStores extends BenchStations.Station {
         return lamp(store);
     }
 
-    /** Racks of every crystal there is. The first one's are charged, and the vault takes that over. */
+    /**
+     * Racks of every crystal there is, all of them charged, and the vault takes that over. It has to hold more than the crystals that
+     * wait for its charger take: they drink a hundred thousand FE a tick, more than the whole base makes.
+     */
     private void vault(GameTestHelper helper, UUID showroom) {
         StoreRigs.Store store = vaultRig(helper);
         int spot = 0;
         for (BlockPos at : store.inside()) {
-            FluxRackBlockEntity rack = StoreRigs.rack(helper, at, spot % ModItems.fluxCrystals().size());
-            for (int cell = 0; spot == 0 && cell < FluxRackBlockEntity.CELLS; cell++) {
-                ItemStack crystal = rack.take(cell);
-                rack.put(cell, FluxCrystalItem.withEnergy(crystal, 1, FluxCrystalItem.capacity(crystal)));
-            }
-            spot++;
+            ShowroomMiner.charge(StoreRigs.rack(helper, at, spot++ % ModItems.fluxCrystals().size()));
         }
         fill(helper, store, HatchSignal.ENERGY);
         store.lay(HatchKind.ENERGY);
@@ -163,7 +161,7 @@ public final class ShowroomStores extends BenchStations.Station {
             throw new GameTestAssertException("the rig: the stores' injector could not join " + network);
         }
         PadFace power = pad(helper, store.crown().above(), Direction.DOWN, showroom);
-        ShowroomStations.take(power, ShowroomStations.POWER, TransferKind.ENERGY, KEEP_FE);
+        ShowroomStations.take(power, ShowroomStations.POWER, TransferKind.ENERGY, 0);
 
         BlockPos charger = store.floor().east();
         helper.setBlock(charger, ModBlocks.CRYSTAL_CHARGER.get());
@@ -172,7 +170,7 @@ public final class ShowroomStores extends BenchStations.Station {
         PadFace crystals = pad(helper, charger.above(), Direction.DOWN, network);
         ShowroomStations.take(crystals, EMPTIES, TransferKind.ITEM, 0);
         ShowroomStations.send(crystals, STOCK, TransferKind.ITEM);
-        ShowroomStations.stock(ShowroomStations.chest(helper, EMPTY_CRYSTALS), 0, 54, () -> new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
+        ShowroomStations.stock(ShowroomStations.chest(helper, EMPTY_CRYSTALS), 0, WAITING, () -> new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
         ShowroomStations.send(pad(helper, EMPTY_CRYSTALS.south(), Direction.NORTH, network), EMPTIES, TransferKind.ITEM);
     }
 
@@ -252,9 +250,13 @@ public final class ShowroomStores extends BenchStations.Station {
         var vault = vaultRig(helper).vault();
         watch.stands("Flux Vault", vault, now);
         watch.lit("Flux Vault", helper, lamp(vaultRig(helper)), now);
-        long holds = vault.energyStorage().stored();
-        watch.see("power coming into the Flux Vault", held >= 0 && holds > held, now, "it holds " + holds + " FE");
-        held = holds;
+        if (spare == null) {
+            spare = vault.held() - WAITING * FluxCrystalItem.capacity(new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
+        }
+        if (spare < 0) {
+            return String.format(Locale.ROOT, "the stores' Flux Vault goes empty: the %d crystals that wait for its charger take %,d FE more than it holds",
+                    WAITING, -spare);
+        }
 
         StratumTankBlockEntity tank = tankRig(helper).tank();
         watch.stands("Stratum Tank", tank, now);
@@ -285,7 +287,7 @@ public final class ShowroomStores extends BenchStations.Station {
     @Override
     void clear() {
         pads.clear();
-        held = -1;
+        spare = null;
         UUID gone = network;
         network = null;
         if (gone != null) {

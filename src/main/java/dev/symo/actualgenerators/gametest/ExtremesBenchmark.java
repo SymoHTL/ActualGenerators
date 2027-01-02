@@ -137,6 +137,7 @@ public final class ExtremesBenchmark {
             Vec3i size = build.claim();
             BlockPos centre = new ChunkPos(CHUNK, CHUNK).getMiddleBlockPosition(0);
             int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, centre.getX(), centre.getZ());
+            build.withoutSource();
             build.build(level, new BlockPos(centre.getX() - size.getX() / 2, ground - 2, centre.getZ() - size.getZ() / 2));
         }
 

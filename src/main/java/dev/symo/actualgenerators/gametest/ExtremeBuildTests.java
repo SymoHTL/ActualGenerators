@@ -103,6 +103,10 @@ public final class ExtremeBuildTests {
         LogicPadTests.rightClick(build.helper(), LogicPadTests.testPlayer(build.helper(), "showroom", 2), build.lever(), false);
     }
 
+    static PowerBook book(ExtremeBuild build) {
+        return new PowerBook(build.name(), build.helper().getLevel(), List.of(build));
+    }
+
     static void assertNothingLiesAbout(GameTestHelper helper, ExtremeBuild build) {
         assertNoMoreLiesAbout(helper, build, 0);
     }
@@ -123,6 +127,7 @@ public final class ExtremeBuildTests {
         long[] ore = new long[1];
         long[] dust = new long[1];
         int[] waits = new int[1];
+        PowerBook[] power = new PowerBook[1];
         int everyTick = ExtremeCrushers.COLUMNS * ExtremeCrushers.ROWS * ExtremeCrushers.ORE_EACH;
         standing(helper, wall, CRUSHERS_AT)
                 .thenExecute(() -> {
@@ -133,8 +138,10 @@ public final class ExtremeBuildTests {
                 .thenExecute(() -> {
                     ore[0] = wall.ore().depot().held();
                     dust[0] = wall.dust().depot().held();
+                    power[0] = book(wall);
                 })
                 .thenExecuteFor(WATCHED, () -> {
+                    power[0].count();
                     for (ResonanceCrusherBlockEntity crusher : wall.crushers()) {
                         waits[0] += crusher.isWorking() ? 0 : 1;
                     }
@@ -143,6 +150,8 @@ public final class ExtremeBuildTests {
                     long took = ore[0] - wall.ore().depot().held();
                     long made = wall.dust().depot().held() - dust[0];
                     LOGGER.info("[showroom] the extreme Crushers: {} ore and {} dust in {} ticks", took, made, WATCHED);
+                    power[0].row();
+                    power[0].assertTheVaultsAreKeptFull();
                     helper.assertValueEqual(waits[0], 0, "ticks of " + WATCHED + " in which a Crusher waited, all Crushers together");
                     // A pad sends every few ticks, so the window may begin or end between two sends.
                     helper.assertTrue(Math.abs(took - (long) everyTick * WATCHED) <= everyTick * 10L, took + " ore in " + WATCHED + " ticks and not "
@@ -168,6 +177,7 @@ public final class ExtremeBuildTests {
         PairsBenchmark.Watcher[] near = new PairsBenchmark.Watcher[1];
         int[] dead = new int[1];
         int[] most = new int[1];
+        PowerBook[] power = new PowerBook[1];
         helper.testInfo.addListener(new GameTestListener() {
             @Override
             public void testStructureLoaded(GameTestInfo test) {
@@ -203,7 +213,9 @@ public final class ExtremeBuildTests {
                     pull(farm);
                 })
                 .thenIdle(UNDERWAY)
+                .thenExecute(() -> power[0] = book(farm))
                 .thenExecuteFor(WATCHED, () -> {
+                    power[0].count();
                     int alive = 0;
                     for (Mob mob : farm.mobs()) {
                         alive += mob.isAlive() ? 1 : 0;
@@ -214,6 +226,8 @@ public final class ExtremeBuildTests {
                 .thenExecute(() -> {
                     LOGGER.info("[showroom] the extreme mob farm: {} mobs in {} ticks, at most {} alive, {} things and {} mB of experience", dead[0],
                             WATCHED, most[0], farm.depot().depot().held(), farm.tank().tank().held());
+                    power[0].row();
+                    power[0].assertTheVaultsAreKeptFull();
                     helper.assertTrue(dead[0] > WATCHED, "only " + dead[0] + " mobs in " + WATCHED + " ticks");
                     helper.assertTrue(most[0] < ExtremeMobFarm.ROOM_FOR * 3 / 4, most[0] + " mobs stood in the room at once, and with "
                             + ExtremeMobFarm.ROOM_FOR + " its spawners stop");
@@ -236,16 +250,23 @@ public final class ExtremeBuildTests {
         ExtremeLake lake = new ExtremeLake();
         long all = (long) ExtremeLake.EDGE * ExtremeLake.EDGE * ExtremeLake.DEEP * 1_000;
         int[] ticks = new int[1];
+        PowerBook[] power = new PowerBook[1];
         standing(helper, lake, LAKE_AT)
                 .thenExecute(() -> {
                     helper.assertValueEqual(lake.tank().tank().held(), 0L, "what is in the tank before anybody pulled the lever");
+                    power[0] = book(lake);
                     pull(lake);
                 })
                 .thenWaitUntil(() -> {
                     ticks[0]++;
+                    power[0].count();
                     helper.assertValueEqual(lake.tank().tank().held(), all, "mB of the lake that are in the tank");
                 })
-                .thenExecute(() -> LOGGER.info("[showroom] the extreme lake: drained in {} ticks", ticks[0]))
+                .thenExecute(() -> {
+                    LOGGER.info("[showroom] the extreme lake: drained in {} ticks", ticks[0]);
+                    power[0].row();
+                    power[0].assertTheVaultsAreKeptFull();
+                })
                 .thenIdle(UNDERWAY)
                 .thenExecute(() -> {
                     int wet = 0;

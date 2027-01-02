@@ -80,7 +80,7 @@ public final class ExtremeMobFarm extends ExtremeBuild {
     private static final BlockPos TANK = new BlockPos(STORES, 2, 15);
     private static final int VAULT_SIZE = 5;
     private static final BlockPos VAULT = new BlockPos(STORES, 2, 26);
-    private static final Vec3i SIZE = new Vec3i(STORES + STORE_SIZE + 2, 12, ROOM.getZ() + FAR_WALL + 1);
+    private static final Vec3i SIZE = withAnArray(new Vec3i(STORES + STORE_SIZE + 2, 12, ROOM.getZ() + FAR_WALL + 1));
     /** The lever's pad is on the outside of the north wall, where one looks in. */
     private static final BlockPos LEVER_PAD_ON = ROOM.offset(MIDDLE, 0, 0);
     private static final BlockPos LEVER = LEVER_PAD_ON.offset(1, 0, -1);
@@ -171,13 +171,14 @@ public final class ExtremeMobFarm extends ExtremeBuild {
         tank.lay(HatchKind.FLUID);
         ShowroomStations.take(pad("Tank in", tank.crown(), Direction.UP), EXPERIENCE, TransferKind.FLUID, 0);
         power(helper, DARMSTADTIUM);
+        fedByAnArray(helper);
         ShowroomStations.send(pad("Lever", LEVER_PAD_ON, Direction.NORTH), LEVER_CHANNEL, TransferKind.REDSTONE);
         lever(helper, LEVER, Direction.SOUTH, true);
         signs(helper);
         for (StoreRigs.Store store : List.of(depot, tank, vault())) {
             lightRoof(helper, store);
         }
-        lightGround(helper, at -> at.getX() > ROOM.getX() + FAR_WALL);
+        lightGround(helper, at -> at.getX() > ROOM.getX() + FAR_WALL || at.getZ() > ROOM.getZ() + FAR_WALL);
         // The strip in front of the window is too narrow for a row of that grid.
         for (int x : new int[] {3, 10, 24, 31}) {
             helper.setBlock(new BlockPos(x, ROOM.getY(), ROOM.getZ() - 2), Blocks.LANTERN);

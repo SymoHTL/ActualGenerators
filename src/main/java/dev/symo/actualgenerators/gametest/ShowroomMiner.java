@@ -479,11 +479,15 @@ public final class ShowroomMiner extends BenchStations.Station {
     /** Racks on every spot inside a Flux Vault, their crystals charged before. */
     static void fullRacks(GameTestHelper helper, StoreRigs.Store vault, int crystals) {
         for (BlockPos at : vault.inside()) {
-            FluxRackBlockEntity rack = StoreRigs.rack(helper, at, crystals);
-            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
-                ItemStack crystal = rack.take(cell);
-                rack.put(cell, FluxCrystalItem.withEnergy(crystal, 1, FluxCrystalItem.capacity(crystal)));
-            }
+            charge(StoreRigs.rack(helper, at, crystals));
+        }
+    }
+
+    /** Fills every crystal of a rack. */
+    static void charge(FluxRackBlockEntity rack) {
+        for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+            ItemStack crystal = rack.take(cell);
+            rack.put(cell, FluxCrystalItem.withEnergy(crystal, 1, FluxCrystalItem.capacity(crystal)));
         }
     }
 
