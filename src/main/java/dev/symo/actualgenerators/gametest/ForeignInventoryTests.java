@@ -655,8 +655,8 @@ public final class ForeignInventoryTests {
 
     /**
      * A store that will not take an item is asked about it once in a send, not once for every
-     * slot of the source that holds it. The pipe benchmark's backed-up row found it
-     * ({@code knowledge/pipe-benchmark.md}): fifty senders behind 250 full barrels asked nine
+     * slot of the source that holds it. The pipe benchmark's backed-up row found it:
+     * fifty senders behind 250 full barrels asked nine
      * million slots a pass, a hundred milliseconds in one tick, every two seconds. The source
      * here is a mixed chest, cobblestone and dirt slot about, so the answer has to be kept per
      * item and not only for the slot before. What the store refused is THOSE items and no
@@ -699,7 +699,7 @@ public final class ForeignInventoryTests {
 
     /**
      * A full store is asked about an item once in a pass and not once for every pad that sends it: fifty senders behind 250
-     * full barrels asked each of them fifty times in the tick they all looked again ({@code knowledge/pipe-benchmark.md}).
+     * full barrels asked each of them fifty times in the tick they all looked again.
      * The next pass asks it again, and what it has room for by then arrives.
      */
     @GameTest(template = PLATFORM)

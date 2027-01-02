@@ -38,6 +38,6 @@ replacing one is a drop-in — no code or datagen changes.
   ramp. Vanilla-level noise — texture, not detail.
 - **Prefer animated textures to renderers.** Working machines animate via
   `.mcmeta` sprite sheets; block entity renderers are a last resort
-  (see the performance rules in `CLAUDE.md`).
+  (they are drawn every frame, one by one).
 - **No AI image generation.** Diffusion output is mushy, off-grid and
   anti-aliased — wrong for 16×16.

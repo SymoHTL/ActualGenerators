@@ -54,7 +54,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The ores, from the ground to the block of ingots ({@code knowledge/ores.md}).
+ * The ores, from the ground to the block of ingots.
  *
  * <p>Worldgen is data, and data that is wrong is silent: a biome modifier that names no feature
  * loads without a word and the ore is simply not in the world, which a player finds out forty

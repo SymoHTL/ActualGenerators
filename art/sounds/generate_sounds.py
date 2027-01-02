@@ -1,4 +1,4 @@
-"""The mod's sounds, as .ogg files in the jar (knowledge/sounds.md).
+"""The mod's sounds, as .ogg files in the jar.
 
     py -3 art/sounds/generate_sounds.py                 writes every clip, then checks what it wrote
     py -3 art/sounds/generate_sounds.py --check         checks the files that are there

@@ -543,8 +543,8 @@ public class PadChannel {
 
     /**
      * Where the clock is ours to set, pads get to work in every so many ticks and not in those between. All in one tick are one long
-     * tick; each in one of its own cost 3 to 16 % more on average, since the first of every tick finds the processor's caches cold
-     * ({@code knowledge/pipe-benchmark.md}). The waits of all tiers but the fastest are so many ticks or a few times that.
+     * tick; each in one of its own cost 3 to 16 % more on average, since the first of every tick finds the processor's caches cold.
+     * The waits of all tiers but the fastest are so many ticks or a few times that.
      */
     public static final int GROUP_TICKS = 5;
 

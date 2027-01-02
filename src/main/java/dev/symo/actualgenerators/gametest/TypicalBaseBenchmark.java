@@ -78,7 +78,6 @@ import java.util.stream.Stream;
  * times; what the mover adds is read once a round against the baseline before and after it, and half
  * of how far the rounds lie apart is the row's noise. {@link Nobody} is the control: nothing is built
  * and its rows have to say nought. The clock and the file of the rows are {@link PipeBenchmark}'s.
- * {@code knowledge/pipe-benchmark.md} says what the rows do not say.
  *
  * <p>The numbers here are small, and a mover that left half the work undone would look best: every
  * row says what arrived, and one whose machines ran short fails.

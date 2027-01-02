@@ -20,7 +20,7 @@ import java.util.Map;
 /**
  * Machines nothing ticks for now, since their tick would do nothing until something happens to them
  * ({@link MachineBlockEntity#mayRest}). Before a block entity has done anything the game has asked for its chunk, its state
- * and its profiler's name: a thousand idle Energy Injectors cost 270 us a tick that way ({@code knowledge/pipe-benchmark.md}).
+ * and its profiler's name: a thousand idle Energy Injectors cost 270 us a tick that way.
  * One at rest is off its chunk's own list of what ticks, by the game's own means, and costs nothing.
  *
  * <p>Whatever could give it something to do calls {@link MachineBlockEntity#wake} and puts it back. A chunk that loads ticks

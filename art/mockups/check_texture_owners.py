@@ -1,4 +1,4 @@
-"""A texture has ONE script that writes it (.claude/rules/art.md, "Textures"): when two scripts write the
+"""A texture has ONE script that writes it: when two scripts write the
 same file, the last one run wins, and the look made in one of them is gone the next time the
 other is run. It happened twice: the steel ingot and the hammer (generate_blast_furnace_textures.py
 against the scripts those two belong to), and until 2026-12-13 generate_item_mockups.py's main() wrote

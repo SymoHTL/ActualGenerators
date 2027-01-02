@@ -91,7 +91,7 @@ import java.util.function.ToLongFunction;
  *
  * <p>Baseline and mover take turns as {@link FieldRun} says. {@code pairs:<mover>} is one of them on a server of its own with every load at every setting,
  * {@code pairs:padTiers} ours at each of its tiers, {@code pairs} all of them on one server with the loads worth comparing twice, their order turned on by one each
- * round, {@code pairs:backwards} the same in the other order. {@code knowledge/pipe-benchmark.md} says how to read it.
+ * round, {@code pairs:backwards} the same in the other order.
  *
  * <p>Nothing here asserts a time. A row that is no measurement fails instead: builds that moved nothing, something
  * lost or made, a rate that is not the one the mover is set to, anything that moved where nothing can.

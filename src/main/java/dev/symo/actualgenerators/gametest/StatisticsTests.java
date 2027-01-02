@@ -91,7 +91,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
 /**
  * What {@code stats/} counts: that a line of numbers says what counting every second would say, that a
  * full book lets go of the right thing, that nothing is counted while nobody looks, and that each of the
- * five sources writes down what really moved, once ({@code knowledge/statistics.md}). The window that
+ * five sources writes down what really moved, once. The window that
  * shows it is {@link StatisticsWindowTests}'.
  */
 @GameTestHolder(ActualGenerators.MODID)

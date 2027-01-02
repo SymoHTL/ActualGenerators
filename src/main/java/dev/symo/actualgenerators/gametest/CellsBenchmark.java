@@ -67,8 +67,8 @@ import java.util.concurrent.Future;
  * network by cable, which is what gives them power and their ticks. The prints and the processors are carried by the mover,
  * to the machines and back into the system through one ME Interface.
  *
- * <p>Every mover is built by the clicks a player makes and set as its own guide says; {@code knowledge/pipe-benchmark.md} has
- * the settings and what is not equal. Somebody stands near the whole time and is sent what a game is sent.
+ * <p>Every mover is built by the clicks a player makes and set as its own guide says.
+ * Somebody stands near the whole time and is sent what a game is sent.
  *
  * <p>Nothing here asserts a time. A run fails when it is no measurement: an order that is not finished says where it stuck,
  * and one that is finished is weighed, the system before and after against the crafts AE2 planned, item by item.

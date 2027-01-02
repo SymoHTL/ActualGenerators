@@ -479,8 +479,7 @@ public final class BuildersToolTests {
      * it was set, so the first barrel has been air for four ticks when the gadget reaches the
      * pad under it. So all twenty-four pads come off during the cut and the floor arrives
      * bare. Nothing a pad held is lost: every pad and every upgrade lies where a player
-     * picks it up. A pad that waits for the gadget would make this "stands again"; on that wait
-     * see {@code knowledge/pads-and-builders-tools.md}.
+     * picks it up. A pad that waits for the gadget would make this "stands again".
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA, timeoutTicks = 2400)
     public static void aCutAndPasteGadgetLosesNothingOfTwentyFourPadsUnderTheirBarrels(GameTestHelper helper) {

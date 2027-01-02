@@ -40,7 +40,7 @@ import java.util.TreeSet;
  * components; an id that is gone takes what a player built or held with it, without a word.
  * And every key of our two config files with the type of its value: a file that exists is read
  * as it is, a key the code no longer has stays in it, and a key defined again under that name, or
- * with another type, reads the old value or loses it ({@code knowledge/stale-server-config.md}).
+ * with another type, reads the old value or loses it.
  * So a key no longer used stays defined, its comment saying it does nothing.
  * And the number of every value a world keeps by number ({@link #SAVED_BY_NUMBER}): one put before
  * another gives every pad, side and switch of a world the setting of its neighbor in the list, and

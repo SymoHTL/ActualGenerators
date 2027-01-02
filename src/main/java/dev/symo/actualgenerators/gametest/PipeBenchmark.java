@@ -76,8 +76,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
  * an entity, a tick event, a queued task), is inside. The barrels are refilled and emptied inside
  * the handler, which is outside. The hall without a mover is the baseline, taken before the mover
  * is built and again when it is gone; a row is what the mover adds to the middle of the two, and
- * half of how far they lie apart is the row's noise. {@code knowledge/pipe-benchmark.md} has the
- * method and how to read a row.
+ * half of how far they lie apart is the row's noise.
  *
  * <p>Nothing here asserts a number. A row that is not a measurement fails instead: a mover that
  * moved nothing, a "matched" row whose mover did not do the job the row is named for or whose

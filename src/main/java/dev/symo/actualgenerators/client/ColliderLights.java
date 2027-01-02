@@ -39,7 +39,7 @@ import java.util.Map;
  * <p>No block entity's own renderer, which would be gone with the controller behind one's back while half the ring is still in sight.
  *
  * <p>Cost: a map lookup a tick and a frame for each ring that runs, nothing while none does. A frame of a ring in sight writes 100 to
- * 740 quads, and up to 1,050 right after a collision ({@code knowledge/drawn-in-the-world.md}).
+ * 740 quads, and up to 1,050 right after a collision.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class ColliderLights {

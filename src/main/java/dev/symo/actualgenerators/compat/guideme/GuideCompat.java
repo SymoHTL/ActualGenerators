@@ -17,7 +17,7 @@ import java.util.Optional;
 
 /**
  * The mod's guide, which GuideME shows: its pages are data ({@code assets/actualgenerators/guides}), and what GuideME has no
- * tag for is drawn by the classes of this package ({@code design/guide.md} lists the tags).
+ * tag for is drawn by the classes of this package.
  *
  * <p>Asked for only behind {@code ModList.isLoaded("guideme")} and only on a client, so a game without GuideME never loads
  * a class of this package, and a server never does.

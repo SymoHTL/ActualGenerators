@@ -70,7 +70,7 @@ import java.util.stream.Stream;
 public final class GlowTests {
     private static final String PLATFORM = "platform";
     private static final String GLOW = "_glow";
-    /** What a start or a stop of the largest box costs a client, as knowledge/working-lights.md says it. */
+    /** What a start or a stop of the largest box costs a client, at the most. */
     private static final int MOST_PLACES = 8_191;
     private static final int MOST_SECTIONS = 64;
     private static final BlockPos MACHINE = new BlockPos(1, 1, 1);

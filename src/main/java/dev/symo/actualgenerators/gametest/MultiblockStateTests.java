@@ -39,7 +39,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import java.util.List;
 
 /**
- * What leads a controller out of each state it can be in ({@code knowledge/state-machines.md}):
+ * What leads a controller out of each state it can be in:
  * a box that is not whole, one that stands, a lot half worked. Each here stood still for good, or
  * went on with what was no longer so, because the one thing that ends the state was not heard.
  */

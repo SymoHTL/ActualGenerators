@@ -158,7 +158,7 @@ public final class CompatTests {
      * before its batch ends. Ender IO 8.2.14 takes a capacitor bank out of its level-wide network
      * only when the BLOCK is broken; a bank whose chunk unloads stays in it, and the next tick
      * takes the server down when the bank stood on a chunk border and both chunks went in the
-     * same tick ({@code knowledge/pack-compat-run.md}). A finished batch lets go of fifty rigs'
+     * same tick. A finished batch lets go of fifty rigs'
      * chunks at once, which is that unload.
      */
     private static final Set<String> OUTLIVES_ITS_CHUNK = Set.of(
@@ -369,7 +369,7 @@ public final class CompatTests {
      * whose result sits in one of those tags (how the pack makes our materials without us). A
      * report, not a gate: the tags
      * are how the pack's recipes reach our items on purpose ("Tags over items"), and what they
-     * reach is read here and written down in {@code knowledge/pack-compat-run.md}. A recipe this
+     * reach is read here and logged. A recipe this
      * walk cannot read (no vanilla ingredient list, and an input other than one stack) is counted
      * by its type in a row of its own, never passed over in silence.
      */
@@ -830,8 +830,8 @@ public final class CompatTests {
 
     /**
      * Why the filter: the same furnace, its sending pads with none. The ore it took is handed
-     * back out and carried past it. This holds what {@code knowledge/pack-compat-run.md} says of
-     * the other mod; red here means Industrial Foregoing changed and that entry is out of date.
+     * back out and carried past it. Red here means Industrial
+     * Foregoing changed and no longer hands it back.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 400)
     public static void anIndustrialForegoingFurnaceGivesItsOreBackToASendingPadWithNoFilter(GameTestHelper helper) {

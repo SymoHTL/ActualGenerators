@@ -222,7 +222,7 @@ tasks.named('runGameTestServer') {
 // Every dev client and the dev server start on the code's server config. NeoForge keeps every value
 // it can read from a file that exists, so a default changed in code never reached a dev run: the
 // clients ran on tier lists from before the Ultimate tier and an injector a hundred and sixty times
-// too small (knowledge/stale-server-config.md). The client config, which holds the player's own
+// too small. The client config, which holds the player's own
 // choices, stays.
 def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' : 'run'
 [runClient: clientDirectory, runServer: 'run'].each { task, directory ->
@@ -445,7 +445,7 @@ tasks.named('check') { dependsOn checkStacksAreSavedOneWay }
 // The jar claims only the loader it was built and tested on: the lower end of neo_version_range is
 // neo_version itself, and that is Infinity Legacy II's NeoForge (21.1.236 on 2026-12-12; JEI, Jade
 // and GuideME are the pack's too). Built on 21.1.249, the jar said [21.1.0,) and nothing had run
-// on the pack's loader. knowledge/integrations.md, "The versions we build on".
+// on the pack's loader.
 def checkTheLoaderRangeStartsWhereItWasBuilt = tasks.register('checkTheLoaderRangeStartsWhereItWasBuilt') {
     def built = project.neo_version.toString()
     def range = project.neo_version_range.toString()
@@ -1119,7 +1119,7 @@ tasks.named('check') { dependsOn checkTypedDataIsReadOnce }
 // nothing else: any other exception thrown inside one ends the whole server ("Game test server
 // crashed"), with no "required tests" line and every later result lost. A rig helper that said
 // "no pad on the north face" with an IllegalStateException took a -Pcompat run down that way
-// (2026-12-16, knowledge/gametest-traps.md). What a rig or a walker of gametest/ has to say, it
+// (2026-12-16). What a rig or a walker of gametest/ has to say, it
 // says with a GameTestAssertException, so the one test fails and names it.
 def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
     def sources = fileTree('src/main/java') { include '**/gametest/*.java' }
@@ -1580,8 +1580,8 @@ tasks.named('check') { dependsOn checkSaveKeysAreFrozen }
 // The pad window and the network picker draw no text but through Chrome.drawLine, so every line
 // they draw is one of the menu's lines (PadWindowText, PickerWindowText), with its box, and
 // PadWindowTests.everyLineOfThePadWindowFits and aNetworksNameAndItsCountsNeverMeetInThePicker
-// measure what is drawn. A drawString in the screen is text no test can see (.claude/rules/windows.md,
-// "Boxes and text"; knowledge/windows-and-ui.md). The picker joined on 2026-12-17: its row
+// measure what is drawn. A drawString in the screen is text no test can see.
+// The picker joined on 2026-12-17: its row
 // drew a name and its counts over one another. The filter window, the network overview, the
 // size row with its resize popover and the Energy Injector's window joined the same day: their
 // lines are the menus' now, and four of them had never fitted.
@@ -1631,7 +1631,7 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
 
 // A window's colours stand in menu/WindowColours and its frames, rows, buttons and boxes are drawn by Chrome, so
-// that a new look is one change (.claude/rules/windows.md, "Colours and drawing"). The pads' windows hold to it; the
+// that a new look is one change. The pads' windows hold to it; the
 // machines' join when their files are clean: a name more in PARTS.
 def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroughChrome') {
     def base = 'src/main/java/dev/symo/actualgenerators'
@@ -1873,7 +1873,7 @@ def checkPicturesKnowWhoLooks = tasks.register('checkPicturesKnowWhoLooks') {
 }
 tasks.named('check') { dependsOn checkPicturesKnowWhoLooks }
 
-// Every item of ours is named in some guide page's item_ids (.claude/rules/words.md: every
+// Every item of ours is named in some guide page's item_ids (every
 // feature gets a page), and every structure a page imports is one runData wrote. The list of
 // items is datagen's item models, since every item we register gets one.
 def checkTheGuideNamesEveryItem = tasks.register('checkTheGuideNamesEveryItem') {
@@ -2473,7 +2473,8 @@ def checkTheInstructionFilesStayTrue = tasks.register('checkTheInstructionFilesS
 tasks.named('check') { dependsOn checkTheInstructionFilesStayTrue }
 
 // The repository is public. No working document is tracked, and no tracked text quotes a person: no
-// name beside a date or a quotation, no date followed by a quotation.
+// name beside a date or a quotation, no date followed by a quotation. And no line sends its reader to one of those
+// documents: who reads the public tree does not have it, so what matters of it stands in the line itself.
 def checkNothingPrivateIsTracked = tasks.register('checkNothingPrivateIsTracked') {
     def root = projectDir
     outputs.upToDateWhen { false }
@@ -2494,6 +2495,9 @@ def checkNothingPrivateIsTracked = tasks.register('checkNothingPrivateIsTracked'
                 if (line =~ /\bSymo('s)?\b(?!HTL)/ && !(line =~ /mod_authors=|Copyright|github\.com/)
                         || line =~ /20\d\d-\d\d-\d\d\)?[,:]? *["\u201c]/) {
                     wrong << "${path}:${i + 1} names or quotes a person"
+                }
+                if (line =~ /\b(knowledge|design)\/[\w-]+\.md|\.claude\/rules\/[\w-]+\.md/) {
+                    wrong << "${path}:${i + 1} sends its reader to a working document, which is not in this repository"
                 }
             }
         }
@@ -2602,11 +2606,11 @@ if (compat && !bench) {
     def tooOld = (0..2).findResult { built[it] == asked[it] ? null : built[it] < asked[it] } ?: false
     def line = nosodium ? "client_mods are left off: -Pnosodium." :
             "client_mods are left off: they ask for NeoForge ${project.client_mods_neo}, this run is ${project.neo_version}" +
-            " (the flags: knowledge/pack-compat-run.md). Its frames compare with no pack's."
+            ". Its frames compare with no pack's."
     // Into the mods folder, where a launcher puts them, and never on the classpath: Sodium's jar is a small one with
     // the mod inside it, and from the classpath the loader took the outer jar for the mod and dropped the inner one.
     // The loader's table named Sodium, and the game's own renderer drew. Sodium draws from the
-    // folder and not from the classpath: both read off the loaded LevelRenderer, knowledge/showroom-frames.md.
+    // folder and not from the classpath: both read off the loaded LevelRenderer.
     def layClientMods = tasks.register('layClientMods') {
         def folder = layout.projectDirectory.dir('run/compat-client/mods').asFile
         def jars = nosodium || tooOld ? files() : files(configurations.clientMods)

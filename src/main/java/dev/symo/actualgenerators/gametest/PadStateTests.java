@@ -71,7 +71,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.rightClick;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
 
 /**
- * The states of pads, injectors and networks, read against the questions of {@code knowledge/state-machines.md}: what
+ * The states of pads, injectors and networks, read against the same few questions: what
  * ends each one, what wakes it, what is left of the one before, what a save keeps and whose place it means.
  */
 @GameTestHolder(ActualGenerators.MODID)
