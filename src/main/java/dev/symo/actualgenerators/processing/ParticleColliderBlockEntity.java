@@ -546,8 +546,9 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         if (recipe.outcome() != ChemicalRecipe.Outcome.BLACK_HOLE) {
             return refuse(null);
         }
-        Component why = whyNoHole(level, meeting());
-        return refuse(why == null ? anotherMakesOne(level) : why);
+        // First what costs nothing to ask: a ring that waits for another one's batch asks for thousands of ticks.
+        Component why = anotherMakesOne(level);
+        return refuse(why == null ? whyNoHole(level, meeting()) : why);
     }
 
     /**
@@ -572,17 +573,20 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         double apart = ServerConfig.valueOr(ServerConfig.HOLE_APART, 32);
         for (MultiblockControllerBlockEntity other : loadedControllers(level)) {
             if (other != this && other instanceof ParticleColliderBlockEntity ring && ring.opens && ring.lot > 0 && ring.isFormed()
-                    && ring.meeting().closerThan(meeting(), apart)) {
+                    && BlackHoles.isWithin(ring.meeting(), meeting(), apart)) {
                 return Component.translatable("message.actualgenerators.black_hole.being_made", Numbers.place(ring.getBlockPos()));
             }
         }
         return null;
     }
 
-    /** What a black hole took stays what it took until it is there, since it is all that comes of it. */
+    /**
+     * What a black hole took stays what it took until it is used up, since the hole is all that comes of it. After that the batch owes what its
+     * ingredients leave, an empty bucket, and is done like any other.
+     */
     @Override
     protected boolean workIsDone() {
-        return !opens && super.workIsDone();
+        return super.workIsDone() && !(opens && holdsCharge());
     }
 
     /** Why no black hole may open here, while that is what the ring stands still for. */

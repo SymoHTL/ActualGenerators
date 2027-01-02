@@ -57,13 +57,18 @@ public final class BlackHoles {
         return THERE.getOrDefault(level, List.of());
     }
 
+    /** Whether one is not further from the other than this: that far is still within it, for a hole that is there as for one that is being made. */
+    public static boolean isWithin(Vec3 one, Vec3 other, double blocks) {
+        return one.distanceToSqr(other) <= blocks * blocks;
+    }
+
     /** The nearest one that is not further than this, or null. */
     public static @Nullable Hole nearest(Level level, Vec3 from, double within) {
         Hole nearest = null;
-        double best = within * within;
+        double best = Double.MAX_VALUE;
         for (Hole hole : in(level)) {
             double far = hole.middle().distanceToSqr(from);
-            if (far <= best) {
+            if (far < best && isWithin(hole.middle(), from, within)) {
                 best = far;
                 nearest = hole;
             }

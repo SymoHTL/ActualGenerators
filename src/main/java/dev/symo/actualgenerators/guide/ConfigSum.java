@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.guide;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
@@ -13,7 +14,8 @@ import java.util.List;
  *
  * <p>A name is a key of {@link ServerConfig} with its sections before it; {@code key[2]} is the third entry of a list, and the
  * number of the entry may be a sum itself: {@code energy_tiers.energyPerTick[drilling_rig.energyTier - 1]}. There are
- * {@code + - * / ^ ( )} and {@code min(a, b)}, {@code max(a, b)} and {@code floor(a)}. Gate: {@code GuideTests.everySumOfTheGuideComesOut}.
+ * {@code + - * / ^ ( )} and {@code min(a, b)}, {@code max(a, b)} and {@code floor(a)}, and {@code speed(a)}, which is how fast a
+ * particle of so many TeV is as a share of the speed of light, written with the unit {@code c}. Gate: {@code GuideTests.everySumOfTheGuideComesOut}.
  */
 public final class ConfigSum {
     /** From here on a number of FE is written with a letter: 7,000,000,000,000 is counted by nobody. */
@@ -39,7 +41,7 @@ public final class ConfigSum {
         return value;
     }
 
-    /** The number as the windows write it, with its unit: "36,000 FE", "7.5%", "2.14 GFE/t". */
+    /** The number as the windows write it, with its unit: "36,000 FE", "7.5%", "2.14 GFE/t", "0.990 c". */
     public static String written(double value, String unit) {
         double size = Math.abs(value);
         String letter = "";
@@ -48,6 +50,8 @@ public final class ConfigSum {
             String scaled = Numbers.scaled(Math.round(value));
             number = scaled.substring(0, scaled.length() - 1);
             letter = scaled.substring(scaled.length() - 1);
+        } else if (unit.equals("c")) {
+            number = Numbers.decimal(value, 3);
         } else if (Math.abs(value - Math.rint(value)) < 1e-6 || size >= 1000) {
             number = Numbers.grouped(Math.round(value));
         } else {
@@ -124,6 +128,10 @@ public final class ConfigSum {
         if (name.equals("floor")) {
             need(')');
             return Math.floor(value);
+        }
+        if (name.equals("speed")) {
+            need(')');
+            return BeamSpeed.reading(BeamSpeed.ofLight(value)) / (double) BeamSpeed.LIGHT;
         }
         if (!name.equals("min") && !name.equals("max")) {
             throw wrong("there is no " + name + "()");

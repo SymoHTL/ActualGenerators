@@ -2,14 +2,22 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.machine.LiveChunks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkLevel;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.entity.PersistentEntitySectionManager;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
 
 import java.util.Comparator;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 /**
  * A chunk far from every test, for what must hold at the edge of what is loaded: held as a player
@@ -57,11 +65,38 @@ final class HeldChunks {
                     chunks.getChunk(chunk.x + x, chunk.z + z, true);
                 }
             }
+            untilTicked(radius);
         }
         if (held != LET_GO) {
             chunks.removeRegionTicket(HELD, chunk, held, chunk);
         }
         held = radius;
+    }
+
+    /**
+     * A chunk that is there is not ticked yet: the game reads what lives in it on a thread of its own first, and on a busy machine 300 ticks of a test
+     * that runs alone went by before a machine in it did its first one.
+     */
+    private void untilTicked(int radius) {
+        PersistentEntitySectionManager<Entity> living = Objects.requireNonNull(ObfuscationReflectionHelper.getPrivateValue(ServerLevel.class, level, "entityManager"));
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        // What was read is handed over as a task of the server, which does none in the middle of a tick unless it is made to wait.
+        level.getServer().managedBlock(() -> {
+            living.tick();
+            return isTicked(radius) || System.nanoTime() > end;
+        });
+        if (!isTicked(radius)) {
+            throw new GameTestAssertException("the rig: the chunk at " + chunk + " is not ticked after half a minute");
+        }
+    }
+
+    /** Whether machines work in all of it but the last ring, and mobs move in all of it but the last two. */
+    boolean isTicked(int radius) {
+        return ChunkPos.rangeClosed(chunk, Math.max(0, radius - 1)).allMatch(at -> {
+            LevelChunk there = level.getChunkSource().getChunkNow(at.x, at.z);
+            return radius < 1 || there != null && there.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING) && level.areEntitiesLoaded(at.toLong())
+                    && (at.getChessboardDistance(chunk) > radius - 2 || level.isPositionEntityTicking(at.getWorldPosition()));
+        });
     }
 
     void letGo() {

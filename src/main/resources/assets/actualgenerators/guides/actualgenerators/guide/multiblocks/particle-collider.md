@@ -46,9 +46,9 @@ You can use the space inside the ring for other blocks.
 
 | Size | Highest speed | Collisions at a time |
 |---|---|---|
-| 15×3×15 | 0.103 c (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | 1 |
-| 23×3×23 | 0.132 c (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | 4 |
-| 31×3×31 | 0.990 c (<Number of="particle_collider.fullSpeed" unit="TeV" />) | 9 |
+| 15×3×15 | <Number of="speed(particle_collider.topBeam[0])" unit="c" /> (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | 1 |
+| 23×3×23 | <Number of="speed(particle_collider.topBeam[1])" unit="c" /> (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | 4 |
+| 31×3×31 | <Number of="speed(particle_collider.fullSpeed)" unit="c" /> (<Number of="particle_collider.fullSpeed" unit="TeV" />) | 9 |
 
 One c is the speed of light. A recipe takes the same time and the same energy per collision in every ring.
 
@@ -59,7 +59,7 @@ One c is the speed of light. A recipe takes the same time and the same energy pe
 ## Collision
 
 The ring speeds up one particle during the whole batch, and the gauge in the window fills. When the gauge is full, the
-second particle enters the ring and they collide. It takes 6,000 ticks to reach 0.990 c.
+second particle enters the ring and they collide. It takes 6,000 ticks to reach <Number of="speed(particle_collider.fullSpeed)" unit="c" />.
 
 The light in the tube shows the speed. Turn on the game's **Hide Lightning Flashes** option to slow it down.
 

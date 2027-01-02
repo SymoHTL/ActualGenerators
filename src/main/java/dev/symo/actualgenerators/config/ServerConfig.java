@@ -825,7 +825,7 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "FE a tick for one collision at that speed. Between the large ring's top beam and there, every",
-                "ten times as fast costs the same number of times as much.");
+                "ten times as many TeV cost the same number of times as much.");
         COLLIDER_FULL_SPEED_ENERGY = BUILDER.defineInRange("fullSpeedEnergy", 20_000_000, 1, Integer.MAX_VALUE);
 
         BUILDER.comment(

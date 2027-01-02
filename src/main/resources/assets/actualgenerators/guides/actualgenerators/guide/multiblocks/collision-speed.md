@@ -24,10 +24,10 @@ A batch that is already running finishes at its old speed.
 
 | Speed | Energy use |
 |---|---|
-| Up to 0.103 c (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | <Number of="energy_tiers.energyPerTick[4]" unit="FE/t" /> |
-| 0.132 c (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[1] / particle_collider.topBeam[0]" unit="FE/t" /> |
-| 0.198 c (<Number of="particle_collider.topBeam[2]" unit="TeV" />) | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[2] / particle_collider.topBeam[0]" unit="FE/t" /> |
-| 0.990 c (<Number of="particle_collider.fullSpeed" unit="TeV" />) | <Number of="particle_collider.fullSpeedEnergy" unit="FE/t" /> |
+| Up to <Number of="speed(particle_collider.topBeam[0])" unit="c" /> (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | <Number of="energy_tiers.energyPerTick[4]" unit="FE/t" /> |
+| <Number of="speed(particle_collider.topBeam[1])" unit="c" /> (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[1] / particle_collider.topBeam[0]" unit="FE/t" /> |
+| <Number of="speed(particle_collider.topBeam[2])" unit="c" /> (<Number of="particle_collider.topBeam[2]" unit="TeV" />) | <Number of="energy_tiers.energyPerTick[4] * particle_collider.topBeam[2] / particle_collider.topBeam[0]" unit="FE/t" /> |
+| <Number of="speed(particle_collider.fullSpeed)" unit="c" /> (<Number of="particle_collider.fullSpeed" unit="TeV" />) | <Number of="particle_collider.fullSpeedEnergy" unit="FE/t" /> |
 
 ## <a name="collision-timer" />Collision Timer
 
@@ -41,7 +41,7 @@ It never breaks items up into Quark Glue. Remove it for that.
 ## <a name="quark-glue" />Quark Glue
 
 At the highest speed, the ingredients of all other recipes break up. Each pair makes 64 Quark Glue and uses
-120,000,000,000 FE. Use cheap items such as lead and nickel, and at least an Iron Item Output Hatch.
+<Number of="particle_collider.fullSpeedEnergy * 6000" unit="FE" />. Use cheap items such as lead and nickel, and at least an Iron Item Output Hatch.
 
 Real colliders do this, too. Lead nuclei that collide at the Large Hadron Collider melt into quarks and gluons, and nothing
 of the lead is left. Gluons are named after glue.
@@ -51,7 +51,7 @@ of the lead is left. Gluons are named after glue.
 A <ItemLink id="darmstadtium_block" /> and a <ItemLink id="lonsdaleite_block" /> make a black hole at the highest speed. It
 appears where the particles collide and swallows the ring. Have a Containment Cell ready.
 
-The recipe takes 6,000 ticks and uses 120,000,000,000 FE in total.
+The recipe takes 6,000 ticks and uses <Number of="particle_collider.fullSpeedEnergy * 6000" unit="FE" /> in total.
 
 It does not start if the black hole could reach a place where you are not allowed to break blocks.
 

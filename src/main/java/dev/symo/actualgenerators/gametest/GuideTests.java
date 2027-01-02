@@ -39,6 +39,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -165,8 +166,23 @@ public final class GuideTests {
             }
         }
         Map<String, String> written = Map.of(ConfigSum.written(36_000, "FE"), "36,000 FE", ConfigSum.written(7.5, "%"), "7.5%",
-                ConfigSum.written(0.4, "items/t"), "0.4 items/t", ConfigSum.written(2_140_000_000.0, "FE/t"), "2.14 GFE/t", ConfigSum.written(3, ""), "3");
+                ConfigSum.written(0.4, "items/t"), "0.4 items/t", ConfigSum.written(2_140_000_000.0, "FE/t"), "2.14 GFE/t", ConfigSum.written(3, ""), "3",
+                ConfigSum.written(ConfigSum.of("speed(1 + 1)"), "c"), "0.103 c");
         written.forEach((is, wanted) -> helper.assertValueEqual(is, wanted, "a number as the guide writes it"));
+        helper.succeed();
+    }
+
+    /** A speed beside a number of the config is worked out from it: one that is typed there stands still when a server sets another. */
+    @GameTest(template = "empty")
+    public static void noSpeedBesideANumberOfTheConfigIsTyped(GameTestHelper helper) {
+        Pattern typed = Pattern.compile("\\d[.,]\\d+ c \\(<Number");
+        List<String> wrong = new ArrayList<>();
+        files("", ".md").forEach((page, text) -> {
+            if (typed.matcher(text).find()) {
+                wrong.add(page);
+            }
+        });
+        helper.assertValueEqual(wrong, List.of(), "speeds typed beside the number they come from");
         helper.succeed();
     }
 
@@ -273,6 +289,24 @@ public final class GuideTests {
             throw new GameTestAssertException("the guide has no page " + name);
         }
         return text;
+    }
+
+    /** A page as its reader sees it: each number that comes from the config stands where its tag was, in the marks of the page's language. */
+    static String asRead(String page) {
+        boolean german = page.startsWith("_de_de/");
+        return TAG.matcher(page(page)).replaceAll(found -> {
+            if (!found.group(1).equals("Number")) {
+                return Matcher.quoteReplacement(found.group());
+            }
+            Tag tag = tags(page, found.group(), Set.of("Number")).getFirst();
+            String written = ConfigSum.written(ConfigSum.of(tag.get("of")), tag.get("unit"));
+            return Matcher.quoteReplacement(german ? inGermanMarks(written) : written);
+        });
+    }
+
+    /** A number in English marks, "1,234.5", as a German page shows it: "1.234,5". */
+    static String inGermanMarks(String number) {
+        return number.replace(',', '\'').replace('.', ',').replace('\'', '.');
     }
 
     /** The sums in the row of a page's table that begins with {@code first}. */

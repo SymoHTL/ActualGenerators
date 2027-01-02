@@ -1,33 +1,35 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.ParticleColliderMenu;
 import dev.symo.actualgenerators.processing.BeamLight;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.RingLight;
-import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe.Outcome;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +54,7 @@ import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -175,8 +178,9 @@ public final class ColliderSpeedTests {
         }
     }
 
+    /** In the order of their names: the game has them in another order with other mods around, and a test that takes the first one would take another. */
     private static List<RecipeHolder<ChemicalRecipe>> recipes(GameTestHelper helper) {
-        return helper.getLevel().getRecipeManager().getAllRecipesFor(COLLIDING.type());
+        return helper.getLevel().getRecipeManager().getAllRecipesFor(COLLIDING.type()).stream().sorted(Comparator.comparing(RecipeHolder::id)).toList();
     }
 
     /** What collides into an item at a speed of its own. */
@@ -185,6 +189,12 @@ public final class ColliderSpeedTests {
                 .filter(holder -> holder.value().outcome() == Outcome.ITEMS && holder.value().beam() > 0).toList();
         helper.assertTrue(pairs.size() >= 4, "the rig: " + pairs.size() + " pairs collide");
         return pairs;
+    }
+
+    /** A pair a hatch takes many of: an Elytra lies one to a slot. */
+    private static ChemicalRecipe aPairThatStacks(GameTestHelper helper) {
+        return pairs(helper).stream().map(RecipeHolder::value)
+                .filter(pair -> pair.ingredients().stream().allMatch(part -> part.getItems()[0].getMaxStackSize() == 64)).findFirst().orElseThrow();
     }
 
     private static ChemicalRecipe only(GameTestHelper helper, Outcome outcome) {
@@ -548,7 +558,7 @@ public final class ColliderSpeedTests {
                     helper.getLevel().setBlockEntity(new Recorder(helper.absolutePos(ring.controller()), helper.getBlockState(ring.controller())));
                 })
                 .thenExecuteAfter(40, () -> {
-                    ChemicalRecipe recipe = recipes(helper).stream().map(RecipeHolder::value).max(Comparator.comparingInt(ChemicalRecipe::ticks)).orElseThrow();
+                    ChemicalRecipe recipe = recipes(helper).stream().map(RecipeHolder::value).filter(one -> !one.ingredients().isEmpty()).max(Comparator.comparingInt(ChemicalRecipe::ticks)).orElseThrow();
                     ParticleColliderBlockEntity machine = ring.machine();
                     ring.set(recipe.beam());
                     ring.put(recipe, 1);
@@ -698,7 +708,7 @@ public final class ColliderSpeedTests {
     public static void aBatchOfGlueIsAsManyPairsAsItsHatchHasRoomFor(GameTestHelper helper) {
         Ring ring = new Ring(helper, MAX_STOP);
         ChemicalRecipe glue = only(helper, Outcome.BREAK_UP);
-        ChemicalRecipe pair = pairs(helper).getFirst().value();
+        ChemicalRecipe pair = aPairThatStacks(helper);
         int stack = glue.results().getFirst().getCount();
         double each = 20_000_000.0 * glue.ticks();
         int[] smaller = new int[1];
@@ -907,6 +917,48 @@ public final class ColliderSpeedTests {
     }
 
     /**
+     * What an ingredient leaves, as the bucket of a pack's recipe, waits for room like any product once the batch is through, and comes back with the
+     * controller that is broken meanwhile; the hole opens once it is out.
+     */
+    @GameTest(template = RING, timeoutTicks = 300)
+    public static void whatABlackHolesBatchLeavesIsNotLost(GameTestHelper helper) {
+        Ring ring = new Ring(helper, MAX_STOP);
+        ChemicalRecipe recipe = only(helper, Outcome.BLACK_HOLE);
+        Recorder[] machine = new Recorder[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ring.build();
+                    machine[0] = new Recorder(helper.absolutePos(ring.controller()), helper.getBlockState(ring.controller()));
+                    helper.getLevel().setBlockEntity(machine[0]);
+                })
+                .thenExecuteAfter(40, () -> {
+                    ring.set(FULL);
+                    ring.put(recipe, 1);
+                    ring.ready();
+                })
+                .thenExecuteAfter(SETTLED, () -> {
+                    helper.assertValueEqual(machine[0].lot(), 1, "the rig: it is at work on one");
+                    IItemHandlerModifiable out = (IItemHandlerModifiable) ring.slots(ring.doors().itemOut());
+                    for (int slot = 0; slot < out.getSlots(); slot++) {
+                        out.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
+                    }
+                    NewMachineTests.load(helper, ring.controller(), tag -> {
+                        tag.putInt("Progress", ParticleColliderBlockEntity.WHOLE_OPERATION - 1);
+                        tag.put("Charge", OversizedStacks.writeAll(List.of(new ItemStack(Items.MILK_BUCKET)), helper.getLevel().registryAccess()));
+                    });
+                    tick(helper, machine[0]);
+                    helper.assertTrue(machine[0].lot() == 1 && machine[0].halt() == Halt.NO_ROOM, "the rig: a batch of " + machine[0].lot() + " says " + machine[0].halt());
+                    helper.assertValueEqual(machine[0].opened.size(), 0, "black holes before the batch is out");
+                    helper.assertValueEqual(machine[0].givesBack(), Map.of(Items.BUCKET, 1), "what the controller gives back while the bucket waits for room");
+                    ring.empty();
+                    tick(helper, machine[0]);
+                    helper.assertValueEqual(ring.in(ring.doors().itemOut()), Map.of(Items.BUCKET, 1), "what comes out");
+                    helper.assertValueEqual(machine[0].opened.size(), 1, "black holes once it is out");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Two rings near each other: while one is at work on a black hole the other does not start its own, uses nothing up and says which ring it
      * waits for; it starts once that one is done. Anything else it goes on making.
      */
@@ -914,8 +966,8 @@ public final class ColliderSpeedTests {
     public static void oneOfTwoRingsNearEachOtherMakesABlackHole(GameTestHelper helper) {
         Ring ring = new Ring(helper, MAX_STOP);
         ChemicalRecipe recipe = only(helper, Outcome.BLACK_HOLE);
-        // In the yard of the large ring: a small one, whose save says that it is at work on a hole.
-        BlockPos yard = CORNER.offset(9, 0, 9);
+        // In the yard of the large ring: a small one, whose save says that it is at work on a hole, straight behind the other's controller.
+        BlockPos yard = CORNER.offset(8, 0, 9);
         BlockPos other = MultiblockRigs.plantController(yard, COLLIDING, MIN_STOP);
         helper.startSequence()
                 .thenExecute(() -> {
@@ -944,6 +996,16 @@ public final class ColliderSpeedTests {
                     BlockPos there = helper.absolutePos(other);
                     helper.assertValueEqual(NewMachineTests.english(ring.window().haltHelp(Halt.NO_BLACK_HOLE)),
                             "The ring at " + there.getX() + " " + there.getY() + " " + there.getZ() + " is already making one.", "the help of that status");
+                    // No hole opens this far from another one, and so none is begun there either: the ring would stand at the end with all of it paid.
+                    int between = other.getZ() - ring.controller().getZ();
+                    helper.assertValueEqual(ring.controller().distSqr(other), (double) between * between, "the rig: they lie in one line");
+                    try {
+                        ServerConfig.HOLE_APART.set(between);
+                        tick(helper, ring.machine());
+                        helper.assertValueEqual(ring.machine().lot(), 0, "batches of a ring as far from the other as no second hole may be");
+                    } finally {
+                        ServerConfig.HOLE_APART.set(ServerConfig.HOLE_APART.getDefault());
+                    }
                     NewMachineTests.load(helper, other, tag -> {
                         tag.putInt("Lot", 0);
                         tag.putBoolean("OpensAHole", false);

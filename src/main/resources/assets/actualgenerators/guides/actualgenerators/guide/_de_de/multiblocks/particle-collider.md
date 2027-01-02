@@ -9,7 +9,7 @@ item_ids:
   - actualgenerators:beam_magnet
   - actualgenerators:beam_tube
   - actualgenerators:detector
-translated_from: "b507f720"
+translated_from: "9559cd86"
 ---
 
 # Teilchenbeschleuniger
@@ -49,9 +49,9 @@ Den Platz im Inneren des Rings kannst du für andere Blöcke nutzen.
 
 | Größe | Höchste Geschwindigkeit | Kollisionen auf einmal |
 |---|---|---|
-| 15×3×15 | 0,103 c (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | 1 |
-| 23×3×23 | 0,132 c (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | 4 |
-| 31×3×31 | 0,990 c (<Number of="particle_collider.fullSpeed" unit="TeV" />) | 9 |
+| 15×3×15 | <Number of="speed(particle_collider.topBeam[0])" unit="c" /> (<Number of="particle_collider.topBeam[0]" unit="TeV" />) | 1 |
+| 23×3×23 | <Number of="speed(particle_collider.topBeam[1])" unit="c" /> (<Number of="particle_collider.topBeam[1]" unit="TeV" />) | 4 |
+| 31×3×31 | <Number of="speed(particle_collider.fullSpeed)" unit="c" /> (<Number of="particle_collider.fullSpeed" unit="TeV" />) | 9 |
 
 Ein c ist die Lichtgeschwindigkeit. Ein Rezept dauert in jedem Ring gleich lang und verbraucht pro Kollision gleich viel
 Energie.
@@ -63,7 +63,7 @@ Energie.
 ## Kollision
 
 Der Ring beschleunigt ein Teilchen während der ganzen Charge, und die Anzeige im Fenster füllt sich. Wenn die Anzeige
-voll ist, kommt das zweite Teilchen in den Ring, und sie kollidieren. Bis 0,990 c dauert es 6.000 Ticks.
+voll ist, kommt das zweite Teilchen in den Ring, und sie kollidieren. Bis <Number of="speed(particle_collider.fullSpeed)" unit="c" /> dauert es 6.000 Ticks.
 
 Das Licht im Rohr zeigt die Geschwindigkeit. Mit der Option **Blitzlichter verstecken** des Spiels wird es langsamer.
 

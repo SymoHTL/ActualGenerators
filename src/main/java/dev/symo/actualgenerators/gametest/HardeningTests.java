@@ -708,15 +708,17 @@ public final class HardeningTests {
         }
     }
 
-    /** What a rig holds is there when it goes on: one that waited for the chunk beside its own ran out of ticks on CI. */
+    /** What a rig holds is there and ticked when it goes on: one that waited for the chunk beside its own ran out of ticks on CI, and one for its first tick. */
     @GameTest(template = EMPTY)
     public static void whatARigHoldsIsThereAtOnce(GameTestHelper helper) {
         HeldChunks chunk = new HeldChunks(helper, -73_000, -71_100);
         chunk.hold(HeldChunks.TICKED);
         List<ChunkPos> away = new ArrayList<>();
         ChunkPos.rangeClosed(new ChunkPos(-73_000, -71_100), HeldChunks.TICKED).filter(at -> !LiveChunks.isThere(helper.getLevel(), at.x, at.z)).forEach(away::add);
+        boolean ticked = chunk.isTicked(HeldChunks.TICKED);
         chunk.letGo();
         helper.assertValueEqual(away, List.of(), "chunks a rig holds that are not there yet");
+        helper.assertTrue(ticked, "the chunk a rig holds is there and nothing in it is ticked yet");
         helper.succeed();
     }
 

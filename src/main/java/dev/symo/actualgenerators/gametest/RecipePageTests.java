@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
+import dev.symo.actualgenerators.guide.ConfigSum;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
@@ -11,12 +12,12 @@ import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
-import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.Calculator.Tab;
+import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.CalculatorPage;
-import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.RawBill;
@@ -38,11 +39,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,6 +53,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 
 /**
  * The recipe viewer's pages, read on a server without the viewer: {@link RecipePage} and
@@ -240,25 +240,25 @@ public final class RecipePageTests {
                 .filter(other -> other.outcome() == ChemicalRecipe.Outcome.BREAK_UP).findFirst().orElseThrow();
         MultiblockPlan.Figures pair = figures(glue, rings.getLast());
         for (String language : List.of("en_us", "de_de")) {
-            String page = "/assets/actualgenerators/guides/actualgenerators/guide/" + (language.equals("en_us") ? "" : "_" + language + "/") + "multiblocks/collision-speed.md";
-            String text;
-            try (InputStream in = RecipePageTests.class.getResourceAsStream(page)) {
-                helper.assertTrue(in != null, "the jar has no " + page);
-                text = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("\\s+", " ");
-            } catch (IOException thrown) {
-                throw new GameTestAssertException(page + " cannot be read: " + thrown);
-            }
-            Locale locale = language.equals("en_us") ? Locale.ENGLISH : Locale.GERMAN;
             boolean english = language.equals("en_us");
+            String page = (english ? "" : "_" + language + "/") + "multiblocks/collision-speed.md";
+            String text = GuideTests.asRead(page).replaceAll("\\s+", " ");
+            Locale locale = english ? Locale.ENGLISH : Locale.GERMAN;
             for (String said : List.of(
                     String.format(locale, "%,d", figures.ticks()) + (english ? " ticks" : " Ticks"),
-                    String.format(locale, "%,d FE", figures.fe() * figures.ticks()),
-                    String.format(locale, english ? "Each pair makes %d Quark Glue and uses %,d FE" : "Jedes Paar ergibt %d Quarkkleber und verbraucht %,d FE",
-                            glue.results().getFirst().getCount(), pair.fe() * pair.ticks() / pair.lot()))) {
+                    energy(figures.fe() * figures.ticks(), english) + (english ? " in total" : "."),
+                    String.format(locale, english ? "Each pair makes %d Quark Glue and uses " : "Jedes Paar ergibt %d Quarkkleber und verbraucht ",
+                            glue.results().getFirst().getCount()) + energy(pair.fe() * pair.ticks() / pair.lot(), english))) {
                 helper.assertTrue(text.contains(said), page + " does not say " + said);
             }
         }
         helper.succeed();
+    }
+
+    /** So much energy as the guide writes it. */
+    private static String energy(long fe, boolean english) {
+        String written = ConfigSum.written(fe, "FE");
+        return english ? written : GuideTests.inGermanMarks(written);
     }
 
     /** The speeds the guide names are the ones the window shows: the fastest of each ring, the slowest there is, and what a pack's maker reads of the TeV. */
@@ -271,21 +271,16 @@ public final class RecipePageTests {
                     "multiblocks/collision-speed.md", List.of(1L, 2L, 7L, 14L, ParticleColliderBlockEntity.sliderTop(3)),
                     "pack-makers/recipe-types.md", List.of(1L, 2L, 7L, 14L));
             pages.forEach((name, speeds) -> {
-                String page = "/assets/actualgenerators/guides/actualgenerators/guide/" + (english ? "" : "_" + language + "/") + name;
-                try (InputStream in = RecipePageTests.class.getResourceAsStream(page)) {
-                    String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                    Matcher said = Pattern.compile("\\d[.,]\\d{3} c\\b").matcher(text);
-                    Set<String> named = new TreeSet<>();
-                    while (said.find()) {
-                        named.add(said.group());
-                    }
-                    Set<String> shown = new TreeSet<>();
-                    speeds.forEach(tev -> shown.add(String.format(english ? Locale.ENGLISH : Locale.GERMAN, "%.3f c", BeamSpeed.reading(BeamSpeed.ofLight(tev)) / 1000.0)));
-                    if (!named.equals(shown)) {
-                        wrong.add(page + " names " + named + " and not " + shown);
-                    }
-                } catch (IOException thrown) {
-                    wrong.add(page + " cannot be read: " + thrown);
+                String page = (english ? "" : "_" + language + "/") + name;
+                Matcher said = Pattern.compile("\\d[.,]\\d{3} c\\b").matcher(GuideTests.asRead(page));
+                Set<String> named = new TreeSet<>();
+                while (said.find()) {
+                    named.add(said.group());
+                }
+                Set<String> shown = new TreeSet<>();
+                speeds.forEach(tev -> shown.add(String.format(english ? Locale.ENGLISH : Locale.GERMAN, "%.3f c", BeamSpeed.reading(BeamSpeed.ofLight(tev)) / 1000.0)));
+                if (!named.equals(shown)) {
+                    wrong.add(page + " names " + named + " and not " + shown);
                 }
             });
         }

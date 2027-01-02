@@ -551,7 +551,12 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     @Override
     protected boolean isForNothing() {
-        return items.owed().isEmpty() && pendingFluids.isEmpty() && (items.holdsCharge() || !chargeFluids.isEmpty());
+        return items.owed().isEmpty() && pendingFluids.isEmpty() && holdsCharge();
+    }
+
+    /** Whether what the batch took is still there and not used up. */
+    protected final boolean holdsCharge() {
+        return items.holdsCharge() || !chargeFluids.isEmpty();
     }
 
     @Override
