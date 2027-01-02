@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /** The slot for a second Filter, which says what of its drops a machine keeps: what that turns down is destroyed, and nothing else ever is. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -271,7 +272,7 @@ public final class KeptFilterTests {
                 })
                 .thenIdle(SETTLING + 80)
                 .thenExecute(() -> {
-                    assertHolds(helper, List.of(named), "with a name on its list");
+                    assertHolds(helper, List.of(named), stack -> true, "with a name on its list");
                     WorldFilterTests.clear(helper);
                     carrier(helper, WEST, box.copy());
                     carrier(helper, EAST, new ItemStack(Items.SHULKER_BOX));
@@ -280,18 +281,21 @@ public final class KeptFilterTests {
                 })
                 .thenIdle(SETTLING + 80)
                 .thenExecute(() -> {
-                    assertHolds(helper, List.of(new ItemStack(Items.SHULKER_BOX)), "with a full box as a Block entry");
+                    // A list of Block entries lets everything else in, what another mod has a creeper drop too.
+                    assertHolds(helper, List.of(new ItemStack(Items.SHULKER_BOX)), stack -> stack.is(Items.SHULKER_BOX),
+                            "with a full box as a Block entry");
                     WorldFilterTests.clear(helper);
                 })
                 .thenSucceed();
     }
 
-    private static void assertHolds(GameTestHelper helper, List<ItemStack> expected, String when) {
+    private static void assertHolds(GameTestHelper helper, List<ItemStack> expected, Predicate<ItemStack> counted, String when) {
         List<String> there = new ArrayList<>();
         IItemHandler outputs = machine(helper).outputHandler();
         for (int slot = 0; slot < outputs.getSlots(); slot++) {
-            if (!outputs.getStackInSlot(slot).isEmpty()) {
-                there.add(outputs.getStackInSlot(slot) + " " + outputs.getStackInSlot(slot).getComponentsPatch());
+            ItemStack stack = outputs.getStackInSlot(slot);
+            if (!stack.isEmpty() && counted.test(stack)) {
+                there.add(stack + " " + stack.getComponentsPatch());
             }
         }
         helper.assertValueEqual(there, expected.stream().map(stack -> stack + " " + stack.getComponentsPatch()).toList(), "the slots " + when);
